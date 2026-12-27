@@ -37,6 +37,10 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
         -mod(v.min.x*1e9,w)*k,-mod(v.min.y*1e9,h)*k]));
       c.globalAlpha=alpha;c.fillStyle=pat;c.fillRect(0,0,c.canvas.width,c.canvas.height);
     }};
+    if(key==='silicon') {
+      const atom=sites.findLast(a=>a.el==='Si');
+      fields[key].focus={x:atom.x*1e-9,y:atom.y*1e-9};
+    }
   }
 
   // Basal projections. The rectangular repeat contains two hexagonal

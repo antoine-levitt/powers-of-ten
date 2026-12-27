@@ -632,9 +632,10 @@ function leafRenderer(canvas,scene,invalidate) {
     // Keep the large veins visible as variations in transmitted light
     // through the relief. The cutaway progressively removes that lighting.
     const light=surface*(1-refinement(k,.52,5.2));
-    if(planet && pixel>.00048) {
+    const material=viewport.site && viewport.site.kind!=='wood';
+    if(planet && (material || pixel>.00048)) {
       planet(ctx,viewport,dpr);
-      if(pixel>.006) return;
+      if(material || pixel>=.003) return;
     }
     const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
     ctx.save();ctx.resetTransform();

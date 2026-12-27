@@ -224,8 +224,9 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
   }
 });
 
-test('globe projection keeps a drag anchored across the dateline and the edge of aerial coverage',()=>{
-  const onEarth=vm.runInNewContext(source+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+'\n;onEarth');
+test('globe projection keeps a drag anchored across the dateline and into a distant sample',()=>{
+  const onEarth=vm.runInNewContext(source+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+'\n;onEarth',
+    {atob,coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/earth/cover.js','utf8')+'\n;coverRuns')});
   const origin={x:.023,y:.031};
   const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
     views:{magnesium:()=>({target:origin})}});
@@ -245,7 +246,7 @@ test('globe projection keeps a drag anchored across the dateline and the edge of
   for(const x of [5800,5900,6100,6300,5800,5400]) {
     camera.place(origin,{x:camera.middle.x-x/8,y:camera.middle.y},z);
     assert.equal(camera.z,z);
-    assert.ok(Math.abs(globe.distance(camera.centre)-Math.min(x,5950))<1e-6);
+    assert.ok(Math.abs(globe.distance(camera.centre)-x)<1e-6);
   }
   const pointer={x:225,y:330};
   camera.place(origin,camera.middle,camera.maxZoom);

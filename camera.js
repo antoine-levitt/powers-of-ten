@@ -38,10 +38,13 @@ class Camera {
   world({x,y}) {
     if(this.scene.globe && this.pixel>180)
       return this.scene.globe.offset(this.centre,(x-this.w/2)*this.pixel,(y-this.h/2)*this.pixel);
-    return {x:this.centre.x + (x - this.w / 2) * this.pixel,
+    return {site:this.centre.site,x:this.centre.x + (x - this.w / 2) * this.pixel,
             y:this.centre.y + (y - this.h / 2) * this.pixel};
   }
-  screen({x,y}) {
+  screen(point) {
+    const {x,y}=point;
+    if(point.site && point.site!==this.centre.site)
+      return this.screen(this.scene.globe.absolute(point));
     if(this.scene.globe && this.pixel>180) {
       const q=this.scene.globe.screen(this.centre,{x,y});
       return {x:this.w/2+q.x/this.pixel,y:this.h/2+q.y/this.pixel};
@@ -51,19 +54,12 @@ class Camera {
   }
   // Put a fixed world point under the current pointer or pinch midpoint.
   place(anchor, pointer, z) {
-    const before=this.z;
     this.z = Math.max(this.minZoom, Math.min(this.maxZoom, z));
     const {width,height,extent,globe} = this.scene;
     if(globe) {
-      const position=()=>{
-        const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
-        return this.pixel>180 ? globe.offset(anchor,dx,dy,true) : {x:anchor.x-dx,y:anchor.y-dy};
-      };
-      const p=position(),bound=globe.limit(p);
-      if(bound>this.pixel*1.000001) {
-        this.z=Math.min(this.z,Math.max(before,Math.log10(this.base/bound)));
-        this.centre=globe.constrain(position(),this.pixel);
-      } else this.centre=p;
+      const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
+      if(this.pixel>180) this.centre=globe.offset(globe.absolute(anchor),dx,dy,true);
+      else this.centre=globe.place(anchor,dx,dy,this.pixel,this.centre.site);
       return;
     }
     const min=extent?.min ?? {x:0,y:0},max=extent?.max ?? {x:width,y:height};
@@ -76,7 +72,7 @@ class Camera {
     // A renderer receives a tangent plane. The globe shader performs
     // the same spherical projection as screen() and world().
     const {x,y}=this.centre,w=this.w*this.pixel/2,h=this.h*this.pixel/2;
-    return {min:{x:x-w,y:y-h},max:{x:x+w,y:y+h},pixel:this.pixel};
+    return {min:{x:x-w,y:y-h},max:{x:x+w,y:y+h},pixel:this.pixel,site:this.centre.site};
   }
 }
 
@@ -105,7 +101,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
     if(factor===1 && !reuse) return draw(output,viewport,dpr,trace);
     const w=Math.ceil(width*factor*(1+2*margin)),h=Math.ceil(height*factor*(1+2*margin));
     let rect;
-    if(reuse && cached && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
+    if(reuse && cached && cached.site===viewport.site && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
        cached.hideCoverage===hideCoverage && cached.trace===trace) {
       const ratio=cached.pixel/pixel;
       if(ratio>=.81 && ratio<=1.23) {
@@ -124,7 +120,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
       const x=min.x-dx,y=min.y-dy;
       const padded=reuse ? {...viewport,min:{x,y},max:{x:viewport.max.x+dx,y:viewport.max.y+dy}} : viewport;
       draw(draft,padded,dpr*factor,trace,true);
-      cached={width,height,dpr,factor,hideCoverage,trace,x,y,pixel};
+      cached={site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel};
       rect=[width*factor*margin,height*factor*margin,width*factor,height*factor];
     }
     output.resetTransform();

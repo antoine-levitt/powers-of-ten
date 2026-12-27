@@ -937,7 +937,7 @@ test('leaf search anchors can reach atomic scale, including the two membrane ban
     for(const a of atlasIndex.filter(a=>a.id==='leaf')) {
       const {target}=a.view(scene,camera);
       camera.place(target,camera.middle,camera.maxZoom);
-      const hit=scene.inspect(target,5);
+      const hit=scene.inspect(camera.centre,scene.stage(camera.pixel,camera.centre));
       if(!fieldGuide.has(hit.topic) || hit.todo)
         errors.push([a.topic,hit.topic]);
       g.fillStyle='#000';g.fillRect(0,0,180,240);
@@ -1346,5 +1346,69 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
   assert.equal(frames[60],'Magnesium · Mg');
   assert.equal(frames[120],'Earth');
   assert.equal(await readZoom(page),start);
+  assert.deepEqual(errors,[]);
+});
+
+test('arbitrary world positions keep their material, atomic precision and return location',
+  {skip:!chromium && 'requires playwright-core',timeout:24000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(6000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(atlasURL+'#leaf/earth');
+  await page.waitForSelector('#stage span:text-is("Earth")');
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene),g=scene.globe;
+    const canvas=document.createElement('canvas');
+    canvas.width=240;canvas.height=320;
+    c.resize(canvas.width,canvas.height);
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const failures=[];
+    for(const [lon,lat,kind,atom] of [
+      [0,0,'sea','waterO'],[-146,-9,'sea','waterO'],[76,-14,'sea','waterO'],
+      [122,-26,'desert','atomSi'],[12,23,'desert','atomSi'],
+      [139.7,35.6,'city','atomSi'],[-74,40.71,'city','atomSi'],
+      [-60,-2,'wood','pigmentMg'],[12,61,'wood','pigmentMg']
+    ]) {
+      const centre=g.position(lon,lat);
+      c.place(centre,c.middle,c.minZoom);
+      const zoom=z=>c.place(c.world(c.middle),c.middle,z);
+      for(let z=c.minZoom;z<c.maxZoom;z+=.29) zoom(z);
+      zoom(c.maxZoom);
+      const {x,y,site}=c.centre;
+      const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      if(site?.kind!==kind || hit.topic!==atom) failures.push([lon,lat,site?.kind,hit.topic]);
+      draw.drawTo(ctx,c.viewport,1);
+      const rgb=ctx.getImageData(120,160,1,1).data;
+      if(rgb[0]+rgb[1]+rgb[2]===0) failures.push([lon,lat,'blank']);
+      const pointer={x:141,y:113},p=c.world(pointer);
+      c.place(p,pointer,c.z-.5);
+      const q=c.screen(p);
+      if(Math.hypot(q.x-pointer.x,q.y-pointer.y)>.001) failures.push([lon,lat,'anchor']);
+      c.place({x,y,site},c.middle,c.maxZoom);
+      for(let z=c.maxZoom;z>c.minZoom;z-=.29) zoom(z);
+      zoom(c.minZoom);
+      if(c.centre.site || Math.hypot(c.centre.x-centre.x,c.centre.y-centre.y)>.0001)
+        failures.push([lon,lat,'drift']);
+    }
+    return failures;
+  });
+  assert.deepEqual(results,[]);
+  for(const [topic,title,atom] of [['sea','Open sea','Oxygen · O'],['city','City','Silicon · Si'],
+                                  ['desert','Desert','Silicon · Si'],['woodland','Forest','Magnesium · Mg']]) {
+    await page.evaluate(key=>location.hash='leaf/locate-'+key,topic);
+    await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,title);
+    await page.evaluate(()=>{
+      for(let i=0;i<56;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
+    });
+    await page.waitForFunction(atom=>document.querySelector('#point').title===atom,atom);
+    await inspectPoint(page);
+    assert.equal(await page.textContent('#material'),atom);
+    await page.tap('#inspect .close');
+    await page.tap('#home');
+    await page.waitForSelector('#stage span:text-is("Earth")');
+  }
   assert.deepEqual(errors,[]);
 });

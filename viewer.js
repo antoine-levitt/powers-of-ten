@@ -250,6 +250,8 @@ function start() {
     const remaining=camera.maxZoom-camera.z;
     $('#closer').hidden = remaining<=.001;
     $('#closer').firstChild.textContent = remaining<1 ? 'Zoom in ' : 'Zoom in 10× ';
+    if(selected && selected.site!==camera.centre.site && scene.globe)
+      selected=scene.globe.relative(selected,camera.centre.site);
     const level=scene.stage?.(camera.pixel,selected ?? camera.centre) ?? 0;
     if(selected && level!==inspectedLevel) {
       const wasTracing=!!trace?.stop;
@@ -351,9 +353,9 @@ function start() {
     const [unit,label]=scene.width<.001 ? [1e-6,'µm'] : [1e-3,'mm'];
     const places=Math.max(2,Math.ceil(Math.log10(unit/camera.pixel)));
     if(scene.globe && level<=-5) {
-      const {lat,lon}=scene.globe.angles(selected);
+      const {lat,lon}=scene.globe.angles(scene.globe.absolute(selected));
       const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
-      $('#position').textContent=camera.pixel<2?'Illustrative woodland':angle(lat,'N','S')+'  '+angle(lon,'E','W');
+      $('#position').textContent=result.illustration?'Illustrative sample':angle(lat,'N','S')+'  '+angle(lon,'E','W');
     } else $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
     $('#material').textContent = result.title;
     $('#todo').hidden=!result.todo;
@@ -373,13 +375,14 @@ function start() {
     interrupt();
     const start = performance.now(), from = camera.z;
     const to = Math.max(camera.minZoom, Math.min(camera.maxZoom,z));
-    const anchor = camera.world(pointer);
+    const fixed = camera.world(pointer);
+    const anchor = home && fixed.site ? scene.globe.absolute(fixed) : fixed;
     const target = home ? (wideHome==='earth'?scene.globe.origin:camera.home) : anchor;
     function move(t) {
       const next = from+(to-from)*t;
       const progress = home && from-to>.01 ? (10**(-next)-10**(-from))/(10**(-to)-10**(-from)) : t;
       if(t===1 && home) return camera.place(target,pointer,to);
-      camera.place({x:anchor.x+(target.x-anchor.x)*progress,y:anchor.y+(target.y-anchor.y)*progress},pointer,next);
+      camera.place({site:anchor.site,x:anchor.x+(target.x-anchor.x)*progress,y:anchor.y+(target.y-anchor.y)*progress},pointer,next);
     }
     if (!duration || reduced.matches) move(1);
     else {
@@ -412,13 +415,12 @@ function start() {
   };
   const pos = e => ({x:e.clientX,y:e.clientY});
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-  // Keep the initial line of sight through a long series of centre zooms.
-  // Panning even slightly releases it. Pinches always follow both fingers.
+  // Let a series of one-finger zooms stay on the crosshair. Pinches follow both fingers.
   function zoomAnchor(p) {
     if(!scene.globe) return p;
     const r=distance(p,camera.middle);
     if(r*camera.pixel>scene.globe.R) return camera.middle;
-    if(scene.globe.distance(camera.centre)<camera.pixel*.01 && r<(compact.matches?25:14))
+    if(r<(compact.matches?25:14))
       return camera.middle;
     return p;
   }
@@ -630,7 +632,7 @@ function start() {
   }
   async function comparePatch() {
     interrupt();
-    const {x,y}=selected && !$('#pin').hidden ? selected : camera.centre;
+    const {x,y,site}=selected && !$('#pin').hidden ? selected : camera.centre;
     const pixel=camera.pixel;
     const id=picker.value;
     const [left,right]=$('#compare').querySelectorAll('canvas');
@@ -640,7 +642,7 @@ function start() {
     $('.pair').hidden=true;
     openGuide('compare');
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    const [sample]=await checkContinuity({id,x,y,pixel,side,steps:0,keepImages:true});
+    const [sample]=await checkContinuity({id,x,y,site,pixel,side,steps:0,keepImages:true});
     left.getContext('2d').putImageData(sample.coarse,0,0);
     right.getContext('2d').putImageData(sample.fine,0,0);
     $('.pair').hidden=false;
@@ -721,8 +723,9 @@ function sceneTrail(scene,current,sample) {
   let path=[];
   if(scene.globe) {
     const index=earthViews.findIndex(row=>row[0]===topic);
-    if(index>=0) path=earthViews.slice(0,index).map(row=>row[1]);
-    else if(topic==='forest') path=['France','Fontainebleau','Clearing'];
+    if(current.trail) path=current.trail;
+    else if(index>=0) path=earthViews.slice(0,index).map(row=>row[1]);
+    else if(topic==='forest') path=['Forest canopy','Woodland clearing'];
     else if(sample.ground) path=['Forest floor',sample.origin,...sample.lineage.map(h=>h.title)];
     else {
       path=['Forest floor','Leaf'];

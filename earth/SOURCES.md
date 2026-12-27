@@ -64,3 +64,42 @@ montage world.webp clouds.webp france.webp basin.webp region.webp bois.webp \
   forest.webp crowns.webp canopy.webp gap.webp clearing.webp \
   -tile 3x4 -geometry '336x252!+0+0' -quality 66 overview.webp
 ```
+
+## Global samples
+
+`cover.js` stores a four-class map with 15 cells per degree. Each
+horizontal run stores its length and a category. The browser decodes
+the runs once and looks up the centre of the view.
+
+The map uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
+public-domain data at 1:10 million scale. Download and unpack
+[land](https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_land.zip),
+[lakes](https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_lakes.zip)
+and [urban areas](https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_urban_areas.zip)
+to one directory. With NumPy, Pillow and pyshp installed, run
+`python3 earth/cover.py /path/to/directory` from the repository root.
+The original shapefiles stay outside Git.
+
+Open water includes lakes. Urban areas override land and water at this
+resolution. A rough colour test on the Blue Marble land pixels selects
+desert. Remaining land uses the forest, including farmland and polar ice.
+Small islands, cities and coasts can easily land in the wrong category.
+
+The three texture sheets below were made with the built-in ImageGen tool
+and converted to WebP at quality 76. The four quadrants of each sheet
+repeat with reflected edges. The widths in the prompts are approximate.
+The actual widths and transitions are set in `globe.js`. Surface bubbles
+and suspended particles are drawn procedurally. In the atomic view the sea
+uses the atlas water model and both solid paths use the quartz structure.
+
+### `sea.webp`
+
+> Produce a square texture atlas asset for a scientific continuous zoom viewer: a precise 2 by 2 grid of four equally sized SQUARE photorealistic textures, no gutters, no border at all, no lettering or graphics anywhere. Exact clean split along the horizontal and vertical midlines, all four photos go to their edges. Each is a full bleed detailed photograph looking perfectly straight down, flat orthographic nadir projection, morning sunlight from upper left. The four quadrants show successive levels of zoom at the same place. Sharp documentary, realistic colours, high detail throughout each panel. Open sea, no land or sky, no boats or animals. Top left, satellite photo of dark ultramarine sea with subtle wisps of teal current swirling across water spanning 40 km. Top right, from a plane above 900m of ocean, richly blue water with countless tiny scattered whitecaps in wind streaks, no clouds. Bottom left, drone looking straight down at 30m of sunlit sparkling ocean waves, deep blue turquoise, beautifully detailed curling streaks of white foamy surf crossing diagonally near one edge, deep clear water in the middle. Bottom right, a close up directly from above the teal blue water surface about 1 metre across, delicate glassy ripples, realistic refracted sunlight glints on crests, very little foam.
+
+### `desert.webp`
+
+> Produce a square texture atlas asset for a scientific continuous zoom viewer: a precise 2 by 2 grid of four equally sized SQUARE photorealistic textures, no gutters, no border at all, no lettering or graphics anywhere. Exact clean split along the horizontal and vertical midlines, all four photos go to their edges. Each is a full bleed detailed photograph looking perfectly straight down, flat orthographic nadir projection, morning sunlight from upper left. The four quadrants show successive levels of zoom at the same place. Sharp documentary, realistic colours, high detail throughout each panel. Sahara, only sunlit golden sand. Top left, a satellite view of sand sea 40 km across, great curving patterns of thousands of honey gold dunes and peach sandy plains. Top right, from a plane, a 1 km field of sharply crested ochre barchan dunes with deep rust shadows beautifully sculpted by wind. Bottom left, drone view of 8 metres of warm tan sand with many delicate parallel sinuous wind ripples. Bottom right, a photorealistic extreme macro of dry sand 6 millimeters across, hundreds of individually distinct translucent golden, pale or amber quartz grains, irregular and slightly rounded with many sparkling facets and tiny shadows, focus stacked. No plants, no tracks, no horizon, no rocks.
+
+### `city.webp`
+
+> Produce a square texture atlas asset for a scientific continuous zoom viewer: a precise 2 by 2 grid of four equally sized SQUARE photorealistic textures, no gutters, no border at all, no lettering or graphics anywhere. Exact clean split along the horizontal and vertical midlines, all four photos go to their edges. Each is a full bleed detailed photograph looking perfectly straight down, flat orthographic nadir projection, morning sunlight from upper left. The four quadrants show successive levels of zoom at the same place. Sharp documentary, realistic colours, high detail throughout each panel. Top left, true colour satellite image of a sprawling dense European metropolis 24 km across. Grey beige urban fabric and leafy parks, dense buildings with tiny pale streets weaving through them, no large waterway. Top right, vertical aerial orthophoto of 700m of dense city blocks, flat roofs in pale concrete and terracotta, tree lined boulevards and small courtyards, a large light grey concrete roof AT THE CENTRE. Bottom left, perpendicular top down drone view of one flat light grey concrete rooftop 22 metres across, small ventilation pipes and skylights along edges, rectangular expansion joints, soft grime, parapet, middle area is bare sunlit concrete. Bottom right, extreme close up of 9 centimetres of weathered light gray rough concrete, visible little round air pits and many encased small speckled angular stones, fine sand and mineral aggregate, detailed realistic texture. No people, no labels.

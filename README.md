@@ -5,8 +5,11 @@
 The atlas opens over Fontainebleau, south of Paris. Zoom on the crosshair
 or press **+** repeatedly to follow a single point from Earth to the
 magnesium atom in a chlorophyll molecule. Drag the globe to explore.
-Only this woodland has detail all the way to atoms. A checkerboard
-marks the current limit elsewhere.
+Every location leads to one of four illustrative samples. Try the
+[open sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sea),
+[desert](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert),
+[city](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-city)
+or [forest](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-woodland).
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
@@ -61,9 +64,17 @@ as the [forest canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/loca
 comes into focus. The trees and the clearing are invented. The [image
 credits and prompts](earth/SOURCES.md) give the bounds of each view.
 
-`earth.js` measures positions from the detailed point in the woodland.
-The camera can keep a subnanometre offset without adding it to the
-radius of the planet. `globe.js` draws an orthographic projection with
+Away from Fontainebleau, a coarse Natural Earth map chooses one sample
+for the whole screen. Water resolves into H₂O. Desert sand and the
+aggregate in a concrete roof resolve into the same quartz lattice. The
+map estimates deserts from colour. Other land, including ice and farmland,
+uses the existing forest. At these scales the photographs repeat and are
+unrelated to the exact location. The same place can look different when
+approached from a different direction.
+
+At ground level `earth.js` stores a geographic anchor and starts measuring
+distances in the local sample. The camera can keep a subnanometre offset
+without adding it to the radius of the planet. `globe.js` draws an orthographic projection with
 WebGL 2 or a Canvas fallback. Near the forest it blends images on a local
 plane. Each image has a fixed footprint and a low-resolution preview.
 Higher resolution images load on demand from this site.

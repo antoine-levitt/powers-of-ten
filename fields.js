@@ -247,5 +247,7 @@ function forestFields(leaf) {
   forestChemistry(api,leaf);
   const composite=fieldComposite(fields,'clod','pores','siliceous');
   const accelerated=pixel=>composite.status==='ready' && pixel>=.3e-6 && pixel<=1.1e-6;
-  return {inspect,paint,fields,composite,accelerated,get resident(){return tiles.size;}};
+  const focus=fields.silicon.focus;
+  const silicon={x:focus.x-shift,y:focus.y-shift};
+  return {inspect,paint,fields,silicon,composite,accelerated,get resident(){return tiles.size;}};
 }

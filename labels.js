@@ -120,7 +120,7 @@ function labelOverlay(svg,button,key) {
     // remove or move the very caption the user just selected.
     if(enabled && selection && last?.centre===camera.centre && last.labels.includes(selection)
         && last.width===camera.w && last.height===camera.h) return;
-    if(last && (last.width!==camera.w || last.height!==camera.h)) last=null;
+    if(last && (last.centre.site!==camera.centre.site || last.width!==camera.w || last.height!==camera.h)) last=null;
     const scale=last ? last.pixel/camera.pixel : 1;
     const shift=last ? camera.screen(last.centre) : camera.middle;
     const distance=Math.hypot(shift.x-camera.w/2,shift.y-camera.h/2);
@@ -161,7 +161,6 @@ function labelOverlay(svg,button,key) {
         obstacles.push({left:x-13,right:x+13,top:y-13,bottom:y+13});
       }
       const groups=new Map(), visibleGaps=new Set();
-      if(scene.globe && camera.pixel<=scene.globe.limit(camera.centre)*1.02) visibleGaps.add('limit');
       function* probes() {
         for(const previous of last?.labels ?? []) if(!previous.landmark) yield {...camera.screen(previous.point),previous};
         for(const target of scene.labelPoints?.(camera) ?? []) {

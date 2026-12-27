@@ -58,6 +58,43 @@ const earthViews=[
   ['canopy','Forest canopy',54],['clearing','Woodland clearing',3.5]
 ];
 
+// Look up the map once per view, not once per pixel. Each run stores its
+// exclusive end and two bits for sea, vegetated land, bare land or city.
+function decodeCover(encoded) {
+  const data=atob(encoded),ends=[];
+  let end=0,shift=0,n=0;
+  for(let i=0;i<data.length;i++) {
+    const byte=data.charCodeAt(i);
+    n|=(byte&127)<<shift;
+    if(byte&128) {shift+=7;continue;}
+    end+=n>>>2;
+    ends.push(4*end+(n&3));
+    n=shift=0;
+  }
+  if(end!==5400*2700) throw Error('Incomplete land cover map');
+  const runs=Uint32Array.from(ends),names=['sea','wood','desert','city'];
+  return ({lon,lat})=>{
+    const x=(Math.floor(2700+lon*2700/Math.PI)%5400+5400)%5400;
+    const y=Math.min(2699,Math.max(0,Math.floor(1350-lat*2700/Math.PI)));
+    const index=y*5400+x;
+    let a=0,b=runs.length;
+    while(a<b) {
+      const m=(a+b)>>>1;
+      if((runs[m]>>>2)<=index) a=m+1;
+      else b=m;
+    }
+    return names[runs[a]&3];
+  };
+}
+let terrainAt;
+const landscapeViews=[
+  ['sea','Open sea',-36,38,.11,'ocean waves Atlantic'],
+  ['desert','Desert',4,24,3,'Sahara dunes sand'],
+  ['city','City',2.35,48.86,1.1,'Paris urban buildings'],
+  ['concrete','Concrete',2.35,48.86,.00012,'roof aggregate cement'],
+  ['woodland','Forest',-60,-2,2,'woodland trees Amazon']
+];
+
 function onEarth(leaf,sheet) {
   const origin=leaf.views.magnesium().target;
   const globe=earthProjection(origin);
@@ -65,25 +102,66 @@ function onEarth(leaf,sheet) {
     ...globe.position(lon,lat),title,max,min
   }));
   const regions=earthViews.map(([topic,title])=>({topic,title,layers:[]}));
-  const coverage=modelCoverage({limit:[0,'Earth','This part of the prototype ends here. More detail is available in the forest of Fontainebleau.']});
+  terrainAt??=decodeCover(coverRuns);
   const distance=p=>Math.hypot(p.x-origin.x,p.y-origin.y);
-  const local=(p,px)=>px<.00076 && distance(p)<.29;
-  // Limit magnification outside the detailed area, leaving room to pan
-  // back into it. These are resolutions of the images, not scene changes.
-  const rings=[[.155,0],[2.3,.001],[37,.018],[820,.55],[5950,3],
-    [22800,14],[83000,44],[675000,275],[Infinity,2600]];
-  function limit(p) {
-    const r=distance(p);
-    return rings.find(([radius])=>r<radius)[1];
+  const absolute=p=>p.site ? {x:p.site.x+(p.x-p.site.focus.x),y:p.site.y+(p.y-p.site.focus.y)} : p;
+  function relative(p,site) {
+    if(site===p.site) return p;
+    const q=absolute(p);
+    return site ? {x:site.focus.x+(q.x-site.x),y:site.focus.y+(q.y-site.y),site} : q;
   }
-  // At high magnification, panning to the edge of a detailed area
-  // should stop there instead of instantly zooming out several levels.
-  function constrain(p,px) {
-    const r=distance(p);
-    const radius=rings.findLast(([,min])=>min<=px*1.000001)[0];
-    if(r<radius) return p;
-    const k=radius*(1-1e-12)/r;
-    return {x:origin.x+(p.x-origin.x)*k,y:origin.y+(p.y-origin.y)*k};
+  function kind(p) {
+    return p.site?.kind ?? (distance(p)<1000 ? 'wood' : terrainAt(globe.angles(p)));
+  }
+  // Rebase once at ground level. Deep pans, the pin, and all geometry
+  // then use centimetre-sized coordinates independent of longitude.
+  function place(anchor,dx,dy,px,current) {
+    if(px>=.003) {
+      const q=absolute(anchor);
+      return {x:q.x-dx,y:q.y-dy};
+    }
+    if(!anchor.site && current && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
+      anchor=relative(anchor,current);
+    const p={x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
+    if(p.site || distance(p)<.18) return p;
+    const type=kind(p);
+    let focus=origin;
+    if(type==='sea') {
+      const oxygen=water.molecules[0];
+      focus={x:oxygen.x*1e-9,y:oxygen.y*1e-9};
+    } else if(type!=='wood') focus=leaf.floor.detail.silicon;
+    return {...focus,site:{x:p.x,y:p.y,kind:type,focus}};
+  }
+  // The original route retains its IGN plates. Everywhere else the
+  // transition starts earlier, at the resolution of the world map.
+  function blend(p,px) {
+    if(px>400) return 0;
+    const r=distance(absolute(p));
+    if(r<680 && kind(p)==='wood') return 0;
+    const start=r<6100 ? 2 : r<24000 ? 12 : r<84000 ? 50 : r<630000 ? 190 : 400;
+    const opacity=1-refinement(px,start/18,start);
+    return kind(p)==='wood' ? opacity*refinement(r,680,950) : opacity;
+  }
+  const local=(p,px)=>px<.00076 && kind(p)==='wood';
+  const illustration=(topic,title,...trail)=>({topic,title,trail,layers:[],illustration:true});
+  const sea=illustration('sea','Open sea','Earth');
+  const desert=illustration('desert','Desert','Earth');
+  const city=illustration('city','City','Earth');
+  const concrete=illustration('concrete','Concrete','Earth','City');
+  const wood=illustration('woodland','Forest','Earth');
+  function landscape(p,px) {
+    const type=kind(p);
+    if(type==='sea') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Open sea') : sea;
+    if(type==='wood') {
+      if(px<.02) return illustration('clearing','Woodland clearing','Forest','Forest canopy');
+      if(px<.32) return illustration('canopy','Forest canopy','Earth','Forest');
+      return wood;
+    }
+    const parent=type==='city'?'Concrete':'Desert';
+    if(px<.14e-9) return illustration('silica','Silicon–oxygen network',parent,'Quartz');
+    if(px<.000002) return illustration('quartz','Quartz',type==='city'?'City':'Earth',parent);
+    if(type==='city') return px<.012 ? concrete : city;
+    return desert;
   }
   function region(p,span) {
     const r=distance(p);
@@ -103,15 +181,21 @@ function onEarth(leaf,sheet) {
   function inspect(p,level=0) {
     if(level>-5) return leaf.inspect(p,level);
     const px=-level-5;
-    const hit=regions[region(p,px*640)];
-    return px<=limit(p)*1.02 ? {...hit,todo:coverage.at('limit',0)} : hit;
+    if(blend(p,px)<.5) return regions[region(absolute(p),px*640)];
+    const parent=landscape(p,px);
+    const type=kind(p);
+    if(type==='wood' || px>1e-7) return parent;
+    if(type==='sea') return {...water.inspect(p,px<.004e-9 ? 5 : px<.2e-9 ? 4 : 3,sea),illustration:true};
+    return {...leaf.floor.detail.inspect('silicaSteps',p,leaf.stage(px),parent),illustration:true};
   }
   function context(c,sample) {
     if(local(c.centre,c.pixel)) return leaf.context(c,sample);
+    if(blend(c.centre,c.pixel)>=.5) return landscape(c.centre,c.pixel);
     return regions[region(c.centre,c.pixel*Math.min(c.w,c.h))];
   }
   function* labelPoints(c) {
     if(local(c.centre,c.pixel)) return yield* leaf.labelPoints(c);
+    if(blend(c.centre,c.pixel)>=.5) return;
     for(const p of points) if(c.pixel<=p.max && c.pixel>=p.min) {
       // Avoid pointing at the nearly invisible sliver beyond the limb.
       const offset=globe.screen(c.centre,p);
@@ -128,6 +212,13 @@ function onEarth(leaf,sheet) {
   function labelAt(p,px,gaps,anchor) {
     if(local(p,px)) return leaf.labelAt(p,px,gaps,anchor);
 
+    if(blend(p,px)>=.5) {
+      if(px>1e-7 || kind(p)==='wood') return;
+      const hit=inspect(p,stage(px,p));
+      if(hit.topic===landscape(p,px).topic || hit.topic==='water' && px<.012e-9) return;
+      if(anchor) anchor.detail=hit;
+      return hit.title;
+    }
     const title=anchor?.landmark;
     if(!title) return;
     const topic=earthTopics[title] ?? (px<1 ? 'clearing' : px<220 ? 'basin' : 'earth');
@@ -136,7 +227,7 @@ function onEarth(leaf,sheet) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,globe:{...globe,sheet,limit,constrain,local,region,distance},extent,coverage,
+  return {...leaf,globe:{...globe,sheet,kind,blend,place,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 
@@ -183,10 +274,26 @@ function earthGuide(add) {
   const woodland=['Fontainebleau and the Gâtinais · UNESCO','https://www.unesco.org/en/mab/fontainebleau-et-du-gatinais'];
   const map='The globe uses a spherical projection. The ruler measures distances near the centre. The edges of the globe appear compressed.';
   const mosaic='The aerial images come from IGN. They were taken at different times. Colours and seasons can change between images.';
-  const model='The woodland is an illustration placed in the forest of Fontainebleau. Its individual trees, rocks and leaves are invented.';
+  const model='The same illustrated woodland represents forests worldwide. Its individual trees, rocks and leaves are invented.';
+  const example='The map groups the world into four broad settings. Each uses one invented example. Its small features and materials are illustrative.';
+  add('sea','The ocean surface moves as winds transfer energy to the water.',
+    'A wave can travel a long distance while individual water molecules move only a little with each passing crest. Salt dissolves in seawater as electrically charged particles called ions.',
+    example+' The molecular view shows pure water. Bubbles and suspended specks give a sense of scale before the molecules appear. Their sizes and abundance are illustrative. Dissolved salt is omitted.');
+  add('desert','In a sandy desert, wind carries loose grains up the gentle side of a dune. They slide down the steeper side.',
+    'A dune can move as sand is transferred from one side to the other. The grains themselves may have travelled through rivers and beaches before reaching a desert.',
+    example+' Dry-looking land stands in for desert. We use quartz for every grain. Many real deserts are mostly bare rock or gravel.');
+  add('city','Buildings and paved surfaces cover much of the ground in a city.',
+    'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
+    example+' The urban areas come from a coarse map. Every city uses the same block and flat concrete roof.');
+  add('concrete','Concrete contains grains of sand and larger pieces of stone held together by hardened cement paste.',
+    'When water reacts with cement, new minerals grow around the grains. These products bind the mixture into a solid. The sand and stone make up its aggregate.',
+    'The microscopic view follows a quartz grain in the aggregate. Cement paste has a different composition and structure.');
+  add('woodland','A forest is a community of trees and the organisms that live among them.',
+    'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',
+    example+' All land outside the mapped cities and estimated deserts uses the same temperate forest, including farmland and polar regions.');
   add('earth','Earth is a rocky planet with oceans of liquid water and a thin atmosphere.',
     'Most of the light that reaches us from Earth is sunlight reflected by clouds, land and water. Clouds can hide large areas of the surface. Satellite images taken on different days can be combined to fill the gaps.',
-    map+' NASA’s land and cloud images are separate composites. The clouds fade on approach. This prototype has one detailed region, south of Paris.',marble);
+    map+' NASA’s land and cloud images are separate composites. The clouds fade on approach. The detailed woodland south of Paris is also used to represent other forests.',marble);
   add('europe','Europe occupies the western part of the Eurasian landmass, between the Arctic Ocean and the Mediterranean.',
     'Ocean currents carry heat from the tropics into the North Atlantic. Winds from the Atlantic tend to make winters milder in western Europe than inland at similar latitudes.',map,marble);
   add('france','Metropolitan France extends from the English Channel to the Mediterranean, with the Atlantic to the west.',

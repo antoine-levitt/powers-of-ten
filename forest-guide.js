@@ -179,7 +179,7 @@ function forestGuide(add) {
   add('quartz',
     'Quartz is a crystalline form of silicon dioxide. Each silicon atom is surrounded by four oxygen atoms.',
     'Quartz is hard and weathers slowly. A single grain may pass through several cycles of erosion, transport and burial.',
-    'The pebble is modelled as sandstone rich in quartz. The grain boundaries are invented and the projection uses one crystal orientation.',quartz);
+    'The sandstone, desert and concrete examples share a single quartz model. The grain boundaries are invented and the projection uses one crystal orientation.',quartz);
   add('hematite',
     'Hematite is an iron oxide. Small amounts can give sandstone a red or rusty brown colour.',
     'Iron carried by water can form thin mineral coatings on sand grains. In some sandstones these coatings also help bind grains together.',
