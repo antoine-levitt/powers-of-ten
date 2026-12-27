@@ -2,8 +2,20 @@
 // coordinates are in µm. The camera and inspection API use metres.
 function makeLeaf() {
   const centre={x:45,y:30}, angle=.47;
-  const cos=Math.cos(angle), sin=Math.sin(angle);
-  const rotate=(x,y)=>({x:centre.x+x*cos-y*sin,y:centre.y+x*sin+y*cos});
+  const frame=placement(centre.x,centre.y,angle);
+  const coverage=modelCoverage({
+    nucleus:[2,'Nucleus','Chromatin and nuclear pores are still missing.'],
+    mitochondrion:[3,'Mitochondrion','The folds are sketched. Their membrane proteins are still missing.'],
+    cytoplasm:[2,'Cytoplasm','The cytoskeleton and smaller organelles are still missing.'],
+    vacuole:[2,'Vacuole','Water and dissolved substances inside the vacuole are still missing.'],
+    wall:[3,'Cell wall','Individual cellulose chains and the surrounding matrix are still missing.'],
+    seam:[3,'Middle lamella','The pectin network is still missing.'],
+    membrane:[3,'Cell membranes','The molecular structure of this membrane is still missing.'],
+    stroma:[3,'Stroma','Soluble proteins and metabolites are still missing.'],
+    lumen:[4,'Thylakoid lumen','Water molecules and ions inside the sac are still missing.'],
+    lipid:[5,'Thylakoid lipids','Individual atoms in the lipid heads and tails are still missing.'],
+    protein:[5,'LHCII protein','Each bead represents one residue. Its individual atoms are still missing.']
+  });
   // One centreline per shared boundary. Every junction ends on a neighbour.
   const walls=new Path2D(`
     M 44 29 C 41 22 47 20 43 17 S 36 21 34 17 S 39 12 38 9
@@ -39,9 +51,9 @@ function makeLeaf() {
   const guard=new Path2D('M0 -10.6 C 4.7 -11 8.8 -6.3 8.95 -.2 C 9.1 6.1 5 11 0 10.6 L0 6.4 C 2.8 3.6 2.95 -3.2 0 -6.4 Z');
   const plastids=[], nuclei=[], mitochondria=[];
   function organelle(list,x,y,a,b,theta,side=0) {
-    const pos=side?rotate(x*side,y):{x,y};
+    const pos=side?frame.world(x*side,y):{x,y};
     const phi=side?angle+side*theta:theta;
-    list.push({...pos,a,b,phi,cs:Math.cos(phi),sn:Math.sin(phi),side});
+    list.push({...placement(pos.x,pos.y,phi),a,b,side});
   }
   for(const s of [-1,1]) {
     const t=-s;
@@ -93,11 +105,10 @@ function makeLeaf() {
       if(row.length) p.rows.push(row);
     }
   }
-  const local=(o,x,y)=>({u:o.cs*(x-o.x)+o.sn*(y-o.y),v:o.cs*(y-o.y)-o.sn*(x-o.x)});
-  const frame={...centre,cs:cos,sn:sin};
+  const antenna=antennaField({repeat,sac,membrane});
   function field(x,y,w,h) {
     const cx=x+w/2,cy=y+h/2,d=Math.hypot(w,h);
-    const {u,v}=local(frame,cx,cy);
+    const {u,v}=frame.local(cx,cy);
     const inPore=d<4.4 && hit.isPointInPath(pore,u,v) && !stroke(pore,u,v,d+1.2);
     const inGuard=d<9 && hit.isPointInPath(guard,Math.abs(u),v) && !stroke(guard,Math.abs(u),v,d);
     const nearWall=!inGuard && !inPore && (d>12 || stroke(walls,cx,cy,d+5.1));
@@ -106,32 +117,40 @@ function makeLeaf() {
   function inspect(point,level=0) {
     const x=point.x*1e6,y=point.y*1e6;
     if(x<0||y<0||x>=90||y>=60) return {title:'Outside the section',description:'The drawing ends here.',layers:[]};
-    const {u,v}=local(frame,x,y);
+    const {u,v}=frame.local(x,y);
     const inside=hit.isPointInPath(guard,Math.abs(u),v);
     const layers=[inside?{name:'Guard cell',color:'#69a638'}:{name:'Pavement cell',color:'#59b89b'}];
-    const info=(title,description)=>({title,description,layers});
+    let find,pinRadius;
+    const info=(title,description,id)=>({title,description,layers,find,pinRadius,todo:coverage.at(id,level)});
     if(stroke(pore,u,v,.75)) {
       layers.length=0;
-      return info('Pore wall','The thick inner wall of each guard cell faces the air. When the cells take up water, the opening widens.');
+      return info('Pore wall','The thick inner wall of each guard cell faces the air. When the cells take up water, the opening widens.','wall');
     }
     if(hit.isPointInPath(pore,u,v)) return air.inspect(point,level,'Stomatal pore',
       'Air occupies the slit between two guard cells. Carbon dioxide enters the leaf here and water vapour escapes. Keep zooming to see a thin slice of air.');
-    if(stroke(guard,Math.abs(u),v,.63)) return info('Guard cell wall','This wall encloses one of the two guard cells. Follow it round to the thicker wall at the pore.');
+    if(stroke(guard,Math.abs(u),v,.63)) return info('Guard cell wall','This wall encloses one of the two guard cells. Follow it round to the thicker wall at the pore.','wall');
     if(!inside && stroke(walls,x,y,.35)) {
-      if(level>1 && stroke(walls,x,y,.034)) return info('Middle lamella','This pectin-rich layer holds the walls of two neighbours together. Its width here is illustrative.');
-      if(level>1 && !stroke(walls,x,y,.334)) return info('Plasma membrane','This thin membrane separates the cell contents from the wall.');
-      return info(level>1?'Primary cell wall':'Two adjoining walls','Each neighbour contributes about 150 nm of wall. The gold seam between them is the middle lamella. Fine lines suggest cellulose fibres.');
+      if(level>1 && stroke(walls,x,y,.034)) return info('Middle lamella','This pectin-rich layer holds the walls of two neighbours together. Its width here is illustrative.','seam');
+      if(level>1 && !stroke(walls,x,y,.334)) return info('Plasma membrane','This thin membrane separates the cell contents from the wall.','membrane');
+      return info(level>1?'Primary cell wall':'Two adjoining walls','Each neighbour contributes about 150 nm of wall. The gold seam between them is the middle lamella. Fine lines suggest cellulose fibres.','wall');
     }
     for(const list of [mitochondria,nuclei,plastids]) for(const o of list) {
       if(!!o.side!==inside) continue;
-      const {u,v}=local(o,x,y);
+      const {u,v}=o.local(x,y);
       const r=Math.hypot(u/o.a,v/o.b);
       if(r>1) continue;
-      if(list===mitochondria) return info('Mitochondrion','The folds of its inner membrane are called cristae. This is one place the cell makes ATP.');
-      if(list===nuclei) return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.');
+      if(list===mitochondria) return info('Mitochondrion','The folds of its inner membrane are called cristae. This is one place the cell makes ATP.','mitochondrion');
+      if(list===nuclei) return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.','nucleus');
+      // An explicit visit targets this particular plastid, never a global
+      // example. Convert its local target back to metres only at the boundary.
+      function destination(q) {
+        const pos=o.world(q.x,q.y);
+        return {x:pos.x*1e-6,y:pos.y*1e-6};
+      }
+      find={label:'Find chlorophyll',span:8e-9,target:()=>destination(antenna.nearest(o,u,v))};
       if(level<2) return info('Chloroplast','Each dark green band contains a stack of flattened sacs. Pick a band and zoom in to separate the membranes.');
       layers.push({name:'Chloroplast',color:'#18794e'});
-      if((1-r)*o.b<.026) return info('Double envelope','Two membranes surround this chloroplast. The thylakoids form a separate membrane system inside.');
+      if((1-r)*o.b<.026) return info('Double envelope','Two membranes surround this chloroplast. The thylakoids form a separate membrane system inside.','membrane');
       for(const row of o.rows) for(const stack of row) {
         const dy=v-stack.y, idx=Math.round(dy/repeat+(stack.n-1)/2);
         if(idx<0 || idx>=stack.n || Math.abs(u-stack.x)>stack.w/2) continue;
@@ -139,17 +158,56 @@ function makeLeaf() {
         const d=Math.hypot(end,dy-(idx-(stack.n-1)/2)*repeat);
         const detail='This granum contains '+stack.n+' thylakoids. The model repeats every 15.7 nm.';
         if(level===2) return info('Granum',detail);
-        if(d>sac/2) return info('Stromal gap','A narrow gap separates adjacent sacs in this stack. '+detail);
-        if(d<sac/2-membrane) return info('Thylakoid lumen','The gold slit lies inside a thylakoid. Protons accumulate here in the light.');
-        return info('Thylakoid membrane','The membrane carries the machinery that captures light energy. The paired rows show lipids schematically. '+detail);
+        const hit=antenna.hit(stack,u,v);
+        if(hit) {
+          const {pose,pigment,atom}=hit;
+          layers.shift();
+          layers.push({name:'LHCII',color:'#c07142'});
+          if(!pigment) return info('Light-harvesting protein','This antenna holds chlorophylls that collect light for photosystem II. Each amber bead marks an amino acid.','protein');
+          const name='Chlorophyll '+pigment.kind+' · '+pigment.site;
+          const mg=pigment.mg;
+          find={label:'See magnesium',span:1e-9,target:()=>destination(pose.world(mg.x,mg.y))};
+          if(level>=5 && atom) {
+            const q=pose.local(u,v);
+            if(Math.hypot(q.u-atom.x,q.v-atom.y)<atom.r*.05) pinRadius=atom.r*1e-9;
+            layers.splice(0,1,{name,color:'#268654'});
+            if(atom.el==='Mg') {
+              find=null;
+              return info('Magnesium · Mg','Four nitrogen atoms surround this magnesium ion in the light-absorbing ring. The blue spheres are nitrogen.');
+            }
+            return info(atom.name+' · '+atom.el,atom.el==='N' ?
+              'This nitrogen is one of four that coordinate the magnesium ion.' :
+              'This atom belongs to the pigment. The drawing shows the heavy atoms in the crystal structure. Hydrogens are omitted.');
+          }
+          return info(name,'One of the pigments that collect light in a leaf. The gold sphere at the centre of its ring is magnesium. This view uses a spinach structure.');
+        }
+        if(d>sac/2) return info('Stromal gap','A narrow gap separates adjacent sacs in this stack. '+detail,'stroma');
+        if(d<sac/2-membrane) return info('Thylakoid lumen','The gold slit lies inside a thylakoid. Protons accumulate here in the light.','lumen');
+        return info('Thylakoid membrane','The twin rows show lipids. Amber clusters hold green light-collecting pigments. '+detail,'lipid');
       }
-      return info('Stroma','Fluid surrounds the stacks of thylakoids. The thin green bridges are unstacked membranes. Zoom out slightly to find a stack.');
+      for(const row of o.rows) for(let j=1;j<row.length;j++) {
+        const a=row[j-1],b=row[j];
+        if(u<a.x || u>b.x) continue;
+        const t=(u-a.x)/(b.x-a.x);
+        if(Math.abs(v-(a.y+t*(b.y-a.y)))<.008)
+          return info('Stroma lamella','This unstacked stretch of thylakoid membrane joins two grana.','membrane');
+      }
+      return info('Stroma','Fluid surrounds the stacks of thylakoids. The thin green bridges are unstacked membranes. Zoom out slightly to find a stack.','stroma');
     }
-    if(inside) return info('Guard cell','This curved cell and its partner control the opening of the pore. Explore a dark green chloroplast or the blue nucleus.');
-    return info(stroke(walls,x,y,2.9)?'Cytoplasm':'Pavement cell','These interlocking cells cover the leaf. The pale centre is a large fluid-filled vacuole. Try the shared boundary or a small green chloroplast.');
+    if(inside) return info('Guard cell','This curved cell and its partner control the opening of the pore. Explore a dark green chloroplast or the blue nucleus.','cytoplasm');
+    if(stroke(walls,x,y,2.9)) return info('Cytoplasm','A thin layer of cytoplasm lines the wall around the central vacuole.','cytoplasm');
+    return level<2 ? info('Pavement cell','These cells interlock across the leaf. The pale centre is a large fluid-filled vacuole.') :
+      info('Vacuole','This compartment holds water and dissolved substances. It occupies much of this pavement cell.','vacuole');
   }
-  const stage=pixel=>pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:4;
-  const caption=(point,level)=>inspect(point,level).title;
-  return {caption,field,width:90e-6,height:60e-6,focus:45e-6,maxZoom:4,stage,inspect,
+  const stage=pixel=>pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
+  // Named views refer to the model, so links survive changes in layout.
+  const centreOf=o=>({x:o.x*1e-6,y:o.y*1e-6});
+  const featured=()=>inspect(centreOf(plastids[2])).find.target();
+  const views={
+    chlorophyll:()=>({target:featured(),span:8e-9}),
+    magnesium:()=>({target:featured(),span:1e-9}),
+    nucleus:()=>({target:centreOf(nuclei[0]),span:.8e-6})
+  };
+  return {views,coverage,antenna,field,width:90e-6,height:60e-6,focus:45e-6,maxZoom:5,stage,inspect,
     centre,angle,pore,guard,walls,plastids,nuclei,mitochondria,repeat,sac,membrane};
 }

@@ -2,6 +2,7 @@
 function leafRenderer(canvas,scene) {
   const {walls,guard,pore,angle,centre,plastids,mitochondria,nuclei,repeat,sac,membrane}=scene;
   const tau=Math.PI*2;
+  const drawAntenna=antennaRenderer(scene.antenna);
   const ellipse=(x,y,a,b=a,angle=0)=>{
     const shape=new Path2D();
     shape.ellipse(x,y,a,b,angle,0,tau);
@@ -92,7 +93,7 @@ function leafRenderer(canvas,scene) {
     outlines.set(stack,result);
     return result;
   }
-  function section(ctx,viewport,dpr) {
+  function section(ctx,viewport,dpr,preview=false) {
     const k=1e-6*dpr/viewport.pixel;
     const x=viewport.min.x*1e6, y=viewport.min.y*1e6;
     const w=ctx.canvas.width/k,h=ctx.canvas.height/k;
@@ -109,6 +110,52 @@ function leafRenderer(canvas,scene) {
     }
     const wash=(x,y,r,...colors)=>stops(ctx.createRadialGradient(x,y,0,x,y,r),colors);
     const linear=(x,y,u,v,...colors)=>stops(ctx.createLinearGradient(x,y,u,v),colors);
+    function granum(p,stack) {
+      const {x:u,y:v,n}=stack;
+      const {block,lipid,core,lumen}=paths(stack);
+      fill(block,'#135435');
+      const detail=fade(40,160);
+      if(!detail) return;
+      ctx.save();
+      ctx.globalAlpha=detail;
+      fill(block,'#98be48');
+      fill(lipid,'#063b39');
+      const alpha=fade(1450,8200);
+      if(k>150) {
+        ctx.globalAlpha=fade(150,480)*(1-alpha*.85);
+        stroke(lipid,.00065,'#064137');
+        stroke(core,.0019,'#2b8a65');
+      }
+      if(alpha>0) {
+        const pattern=ctx.createPattern(bilayer,'repeat');
+        pattern.setTransform(new DOMMatrix().translate(u,v-n*repeat/2).scale(repeat/512));
+        ctx.globalAlpha=alpha;
+        fill(lipid,pattern);
+      }
+      ctx.globalAlpha=detail;
+      fill(lumen,'#f9d55d');
+      ctx.restore();
+      drawAntenna(ctx,p,stack,{x,y,w,h},fade,preview);
+    }
+    // A detail view inside a plastid never needs to draw the rest
+    // of the section. In particular avoid very large offscreen strokes.
+    if(w+h<4) {
+      const r=Math.hypot(w,h)/2;
+      for(const p of plastids) {
+        if(!visible(p.x,p.y,p.a)) continue;
+        const q=p.local(x+w/2,y+h/2);
+        if(Math.hypot(q.u/p.a,q.v/p.b)+(r+.17)/p.b>=1) continue;
+        ctx.save();
+        ctx.setTransform(k,0,0,k,-x*k,-y*k);
+        p.apply(ctx);
+        ctx.fillStyle=stroma(p);
+        ctx.fillRect(q.u-r,q.v-r,2*r,2*r);
+        stacks(p);
+        ctx.restore();
+        grain();
+        return;
+      }
+    }
     const {inPore,inGuard,nearWall}=scene.field(x,y,w,h);
     ctx.save();
     ctx.resetTransform();
@@ -144,9 +191,25 @@ function leafRenderer(canvas,scene) {
       stroke(walls,.034,'#e7aa42');
       stroke(walls,.012,'#fff093');
     }
+    function stacks(p) {
+      // Thin bridges join successive stacks in each row.
+      for(const row of p.rows) {
+        const arc=new Path2D();
+        row.forEach(({x,y},i)=>i?arc.lineTo(x,y):arc.moveTo(x,y));
+        stroke(arc,.016,'#165733');
+        stroke(arc,.006,'#9bb748');
+        for(const stack of row) {
+          const {x:u,y:v}=stack;
+          if(!visible(p.x+u*p.cs-v*p.sn,p.y+u*p.sn+v*p.cs,.32)) continue;
+          granum(p,stack);
+        }
+      }
+    }
+    function stroma({a,b}) {
+      return wash(-.3*a,-.55*b,1.66*a,'#d7f358','#89cc3e','#23884b','#06433a');
+    }
     function chloroplast(p,path) {
-      const {a,b}=p;
-      fill(path,wash(-.3*a,-.55*b,1.66*a,'#d7f358','#89cc3e','#23884b','#06433a'));
+      fill(path,stroma(p));
       ctx.save();
       ctx.clip(path);
       stroke(path,.32,'#083d2e33');
@@ -155,40 +218,7 @@ function leafRenderer(canvas,scene) {
       stroke(path,.052,'#0e382d');
       stroke(path,.042,'#dbed86');
       stroke(path,.012,'#285844');
-      // Thin bridges join successive stacks in each row.
-      for(const row of p.rows) {
-        const arc=new Path2D();
-        row.forEach(({x,y},i)=>i?arc.lineTo(x,y):arc.moveTo(x,y));
-        stroke(arc,.016,'#165733');
-        stroke(arc,.006,'#9bb748');
-        for(const stack of row) {
-          const {x:u,y:v,n}=stack;
-          if(!visible(p.x+u*p.cs-v*p.sn,p.y+u*p.sn+v*p.cs,.32)) continue;
-          const {block,lipid,core,lumen}=paths(stack);
-          fill(block,'#135435');
-          const detail=fade(40,160);
-          if(!detail) continue;
-          ctx.save();
-          ctx.globalAlpha=detail;
-          fill(block,'#98be48');
-          fill(lipid,'#063b39');
-          const alpha=fade(1450,8200);
-          if(k>150) {
-            ctx.globalAlpha=fade(150,480)*(1-alpha*.85);
-            stroke(lipid,.00065,'#064137');
-            stroke(core,.0019,'#2b8a65');
-          }
-          if(alpha>0) {
-            const pattern=ctx.createPattern(bilayer,'repeat');
-            pattern.setTransform(new DOMMatrix().translate(u,v-n*repeat/2).scale(repeat/512));
-            ctx.globalAlpha=alpha;
-            fill(lipid,pattern);
-          }
-          ctx.globalAlpha=detail;
-          fill(lumen,'#f9d55d');
-          ctx.restore();
-        }
-      }
+      stacks(p);
       stroke(path,.034,'#ceec8c');
       stroke(path,.022,'#13553c');
       stroke(path,.013,'#d6ee8f');
@@ -225,7 +255,7 @@ function leafRenderer(canvas,scene) {
         for(const o of list) {
           if(!!o.side!==inside || !visible(o.x,o.y,o.a+.2)) continue;
           ctx.save();
-          ctx.translate(o.x,o.y);ctx.rotate(o.phi);
+          o.apply(ctx);
           const path=ellipse(0,0,o.a,o.b);
           stroke(path,.33,'#0a534520');
           stroke(path,.17,'#00443339');
@@ -273,16 +303,23 @@ function leafRenderer(canvas,scene) {
       ctx.restore();
       contents(true);
     }
-    // Lose each wash gradually as its grains grow, then reveal a finer one.
-    for(const period of [14,1.4,.14,.014]) {
-      const scale=k*period;
-      if(scale<32 || scale>1450) continue;
-      ctx.globalAlpha=.78*Math.min(1,(scale-32)/120,(1450-scale)/850);
-      ctx.fillStyle=texture(ctx,granules,period);
-      ctx.fillRect(x,y,w,h);
-    }
-    ctx.globalAlpha=1;
     ctx.restore();
+    grain();
+    function grain() {
+      ctx.save();
+      ctx.setTransform(k,0,0,k,-x*k,-y*k);
+      ctx.beginPath();ctx.rect(0,0,90,60);ctx.clip();
+      // Lose each wash gradually as its grains grow, then reveal a finer one.
+      for(const period of [14,1.4,.14,.014]) {
+        const scale=k*period;
+        if(scale<32 || scale>1450) continue;
+        ctx.globalAlpha=.78*Math.min(1,(scale-32)/120,(1450-scale)/850);
+        ctx.fillStyle=texture(ctx,granules,period);
+        ctx.fillRect(x,y,w,h);
+      }
+      ctx.globalAlpha=1;
+      ctx.restore();
+    }
   }
   // The full field and the more expensive cluster around the pore are
   // sampled from the same paths. Use them only near their native resolution.
@@ -296,13 +333,13 @@ function leafRenderer(canvas,scene) {
   const whole=sample(0,0,90,60,24);
   const stoma=sample(29,17,32,26,64);
   scene.image=whole.image;
-  function draw(ctx,viewport,dpr) {
+  function draw(ctx,viewport,dpr,trace,preview) {
     const k=1e-6*dpr/viewport.pixel;
     const x=viewport.min.x*1e6,y=viewport.min.y*1e6;
     const fits=x>=stoma.x && y>=stoma.y && x+ctx.canvas.width/k<=stoma.x+stoma.w &&
       y+ctx.canvas.height/k<=stoma.y+stoma.h;
     const tile=k<36 ? whole : fits && k<94 ? stoma : null;
-    if(!tile) return section(ctx,viewport,dpr);
+    if(!tile) return section(ctx,viewport,dpr,preview);
     ctx.resetTransform();
     ctx.fillStyle='#153931';
     ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);

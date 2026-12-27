@@ -13,6 +13,9 @@
   <script defer src="cutaway.js"></script>
   <script defer src="cloth.js"></script>
   <script defer src="weave.js"></script>
+  <script defer src="regions.js"></script>
+  <script defer src="lhcii-data.js"></script>
+  <script defer src="antenna.js"></script>
   <script defer src="leaf.js"></script>
   <script defer src="epidermis.js"></script>
   <script defer src="viewer.js"></script>
@@ -55,6 +58,7 @@
     <h2 id="material"></h2>
     <div id="layers"></div>
     <p id="description"></p>
+    <div id="todo" hidden><strong>TODO</strong> <span></span></div>
     <button id="find" hidden></button>
     <button id="trace" aria-pressed="false" hidden></button>
     <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
@@ -62,10 +66,10 @@
   <div id="ruler"><span></span><div></div></div>
   <div id="overview" hidden><canvas width="336" height="224" aria-label="Overview. Click to move."></canvas></div>
   <footer>
-    <button id="stage" hidden aria-label="About this scale"><span></span><i></i><output></output>
+    <button id="stage" hidden aria-label="About this scale"><b hidden>TODO</b><span></span><i></i><output></output>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
-    <div id="hint"></div>
+    <div id="hint">Scroll to zoom · Drag to pan · Click to inspect</div>
     <nav aria-label="Magnification">
       <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <div id="scale">
@@ -99,13 +103,16 @@
     </section>
     <section id="leaf-story">
       <small>Lower epidermis · Arabidopsis thaliana</small>
-      <h2>One open stoma</h2>
-      <p>Two curved guard cells surround the slit. Follow a dark green oval inside either cell. At 10×, pick one of its dark bands. At 100× the band separates into a stack of flattened sacs called thylakoids. At 1k×, look for the gold space inside each sac.</p>
-      <p>Try the same trip down the slit. Or zoom in on the line where two pavement cells meet. Each has its own wall, joined to its neighbour by the middle lamella.</p>
+      <h2>Leaf model</h2>
+      <p>Each amber cluster represents one subunit of LHCII, an antenna for photosystem II. We project the <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach structure 1RWT</a> into the drawing. Four of its fourteen chlorophylls are shown in front of the protein. Their atom positions come from the structure. Placement in the membrane is illustrative.</p>
       <h3>What’s drawn here?</h3>
-      <p>This invented 90 × 60 µm patch shows a cutaway seen from below. The positions, colours, wall texture and depth of cut are illustrative. At high magnification the drawing suggests cellulose fibres and the two layers of lipids in each thylakoid membrane. It omits individual proteins.</p>
+      <p>This invented 90 × 60 µm patch shows a cutaway seen from below. The positions, colours, wall texture and depth of cut are illustrative. At high magnification the drawing suggests cellulose fibres and the two layers of lipids in each thylakoid membrane. The amber clusters in the stacks show one kind of light-harvesting protein.</p>
       <p>We used the <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">Arabidopsis leaf atlas</a> for guard cell dimensions, chloroplast counts and an average wall thickness of 150 nm. The 15.7 nm spacing in the stacks comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">spinach chloroplasts</a>.</p>
     </section>
+    <details id="coverage" hidden>
+      <summary>Unfinished regions</summary>
+      <dl></dl>
+    </details>
     <section id="air-story">
       <h3>Air in the gaps</h3>
       <p>Zoom into the leaf pore or a dark square between yarns. Blue pairs are nitrogen, red pairs oxygen and violet singles argon. You can land between molecules. Tap empty air at high magnification and choose “Find a molecule” to centre a nearby particle.</p>
@@ -139,11 +146,12 @@
     <section id="guide">
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
-      <p>Scroll or pinch over a point to magnify it. Drag to move around. Tap anywhere to inspect that point. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
-      <p>Use the scale below to zoom around the centre or a selected point. Each step makes the field of view ten times narrower. The ruler measures distance on the specimen. On the slider, k means thousand and M means million. At high zoom, tap the scale caption for model notes.</p>
+      <p>Scroll or pinch over a point to magnify it. Drag to move around. Tap a point to select it. On a phone, tap the name above the slider to open its details. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
+      <p>Use the scale below to zoom around the centre or a selected point. Each step makes the field of view ten times narrower. The ruler measures distance on the specimen. On the slider, k means thousand and M means million. Open the ⓘ beside the specimen name for model notes.</p>
+      <p>TODO marks a region where more detail still needs to be drawn. Open its details to see what’s missing. You can keep zooming or pan into a neighbouring region.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
       <button id="check">Compare this patch</button>
-      <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
+      <p>Double-click or double-tap to zoom in. For one-handed zoom, hold the second tap and slide down to zoom in or up to zoom out. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
     </section>
   </dialog>
   <div id="loading" role="status">Preparing the atlas…</div>

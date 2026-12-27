@@ -57,7 +57,7 @@ function interactiveRenderer(canvas,draw,previewWhen) {
       preview.width=w;
       preview.height=h;
     }
-    draw(draft,viewport,dpr*factor,trace);
+    draw(draft,viewport,dpr*factor,trace,true);
     output.resetTransform();
     output.drawImage(preview,0,0,w/factor,h/factor);
     pending=setTimeout(()=>draw(output,viewport,dpr,trace),75);

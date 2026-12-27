@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = ['camera.js','air.js','polymer.js','cloth.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
-const {Camera,cloth,air} = vm.runInNewContext(source+'\n;({Camera,air,cloth:makeCloth()})');
+const source = ['camera.js','air.js','polymer.js','cloth.js','regions.js','lhcii-data.js','antenna.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const {Camera,cloth,air,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,cloth:makeCloth(),placement,modelCoverage,antennaField})');
 const at = (u,v) => cloth.inspect({
   x:(cloth.origin.x+u)*cloth.width/cloth.columns,
   y:(cloth.origin.y+v)*cloth.height/cloth.rows
@@ -117,4 +117,49 @@ test('finding a particle in a cloth gap respects its edges and symbolic atoms',(
   const sample=cloth.inspect(target,4);
   assert.ok(air.gases.some(gas=>gas.name===sample.title));
   assert.equal(air.nearest(point,()=>false),null);
+});
+
+test('coverage marks only the requested region and levels',()=>{
+  const coverage=modelCoverage({wall:[3,'Wall','Missing cellulose']});
+  assert.equal(coverage.at('wall',2),undefined);
+  assert.equal(coverage.at('wall',3).id,'wall');
+  assert.equal(coverage.at('wall',4),coverage.todos[0]);
+  assert.equal(coverage.at(null,4),undefined);
+  assert.throws(()=>coverage.at('unknown',3),/Unknown model TODO/);
+});
+
+test('nested placements preserve nanometre coordinates in both directions',()=>{
+  const p=placement(40,29,-.81), a=placement(.102,-.007,Math.PI,.001);
+  const local=a.world(.2164,-1.0347);
+  const q=p.world(local.x,local.y);
+  const back=p.local(q.x,q.y);
+  const atom=a.local(back.u,back.v);
+  assert.ok(Math.hypot(atom.u-.2164,atom.v+1.0347)<1e-10);
+});
+
+test('PDB pigments retain their Mg coordination and repeat in the same lanes when cropped',()=>{
+  const field=antennaField({repeat:.0157,sac:.0125,membrane:.004});
+  const stack={x:.01,y:.015,w:.4,n:9};
+  assert.equal(field.model.residues.length,218);
+  assert.equal(field.model.pigments.length,4);
+  for(const p of field.model.pigments) {
+    const bonds=p.links.filter(([a])=>a===p.mg);
+    assert.equal(bonds.length,4);
+    for(const [a,b] of bonds) {
+      assert.equal(b.el,'N');
+      const d=Math.hypot(a.x-b.x,a.y-b.y,a.depth-b.depth);
+      assert.ok(d>.18 && d<.24);
+    }
+    assert.equal(field.model.pick(p.mg.x,p.mg.y).atom,p.mg);
+  }
+  let n=0;
+  field.visit(stack,0,0,.4,.4,pose=>{
+    const {mg}=field.model.featured;
+    const q=pose.world(mg.x,mg.y);
+    const result=field.hit(stack,q.x,q.y);
+    assert.equal(result.atom,mg);
+    assert.ok(Math.abs(result.pose.x-pose.x)<1e-12);
+    n++;
+  });
+  assert.ok(n>400);
 });

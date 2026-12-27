@@ -26,8 +26,9 @@ const specimens = {
 function start() {
   let scene, render, camera, trace, availableTrace;
   const picker = $('#specimen');
-  async function switchTo(id) {
+  async function switchTo(id,landmark) {
     const entry = specimens[id];
+    previousTap=null;
     picker.value = id;
     $('#loading').hidden = false;
     try {
@@ -62,14 +63,27 @@ function start() {
       if (selected) inspect(camera.screen(selected));
       redraw();
     }
+    const list=$('#coverage dl');
+    list.replaceChildren();
+    for(const {region,note} of scene.coverage?.todos ?? []) {
+      const dt=document.createElement('dt'),dd=document.createElement('dd');
+      dt.textContent=region;
+      dd.textContent=note;
+      list.append(dt,dd);
+    }
+    $('#coverage').open=false;
     buildScale();
+    if(scene.views && Object.hasOwn(scene.views,landmark)) {
+      const {target,span}=scene.views[landmark]();
+      visit(target,span,false);
+    }
     $('#loading').hidden = true;
   }
   const map = $('#overview canvas');
   const overview = map.getContext('2d');
   const slider = $('#zoom');
   const footer = $('footer');
-  let decades, inspectedLevel;
+  let decades, inspectedLevel, pinRadius;
   function buildScale() {
     const max=camera.maxZoom;
     slider.max=max;
@@ -94,8 +108,13 @@ function start() {
   }
   let dpr, selected, frame, animation, lastCentre;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const touch = matchMedia('(pointer:coarse)').matches;
-  $('#hint').textContent = touch ? 'Pinch to zoom  ·  Tap to inspect' : 'Scroll to zoom   ·   Drag to pan   ·   Click to inspect';
+  const compact=matchMedia('(pointer:coarse), (max-width:635px)');
+  const inspector=$('#inspect');
+  const stage=$('#stage');
+  compact.onchange=()=>{
+    inspector.hidden=compact.matches || !selected;
+    redraw();
+  };
 
   function resize() {
     dpr = Math.min(2,window.devicePixelRatio || 1);
@@ -156,12 +175,16 @@ function start() {
     $('#plus').disabled = camera.z===max;
     $('#closer').hidden = camera.z>=max-.001;
     $('#closer').firstChild.textContent = camera.z>max-1 ? 'Zoom to '+decades[max].textContent+' ' : 'Zoom in 10× ';
-    const focus = selected && !$('#pin').hidden ? selected : camera.centre;
+    const focus=selected && !$('#pin').hidden ? selected : camera.centre;
     const level=scene.stage?.(camera.pixel,focus) ?? 0;
-    $('#stage').hidden = !level;
-    if(level) {
-      $('#stage span').textContent = scene.caption(focus,level);
-      $('#stage output').textContent = lengthLabel(camera.w*camera.pixel)+' across';
+    stage.hidden=!compact.matches && !level;
+    if(!stage.hidden) {
+      const sample=scene.inspect(focus,level);
+      const title=sample.title;
+      $('#stage span').textContent=title;
+      $('#stage b').hidden=!sample.todo;
+      stage.setAttribute('aria-label','Inspect '+title);
+      $('#stage output').textContent=lengthLabel(camera.w*camera.pixel)+' across';
     }
     if(selected && level!==inspectedLevel) {
       const wasTracing=!!trace?.stop;
@@ -176,11 +199,12 @@ function start() {
       $('#pin').hidden = outside;
       if (outside && !trace) clearPoint();
       else {
+        const diameter=pinRadius ? 2*pinRadius/camera.pixel+8 : 26;
+        $('#pin').style.setProperty('--diameter',Math.max(26,diameter)+'px');
+        $('#pin').classList.toggle('ring',!!pinRadius);
         $('#pin').style.left = x+'px';
         $('#pin').style.top = y+'px';
-        const inspector = $('#inspect');
         inspector.classList.toggle('right',x<camera.w/2);
-        inspector.classList.toggle('lower',camera.w<560 && y<camera.h*.47);
       }
     }
   }
@@ -202,15 +226,19 @@ function start() {
     setTrace(null);
     selected = null;
     $('#inspect').hidden = $('#pin').hidden = true;
+    redraw();
   }
-  function inspect(point) {
+  function inspect(point,open=!compact.matches) {
     selected = camera.world(point);
+    inspector.hidden=!open;
+    $('#pin').hidden=false;
     describe(scene.stage?.(camera.pixel,selected) ?? 0);
     redraw();
   }
   function describe(level) {
     inspectedLevel = level;
     const result = scene.inspect(selected,level);
+    pinRadius=result.pinRadius;
     const find=$('#find');
     find.hidden=!result.find;
     find.textContent=result.find?.label;
@@ -220,24 +248,46 @@ function start() {
         find.textContent='No particle within reach';
         return;
       }
-      interrupt();
-      camera.place(target,camera.middle,camera.z);
-      inspect(camera.middle);
+      visit(target,result.find.span);
     };
     availableTrace = result.trace;
     setTrace(null);
-    $('#inspect').hidden = $('#pin').hidden = false;
     const [unit,label]=scene.width<.001 ? [1e-6,'µm'] : [1e-3,'mm'];
     const places=Math.max(2,Math.ceil(Math.log10(unit/camera.pixel)));
     $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
     $('#material').textContent = result.title;
     $('#description').textContent = result.description;
+    $('#todo').hidden=!result.todo;
+    $('#todo span').textContent=result.todo?.note ?? '';
+    $('#inspect').scrollTop=0;
     $('#layers').replaceChildren(...result.layers.map(({color,name}) => {
       const span = document.createElement('span');
       span.style.setProperty('--color',color);
       span.textContent = name;
       return span;
     }));
+  }
+  // Explicit specimen destinations use a physical field size on the short
+  // axis. Normal pan, pinch and zoom never consult a destination.
+  function visit(target,span,animate=true) {
+    interrupt();
+    clearPoint();
+    const from=camera.z, start=camera.screen(target), end=camera.middle;
+    const goal=span ? Math.min(camera.maxZoom,Math.log10(camera.base*Math.min(camera.w,camera.h)/span)) : from;
+    const duration=animate && span && !reduced.matches ? 320+Math.abs(goal-from)*385 : 0;
+    const time=performance.now();
+    function move(t) {
+      const f=t*t*(3-2*t);
+      camera.place(target,{x:start.x+(end.x-start.x)*f,y:start.y+(end.y-start.y)*f},from+(goal-from)*f);
+      if(t===1) {
+        animation=null;
+        inspect(end);
+      } else redraw();
+    }
+    if(!duration) return move(1);
+    animation=now=>move(Math.max(0,Math.min(1,(now-time)/duration)));
+    animation.goal=goal;
+    redraw();
   }
   function interrupt() {
     animation = null;
@@ -266,12 +316,17 @@ function start() {
     }
     redraw();
   }
+  function foldInspector() {
+    if(compact.matches) inspector.hidden=true;
+  }
   function magnifyTo(z) {
     // Limit speed in decades per second even on a long jump.
+    foldInspector();
     const distance=Math.abs(camera.z-z);
     zoom(z,undefined,Math.min(1,distance)*220+400*distance);
   }
   function reset() {
+    previousTap=null;
     clearPoint();
     zoom(0,camera.middle,480+Math.max(0,camera.z-3)*125,true);
   }
@@ -281,7 +336,7 @@ function start() {
   $('#home').onclick = reset;
   $('#inspect .close').onclick = clearPoint;
   $('#closer').onclick = () => magnifyTo(Math.min(camera.maxZoom,camera.z+1));
-  slider.oninput = () => zoom(+slider.value,undefined,0);
+  slider.oninput = () => { foldInspector(); zoom(+slider.value,undefined,0); };
   const pos = e => ({x:e.clientX,y:e.clientY});
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
   const pointers = new Map();
@@ -290,42 +345,53 @@ function start() {
     const [a,b] = pointers.values();
     return b ? {point:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},span:Math.max(1,distance(a,b))} : {point:a,span:1};
   }
-  function begin() {
+  function begin(doubleTap=false) {
     const {point,span} = fingers();
-    gesture = {anchor:camera.world(point),span,z:camera.z};
+    gesture = {anchor:camera.world(point),point,span,z:camera.z,doubleTap};
   }
   view.onpointerdown = e => {
-    if (e.button!==0) return;
+    if(e.button!==0) return;
     interrupt();
+    foldInspector();
     view.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,pos(e));
-    tap = pointers.size===1 ? pos(e) : null;
-    begin();
+    tap=pointers.size===1 ? pos(e) : null;
+    // Decide on the second down so a held second tap can become a drag.
+    const twice=tap && previousTap && previousTap.type===e.pointerType &&
+      e.timeStamp-previousTap.time<330 && distance(previousTap,tap)<28;
+    previousTap=null;
+    begin(!!twice);
+    if(twice) clearPoint();
   };
   view.onpointermove = e => {
-    if (!pointers.has(e.pointerId)) return;
+    if(!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId,pos(e));
-    if (tap && distance(tap,pos(e))<4) return;
-    tap = null;
-    const {point,span} = fingers();
-    camera.place(gesture.anchor,point,gesture.z+Math.log10(span/gesture.span));
+    if(tap && distance(tap,pos(e))<(e.pointerType==='touch'?7:4)) return;
+    tap=null;
+    const {point,span}=fingers();
+    if(gesture.doubleTap && e.pointerType==='touch') {
+      // One thumb. Keep the point under the second tap stationary, even
+      // if the finger drifts sideways. A new finger starts a normal pinch.
+      const dy=point.y-gesture.point.y;
+      camera.place(gesture.anchor,gesture.point,gesture.z+dy/230);
+    } else {
+      camera.place(gesture.anchor,point,gesture.z+Math.log10(span/gesture.span));
+    }
     redraw();
   };
-  view.onpointerup = view.onpointercancel = e => {
-    if (!pointers.delete(e.pointerId)) return;
-    if (pointers.size) begin();
-    if (tap && e.type==='pointerup') {
-      if (previousTap && e.timeStamp-previousTap.time<330 && distance(previousTap, tap)<24) {
-        clearPoint();
-        zoom(camera.z+Math.log10(3),tap);
-        previousTap = null;
-      } else {
+  view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => {
+    if(!pointers.delete(e.pointerId)) return;
+    if(tap && e.type==='pointerup') {
+      if(gesture.doubleTap) zoom(camera.z+Math.log10(3),tap);
+      else {
         inspect(tap);
-        previousTap = {...tap,time:e.timeStamp};
+        previousTap={...tap,time:e.timeStamp,type:e.pointerType};
       }
     }
-    tap = null;
+    tap=null;
+    if(pointers.size) begin();
   };
+  view.oncontextmenu=e=>{ if(compact.matches) e.preventDefault(); };
 
   view.addEventListener('wheel',e => {
     e.preventDefault();
@@ -375,6 +441,7 @@ function start() {
   function openGuide(about,details=false,compare=false) {
     for (const id of Object.keys(specimens))
       $('#'+id+'-story').hidden = !about || picker.value!==id;
+    $('#coverage').hidden=!about || !scene.coverage;
     $('#air-story').hidden = !(about || details) || picker.value==='print';
     $('#guide').hidden = about || details || compare;
     $('#compare').hidden = !compare;
@@ -402,7 +469,12 @@ function start() {
   }
   $('#check').onclick=comparePatch;
   $('#about').onclick = () => openGuide(true,picker.value==='cloth');
-  $('#stage').onclick = () => openGuide(picker.value!=='cloth',picker.value==='cloth');
+  stage.onclick=()=>{
+    interrupt();
+    previousTap=null;
+    if(selected) inspector.hidden=false;
+    else inspect(camera.middle,true);
+  };
   $('#help').onclick = () => openGuide(false);
   $('dialog .close').onclick = () => dialog.close();
   dialog.onclick = e => { if (e.target===dialog) dialog.close(); };
@@ -436,8 +508,9 @@ function start() {
     view.focus();
   };
   function route() {
-    const id = location.hash.slice(1);
-    switchTo(Object.hasOwn(specimens,id) ? id : 'print');
+    const [id,landmark]=location.hash.slice(1).split('/');
+    if(!landmark && scene && scene===specimens[id]?.scene) return reset();
+    switchTo(Object.hasOwn(specimens,id) ? id : 'print',landmark);
   }
   window.addEventListener('resize',() => { if (camera) resize(); });
   window.addEventListener('hashchange',route);

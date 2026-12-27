@@ -67,16 +67,11 @@ function makeCloth() {
   function query({min,max,pixel}) {
     return {x:min.x/pitch, y:min.y/pitch, right:max.x/pitch, bottom:max.y/pitch, scale:pitch/pixel};
   }
-  function caption(point,level) {
-    const sample=inspect(point);
-    if(sample.layers.length) return polymer.stages[level];
-    return level>=4 && sample.title==='Gap in the weave' ? 'Air molecules' : sample.title;
-  }
   function stage(pixel,point) {
     const level=polymer.stage(pixel);
     if(point && level===3 && pixel<=air.pickPixel && !inspect(point).layers.length) return 4;
     return level;
   }
-  return {maxZoom:8,polymer,stage,caption,width:columns*pitch,height:rows*pitch,focus:columns*pitch/2,query,inspect,
+  return {maxZoom:8,polymer,stage,width:columns*pitch,height:rows*pitch,focus:columns*pitch/2,query,inspect,
           columns,rows,origin,warp,weft,warpAbove,palette,radius,phase,winding,repeat:band.length};
 }

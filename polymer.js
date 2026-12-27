@@ -52,7 +52,6 @@ function polyethylene({origin,pitch,radius,twist,count}) {
     }
     return {chain};
   }
-  const stages = ['Woven cloth','Filaments','Fibril bundles','Microfibrils','Polymer chains','C and H · ball-and-stick'];
   function stage(pixel) {
     const nm = pixel*1e9;
     return nm>130 ? 0 : nm>21 ? 1 : nm>2.8 ? 2 : nm>.078 ? 3 : nm>.014 ? 4 : 5;
@@ -80,5 +79,5 @@ function polyethylene({origin,pitch,radius,twist,count}) {
     if (bond) return result(bond+' bond','The 3D distance between nuclei is about '+(length*10).toFixed(2)+' Å. Projection changes the apparent length on screen.');
     return result('Between atoms','The spheres mark atomic sites in a single row of chains. Their outlines are a drawing convention. Electron density is not shown.');
   }
-  return {a,b,c,sites,groups,group,distance,bonds,frame,pick,stage,stages,inspect,fibril,bundle};
+  return {a,b,c,sites,groups,group,distance,bonds,frame,pick,stage,inspect,fibril,bundle};
 }

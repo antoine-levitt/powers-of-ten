@@ -2,7 +2,9 @@
 
 **[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
 
-On a phone, pinch to zoom, drag to move and tap to identify a point.
+On a phone, pinch to zoom or double-tap and hold the second tap.
+Slide down to zoom in and up to zoom out. Tap a point to select it,
+then tap the name above the slider to open its details.
 On a computer, scroll over the point you want to explore.
 
 ## Running locally
@@ -20,6 +22,11 @@ The three paths start a few micrometres apart.
 - Pick a green oval in either guard cell. At 10×, pick a dark band.
   At 100× the band separates into a stack of thylakoids. At 1000×
   look inside one membrane. The small heads and tails represent lipids.
+  The amber clusters hold green pigments. Choose **Find chlorophyll**
+  in the inspector, then **See magnesium** in the pigment's details.
+  Open [chlorophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/chlorophyll)
+  or [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
+  directly.
 - Stay in the slit between the two cells. At 10,000× the air resolves
   into particles. Pan to the edge of the opening at any intermediate scale.
 - Pick a line between two interlocking pavement cells. At 100×, look for
@@ -45,8 +52,37 @@ The grana borrow their 15.7 nm repeat and approximate widths from
 [Daum et al. (2010), Fig. 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/)
 on spinach chloroplasts. The 4 nm membrane, 4.5 nm lumen, 3.2 nm stromal
 gap, straight connections between stacks and lipid packing are drawing
-choices. Membrane proteins, individual sugars in the walls and finer detail
-inside nuclei and mitochondria are outside this model.
+choices.
+
+### Light harvesting
+
+The amber clusters repeat one subunit of LHCII, the light-harvesting
+antenna of photosystem II. [Liu et al. (2004), PDB 1RWT](https://www.rcsb.org/structure/1RWT)
+report a 2.72 Å spinach structure with 14 chlorophylls per subunit.
+Each amber bead marks a resolved protein Cα site in chain A. We bring
+four chlorophylls to the front of the drawing, a at sites 610, 611 and
+612 and b at 607. The coordinates and bonds within each pigment come from
+the deposit. The ball sizes, side view, stacking order, orientation and
+spacing of the copies in the Arabidopsis drawing are illustrative.
+Projection can shorten bonds or hide atoms. Hydrogen atoms are omitted.
+
+The small coordinate file is part of the checkout. To regenerate it, download
+[1RWT.pdb](https://files.rcsb.org/download/1RWT.pdb) and run
+`python3 extract_lhcii.py /path/to/1RWT.pdb`. No download is needed at runtime.
+
+### Missing detail
+
+[Zoom into a nucleus](https://antoine-levitt.github.io/powers-of-ten/#leaf/nucleus)
+to see the TODO marker. It follows the pin or the centre of the view.
+Open the point's details to see what is missing. The ⓘ button beside the
+specimen name lists all unfinished regions. Empty space and points outside
+the section have their own descriptions. The camera never stops at a TODO.
+
+A model can declare `modelCoverage({nucleus:[2, 'Nucleus', 'Chromatin is missing.']})`
+and return `todo: coverage.at('nucleus', level)` from the relevant geometry
+test in `inspect`. The first value is the earliest local level at which the
+omission matters. The same record supplies the caption, inspector and
+specimen list. Remove the entry and its use once the detail exists.
 
 ## Air in the gaps
 
@@ -80,7 +116,7 @@ it beyond the original point. Stop tracing or press Escape to return.
 
 Keep zooming on the cloth. At 100M×, tap a carbon, a hydrogen or a bond.
 **Show chain repeat** follows one chain and frames two successive CH₂ groups.
-Tap the caption above the zoom slider for the model notes.
+Tap the ⓘ beside the specimen name for model notes.
 
 ![One repeat of a polyethylene chain at 100M×](atomic-preview.jpg)
 
@@ -195,6 +231,10 @@ explain the change. The comparison measures consistency, not accuracy.
 - `air.js` shares a seeded particle sample between rendering, picking and
   explicit navigation in the two gas regions. Each specimen clips it to
   the exposed area.
+- `regions.js` provides local coordinate transforms and the coverage registry.
+  `antenna.js` places copies of one LHCII model in each visible stack.
+  The same transforms carry pigment positions into the viewer and map a
+  tap back to the original atomic sites.
 - `leaf.js` defines the paths and organelles in µm. `epidermis.js` samples
   the complete section and central stoma for low zoom, then draws visible
   organelles and stacks from the same geometry. The interactive canvas and
@@ -206,7 +246,7 @@ with colour swatches. To register another model, see `specimens` in
 switches away. Switching between scenes of equal dimensions preserves the
 world point and clamps the zoom to the available range.
 
-Run `node --test atlas.test.cjs` to check the weave, crystal, air and camera
+Run `node --test atlas.test.cjs` to check the weave, crystal, air, chlorophyll, coverage and camera
 without a browser. No packages are required. After bundling, run
 `node --test browser.test.cjs` for the optional integration checks. These
 use `playwright-core` and Chrome. Set `CHROME` to the browser executable if
