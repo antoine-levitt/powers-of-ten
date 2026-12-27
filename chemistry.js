@@ -32,7 +32,7 @@ const chemistry=(()=>{
   function identify(el,parent) {
     return {...parent,title:palette[el][0]+' · '+el,topic:'atom'+el,
       layers:[...parent.layers.slice(-1),{name:parent.title,color:'#527575'}],
-      host:parent.title,todo:undefined};
+      host:parent.title,hostTopic:parent.topic,todo:undefined};
   }
   const small={};
   for(const name of ['GLC','ATP','ADA']) {
@@ -134,7 +134,7 @@ function cellFluid(kind) {
     const x=point.x*1e9%size,y=point.y*1e9%size;
     for(const p of particles) {
       if(level===3 && p.r<1 || (x-p.x)**2+(y-p.y)**2>p.r**2) continue;
-      const hit={...host,title:p.title,topic:p.topic,host:host.title,
+      const hit={...host,title:p.title,topic:p.topic,host:host.title,hostTopic:host.topic,
         layers:[...host.layers.slice(-1),{name:host.title,color:p.dark}]};
       if(p.r>=1) return materials.inspect(p.topic==='rubisco'?'rubisco':'rna',point,level,hit);
       return level===5 && (p.symbol==='GLC'||p.symbol==='ATP') ?

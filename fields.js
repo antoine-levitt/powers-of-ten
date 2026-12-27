@@ -24,9 +24,16 @@ function forestFields(leaf) {
 
   // Register before building. The sample is a filtered image of a single
   // repeat. Its resolution never affects the inspector or the next level.
+  const tiles=new Map();
   function tile(key,level,pitch,size,build,n=768) {
-    let model;
-    fields[key]={level,pitch,size,get(){return model??=makeTile(size,build,n);}};
+    fields[key]={level,pitch,size,get(){
+      let model=tiles.get(key);
+      if(model) tiles.delete(key);
+      else model=makeTile(size,build,n);
+      tiles.set(key,model);
+      if(tiles.size>12) tiles.delete(tiles.keys().next().value);
+      return model;
+    }};
   }
   function makeTile(size,build,n) {
     const canvas=document.createElement('canvas');
@@ -112,7 +119,7 @@ function forestFields(leaf) {
       }
       if(!z) break;
       if(z.topic && z.topic!==hit.topic) {
-        lineage.push(hit.title);
+        lineage.push({title:hit.title,topic:hit.topic});
         hit=host(z.topic,[{name:hit.title,color:'#698661'}]);
       }
       if(z.next==='organelle') {
@@ -124,7 +131,7 @@ function forestFields(leaf) {
       localPoint=z.frame?.local(x,y);
       branch=z.next;
     }
-    return {...hit,ground:true,origin:parent.title,lineage};
+    return {...hit,ground:true,origin:parent.title,originTopic:parent.topic,lineage};
   }
 
   // Locate the part of a path that intersects a small view. Culling in
@@ -144,6 +151,9 @@ function forestFields(leaf) {
     const v={...viewport,min:local(viewport.min)};
     const {width:w,height:h}=c.canvas;
     const k=1e-6*dpr/v.pixel;
+    // The composite applies only while both materials are fully visible
+    // and no finer layer has started to resolve.
+    if(key==='soil' && v.pixel<=4e-6 && v.pixel>=.3e-6) composite.warm();
     // Some borrowed renderers have their own fade or only paint
     // individual molecules. Keep the parent visible under those layers.
     const opaque=field=>opacity(field,v.pixel)===1 && v.pixel<=(field.opaqueAt??Infinity);
@@ -152,6 +162,7 @@ function forestFields(leaf) {
     function draw(key,x0=-w/(2*k),y0=-h/(2*k),x1=-x0,y1=-y0,pose) {
       const field=fields[key],alpha=opacity(field,v.pixel);
       if(!alpha) return;
+      if(key==='clod' && accelerated(v.pixel) && composite.draw(c,v,dpr)) return;
       if(field.paint) {
         c.save();field.paint(c,v,dpr,alpha);c.restore();
         return;
@@ -234,5 +245,7 @@ function forestFields(leaf) {
   api.threads=forestBiology(api);
   forestGeology(api);
   forestChemistry(api,leaf);
-  return {inspect,paint,fields};
+  const composite=fieldComposite(fields,'clod','pores','siliceous');
+  const accelerated=pixel=>composite.status==='ready' && pixel>=.3e-6 && pixel<=1.1e-6;
+  return {inspect,paint,fields,composite,accelerated,get resident(){return tiles.size;}};
 }

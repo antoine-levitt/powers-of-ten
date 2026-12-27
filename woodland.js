@@ -52,14 +52,15 @@ function forestFloor(leaf,image,earth) {
   }
   const stage=pixel=>pixel>42e-6 ? -4 : leaf.stage(pixel);
   function context(camera,sample) {
-    if(camera.z<-.16) return 'Forest floor';
+    const forest={title:'Forest floor',topic:'forest'};
+    if(camera.z<-.16) return forest;
     if(sample.ground) {
       const span=camera.pixel*Math.min(camera.w,camera.h);
-      if(span>=.032) return 'Forest floor';
+      if(span>=.032) return forest;
       if(span<9e-6 && (sample.organelle || sample.fluid || sample.host || sample.wall))
         return leaf.context(camera,sample);
       if(span<.001 && sample.lineage.length) return sample.lineage.at(-1);
-      return sample.origin;
+      return {title:sample.origin,topic:sample.originTopic};
     }
     return leaf.context(camera,sample);
   }

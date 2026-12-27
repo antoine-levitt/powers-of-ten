@@ -4,10 +4,12 @@
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
-The bottom button names the item at the centre crosshair. When a pin is
-visible it takes the place of the crosshair. Tap the name to inspect that
-item. A checkerboard marks unfinished detail. The same symbol appears
-beside the name when the point falls in one of these areas.
+The name at the bottom right describes the enclosing scene. Tap it to
+read about that scene. The round button beside it inspects the centre
+crosshair or the selected pin. For example, in the [magnesium view](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
+the name opens Chlorophyll a and the round button inspects the magnesium atom.
+A checkerboard marks unfinished detail, including on the round button
+when its target falls in one of these areas.
 A single tap on the map only dismisses details.
 Flick, pinch or slide quickly and the view coasts when you let go.
 To stop precisely, pause before lifting or touch again to brake.
@@ -20,8 +22,8 @@ the relevant measurements or molecular structures in a new tab.
 
 The magnifying glass or **/** opens search across all three specimens.
 Select a result or press Enter to centre one example. The address identifies
-the example, so reloading or sharing it restores that location. On a phone,
-tap the name at the bottom to read about the selected point.
+the example, so reloading or sharing it restores that location. A search
+for a whole scene, such as a stoma, frames it without placing a pin.
 
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
@@ -330,13 +332,13 @@ explain the change. The comparison measures consistency, not accuracy.
   `extent` and `overview` extend the camera beyond it. `woodland.js` places
   the ground around it and shares anchors between labels and search.
   The camera centre stays inside the enclosing rectangle.
-  During motion the leaf draws a padded preview of about 420,000 pixels or
-  fewer. A small pan or zoom samples this original image while the field
+  During motion the leaf normally draws a padded preview of up to
+  420,000 pixels. A small pan or zoom samples this original image while the field
   fits and the scale ratio stays within 0.81–1.23. A settled view gets a
   fresh full-resolution redraw after 75 ms.
 - `fields.js` draws a repeating sample at each scale. A path within the
   sample selects the next level for both rendering and inspection.
-  Samples are built on demand. Each repeat clips the next level to its
+  Keep the 12 most recently used generated tiles. Each repeat clips the next level to its
   own bounds. The cell image includes small organelles, so their internal
   paths can wait until the membranes resolve. Translucent moss leaves,
   algal cells and water films are blended into the samples once. The
@@ -353,12 +355,26 @@ explain the change. The comparison measures consistency, not accuracy.
   At higher magnification `antenna.js` draws small proteins in batches
   along each membrane. The row spacing and the position of each protein
   come from the same calculation used by the inspector.
+- `composite.js` uses WebGL 2 for soil aggregates at 0.3–1.1 µm per CSS
+  pixel. One shader blends sand, organic debris and the water film using
+  the paths that also define the inspector. The outer contours still use
+  Canvas. While this pass is available the moving preview can use up to
+  1.68 million pixels in soil. Setup runs in idle time. Canvas handles
+  unsupported hardware, setup failures and context loss.
+- `viewer.js` chooses the enclosing scene from the physical span and
+  centre. When the proposed scene changes, four nearby probes can retain
+  the previous name across a narrow boundary. A scene has its own guide
+  topic and title independent of the point being inspected.
 - `viewer.js` handles gestures, inspection and the ruler. One scene is
   active. A new route cancels unfinished image requests. After the new scene
   is ready the viewer drops the previous model, renderer and inspection
   callbacks. A 48 MiB least-recently-used cache shares decoded source images
   across visits. This budget counts RGBA pixels. It excludes the active
   model, frame buffers, temporary images and browser caches.
+  The forest loads a small preview sheet at startup. The full relief and
+  tissue images stream separately as the blade approaches the relevant
+  magnifications. Deep links can skip both. Failed requests leave the
+  preview usable. Switching specimens cancels outstanding detail loads.
 - `detail.js` keeps two choices separate. Use `refinement` for the
   continuous change of representation with log magnification. Pass CSS
   pixels per physical unit, regardless of device pixel ratio. Use
@@ -372,7 +388,7 @@ explain the change. The comparison measures consistency, not accuracy.
   preview flag. Any coarser preview must preserve the camera and model.
   The viewer caps motion previews at 420,000 pixels by default. It draws
   at full resolution after 75 ms of inactivity or at the end of an
-  animation. Optional warm-up tasks run in idle time where supported.
+  animation. A renderer can choose its preview budget per viewport.
 - `print.js` constructs four screens and a repeating 3.2 mm square of fibres
   from fixed seeds. An inspection queries the full geometry, even at 1×.
   Dimensions and colours are illustrative. The image supplies colours,
@@ -436,7 +452,7 @@ explain the change. The comparison measures consistency, not accuracy.
   replaced by a local fill. Atoms and labels use the same positions at
   every sampling rate.
 - After changing the cell geometry or colours, run `node bake-leaf.cjs`
-  to rebuild `relief.webp` and `tissue.webp` from the same paths used at
+  to rebuild the preview, `relief.webp` and `tissue.webp` from the paths used at
   high zoom. This needs the browser test dependencies below. Run
   `python3 bundle.py` afterwards to refresh the standalone viewer.
 
@@ -454,6 +470,11 @@ through ANGLE and OpenGL. Check the renderer printed by the benchmark.
 Pass topic keys to limit the run, e.g. `node sizing/motion.cjs pore nucleus`.
 Each column pair reports fps and the 90th percentile frame interval across
 a 31-frame zoom and pan. The test excludes labels and input handling.
+To compare both renderers at the same resolution, run
+`HEADLESS=1 GPU=1 WIDTH=1920 HEIGHT=1080 PIXELS=3500000 RENDERER=webgl node sizing/motion.cjs film film`
+and repeat with `RENDERER=canvas`. These settings deliberately raise
+the preview pixel budget for the benchmark. In the viewer, append
+`?renderer=canvas` before the hash to disable the WebGL pass.
 
 Run `node --test atlas.test.cjs` to check the weave, crystal, air, chlorophyll, coverage and camera
 without a browser. No packages are required. After bundling, run

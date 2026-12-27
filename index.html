@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Forest · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=22">
-  <script defer src="camera.js?v=19"></script>
+  <link rel="stylesheet" href="style.css?v=23">
+  <script defer src="camera.js?v=23"></script>
   <script defer src="detail.js?v=7"></script>
-  <script defer src="print.js?v=16"></script>
+  <script defer src="print.js?v=23"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=21"></script>
-  <script defer src="water.js?v=16"></script>
+  <script defer src="air.js?v=23"></script>
+  <script defer src="water.js?v=23"></script>
   <script defer src="sites.js?v=20"></script>
-  <script defer src="chemistry.js?v=20"></script>
+  <script defer src="chemistry.js?v=23"></script>
   <script defer src="materials.js?v=18"></script>
   <script defer src="cytoplasm.js?v=22"></script>
   <script defer src="polymer.js?v=16"></script>
   <script defer src="cutaway.js?v=12"></script>
-  <script defer src="cloth.js?v=16"></script>
+  <script defer src="cloth.js?v=23"></script>
   <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js?v=18"></script>
   <script defer src="lhcii-data.js"></script>
@@ -26,20 +26,21 @@
   <script defer src="pavement.js?v=18"></script>
   <script defer src="nucleosome-data.js"></script>
   <script defer src="chromatin.js?v=18"></script>
-  <script defer src="wall.js?v=20"></script>
-  <script defer src="leaf-cells.js?v=22"></script>
+  <script defer src="wall.js?v=23"></script>
+  <script defer src="leaf-cells.js?v=23"></script>
   <script defer src="leaf.js?v=18"></script>
   <script defer src="forest-biology.js?v=22"></script>
   <script defer src="forest-geology.js?v=22"></script>
   <script defer src="forest-chemistry.js?v=22"></script>
-  <script defer src="fields.js?v=22"></script>
-  <script defer src="woodland.js?v=20"></script>
-  <script defer src="epidermis.js?v=22"></script>
+  <script defer src="composite.js?v=23"></script>
+  <script defer src="fields.js?v=23"></script>
+  <script defer src="woodland.js?v=23"></script>
+  <script defer src="epidermis.js?v=23"></script>
   <script defer src="labels.js?v=22"></script>
   <script defer src="forest-guide.js?v=22"></script>
-  <script defer src="guide.js?v=20"></script>
-  <script defer src="search.js?v=22"></script>
-  <script defer src="viewer.js?v=21"></script>
+  <script defer src="guide.js?v=23"></script>
+  <script defer src="search.js?v=23"></script>
+  <script defer src="viewer.js?v=23"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -99,12 +100,14 @@
   <footer>
     <div id="ruler"><span></span><div></div></div>
     <button id="coverage-key" hidden aria-pressed="true" title="Toggle checkerboard"><i class="swatch"></i>Unfinished detail</button>
-    <button id="stage" aria-label="Inspect centre"><svg class="focus" viewBox="0 0 24 24" aria-hidden="true">
+    <button id="stage" aria-haspopup="dialog"><span></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
+    </button>
+    <button id="point" aria-label="Inspect centre"><svg class="focus" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 2v6m0 8v6M2 12h6m8 0h6"/>
         <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
       </svg>
-      <b hidden class="swatch" title="Unfinished detail"></b><span></span>
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
+      <b hidden class="swatch" title="Unfinished detail"></b>
     </button>
   </footer>
   <dialog class="surface">
@@ -184,7 +187,7 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The bottom button names the item at the crosshair, or at the pin when one is visible. Tap the name to read about that item. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
+      <p>The name at the bottom describes the surrounding scene. Tap it to read about that scene. The button next to it inspects the centre crosshair or the selected pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
       <p>Use the tag button or press L to show or hide labels. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
       <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>

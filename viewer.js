@@ -47,13 +47,30 @@ const specimens = {
   leaf: {
     label:'Forest floor, from a fallen leaf to atoms',
     async make(signal) {
-      const [image,relief,tissue,ground,earth]=await Promise.all(
-        ['blade.webp','relief.webp','tissue.webp?v=12','woodland.webp','humus.webp'].map(src=>loadImage(src,signal)));
-      return forestFloor({...makeLeaf(image),maps:{relief,tissue}},ground,earth);
+      const [image,preview,ground,earth]=await Promise.all(
+        ['blade.webp','epidermis-preview.webp','woodland.webp','humus.webp'].map(src=>loadImage(src,signal)));
+      return forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth);
     },
     renderer:leafRenderer
   }
 };
+
+// Crossing a thin boundary should not change the enclosing scene twice.
+// Keep the previous name while most of a small neighbourhood still lies
+// inside it. Only probe neighbours when a name could actually change.
+function enclosingScene(camera,sample,previous) {
+  const {scene,pixel,centre}=camera;
+  const next=scene.context(camera,sample);
+  if(!previous || previous.topic===next.topic) return next;
+  const r=.055*pixel*Math.min(camera.w,camera.h);
+  let retained=0;
+  for(const [x,y] of [[r,0],[-r,0],[0,r],[0,-r]]) {
+    const p={x:centre.x+x,y:centre.y+y};
+    const hit=scene.inspect(p,scene.stage?.(pixel,p) ?? 0);
+    if(scene.context(camera,hit).topic===previous.topic && ++retained>=3) return previous;
+  }
+  return next;
+}
 
 function start() {
   let scene, render, camera, trace, availableTrace;
@@ -107,7 +124,10 @@ function start() {
         }
         model=await entry.make(request.signal);
         if(request.signal.aborted) return;
-        draw=entry.renderer(view,model);
+        draw=entry.renderer(view,model,()=>{
+          // A finer texture arrived. Refresh only its living scene.
+          if(render===draw) {lastCentre=null;redraw();}
+        });
       } catch(error) {
         if(request.signal.aborted) return;
         request.abort();
@@ -118,7 +138,7 @@ function start() {
         $('#atlas').inert=!active;
         if(active) {
           status.classList.add('error');
-          labels.update(scene,camera,inspector,$('#pin'),context);
+          labels.update(scene,camera,inspector,$('#pin'),context?.title);
           message.textContent='Could not load this specimen. Please try again.';
           setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
           picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
@@ -135,6 +155,7 @@ function start() {
       scene=entry.scene=model;
       render=entry.draw=draw;
     }
+    context=null;
     animation = null;
     pointers.clear();
     gesture=tap=null;
@@ -165,11 +186,12 @@ function start() {
       history.replaceState(null,'','#'+id);
       reset();
     } else if(landmark) {
-      const {target,span,pixel}=result ? result.view(scene) : scene.views[landmark]();
+      const {target,span,pixel}=result ? result.view(scene,camera) : scene.views[landmark]();
       interrupt();
       clearPoint();
       camera.place(target,camera.middle,Math.log10(camera.base/(pixel ?? span/Math.min(camera.w,camera.h))));
-      inspect(camera.middle);
+      if(result?.enclosing) redraw();
+      else inspect(camera.middle);
     }
     $('#loading').hidden = true;
     $('#atlas').inert=false;
@@ -185,7 +207,7 @@ function start() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(pointer:coarse), (max-width:635px)');
   const inspector=$('#inspect');
-  const stage=$('#stage'),title=$('#stage span');
+  const pointButton=$('#point'),stage=$('#stage');
   compact.onchange=()=>{
     inspector.hidden=compact.matches || !selected;
     redraw();
@@ -249,18 +271,18 @@ function start() {
         if(Math.abs(x-camera.w/2)>slack) inspector.classList.toggle('right',x<camera.w/2);
       }
     }
-    // The button inspects a single point. Keep the enclosing scene
-    // separate: it only controls which diagram captions are redundant.
+    // A pin can be anywhere, including outside the enclosing scene.
+    // Always use the actual centre for the scene name.
     const centre=camera.centre;
-    const sample=selected && selected.x===centre.x && selected.y===centre.y
-      ? inspectedDetail : scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
-    context=scene.context(camera,sample);
+    const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
+    context=enclosingScene(camera,sample,context);
+    if(stage.firstElementChild.textContent!==context.title) stage.firstElementChild.textContent=context.title;
     const target=$('#pin').hidden ? sample : inspectedDetail;
-    if(title.textContent!==target.title) title.textContent=target.title;
-    $('#stage b').hidden=!target.todo;
-    stage.setAttribute('aria-label','Inspect '+target.title+(target.todo?' (unfinished detail)':''));
+    $('#point b').hidden=!target.todo;
+    if(pointButton.title!==target.title) pointButton.title=target.title;
+    pointButton.setAttribute('aria-label','Inspect '+target.title+(target.todo?' (unfinished detail)':''));
     if(trace || !$('#loading').hidden) labels.clear();
-    else labels.update(scene,camera,inspector,$('#pin'),context,!!animation);
+    else labels.update(scene,camera,inspector,$('#pin'),context?.title,!!animation);
   }
 
   function setTrace(value) {
@@ -292,24 +314,26 @@ function start() {
     describe(scene.stage?.(camera.pixel,selected) ?? 0,label?.detail);
     redraw();
   }
+  function read(result) {
+    const entry=fieldGuide.get(result.topic);
+    $('#reading h2').textContent=result.title;
+    $('#intro').textContent=entry.short;
+    $('#explanation').textContent=entry.more;
+    $('#simplification').textContent=entry.model;
+    $('#observation').textContent=result.observation ?? '';
+    const activity=$('#activity');
+    activity.hidden=!entry.activity;
+    if(entry.activity) [activity.textContent,activity.href]=entry.activity;
+    else activity.removeAttribute('href');
+    openGuide('reading');
+  }
   function describe(level,detail) {
     inspectedLevel = level;
     const result = detail ?? scene.inspect(selected,level);
     inspectedDetail=result;
     const entry=fieldGuide.get(result.topic);
     $('#description').textContent=entry.short;
-    $('#read-more').onclick=()=>{
-      $('#reading h2').textContent=result.title;
-      $('#intro').textContent=entry.short;
-      $('#explanation').textContent=entry.more;
-      $('#simplification').textContent=entry.model;
-      $('#observation').textContent=result.observation ?? '';
-      const activity=$('#activity');
-      activity.hidden=!entry.activity;
-      if(entry.activity) [activity.textContent,activity.href]=entry.activity;
-      else activity.removeAttribute('href');
-      openGuide('reading');
-    };
+    $('#read-more').onclick=()=>read(result);
     pinRadius=result.pinRadius;
     availableTrace = result.trace;
     setTrace(null);
@@ -577,6 +601,11 @@ function start() {
   $('#check').onclick=comparePatch;
   $('#about').onclick = () => openGuide('about');
   stage.onclick=()=>{
+    interrupt();
+    previousTap=null;
+    read(context);
+  };
+  pointButton.onclick=()=>{
     interrupt();
     previousTap=null;
     if(selected && !$('#pin').hidden) {inspector.hidden=false;redraw();}

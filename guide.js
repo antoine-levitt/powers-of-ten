@@ -12,6 +12,33 @@ const fieldGuide=(()=>{
   const lhcii=['Spinach light-harvesting complex · PDB 1RWT','https://www.rcsb.org/structure/1RWT'];
   const ribosome=['Plant ribosome structure · PDB 9H3G','https://www.rcsb.org/structure/9H3G'];
 
+  // Enclosing scenes have their own articles. A pin inside one of
+  // these scenes can still point to a different topic.
+  add('forest',
+    'The forest floor is covered with leaves, seeds and fragments of wood in different stages of decay.',
+    'Fungi and bacteria break down much of this material. Some of the nutrients they release dissolve in water in the soil and become available to roots again.',
+    'The patch is about 25 cm wide. The objects were arranged for this illustration. The microscopic samples repeat within their outlines.');
+  add('surface',
+    'The underside of this leaf has a waxy surface interrupted by thousands of small pores.',
+    'The wax slows the loss of water. The pores allow gases to move between the air and the spaces inside the leaf.',
+    'The model repeats one small patch of cells across most of the blade. The cells over the main vein are longer.');
+  add('stoma',
+    'A stoma consists of a pore and the two guard cells that regulate its opening.',
+    'Opening the pore lets carbon dioxide enter the leaf for photosynthesis. It also lets water vapour escape. The guard cells adjust the opening as light and water availability change.',
+    'The pore stays open. The drawing shows the surface of the leaf and omits the air spaces in the tissue below.',stomata);
+  add('cloth',
+    'Two sets of threads cross at right angles to form this fabric.',
+    'In a plain weave, each thread passes over one thread and under the next. Adjacent threads follow opposite paths, which holds the fabric together.',
+    'The same pattern repeats across the swatch. All the threads have the same thickness.');
+  add('yarn',
+    'A yarn is a thread made of many fibres. The fibres in this yarn twist around its axis.',
+    'Twisting presses neighbouring fibres together. Friction between them helps transfer a pulling force along the yarn.',
+    'The model shows 48 fibres at the surface and omits the interior.');
+  add('halftone',
+    'A halftone print uses dots of ink to reproduce a range of colours on paper.',
+    'The dots cover different fractions of the paper. From a distance the eye combines the light reflected from many dots and the gaps between them.',
+    'The model uses four regular dot patterns. It omits variations in how the ink spreads through the paper.');
+
   // Forest floor
   const ground='The outline follows an illustration of the forest floor. The size is approximate.';
   add('cone',

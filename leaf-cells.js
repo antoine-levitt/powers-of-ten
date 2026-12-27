@@ -231,36 +231,40 @@ function leafCells() {
     const span=camera.pixel*Math.min(camera.w,camera.h);
     const {title,layers,organelle,part,pigmentName,fluid,gas}=sample;
     const tissue=layers[0]?.name;
-    if(span>4e-3) return 'Leaf blade';
-    if(span>650e-6) return 'Leaf surface';
-    if(span>60e-6) return 'Lower epidermis';
+    const scene=(title,topic)=>({title,topic});
+    if(span>4e-3) return scene('Leaf blade','blade');
+    if(span>650e-6) return scene('Leaf surface','surface');
+    if(sample.topic==='outside') return scene(title,sample.topic);
+    if(span>60e-6) return scene('Lower epidermis','lower');
     if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
-      return 'Stoma';
-    if(span>24e-6) return 'Lower epidermis';
-    if(sample.host) return sample.host;
+      return scene('Stoma','stoma');
+    if(span>24e-6) return scene('Lower epidermis','lower');
+    if(sample.host) return scene(sample.host,sample.hostTopic);
     if(sample.wall) {
-      if(span<3e-9 && sample.topic!=='pectin') return 'Cellulose chain';
-      if(span<24e-9 && sample.topic!=='pectin') return 'Cellulose microfibril';
-      return sample.wall;
+      if(span<3e-9 && sample.topic!=='pectin') return scene('Cellulose chain','glucan');
+      if(span<24e-9 && sample.topic!=='pectin') return scene('Cellulose microfibril','cellulose');
+      return scene(sample.wall,sample.wallTopic);
     }
     if(sample.cytoplasm || fluid==='Cytosol') {
-      if(sample.ribosome && span<110e-9) return 'Ribosome';
-      return fluid || 'Cytoplasm';
+      if(sample.ribosome && span<110e-9) return scene('Ribosome','ribosome');
+      return fluid ? scene(fluid,sample.fluidTopic) : scene('Cytoplasm','cytoplasm');
     }
-    if(gas || fluid) return gas || fluid;
+    if(gas) return scene(gas,sample.gasTopic);
+    if(fluid) return scene(fluid,sample.fluidTopic);
     if(span<=10e-6 && organelle) {
-      if(sample.core && span<=19e-9) return 'Nucleosome';
-      if(sample.core!==undefined && span<450e-9) return 'Chromatin';
-      if(title==='Nucleolus' && span<1.1e-6) return title;
-      if(pigmentName && span<=3e-9) return pigmentName;
-      if(part==='LHCII protein' && span<=16e-9) return part;
-      if(part && span<=1.5e-6) return 'Granum';
-      return organelle;
+      if(sample.core && span<=19e-9) return scene('Nucleosome','nucleosome');
+      if(sample.core!==undefined && span<450e-9) return scene('Chromatin','chromatin');
+      if(title==='Nucleolus' && span<1.1e-6) return scene(title,'nucleolus');
+      if(pigmentName && span<=3e-9) return scene(pigmentName,'chlorophyll'+pigmentName.slice(-1));
+      if(part==='LHCII protein' && span<=16e-9) return scene(part,'antenna');
+      if(part && span<=1.5e-6) return scene('Granum','granum');
+      return scene(organelle,organelle.toLowerCase());
     }
     if(span<3e-6 && ['Middle lamella','Primary cell wall','Plasma membrane','Two adjoining walls'].includes(title))
-      return 'Cell wall';
-    if(span<3e-6 && sample.todo) return title;
-    return tissue || title;
+      return scene('Cell wall','adjoining');
+    if(span<3e-6 && sample.todo) return scene(title,sample.topic);
+    const cell={'Guard cell':'guard','Pavement cell':'pavement','Elongated epidermal cell':'elongated'}[tissue];
+    return cell ? scene(tissue,cell) : scene(title,sample.topic);
   }
   return {coverage,lipids,nuclearPore,fluids,wall,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
 }

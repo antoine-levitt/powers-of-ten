@@ -83,7 +83,7 @@ function celluloseModel() {
       layers.shift();
       layers.push({name:'Cellulose chain',color:'#1e746e'});
     }
-    return {...hit,layers,wall:host.title};
+    return {...hit,layers,wall:host.title,wallTopic:host.topic};
   }
   return {sites,bonds,fibre,pitch,step,orientation,chainOffset,curve,visit,inspect};
 }

@@ -1,5 +1,5 @@
 // Botanical section. Paths stay in micrometres down to the individual sacs.
-function leafRenderer(canvas,scene) {
+function leafRenderer(canvas,scene,invalidate) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
   const ground=scene.floor && forestRenderer(scene,section);
   const tau=Math.PI*2;
@@ -614,8 +614,7 @@ function leafRenderer(canvas,scene) {
     section(tissue.getContext('2d'),{min:scene.centre,pixel:1e-6/12},4/12);
     return {tissue,relief:surfaceRelief(scene)};
   }
-  const relief=scene.maps && filteredImage(scene.maps.relief);
-  const tissue=scene.maps && filteredImage(scene.maps.tissue);
+  const stream=scene.maps && leafPlates(scene.maps,invalidate);
   let ribPlate;
   function elongatedPlate() {
     const tile=document.createElement('canvas');
@@ -665,6 +664,9 @@ function leafRenderer(canvas,scene) {
       ctx.globalAlpha=alpha;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
       ctx.globalAlpha=1;
     }
+    // Prefetch only on the blade. Far beyond the tissue transition the
+    // procedural section stands on its own, including on deep links.
+    const {relief,tissue}=stream.at(k);
     const ridge=surface ? blade.ridgeRelation(min,w/scale*1e-6,h/scale*1e-6) : -1;
     // The reduced-resolution gesture preview can use the tissue image
     // longer. Keep the same settled transition on high-DPI screens.
@@ -700,10 +702,65 @@ function leafRenderer(canvas,scene) {
     }
     ctx.restore();
   }
-  // The first use of a large image can require a decode and a full
-  // reduction chain. Pre-filter one plate at a time outside the gesture.
-  const warm=scene.maps ? [()=>relief(128),()=>tissue(512)] : [];
-  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6,{warm,reuse:true});
+  function budget({min,max,pixel}) {
+    // Spend the GPU savings on a sharper moving view. Avoid charging
+    // unrelated subjects for an accelerated field elsewhere in the scene.
+    if(scene.floor?.detail.accelerated(pixel)) {
+      const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2};
+      if(scene.inspect(centre,-4).topic==='soil') return 1680000;
+    }
+    return 420000;
+  }
+  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6,{reuse:true,budget});
+  const cancel=render.cancel;
+  render.cancel=()=>{
+    cancel();
+    stream?.cancel();
+    scene.floor?.detail.composite.release();
+  };
   render.plates=plates;
   return render;
+}
+
+// Both repeats have the same physical extent. Until enough pixels are
+// visible to justify a full sheet, sample its half of the small atlas.
+function leafPlates(maps,invalidate) {
+  const request=new AbortController();
+  const {preview}=maps, samplers={}, loading=new Set(), retryAfter={};
+  function small(index) {
+    let sample;
+    return width=>{
+      if(!sample) {
+        const c=document.createElement('canvas');
+        c.width=preview.width;c.height=preview.height/2;
+        c.getContext('2d').drawImage(preview,0,-index*c.height);
+        sample=filteredImage(c);
+      }
+      return sample(width);
+    };
+  }
+  samplers.relief=small(0);
+  samplers.tissue=small(1);
+  function want(name) {
+    if(loading.has(name) || performance.now()<retryAfter[name] || request.signal.aborted) return;
+    loading.add(name);
+    loadImage(maps[name],request.signal).then(image=>{
+      if(request.signal.aborted) return;
+      samplers[name]=filteredImage(image);
+      invalidate?.();
+    },error=>{
+      if(request.signal.aborted) return;
+      console.warn('Using low-resolution '+name,error);
+      loading.delete(name);
+      retryAfter[name]=performance.now()+5000;
+    });
+  }
+  return {
+    at(k) {
+      if(k>=.22 && k<7) want('relief');
+      if(k>=.72 && k<19) want('tissue');
+      return samplers;
+    },
+    cancel:()=>request.abort()
+  };
 }

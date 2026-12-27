@@ -34,7 +34,7 @@ function waterLayer() {
     const layers=[...fluid.layers.slice(-1),{name:fluid.title,color:'#4899ac'}];
     const atom=level===5 && hit;
     return {title:atom ? atom.name+' · '+atom.symbol : 'Water · H₂O',
-      topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title};
+      topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title,fluidTopic:fluid.topic};
   }
   return {size,molecules,visit,inspect};
 }

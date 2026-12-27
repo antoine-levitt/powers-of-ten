@@ -57,19 +57,11 @@ class Camera {
 
 // Share the expensive specimen caches with the comparison canvases. Only
 // the interactive canvas gets a lower-resolution preview during a gesture.
-function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[],reuse=false}={}) {
+function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}={}) {
   const output=canvas.getContext('2d',{alpha:false});
   const preview=document.createElement('canvas');
   const draft=preview.getContext('2d',{alpha:false});
-  let pending,idle;
-  function prefetch() {
-    if(!warm.length || !window.requestIdleCallback) return;
-    idle=requestIdleCallback(()=>{
-      warm.shift()();
-      prefetch();
-    });
-  }
-  prefetch();
+  let pending;
   // During a gesture, translate and scale one overscanned image until
   // the viewport outgrows it. Always sample from the original render, so
   // a sequence of small adjustments never accumulates blur or drift.
@@ -83,11 +75,12 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[],reus
     }
     const {min,pixel,hideCoverage}=viewport;
     const margin=reuse ? .13 : 0;
-    const factor=Math.min(1,Math.sqrt(budget/(width*height))/(1+2*margin));
+    const pixels=typeof budget==='function' ? budget(viewport) : budget;
+    const factor=Math.min(1,Math.sqrt(pixels/(width*height))/(1+2*margin));
     if(factor===1 && !reuse) return draw(output,viewport,dpr,trace);
     const w=Math.ceil(width*factor*(1+2*margin)),h=Math.ceil(height*factor*(1+2*margin));
     let rect;
-    if(reuse && cached && cached.dpr===dpr && cached.width===width && cached.height===height &&
+    if(reuse && cached && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
        cached.hideCoverage===hideCoverage && cached.trace===trace) {
       const ratio=cached.pixel/pixel;
       if(ratio>=.81 && ratio<=1.23) {
@@ -106,7 +99,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[],reus
       const x=min.x-dx,y=min.y-dy;
       const padded=reuse ? {...viewport,min:{x,y},max:{x:viewport.max.x+dx,y:viewport.max.y+dy}} : viewport;
       draw(draft,padded,dpr*factor,trace,true);
-      cached={width,height,dpr,hideCoverage,trace,x,y,pixel};
+      cached={width,height,dpr,factor,hideCoverage,trace,x,y,pixel};
       rect=[width*factor*margin,height*factor*margin,width*factor,height*factor];
     }
     output.resetTransform();
@@ -120,7 +113,6 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[],reus
   render.cancel=()=>{
     cached=null;
     clearTimeout(pending);
-    if(idle!==undefined) cancelIdleCallback(idle);
     preview.width=preview.height=0;
   };
   return render;

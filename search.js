@@ -11,6 +11,18 @@ const atlasIndex=(()=>{
       }});
     }
   }
+  // Enclosing scenes have a framing rather than a unique point. Leave
+  // the crosshair free so the user can explore within that frame.
+  for(const [id,topic,name,span,pixel] of [
+    ['leaf','forest','Forest floor'],['leaf','surface','Leaf surface',.0016],
+    ['leaf','stoma','Stoma',45e-6],['cloth','cloth','Woven cloth',.06],
+    ['cloth','yarn','Yarn',null,60e-9],['print','halftone','Halftone print',.012]
+  ]) entries.push({id,topic,name,terms:'',enclosing:true,overview:topic==='forest',
+    view(scene,camera) {
+      const target=scene.centre ?? {x:scene.width/2,y:scene.height/2};
+      const {w,h}=camera;
+      return {target,pixel:pixel ?? (span ? span/Math.min(w,h) : scene.overview(w,h))};
+    }});
   const terms={cone:'conifer pinecone',needle:'pine needles',pebble:'rock stone',twig:'wood branch',
     acorn:'oak seed',lichen:'fungus',soil:'earth humus dirt',moss:'bryophyte'};
   for(const [topic,name] of woodlandObjects) {

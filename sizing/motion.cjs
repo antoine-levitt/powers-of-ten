@@ -13,23 +13,29 @@ const path=require('node:path');
     const session=await browser.newBrowserCDPSession();
     const {gpu}=await session.send('SystemInfo.getInfo');
     console.log(browser.version(),gpu.auxAttributes.glRenderer,'Canvas 2D',gpu.featureStatus['2d_canvas']);
-    const page=await browser.newPage({viewport:{width:1280,height:800}});
+    const page=await browser.newPage({viewport:{width:Number(process.env.WIDTH)||1280,height:Number(process.env.HEIGHT)||800}});
     page.on('pageerror',err=>{throw err});
-    await page.goto(pathToFileURL(path.resolve(__dirname,'../atlas.html')).href+'#leaf');
+    const url=pathToFileURL(path.resolve(__dirname,'../atlas.html'));
+    if(process.env.RENDERER) url.searchParams.set('renderer',process.env.RENDERER);
+    await page.goto(url.href+'#leaf');
     await page.waitForSelector('#labels.visible',{state:'attached',timeout:5000});
     const topics=process.argv.slice(2);
     console.log('scene        redraw fps   p90 ms    reuse fps   p90 ms');
     let first=true;
     for(const topic of topics.length?topics:['pore','primaryWall','cellulose','nucleus','ribosome','granum','chlorophylla','atomN']) {
-      const row=await page.evaluate(async ({topic,first})=>{
+      if(topic==='film' && process.env.RENDERER==='webgl') {
+        await page.evaluate(()=>specimens.leaf.scene.floor.detail.composite.warm());
+        await page.waitForFunction(()=>specimens.leaf.scene.floor.detail.composite.status==='ready',null,{timeout:5000});
+      }
+      const row=await page.evaluate(async ({topic,first,budget})=>{
         const {draw,scene}=specimens.leaf,camera=new Camera(scene);
         const canvas=document.querySelector('#view');
         camera.resize(innerWidth,innerHeight);
-        const {target,pixel}=atlasIndex.find(e=>e.topic===topic).view(scene);
+        const {target,pixel}=atlasIndex.find(e=>e.topic===topic).view(scene,camera);
         const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
         const result={};
         for(const reuse of [first,!first]) {
-          const render=interactiveRenderer(canvas,draw.drawTo,()=>true,{reuse});
+          const render=interactiveRenderer(canvas,draw.drawTo,()=>true,{reuse,budget});
           const times=[];
           for(let j=-3;j<31;j++) {
             const now=await frame();
@@ -44,7 +50,7 @@ const path=require('node:path');
           result[reuse]=[Math.round(30000/(times.at(-1)-times[0])),ms[26].toFixed(1)];
         }
         return [...result.false,...result.true];
-      },{topic,first});
+      },{topic,first,budget:Number(process.env.PIXELS)||undefined});
       console.log(topic.padEnd(13),row.map(n=>String(n).padStart(9)).join(' '));
       first=!first;
     }
