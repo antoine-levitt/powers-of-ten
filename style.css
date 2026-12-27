@@ -39,8 +39,8 @@ h1,h2 {font:normal 28px Georgia,'Times New Roman',serif; letter-spacing:-1px; ma
 select {appearance:none; font:500 14px Inter,system-ui,sans-serif; cursor:pointer; padding:10px 24px 10px 5px;
   background:transparent; color:inherit; border:none; border-radius:6px}
 select:hover {background:#eddfc9}
-#about {height:100%; min-width:28px; margin-left:-10px}
-#about svg {width:18px}
+#about {height:100%; font-size:14px; font-weight:600; gap:10px}
+#about:before {content:''; height:23px; border-left:1px solid #142f3a40}
 aside {right:var(--edge); gap:10px}
 aside button {width:46px; height:46px; border-radius:50%!important}
 footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-events:none;
@@ -81,8 +81,7 @@ p {margin:12px 0 0}
   .picker:before {margin:0}
   .picker {gap:3px}
   select {font-size:13px; padding-right:19px}
-  #about {margin-left:-5px}
-  #about svg {width:22px}
+  #about {gap:6px; font-size:13px}
   aside {gap:7px}
   aside button {width:40px; height:40px}
   #ruler {font-size:12px}
@@ -93,14 +92,15 @@ p {margin:12px 0 0}
   article {max-height:calc(100% - 145px)}
 }
 #layers:empty {display:none}
-@media(max-width:670px) {
+@media(max-width:740px) {
   h1 {display:none}
 }
-@media(max-width:380px) {
+@media(max-width:445px) {
   .logo,.picker:before {display:none}
   header {padding:0 6px}
 }
 
+#related {display:block; margin-top:12px; color:inherit}
 #find,#trace {font-weight:550; margin-top:12px; padding:7px 12px; border:1px solid; border-radius:8px; width:100%}
 #trace[aria-pressed=true] {background:var(--ink); color:var(--paper)}
 
@@ -126,7 +126,8 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
 .swatch {display:inline-block; flex:none; width:16px; height:16px; border-radius:3px;
   background:conic-gradient(#695c81 25%,#e8e3f2 0 50%,#695c81 0 75%,#e8e3f2 0) 0 0/8px 8px;
   box-shadow:inset 0 0 0 1px #211a3838}
-#coverage-key {position:absolute; bottom:calc(100% + 10px); left:0; display:flex; align-items:center;
+#coverage-key[aria-pressed=false] .swatch {background:none; box-shadow:inset 0 0 0 1px currentColor}
+#coverage-key {pointer-events:auto; position:absolute; bottom:calc(100% + 10px); left:0; display:flex; align-items:center;
   gap:6px; padding:4px 7px; color:var(--ink); background:var(--paper); border-radius:5px;
   font:550 12px/1.4 system-ui; box-shadow:0 1px 5px #13252e35}
 #coverage {margin:16px 0}
@@ -171,7 +172,8 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
   .picker:before {display:none}
   aside {gap:4px}
 }
-@media(max-width:359px) {
+@media(max-width:380px) {
+  #full {display:none}
   aside {gap:3px}
   select {width:82px}
 }

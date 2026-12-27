@@ -53,7 +53,9 @@ function makeLeaf(source) {
         const p=candidates.sort((a,b)=>d(a)-d(b))[0];
         return p ? world(p.x,p.y) : centre;
       }};
-      return {title,description:surfaceInfo[title],layers:[],find};
+      const related=title==='Vein' || title==='Midrib' ?
+        {href:'#slice/xylem',label:'See inside a vein in the leaf slice'} : null;
+      return {title,description:surfaceInfo[title],layers:[],find,related};
     }
     const {x,y,patch,world}=neighbourhood(point);
     const {onWall,stroke}=patch;
@@ -82,8 +84,9 @@ function makeLeaf(source) {
     }
     const result=organism.inspectOrganelles(patch,x,y,inside,point,world,level,layers);
     if(result) return result;
-    if(inside) return info('Guard cell','This curved cell and its partner control the opening of the pore. Explore a dark green chloroplast or the blue nucleus.','cytoplasm');
-    if(onWall(x,y,2.9)) return info('Cytoplasm','A thin layer of cytoplasm lines the wall around the central vacuole.','cytoplasm');
+    if(level>=2 && (inside || onWall(x,y,2.9))) return cytoplasm.inspect(point,level,layers,coverage);
+    if(inside) return info('Guard cell','This curved cell and its partner control the opening of the pore. Explore a dark green chloroplast or the blue nucleus.');
+    if(onWall(x,y,2.9)) return info('Cytoplasm','A thin layer of cytoplasm lines the wall around the central vacuole.');
     return level<2 ? info('Pavement cell','These cells interlock across the leaf. The pale centre is a large fluid-filled vacuole.') :
       water.inspect(point,level,info('Vacuole','This compartment holds water and dissolved substances. Zoom in to see a layer of water molecules.','vacuole'));
   }
@@ -98,6 +101,7 @@ function makeLeaf(source) {
     surface:()=>({target:centre,span:1.6e-3}),
     epidermis:()=>({target:centre,span:240e-6}),
     stoma:()=>({target:centre,span:45e-6}),
+    cytoplasm:()=>({target:cytoplasm.nearest(central.world(.65,13),inspect),span:320e-9}),
     wall:()=>({target:central.world(.07,13),span:.83e-6}),
     chloroplast:()=>({target:chloroplast(),span:7e-6}),
     granum:()=>({target:chloroplast(),span:1e-6}),
@@ -112,7 +116,7 @@ function makeLeaf(source) {
       return {target:central.world(p.x,p.y),span:2.6e-6};
     }
   };
-  function labelAt(point,pixel,coverage) {
+  function labelAt(point,pixel,coverage,anchor) {
     const level=organism.stage(pixel);
     if(level<0 && !blade.contains(point)) return;
     if(level<-1) return blade.feature(point);
@@ -120,9 +124,14 @@ function makeLeaf(source) {
       // The relief already shows pores. Check only the surface geometry.
       const {x,y}=localFrame(point);
       const {inside,inPore}=pavement.surface.locate(x,y);
-      return inPore ? 'Stomatal pore' : inside ? 'Guard cell' : 'Pavement cell';
+      const title=inPore ? 'Stomatal pore' : inside ? 'Guard cell' : 'Pavement cell';
+      const description=inPore ? 'Air passes through the opening between two guard cells.' :
+        inside ? 'This curved cell and its partner control the opening of the pore.' :
+        'These cells interlock across the leaf surface.';
+      if(anchor) anchor.detail={...inspect(point,level),title,description};
+      return title;
     }
-    return organism.cellLabel(inspect,point,pixel,level,coverage);
+    return organism.cellLabel(inspect,point,pixel,level,coverage,anchor);
   }
   function* labelPoints(camera) {
     const {pixel}=camera;

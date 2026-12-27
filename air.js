@@ -45,13 +45,15 @@ function makeAir() {
   }
   function inspect(point,level,location,description) {
     const layers=[];
-    if(level<4) return {title:location,description,layers};
+    const find=level>=2 ? {label:'Find a molecule',span:1.6e-9,
+      target:scene=>nearest(point,q=>scene.inspect(q,0).title===location)} : undefined;
+    if(level<4) return {title:location,description,layers,find};
     let hit;
     visit(point.x*1e9,point.y*1e9,0,0,(gas,u,v)=>{
       if(u*u+v*v<=gas.r**2) hit=gas;
     });
     if(!hit) return {title:'Air between molecules',gas:location,layers,
-      find:{label:'Find a molecule',target:scene=>nearest(point,q=>scene.inspect(q,0).title===location)},
+      find,
       description:'This point falls between the particles in a thin slice of air. Look around for blue nitrogen pairs, red oxygen pairs and single violet argon atoms.'};
     const detail=hit.bond ? 'The nuclei are '+(10*hit.bond).toFixed(4)+' Å apart. A pair seen end-on looks like a single sphere.' :
       'Argon is a noble gas. It travels through the air as individual atoms.';

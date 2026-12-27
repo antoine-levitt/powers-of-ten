@@ -583,6 +583,7 @@ test('a gesture settling at the same physical scale preserves the leaf represent
     const scene=specimens.leaf.scene, snapshots=[];
     for(const [name,scales] of [
       ['stoma',[.2,1,6,9,13]],['chloroplast',[30,50,80,120]],
+      ['cytoplasm',[290,850,1020,1500,2800,5000,15000,60000]],
       ['magnesium',[620,1400,2400,4000,6000,10000,22000,50000,205000,300000]]
     ]) for(const res of scales) {
       const [row]=await checkContinuity({id:'leaf',...scene.views[name]().target,
@@ -635,6 +636,9 @@ test('phone labels point to distinct structures, avoid each other and remember t
   };
   await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
   await settled('Midrib','Petiole');
+  const label=await page.locator('#labels text:text-is("Midrib")').boundingBox();
+  await page.touchscreen.tap(label.x+4,label.y+5);
+  assert.ok(await page.isHidden('#inspect') && await page.isHidden('#pin'));
   assert.equal(await page.locator('#labels').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   await page.tap('#label-toggle');
   await page.waitForSelector('#labels g',{state:'detached'});
@@ -662,6 +666,22 @@ test('phone labels point to distinct structures, avoid each other and remember t
   assert.equal(await page.textContent('#stage span'),'Chloroplast');
   await page.evaluate(()=>location.hash='leaf/water');
   await settled('Hydrogen','Oxygen');
+  for(const id of ['leaf','slice']) {
+    await page.evaluate(id=>location.hash=id+'/cytoplasm',id);
+    await page.waitForFunction(id=>specimens[id].scene && document.querySelector('#stage span').textContent==='Cytoplasm' &&
+      document.querySelector('#loading').hidden,id);
+    await settled('Cytosol','Ribosome');
+    const targets=await page.evaluate(id=>{
+      const s=specimens[id].scene,{target}=s.views.cytoplasm();
+      return [2,3,4].map(level=>{
+        const hit=s.inspect(target,level);
+        return [hit.title,!!hit.todo];
+      });
+    },id);
+    assert.deepEqual(targets[0],['Ribosome',false]);
+    assert.match(targets[1][0],/subunit/);
+    assert.deepEqual(targets[2],[targets[1][0],true]);
+  }
   await page.evaluate(()=>location.hash='slice');
   await settled('Xylem vessel','Phloem','Upper epidermis');
 });
@@ -705,7 +725,7 @@ test('gentle off-centre zoom keeps the same labelled examples and nearby caption
   }
 });
 
-test('unfinished cytoplasm is checked without marking the mitochondrion inside it',
+test('unresolved cytoplasmic structures are checked while the surrounding water stays clear',
   {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -718,8 +738,8 @@ test('unfinished cytoplasm is checked without marking the mitochondrion inside i
     const side=canvas.width=canvas.height=390;
     const c=canvas.getContext('2d',{willReadFrequently:true});
     camera.resize(side,side);
-    const {target,span}=scene.views.mitochondrion();
-    camera.place(target,camera.middle,Math.log10(camera.base*side/span));
+    const {target}=scene.views.cytoplasm();
+    camera.place(target,camera.middle,Math.log10(camera.base*side/64e-9));
     // Draw the same field twice. Only the coverage declaration changes.
     const draw=coverage=>{
       const render=leafRenderer(canvas,{...scene,coverage});
@@ -734,18 +754,18 @@ test('unfinished cytoplasm is checked without marking the mitochondrion inside i
       const hit=scene.inspect(p,scene.stage(camera.pixel));
       const i=4*(y*side+x);
       const changed=Math.abs(marked[i]-clean[i])+Math.abs(marked[i+1]-clean[i+1])>5;
-      if(hit.organelle==='Mitochondrion' && !hit.todo) {
+      if(hit.fluid==='Cytosol') {
         // At the antialiased boundary a single pixel covers both regions.
-        // Compare only pixels wholly inside the organelle.
+        // Compare only pixels wholly inside the fluid.
         if([[-1,-1],[1,-1],[-1,1],[1,1]].some(([dx,dy])=>
-          scene.inspect(camera.world({x:x+.5+dx,y:y+.5+dy}),2).organelle!=='Mitochondrion')) continue;
+          scene.inspect(camera.world({x:x+.5+dx,y:y+.5+dy}),4).fluid!=='Cytosol')) continue;
         result.clear++;
         if(changed) result.leaks++;
       } else if(hit.todo?.id==='cytoplasm' && changed) result.checked++;
     }
     return result;
   });
-  assert.ok(counts.clear>75 && counts.checked>500,JSON.stringify(counts));
+  assert.ok(counts.clear>500 && counts.checked>75,JSON.stringify(counts));
   assert.equal(counts.leaks,0);
 });
 
@@ -792,13 +812,21 @@ test('coverage key, annotation toggle, phone rotation and reset work together',
   assert.equal(await page.textContent('#stage span'),'Nucleus');
   assert.ok(await page.locator('#labels text:text-is("Nucleolus")').isVisible());
   assert.equal(await page.textContent('#material'),'Nucleus');
-  const field=()=>page.evaluate(()=>view.toDataURL());
+  const field=()=>page.evaluate(()=>new Promise(resolve=>
+    requestAnimationFrame(()=>resolve(view.toDataURL()))));
   const marked=await field();
   await page.tap('#label-toggle');
-  await page.waitForSelector('#coverage-key',{state:'hidden'});
+  await page.waitForSelector('#labels g',{state:'detached'});
+  await page.waitForSelector('#coverage-key');
+  assert.ok(marked===await field());
+  await page.tap('#coverage-key');
+  await page.waitForSelector('#coverage-key[aria-pressed=false]');
   assert.ok(marked!==await field());
   await page.tap('#label-toggle');
-  await page.waitForSelector('#coverage-key');
+  await page.waitForSelector('#labels.visible text:text-is("Nucleolus")');
+  assert.ok(marked!==await field());
+  await page.tap('#coverage-key');
+  await page.waitForSelector('#coverage-key[aria-pressed=true]');
   assert.ok(marked===await field());
   // A wider screen can use a longer ruler. Compare the physical pitch.
   const nmPerPixel=()=>page.evaluate(()=>{
@@ -823,4 +851,33 @@ test('coverage key, annotation toggle, phone rotation and reset work together',
   await page.reload();
   await page.waitForSelector('#stage span:text-is("Leaf blade")');
   assert.equal(await readZoom(page),0);
+});
+
+test('mouse clicks on captions and dots inspect the labelled point, including thin veins',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1200,height:800},reducedMotion:'reduce'});
+  page.setDefaultTimeout(4000);
+  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf');
+  async function pick(name,part) {
+    const group=page.locator('#labels.visible g').filter({has:page.locator('text:text-is("'+name+'")')});
+    const box=await group.locator(part).boundingBox();
+    const dot=await group.locator('circle').boundingBox();
+    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+    await page.waitForSelector('#inspect');
+    assert.equal((await page.textContent('#material')).split(' · ')[0],name);
+    const pin=await page.locator('#pin').boundingBox();
+    assert.ok(Math.hypot(pin.x+pin.width/2-dot.x-dot.width/2,pin.y+pin.height/2-dot.y-dot.height/2)<1);
+  }
+  await pick('Vein','text');
+  await page.keyboard.press('Escape');
+  await pick('Vein','circle');
+  await page.click('#related');
+  await page.waitForURL(url=>url.hash==='#slice/xylem');
+  await page.waitForFunction(()=>specimens.slice.scene && document.querySelector('#loading').hidden);
+  await page.evaluate(()=>location.hash='slice');
+  await pick('Phloem','text');
+  await page.evaluate(()=>location.hash='leaf/chloroplast');
+  await pick('Granum','text');
 });

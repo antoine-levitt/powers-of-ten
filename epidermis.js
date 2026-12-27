@@ -3,6 +3,7 @@ function leafRenderer(canvas,scene) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
   const tau=Math.PI*2;
   const foldColor='#b3511f',rimColor='#984c22';
+  const cytoplasmField=cytoplasmRenderer();
   const drawAntenna=antennaRenderer(scene.antenna);
   // Keep the coverage key square and screen-aligned at every scale.
   // Translucent checks retain the geometry and colour underneath.
@@ -165,6 +166,19 @@ function leafRenderer(canvas,scene) {
     // hides the pattern of its host. Keep the pitch constant in CSS pixels
     // even inside a rotated organelle or a nanometre coordinate system.
     const level=scene.stage(viewport.pixel);
+    let field;
+    function paintCytoplasm(path,width) {
+      if(level<2) return;
+      field ??=cytoplasmField(ctx,viewport,dpr,
+        !viewport.hideCoverage && scene.coverage.at('cytoplasm',level) && unfinished);
+      const {pattern,matrix}=field;
+      pattern.setTransform(ctx.getTransform().inverse().multiply(matrix));
+      ctx.save();
+      ctx.globalAlpha=fade(110,290);
+      if(width) stroke(path,width,pattern);
+      else fill(path,pattern);
+      ctx.restore();
+    }
     let pattern;
     function markIncomplete(id,path,width) {
       if(viewport.hideCoverage || !scene.coverage.at(id,level)) return;
@@ -284,7 +298,7 @@ function leafRenderer(canvas,scene) {
     if(scene.paintTissue) {
       ctx.save();
       ctx.setTransform(k,0,0,k,-x*k,-y*k);
-      scene.paintTissue(ctx,viewport,dpr,{visible,stroke,fill,linear,wash,markIncomplete,level});
+      scene.paintTissue(ctx,viewport,dpr,{visible,stroke,fill,linear,wash,markIncomplete,paintCytoplasm,level});
       contents(false);
       ctx.restore();
       return;
@@ -320,7 +334,7 @@ function leafRenderer(canvas,scene) {
       for(const [width,col] of [[5,'#1064540d'],[3.6,'#21634024'],[3,'#ecffbf85'],
           [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
           [.84,'#246f56'],[.59,'#125049']]) stroke(walls,width,col);
-      markIncomplete('cytoplasm',walls,2.9);
+      paintCytoplasm(walls,2.9);
       stroke(walls,.35,'#0c5244');
       stroke(walls,.334,'#d7e899');
       if(res>45) {
@@ -454,7 +468,7 @@ function leafRenderer(canvas,scene) {
         stroke(guard,3.8,'#cef6454f');
         stroke(guard,2.4,'#529e3982');
         stroke(guard,1.4,'#246c37a8');
-        markIncomplete('cytoplasm',guard);
+        paintCytoplasm(guard);
         stroke(guard,.81,'#093d32');
         stroke(guard,.63,'#f3fa9a');
         stroke(guard,.37,'#89b44c');

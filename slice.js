@@ -137,13 +137,13 @@ function makeSlice() {
     }
     if(cellTypes.has(o.kind) && level>=2) {
       hit.lineWidth=4;
-      if(hit.isPointInStroke(o.path,x,y)) return {...result,title:'Cytoplasm',layers,todo:organism.coverage.at('cytoplasm',level)};
+      if(hit.isPointInStroke(o.path,x,y)) return cytoplasm.inspect(point,level,layers,organism.coverage);
       return water.inspect(point,level,{title:'Vacuole',description:'The pale centre is filled with water and dissolved substances.',layers,todo:organism.coverage.at('vacuole',level)});
     }
     if(!cellTypes.has(o.kind)) result.todo=organism.coverage.at('transport',level);
     return result;
   }
-  function paintTissue(c,viewport,dpr,{visible,stroke,fill,wash,linear,markIncomplete,level}) {
+  function paintTissue(c,viewport,dpr,{visible,stroke,fill,wash,linear,markIncomplete,paintCytoplasm,level}) {
     c.save();c.resetTransform();
     c.fillStyle='#102d36';c.fillRect(0,0,c.canvas.width,c.canvas.height);
     drawAir(c,viewport,dpr);
@@ -164,7 +164,7 @@ function makeSlice() {
         stroke(path,3.8,light);stroke(path,3.55,dark);
         stroke(path,1.5,'#23584e');
         stroke(path,1.2,'#dcdf7c');
-        markIncomplete('cytoplasm',path,4);
+        paintCytoplasm(path,4);
       }
       if(tube) {
         stroke(path,2.7,'#723d2a');stroke(path,2.28,'#ffc56d');stroke(path,.89,'#a74e30');
@@ -177,12 +177,13 @@ function makeSlice() {
   const views={
     xylem:()=>({target:world(132,84),span:37e-6}),
     water:()=>({target:world(132,84),span:2.1e-9}),
+    cytoplasm:()=>({target:cytoplasm.nearest(world(53,29),inspect),span:320e-9}),
     palisade:()=>({target:world(57.75,42),span:48e-6}),
     pore:()=>({target:world(54,151),span:41e-6})
   };
-  function labelAt(point,pixel,coverage) {
+  function labelAt(point,pixel,coverage,anchor) {
     const level=Math.max(0,organism.stage(pixel));
-    return organism.cellLabel(inspect,point,pixel,level,coverage);
+    return organism.cellLabel(inspect,point,pixel,level,coverage,anchor);
   }
   function* labelPoints(camera) {
     const {pixel}=camera;

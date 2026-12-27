@@ -64,17 +64,20 @@ function start() {
   let scene, render, camera, trace, availableTrace;
   const picker = $('#specimen');
   const labelButton=$('#label-toggle');
-  const labels=labelOverlay($('#labels'),labelButton,$('#coverage-key'));
-  try {
-    if(localStorage.getItem('atlas.labels')==='off') labelButton.setAttribute('aria-pressed','false');
-  } catch {} // Some browsers disallow storage on local files.
-  labelButton.onclick=()=>{
-    const enabled=labelButton.getAttribute('aria-pressed')!=='true';
-    labelButton.setAttribute('aria-pressed',String(enabled));
-    try { localStorage.setItem('atlas.labels',enabled?'on':'off'); } catch {}
-    lastCentre=null;
-    if(camera) redraw();
-  };
+  const coverageKey=$('#coverage-key');
+  const labels=labelOverlay($('#labels'),labelButton,coverageKey);
+  for(const [button,pref] of [[labelButton,'atlas.labels'],[coverageKey,'atlas.coverage']]) {
+    try {
+      if(localStorage.getItem(pref)==='off') button.setAttribute('aria-pressed','false');
+    } catch {} // Some browsers disallow storage on local files.
+    button.onclick=()=>{
+      const enabled=button.getAttribute('aria-pressed')!=='true';
+      button.setAttribute('aria-pressed',String(enabled));
+      try { localStorage.setItem(pref,enabled?'on':'off'); } catch {}
+      if(button===coverageKey) lastCentre=null;
+      if(camera) redraw();
+    };
+  }
   let active, loading;
   async function switchTo(id,landmark) {
     labels.clear();
@@ -215,7 +218,7 @@ function start() {
     if (camera.centre !== lastCentre) {
       const moving = !!lastCentre && (!animating || !!animation);
       const viewport=camera.viewport;
-      viewport.hideCoverage=labelButton.getAttribute('aria-pressed')!=='true';
+      viewport.hideCoverage=coverageKey.getAttribute('aria-pressed')!=='true';
       render(viewport,dpr,moving,trace);
       lastCentre = camera.centre;
     }
@@ -279,17 +282,23 @@ function start() {
     $('#inspect').hidden = $('#pin').hidden = true;
     redraw();
   }
-  function inspect(point,open=!compact.matches) {
-    selected = camera.world(point);
-    inspector.classList.toggle('right',point.x<camera.w/2);
+  function inspect(point,open=!compact.matches,label) {
+    selected = label?.point ?? camera.world(point);
+    inspector.classList.toggle('right',camera.screen(selected).x<camera.w/2);
     inspector.hidden=!open;
     $('#pin').hidden=false;
-    describe(scene.stage?.(camera.pixel,selected) ?? 0);
+    describe(scene.stage?.(camera.pixel,selected) ?? 0,label?.detail);
     redraw();
   }
-  function describe(level) {
+  function describe(level,detail) {
     inspectedLevel = level;
-    const result = scene.inspect(selected,level);
+    const result = detail ?? scene.inspect(selected,level);
+    const related=$('#related');
+    related.hidden=!result.related;
+    if(result.related) {
+      related.href=result.related.href;
+      related.textContent=result.related.label;
+    }
     pinRadius=result.pinRadius;
     const find=$('#find');
     find.hidden=!result.find;
@@ -496,7 +505,12 @@ function start() {
     if(tap && e.type==='pointerup') {
       if(gesture.doubleTap) zoom(camera.z+Math.log10(3),tap,240);
       else {
-        if(e.pointerType!=='touch' && !compact.matches) inspect(tap);
+        if(e.pointerType!=='touch' && !compact.matches) {
+          // A reset or wheel event can change the camera before its next
+          // paint. Never project the old labels into the new view.
+          const label=camera.centre===lastCentre ? labels.hit(tap,camera) : null;
+          inspect(tap,true,label);
+        }
         previousTap={...tap,time:e.timeStamp,type:e.pointerType};
       }
     } else if(!pointers.size && e.type==='pointerup') glide(e.timeStamp);

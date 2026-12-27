@@ -72,11 +72,14 @@ function makeCloth() {
     if(point && level===3 && pixel<=air.pickPixel && !inspect(point).layers.length) return 4;
     return level;
   }
-  function labelAt(point,pixel) {
+  function labelAt(point,pixel,coverage,anchor) {
     const level=stage(pixel,point);
-    const {title,layers}=inspect(point,level);
+    const sample=inspect(point,level), {title,layers}=sample;
     if(['Beyond the cloth','Between atoms','Air between molecules'].includes(title)) return;
-    if(!level && layers.length) return layers[0].vertical ? 'Warp' : 'Weft';
+    if(!level && layers.length) {
+      if(anchor) anchor.detail={...sample,title:layers[0].name};
+      return layers[0].vertical ? 'Warp' : 'Weft';
+    }
     if(title==='Gap in the weave' && pixel>8e-6) return;
     if(title.startsWith('Microfibril')) return 'Microfibril';
     return title.split(' · ')[0];

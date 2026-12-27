@@ -4,7 +4,7 @@ function leafCells(transverse=false) {
   const coverage=modelCoverage({
     nucleus:[2,'Nucleus','Chromatin and nuclear pores are still missing.'],
     mitochondrion:[3,'Mitochondrion','The folds are sketched. Membrane proteins and dissolved substances are still missing.'],
-    cytoplasm:[2,'Cytoplasm','The cytoskeleton and smaller organelles are still missing.'],
+    cytoplasm:[4,'Ribosomes and actin','The subunits are schematic. Atomic structure is still missing.'],
     vacuole:[2,'Vacuole','Dissolved substances and membrane transport are still missing.'],
     wall:[3,'Cell wall','Individual cellulose chains and the surrounding matrix are still missing.'],
     ...(transverse ? {transport:[2,'Cuticle and vascular tissue','Wax, sap and the smaller structures in this tissue are still missing.']} :
@@ -154,15 +154,28 @@ function leafCells(transverse=false) {
   }
   // The inspector can identify features too small to label. Only name
   // structures at scales where the drawing has actually resolved them.
-  function cellLabel(inspect,point,pixel,level,visibleGaps) {
+  function cellLabel(inspect,point,pixel,level,visibleGaps,anchor) {
     const sample=inspect(point,level);
     if(sample.todo) visibleGaps?.add(sample.todo);
+    // A visible substructure can resolve before the next inspection level.
+    function resolve(depth) {
+      const detail=inspect(point,depth);
+      if(anchor) anchor.detail=detail;
+      return detail.title;
+    }
     let {title}=sample;
-    if(title==='Mitochondrion' && pixel<10e-9) title=inspect(point,3).title;
-    if(title==='Chloroplast' && pixel<25e-9 && inspect(point,2).title==='Granum') return 'Granum';
+    if(sample.ribosome && level>2 && pixel>.55e-9) title=resolve(2);
+    if(title==='Mitochondrion' && pixel<10e-9) title=resolve(3);
+    if(title==='Chloroplast' && pixel<25e-9) {
+      const detail=inspect(point,2);
+      if(detail.title==='Granum') {
+        if(anchor) anchor.detail=detail;
+        return detail.title;
+      }
+    }
     if(title==='Water · H₂O' && pixel<.012e-9) {
       if(level===5) return; // between atoms
-      title=inspect(point,5).title;
+      title=resolve(5);
       if(title==='Water · H₂O') return;
     }
     if(title==='Air between molecules' || title==='Outside air' || title==='Air around the leaf') return;
@@ -171,7 +184,8 @@ function leafCells(transverse=false) {
     if((title==='Chloroplast' || title==='Nucleus') && pixel>350e-9) return;
     if((title==='Guard cell wall' || title==='Pore wall' || title==='Cell wall' ||
         title==='Two adjoining walls') && pixel>170e-9) return;
-    if(title==='Cytoplasm' && pixel>220e-9) return;
+    if(title==='Cytoplasm' && pixel>220e-9 || title==='Actin filament' && pixel>2.5e-9 ||
+       title==='Ribosome' && pixel>5e-9) return;
     if(title==='Light-harvesting protein') return pixel<.5e-9 ? 'LHCII protein' : undefined;
     if(title==='Two adjoining walls') return 'Cell wall';
     if(title.startsWith('Chlorophyll') && pixel>.18e-9) return;
@@ -194,6 +208,10 @@ function leafCells(transverse=false) {
       if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
         return 'Stoma';
       if(span>24e-6) return 'Lower epidermis';
+    }
+    if(sample.cytoplasm || fluid==='Cytosol') {
+      if(sample.ribosome && span<110e-9) return 'Ribosome';
+      return fluid || 'Cytoplasm';
     }
     if(gas || fluid) return gas || fluid;
     if(span<=10e-6 && organelle) {

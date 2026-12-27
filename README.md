@@ -11,13 +11,15 @@ A single tap on the map only dismisses details.
 Flick, pinch or slide quickly and the view coasts when you let go.
 To stop precisely, pause before lifting or touch again to brake.
 The device’s reduced motion setting disables inertia.
-On a computer, scroll over the point you want to explore.
+On a computer, scroll over the point you want to explore. Click a caption
+or its dot to inspect the labelled example.
 
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
 They disappear during larger movements and return when you stop.
 Small or crowded features may be omitted. Tap the tag button or press **L**
-to hide or restore both labels and the checkerboard. The browser remembers your choice.
+to toggle labels. Select **Unfinished detail** above the ruler to toggle the
+checkerboard independently. The browser remembers both choices.
 
 ## Running locally
 
@@ -31,7 +33,7 @@ The generated bundle and reference PDFs stay outside Git.
 The atlas opens on a backlit leaf about 6 cm long. Zoom in anywhere
 on the blade. A network of veins comes into view, then a sheet of
 interlocking cells. The surface becomes transparent to reveal the cell
-interiors. The ⓘ button beside **Leaf** has shortcuts to individual views.
+interiors. Choose **Explore** for shortcuts to individual views.
 
 - Start on the [surface](https://antoine-levitt.github.io/powers-of-ten/#leaf/surface),
   then try the [epidermis](https://antoine-levitt.github.io/powers-of-ten/#leaf/epidermis).
@@ -45,6 +47,13 @@ interiors. The ⓘ button beside **Leaf** has shortcuts to individual views.
   Open [chlorophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/chlorophyll)
   or [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
   directly.
+- In the [cytoplasm](https://antoine-levitt.github.io/powers-of-ten/#leaf/cytoplasm),
+  follow a blue actin filament or zoom into a ribosome to see its two
+  subunits. The [slice](https://antoine-levitt.github.io/powers-of-ten/#slice/cytoplasm)
+  uses the same illustrative 800 nm repeat.
+  The [actin helix](https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/)
+  and [plant ribosomes](https://pmc.ncbi.nlm.nih.gov/articles/PMC3585428/)
+  are simplified. Spacing and abundance are invented.
 - Stay in the slit between the two cells. Zoom in until the air resolves
   into particles. Pan to the edge of the opening at any intermediate scale.
 - Pick a [line between two interlocking pavement cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/wall). Look for
@@ -121,10 +130,9 @@ The small coordinate file is part of the checkout. To regenerate it, download
 
 [Zoom into a nucleus](https://antoine-levitt.github.io/powers-of-ten/#leaf/nucleus)
 to see the checkerboard. The darker round body inside it is the nucleolus.
-Compare with a [mitochondrion](https://antoine-levitt.github.io/powers-of-ten/#leaf/mitochondrion)
-where the surrounding cell is marked and the folds remain clear at this scale.
-Open a point’s details to see what is missing. The ⓘ button beside the
-specimen name lists unfinished regions. The camera can keep zooming through them.
+Zoom into a ribosome until you can see individual water molecules around
+it. The unresolved ribosome is checked while the water stays clear.
+Open a point’s details to see what is missing. **Explore** lists unfinished regions. The camera can keep zooming through them.
 
 A model can declare `modelCoverage({nucleus:[2, 'Nucleus', 'Chromatin is missing.']})`
 and return `todo: coverage.at('nucleus', level)` from the relevant geometry
@@ -166,7 +174,7 @@ it beyond the original point. Stop tracing or press Escape to return.
 
 Keep zooming on the cloth. At 100M×, inspect a carbon, a hydrogen or a bond.
 **Show chain repeat** follows one chain and frames two successive CH₂ groups.
-Tap the ⓘ beside the specimen name for model notes.
+Tap **Explore** for model notes.
 
 ![One repeat of a polyethylene chain at 100M×](atomic-preview.jpg)
 
@@ -319,8 +327,8 @@ explain the change. The comparison measures consistency, not accuracy.
   generates the shared walls and organelles. `leaf.js` shifts each view
   to a nearby frame in µm and maps inspection targets back into metres.
 - `slice.js` defines the transverse section. Both cuts use `leaf-cells.js`
-  to specify the organelles and `epidermis.js` to draw them. `water.js`
-  shares a single geometry between picking and rendering.
+  to specify the organelles and `epidermis.js` to draw them. `water.js` and
+  `cytoplasm.js` each share geometry between picking and rendering.
 - `epidermis.js` uses the blade image for transmitted light while the
   surface relief appears. That illumination fades in the cutaway. At
   cell scale the cached and live views share the same organelle geometry.

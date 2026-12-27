@@ -112,7 +112,9 @@ function labelOverlay(svg,button,key) {
   }
   function update(scene,camera,inspector,pin,context,animating=false) {
     clearTimeout(timer);
-    if(!scene.labelAt || button.getAttribute('aria-pressed')!=='true') return clear();
+    const enabled=button.getAttribute('aria-pressed')==='true';
+    if(!scene.labelAt || (!enabled && !scene.coverage)) return clear();
+    if(!enabled && svg.childElementCount) clear();
     if(last && (last.width!==camera.w || last.height!==camera.h)) last=null;
     const scale=last ? last.pixel/camera.pixel : 1;
     const shift=last ? camera.screen(last.centre) : camera.middle;
@@ -120,7 +122,7 @@ function labelOverlay(svg,button,key) {
     if(scale<.67 || scale>1.5 || distance>Math.min(camera.w,camera.h)*.4) last=null;
     // Keep gentle wheel and pinch adjustments visible. This preview
     // only projects a handful of points, with no geometry queries.
-    if(last && last.context===context && svg.childElementCount && distance+Math.abs(scale-1)*Math.max(camera.w,camera.h)/2<28 &&
+    if(last && last.context===context && (svg.childElementCount || !enabled) && distance+Math.abs(scale-1)*Math.max(camera.w,camera.h)/2<28 &&
         last.inspectorHidden===inspector.hidden && last.pinHidden===pin.hidden) {
       for(const old of last.labels) {
         const {dx,dy}=followLabel(old,camera.screen(old.point));
@@ -166,8 +168,9 @@ function labelOverlay(svg,button,key) {
           if(done) break;
           if(a.x<10 || a.x>camera.w-10 || a.y<top+8 || a.y>bottom-8) continue;
           const point=a.previous?.point ?? camera.world(a);
-          const name=scene.labelAt(point,camera.pixel,visibleGaps);
-          if(name && name!==context && (!a.previous || a.previous.name===name)) {
+          const name=scene.labelAt(point,camera.pixel,visibleGaps,a);
+          if(!enabled && visibleGaps.size) break;
+          if(enabled && name && name!==context && (!a.previous || a.previous.name===name)) {
             if(!groups.has(name)) groups.set(name,[]);
             const group=groups.get(name);
             if(group.length<14) group.push(a);
@@ -199,7 +202,7 @@ function labelOverlay(svg,button,key) {
           const rect=node('rect',{x:left,y:b.y-height/2,width:w,height,rx:3});
           group.append(...lines,node('circle',{cx:a.x,cy:a.y,r:3}),rect,text);
           const margin=camera.w<600?12:24;
-          last.labels.push({name,point:a.previous?.point ?? camera.world(a),left,y:b.y,
+          last.labels.push({name,detail:a.detail,point:a.previous?.point ?? camera.world(a),left,y:b.y,
             fixed:left===margin || left+w===camera.w-margin,
             anchor:{x:a.x,y:a.y},end:b.x,group,text,rect,lines});
           svg.append(group);
@@ -213,5 +216,15 @@ function labelOverlay(svg,button,key) {
       batch();
     },145);
   }
-  return {clear,update};
+  // The overlay stays transparent to drags, wheel and touch gestures.
+  // Read the transformed bounds only on a completed mouse click.
+  function hit(p,camera) {
+    if(!last || !svg.classList.contains('visible')) return;
+    return last.labels.find(item=>{
+      const r=item.rect.getBoundingClientRect(), a=camera.screen(item.point);
+      return (p.x>=r.left && p.x<=r.right && p.y>=r.top && p.y<=r.bottom) ||
+        Math.hypot(p.x-a.x,p.y-a.y)<=8;
+    });
+  }
+  return {clear,update,hit};
 }

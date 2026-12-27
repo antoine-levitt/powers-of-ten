@@ -4,28 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Leaf · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <script defer src="camera.js?v=12"></script>
   <script defer src="detail.js?v=7"></script>
   <script defer src="print.js?v=11"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=11"></script>
+  <script defer src="air.js?v=13"></script>
   <script defer src="water.js?v=11"></script>
+  <script defer src="cytoplasm.js?v=13"></script>
   <script defer src="polymer.js"></script>
   <script defer src="cutaway.js?v=12"></script>
-  <script defer src="cloth.js?v=11"></script>
+  <script defer src="cloth.js?v=13"></script>
   <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js?v=12"></script>
   <script defer src="blade.js?v=8"></script>
   <script defer src="pavement.js?v=8"></script>
-  <script defer src="leaf-cells.js?v=12"></script>
-  <script defer src="slice.js?v=12"></script>
-  <script defer src="leaf.js?v=12"></script>
-  <script defer src="epidermis.js?v=12"></script>
-  <script defer src="labels.js?v=12"></script>
-  <script defer src="viewer.js?v=12"></script>
+  <script defer src="leaf-cells.js?v=13"></script>
+  <script defer src="slice.js?v=13"></script>
+  <script defer src="leaf.js?v=13"></script>
+  <script defer src="epidermis.js?v=13"></script>
+  <script defer src="labels.js?v=13"></script>
+  <script defer src="viewer.js?v=13"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -49,12 +50,10 @@
       </select>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
     </label>
-    <button id="about" aria-label="About this specimen and jump to a view" title="About and shortcuts">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
-    </button>
+    <button id="about" title="Views and model notes">Explore</button>
   </header>
   <aside>
-    <button id="label-toggle" class="surface" aria-label="Labels and unfinished areas" aria-pressed="true" aria-keyshortcuts="L" title="Labels and unfinished areas (L)">
+    <button id="label-toggle" class="surface" aria-label="Labels" aria-pressed="true" aria-keyshortcuts="L" title="Labels (L)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="8" r="1"/></svg>
     </button>
     <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
@@ -74,12 +73,13 @@
     <p id="description"></p>
     <div id="todo" hidden><strong>Unfinished detail</strong> <span></span></div>
     <button id="find" hidden></button>
+    <a id="related" hidden></a>
     <button id="trace" aria-pressed="false" hidden></button>
     <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
   </article>
   <footer>
     <div id="ruler"><span></span><div></div></div>
-    <div id="coverage-key" hidden><i class="swatch"></i>Unfinished detail</div>
+    <button id="coverage-key" hidden aria-pressed="true" title="Toggle checkerboard"><i class="swatch"></i>Unfinished detail</button>
     <button id="stage" aria-label="About this scale"><b hidden class="swatch" title="Unfinished detail"></b><span></span>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
@@ -89,6 +89,8 @@
     <section id="print-story">
       <small>Powers of Ten</small>
       <h2>Ink on paper</h2>
+      <div class="landmarks"><a href="#print">Whole print</a></div>
+      <p>Switching between cloth and print keeps the same position and scale within the zoom limits.</p>
       <p>Pick a point on the edge of the sun and follow it down to the paper. Try the same thing on a sail.</p>
       <p>This imaginary print measures 15.36 × 10.24 cm. Up close, the illustration resolves into four layers of dots on a bed of fibres. The spacing between dots of the same colour is 400 µm.</p>
       <p>The coastal scene is AI-generated. The print and fibres are a simplified model with invented dimensions. Colours are approximate. The model stops at individual fibres.</p>
@@ -96,6 +98,7 @@
     <section id="cloth-story">
       <small>Powers of Ten</small>
       <h2>Woven polyethylene</h2>
+      <div class="landmarks"><a href="#cloth">Whole cloth</a></div>
       <p>We chose a synthetic fibre made from very long polyethylene molecules. The pattern, dyes and positions of all the threads are invented.</p>
       <p>Follow one vertical thread (the warp). It goes over one horizontal thread (the weft), under the next, then over again. The colours belong to the threads.</p>
       <p>Each thread has 48 fibres wound around its surface in this model. Pick one and zoom in. Use Trace to follow the thread. Dashes mark where it passes underneath. The fibre numbers follow the twist, even where another thread hides it.</p>
@@ -106,7 +109,7 @@
       <h2>Inside a leaf</h2>
       <p>Light enters from above. The tall cells catch it. Air enters through the opening at the bottom and spreads between the loosely packed cells. In the vein, blue xylem vessels carry water and pink phloem transports sugars.</p>
       <div class="landmarks">
-        <a href="#slice/palisade">Palisade</a><a href="#slice/pore">Air passage</a>
+        <a href="#slice/palisade">Palisade</a><a href="#slice/cytoplasm">Cytoplasm</a><a href="#slice/pore">Air passage</a>
         <a href="#slice/xylem">Vein</a><a href="#slice/water">Water</a>
         <a href="#leaf">Whole leaf</a>
       </div>
@@ -122,7 +125,7 @@
         <a href="#leaf/granum">Granum</a><a href="#leaf/chlorophyll">Chlorophyll</a>
         <a href="#leaf/magnesium">Magnesium</a><a href="#leaf/wall">Cell wall</a>
         <a href="#leaf/mitochondrion">Mitochondrion</a><a href="#leaf/nucleus">Nucleus</a>
-        <a href="#leaf/water">Water</a><a href="#slice">Leaf slice</a>
+        <a href="#leaf/cytoplasm">Cytoplasm</a><a href="#leaf/water">Water</a><a href="#slice">Leaf slice</a>
       </div>
       <h3>Where the model changes</h3>
       <p>The backlit leaf is AI-generated. The outline follows that image. Vein labels are approximate. At higher magnification a repeating 624 × 528 µm model of the lower epidermis comes into view. The surface becomes transparent to show cell interiors. The arrangement is invented and repeats even over veins and the stalk.</p>
@@ -130,6 +133,7 @@
     <section id="cell-story">
       <h3>Cells and molecules</h3>
       <p>Each amber cluster represents one subunit of LHCII, an antenna for photosystem II. We project the <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach structure 1RWT</a> into the drawing. Four of its fourteen chlorophylls are shown in front of the protein. Their atom positions come from the structure. Placement in the membrane is illustrative.</p>
+      <p>In the cytoplasm, blue strands represent <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/" target="_blank" rel="noopener">actin filaments</a>. Each gold and purple pair represents the two subunits of a <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3585428/" target="_blank" rel="noopener">plant ribosome</a>. Shapes and spacing are schematic. Other proteins, ions and the endoplasmic reticulum are omitted.</p>
       <p>Red and white groups in water are H₂O. Each molecule faces the viewer. The <a href="https://cccbdb.nist.gov/exp2x.asp?casno=7732185" target="_blank" rel="noopener">bond angle and length</a> are for an isolated molecule. The arrangement is illustrative. Dissolved substances are omitted.</p>
       <p>We used the <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">Arabidopsis leaf atlas</a> for guard cell dimensions, chloroplast counts and an average wall thickness of 150 nm. The 15.7 nm spacing in the stacks comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">spinach chloroplasts</a>.</p>
     </section>
@@ -171,9 +175,9 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point to inspect it. Choose a specimen at the top left. Open the ⓘ beside a specimen for shortcuts and model notes.</p>
+      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose a specimen at the top left. Choose Explore for shortcuts and model notes.</p>
       <button id="shortcuts">Browse views of this leaf</button>
-      <p>Use the tag button or press L to show or hide labels and the checkerboard. Each label points to one visible example.</p>
+      <p>Use the tag button or press L to show or hide labels. Select “Unfinished detail” above the ruler to toggle the checkerboard separately. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
       <p>A checkerboard marks missing detail. When the same symbol appears beside the scene name, tap the name to see what’s missing at that point. You can keep zooming or pan into a neighbouring region.</p>
       <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
