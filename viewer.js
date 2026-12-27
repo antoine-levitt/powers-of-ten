@@ -211,7 +211,6 @@ function start() {
     $('#stage span').textContent=sample.title;
     $('#stage b').hidden=!sample.todo;
     stage.setAttribute('aria-label','Inspect '+sample.title);
-    $('#stage output').textContent=lengthLabel(camera.w*camera.pixel)+' across';
     if(selected && level!==inspectedLevel) {
       const wasTracing=!!trace?.stop;
       describe(level);

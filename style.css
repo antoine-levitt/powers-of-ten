@@ -48,9 +48,7 @@ footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-event
 #stage {pointer-events:auto; min-width:0; white-space:nowrap; padding:7px 13px; gap:9px;
   font-size:13px; background:var(--paper); border-radius:20px; box-shadow:0 2px 6px #091a2b38}
 #stage span {font-weight:600; overflow:hidden; text-overflow:ellipsis}
-#stage i {height:13px; width:1px; background:#142f3a55}
-#stage svg {width:17px; height:17px}
-#stage output,#stage svg,#stage i {flex-shrink:0}
+#stage svg {width:17px; height:17px; flex-shrink:0}
 #pin {pointer-events:none; width:var(--diameter,26px); height:var(--diameter,26px); border-radius:50%; border:2px solid white; box-shadow:0 0 0 1px #0f202d, inset 0 0 0 1px #0f202d; transform:translate(-50%,-50%); display:grid; place-items:center}
 #pin.ring:before {display:none}
 #pin:before {content:''; background:white; border:1px solid var(--ink); width:4px; height:4px; border-radius:50%}
@@ -125,9 +123,6 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
 #coverage dd {margin:2px 0}
 @media(max-width:635px) {
   footer {display:flex; justify-content:space-between}
-}
-@media(max-width:360px) {
-  #stage output,#stage i {display:none}
 }
 @media(pointer:coarse),(max-width:635px) {
   #view {-webkit-touch-callout:none; -webkit-user-select:none}

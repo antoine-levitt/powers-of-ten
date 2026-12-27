@@ -47,7 +47,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   };
   await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
   await ready();
-  assert.equal(await page.textContent('#stage span'),'Leaf blade');
+  assert.equal((await page.innerText('#stage')).trim(),'Leaf blade');
   await page.evaluate(()=>{location.hash='leaf/stoma'});
   await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stomatal pore');
   await page.keyboard.press('Escape');
@@ -288,7 +288,7 @@ test('phone pans and zooms coast, while a pause or a new touch stops motion',
   await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   await page.evaluate(()=>{location.hash='leaf/surface'});
-  await page.waitForFunction(()=>document.querySelector('#stage output').textContent.startsWith('1.6 mm'));
+  await page.waitForFunction(()=>document.querySelector('#ruler span').textContent==='200 µm');
   const baseZoom=await readZoom(page);
   const touch=await page.context().newCDPSession(page);
   const send=(type,x,y,time)=>touch.send('Input.dispatchTouchEvent',{
