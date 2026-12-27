@@ -260,7 +260,7 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   assert.deepEqual(errors,[]);
 });
 
-test('phone flicks coast briefly, while a pause or a new touch stops motion',
+test('phone pans and zooms coast, while a pause or a new touch stops motion',
   {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -280,36 +280,59 @@ test('phone flicks coast briefly, while a pause or a new touch stops motion',
   };
   // At this viewport size 60 px spans 6 µm. Keep event timestamps
   // reproducible even if the test machine renders slowly.
-  const drag=async pause=>{
-    const start=Date.now()-pause-60;
-    await send('touchStart',150,300,start);
-    await send('touchMove',180,300,start+25);
-    await send('touchMove',210,300,start+50);
-    await send('touchEnd',210,300,start+60+pause);
+  const drag=async (delay,sparse=false)=>{
+    const start=Date.now()-delay-120;
+    await send('touchStart',180,300,start);
+    if(!sparse) await send('touchMove',210,300,start+60);
+    const end=sparse ? 120 : 240;
+    await send('touchMove',end,300,start+120);
+    await send('touchEnd',end,300,start+120+delay);
   };
   const initial=await centre();
   await drag(120);
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(850);
   assert.equal(await centre(),initial-6);
-  await drag(0);
-  await page.waitForTimeout(450);
+  await drag(15);
+  await page.waitForTimeout(850);
   const after=await centre();
-  assert.ok(after<initial-15 && after>initial-25);
-  await drag(0);
+  // A moderate swipe continues roughly another 100 px.
+  assert.ok(after<initial-20 && after>initial-25);
+  // One move event and a delayed release used to suppress inertia entirely.
+  await drag(67,true);
+  await page.waitForTimeout(850);
+  const back=await centre();
+  assert.ok(back-after>10 && back-after<16);
+  await drag(15);
   await page.touchscreen.tap(155,310);
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(850);
   const stopped=await centre();
-  assert.ok(after-stopped>=6 && after-stopped<14);
+  assert.ok(back-stopped>=6 && back-stopped<11);
 
-  // A fast one-handed zoom has a much shorter coast, at most another 20%.
+  // A fast one-handed zoom coasts by a factor of 1.5 to 1.8.
   await page.touchscreen.tap(180,300);
   const start=Date.now();
   await send('touchStart',180,300,start);
   await send('touchMove',180,350,start+30);
   await send('touchMove',180,415,start+60);
   await send('touchEnd',180,415,start+70);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(520);
   const z=await readZoom(page);
-  assert.ok(z>.5 && z<=.58);
+  assert.ok(z>.68 && z<.76);
   assert.ok(await page.isHidden('#inspect'));
+
+  // A pinch doubles the span around a midpoint 40 px left of centre.
+  // The same physical point should stay under it throughout the glide.
+  const before=await centre();
+  const pinchStart=Date.now()-120;
+  for(const [ms,r] of [[0,50],[50,75],[100,100]]) {
+    await touch.send('Input.dispatchTouchEvent',{
+      type:ms ? 'touchMove' : 'touchStart',timestamp:(pinchStart+ms)/1000,
+      touchPoints:[{x:140-r,y:300,id:1},{x:140+r,y:300,id:2}]
+    });
+  }
+  await send('touchEnd',0,0,pinchStart+120);
+  await page.waitForTimeout(520);
+  const final=await readZoom(page);
+  assert.ok(10**(final-z)>3 && 10**(final-z)<3.6);
+  assert.ok(Math.abs((await centre()-4*10**-final)-(before-4*10**-z))<.02);
 });

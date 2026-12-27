@@ -284,34 +284,44 @@ function start() {
   }
   function begin(time,doubleTap=false) {
     const {point,span} = fingers();
-    gesture = {anchor:camera.world(point),point,span,z:camera.z,doubleTap,samples:[]};
-    if(time!==undefined) gesture.samples.push({point,time});
+    const z=camera.z;
+    gesture = {anchor:camera.world(point),point,span,z,doubleTap,samples:[{point,time,z}]};
   }
-  // Measure flicks in CSS pixels, independent of the physical scale.
-  // Releasing after a pause or lifting the two fingers of a pinch should
-  // leave a carefully positioned view exactly where it is.
+  // Measure velocity in screen pixels and log magnification per millisecond.
+  // Keep the last pair even when a slow frame spans the sampling window.
+  function sampleMotion(point,time) {
+    const {samples}=gesture;
+    if(samples.at(-1).time===time) samples.pop();
+    while(samples.length>1 && time-samples[0].time>110) samples.shift();
+    samples.push({point,time,z:camera.z});
+  }
   function glide(time) {
-    const {samples,dragZoom}=gesture;
+    const {samples}=gesture.pinch ?? gesture;
     if(reduced.matches || samples.length<2) return;
     const first=samples[0], last=samples.at(-1);
-    if(time-last.time>55) return;
-    const dt=Math.max(16,time-first.time);
-    const vx=dragZoom ? 0 : (last.point.x-first.point.x)/dt;
-    const vy=(last.point.y-first.point.y)/dt;
+    // A short delay before pointerup is common. Fade out the velocity
+    // over a longer pause so users can place a target precisely.
+    const weight=Math.min(1,(110-(time-last.time))/65);
+    if(weight<=0 || last.time-first.time>200) return;
+    const rate=weight/Math.max(24,last.time-first.time);
+    const vx=(last.point.x-first.point.x)*rate;
+    const vy=(last.point.y-first.point.y)*rate;
+    const vz=(last.z-first.z)*rate;
     const speed=Math.hypot(vx,vy);
-    if(speed<.22) return;
+    const zooming=Math.abs(vz)>.00035;
+    if(!zooming && speed<.13) return;
 
-    // Cubic ease-out starts at the release velocity. Limit zoom drift to
-    // about 20% so a small target stays under the thumb.
-    const duration=dragZoom ? 145 : Math.min(390,140+125*speed);
-    const travel=duration/3*Math.min(1,(dragZoom ? .38 : 2.2)/speed);
-    const point=dragZoom ? gesture.point : camera.middle;
+    // The initial slope of the cubic is 3. Continue at release speed,
+    // capping fast flicks and keeping the last pinch midpoint fixed.
+    const duration=zooming ? 440 : Math.min(800,550+200*speed);
+    const travel=duration/3*(zooming ? Math.min(1,.0017/Math.abs(vz)) : Math.min(1,2.3/speed));
+    const point=last.point;
     const anchor=camera.world(point), z=camera.z;
     const start=performance.now();
     animation=now=>{
       const t=Math.max(0,Math.min(1,(now-start)/duration));
       const d=travel*(1-(1-t)**3);
-      if(dragZoom) camera.place(anchor,point,z+vy*d/230);
+      if(zooming) camera.place(anchor,point,z+vz*d);
       else camera.place(anchor,{x:point.x+vx*d,y:point.y+vy*d},z);
       if(t===1) animation=null;
       else redraw();
@@ -354,11 +364,10 @@ function start() {
       if(travel<(touch ? touchTap : mouseTap).slop) return;
       tap=null;
     }
-    if(pointers.size===1) {
-      const samples=gesture.samples;
-      while(samples.length && e.timeStamp-samples[0].time>90) samples.shift();
-      samples.push({point,time:e.timeStamp});
-      gesture.dragZoom=dragZoom;
+    if(gesture.pinch) {
+      // Ignore a few pixels of drift between lifting the two fingers.
+      if(distance(gesture.point,point)<8) return;
+      gesture.pinch=null;
     }
     if(dragZoom) {
       // Anchor to the second touch, even when the thumb drifts sideways.
@@ -367,6 +376,7 @@ function start() {
     } else {
       camera.place(gesture.anchor,point,gesture.z+Math.log10(span/gesture.span));
     }
+    sampleMotion(dragZoom ? gesture.point : point,e.timeStamp);
     redraw();
   };
   view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => {
@@ -379,7 +389,13 @@ function start() {
       }
     } else if(!pointers.size && e.type==='pointerup') glide(e.timeStamp);
     tap=null;
-    if(pointers.size) begin();
+    if(pointers.size) {
+      // Pointer events end one finger at a time. Preserve pinch velocity
+      // unless the remaining finger starts a new pan.
+      const pinch=pointers.size===1 && e.type==='pointerup' ? gesture : null;
+      begin(e.timeStamp);
+      gesture.pinch=pinch;
+    }
   };
   // Leave native controls alone, but suppress browser tap emulation on
   // the map. A tap on a control cannot start a canvas double-tap.

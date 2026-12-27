@@ -6,9 +6,9 @@ On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
 Pan to centre an object, then tap its name at the bottom for details.
 A single tap on the map only dismisses details.
-Flick to coast, then touch again to stop. Pinching stops when you lift
-your fingers. A fast one-handed zoom coasts a little. Both kinds of
-inertia respect the device’s reduced motion setting.
+Flick, pinch or slide quickly and the view coasts when you let go.
+To stop precisely, pause before lifting or touch again to brake.
+The device’s reduced motion setting disables inertia.
 On a computer, scroll over the point you want to explore.
 
 ## Running locally
