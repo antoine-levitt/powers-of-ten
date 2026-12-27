@@ -46,9 +46,14 @@ const specimens = {
   },
   leaf: {
     label:'Earth, from space to atoms in a fallen leaf',
-    async make(signal) {
-      const [image,preview,ground,earth,sheet]=await Promise.all(
-        ['blade.webp','epidermis-preview.webp','woodland.webp','humus.webp','earth/overview.webp'].map(src=>loadImage(src,signal)));
+    async make(signal,landmark) {
+      // The blade still supplies the silhouette and vein mask. Forest
+      // backgrounds have no bearing on the globe or other materials.
+      const planet=landmark==='earth' || atlasIndex.some(a=>a.planet && landmark==='locate-'+a.topic);
+      const [image,preview,sheet,[ground,earth]]=await Promise.all([
+        loadImage('blade.webp',signal),loadImage('epidermis-preview.webp',signal),
+        loadImage('earth/overview.webp',signal),planet ? [] : loadWoodland(signal)
+      ]);
       return onEarth(forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth),sheet,
         new URLSearchParams(location.search).get('desert')!=='photos');
     },
@@ -123,7 +128,7 @@ function start() {
           await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
           if(request.signal.aborted) return;
         }
-        model=await entry.make(request.signal);
+        model=await entry.make(request.signal,landmark);
         if(request.signal.aborted) return;
         draw=entry.renderer(view,model,()=>{
           // A finer texture arrived. Refresh only its living scene.
@@ -347,7 +352,7 @@ function start() {
   }
   function read(result,location=false) {
     pointButton.hidden=!location;
-    const entry=result.article ?? fieldGuide.get(result.topic);
+    const entry=fieldArticle(result);
     $('#reading h2').textContent=result.title;
     $('#intro').textContent=entry.short;
     $('#explanation').textContent=entry.more;
@@ -363,7 +368,7 @@ function start() {
     inspectedLevel = level;
     const result = detail ?? scene.inspect(selected,level);
     inspectedDetail=result;
-    const entry=result.article ?? fieldGuide.get(result.topic);
+    const entry=fieldArticle(result);
     $('#description').textContent=entry.short;
     $('#read-more').onclick=()=>read(result);
     pinRadius=result.pinRadius;

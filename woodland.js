@@ -93,8 +93,57 @@ function forestFloor(leaf,image,earth) {
     floor:{image,earth,local,unit,airPocket,detail,objects,anchors}};
 }
 
+function loadWoodland(signal) {
+  return Promise.all(['woodland.webp','humus.webp'].map(src=>loadImage(src,signal)));
+}
+
+// Start loading within a few zoom steps of the ground. A jump straight
+// from the globe to the forest can beat the network. The interim drawing
+// then follows the same outlines as the inspector, including the acorn cup.
+function woodlandLayer(scene,section,invalidate) {
+  const {floor}=scene;
+  const request=new AbortController();
+  let render,pending=false,retry=0;
+  function warm() {
+    if(floor.image || pending || request.signal.aborted || performance.now()<retry) return;
+    pending=true;
+    loadWoodland(request.signal).then(([image,earth])=>{
+      if(request.signal.aborted) return;
+      floor.image=image;floor.earth=earth;
+      render=null;
+      invalidate?.();
+    },error=>{
+      if(request.signal.aborted) return;
+      console.warn('Using woodland outlines',error.message);
+      retry=performance.now()+5000;
+      pending=false;
+    });
+  }
+  function paint(c,view,dpr) {
+    render??=forestRenderer(scene,section);
+    render(c,view,dpr);
+  }
+  return {warm,paint,cancel:()=>request.abort()};
+}
+function woodlandOutline(objects) {
+  const canvas=document.createElement('canvas');
+  canvas.width=384;canvas.height=256;
+  const c=canvas.getContext('2d');
+  c.scale(.25,.25);
+  const colors={lichen:'#a3a46d',twig:'#865332',cone:'#6b422d',acorn:'#be843b',
+    cup:'#71523a',pebble:'#a28d7e',moss:'#637038',needle:'#a77d34',soil:'#49372e'};
+  for(let i=objects.length-1;i>=0;i--) {
+    const {path,field,topic}=objects[i];
+    c.fillStyle=colors[field ?? topic];
+    if(path) c.fill(path);
+    else c.fillRect(0,0,1536,1024);
+  }
+  return canvas;
+}
+
 function forestRenderer(scene,section) {
-  const {image,earth,local,unit,airPocket,detail,objects}=scene.floor;
+  const {earth,local,unit,airPocket,detail,objects}=scene.floor;
+  const image=scene.floor.image ?? woodlandOutline(objects);
   const {blade}=scene;
   const probe=document.createElement('canvas').getContext('2d');
   // Continue the plate on tall screens and when the user pans past its
@@ -140,9 +189,9 @@ function forestRenderer(scene,section) {
     }
     if(x<94 || y<63 || x+w/k>1442 || y+h/k>961) {
       // Keep the extension in the same world frame as the central plate.
-      const dirt=ctx.createPattern(earth,'repeat');
+      const dirt=earth ? ctx.createPattern(earth,'repeat') : '#49372e';
       const scale=1.8*k;
-      dirt.setTransform(new DOMMatrix([scale,0,0,scale,dx-154*k,dy-871*k]));
+      if(earth) dirt.setTransform(new DOMMatrix([scale,0,0,scale,dx-154*k,dy-871*k]));
       ctx.globalAlpha=1-refinement(pixel,.00048,.0021);
       ctx.fillStyle=dirt;ctx.fillRect(0,0,w,h);
       ctx.globalAlpha=1;

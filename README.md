@@ -49,6 +49,8 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` here and open
 GitHub Pages serves the source files from the root of `main`.
 The generated bundle and reference PDFs stay outside Git.
 
+See [Adding a landscape](ENGINE.md) for the rendering and inspection conventions.
+
 ## One viewpoint
 
 Keep the viewpoint fixed as you pan and zoom. Different instances can face
@@ -78,6 +80,13 @@ without adding it to the radius of the planet. `globe.js` draws an orthographic 
 WebGL 2 or a Canvas fallback. Near the forest it blends images on a local
 plane. Each image has a fixed footprint and a low-resolution preview.
 Higher resolution images load on demand from this site.
+
+Starting on Earth or a landscape leaves the woodland and soil images
+(1.17 MB together) unloaded until the camera approaches a forest. A jump
+can reach the ground before the images arrive. In that case the atlas
+draws the object outlines used for picking. A direct woodland or leaf
+bookmark still loads the full background up front. The blade image is
+needed at startup because its pixels also define the leaf geometry.
 
 ## Sandy shore
 

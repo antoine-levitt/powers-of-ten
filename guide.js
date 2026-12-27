@@ -531,3 +531,22 @@ const fieldGuide=(()=>{
     'The background represents the layers of the sheet beneath the individual surface fibres.');
   return topics;
 })();
+
+// Identical elements can occupy different environments in one view.
+// Keep the search topic for the element, but describe the selected site.
+function fieldArticle(hit) {
+  if(hit.article) return hit.article;
+  const entry=fieldGuide.get(hit.topic);
+  if(hit.topic==='atomO' && hit.hostTopic==='ironOxide') return {
+    ...fieldGuide.get('ironOxide'),
+    short:'In hematite, oxygen and iron form a crystal. There are three oxygen atoms for every two iron atoms.'
+  };
+  if(hit.hostTopic!=='silica') return entry;
+  let article=entry;
+  if(hit.topic==='atomO') article={
+    ...fieldGuide.get('silica'),
+    short:'Each oxygen atom inside a quartz crystal joins two silicon atoms. These links extend through the crystal in three dimensions.'
+  };
+  if(!hit.measure) return article;
+  return {...article,model:article.model+' The line joins matching positions in neighbouring repeats of the crystal. Several bonds fit within this distance.'};
+}

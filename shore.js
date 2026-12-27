@@ -39,18 +39,31 @@ function sandyShore(site,relative,detail) {
     const crest=base-3+.34*Math.sin(y/1.8)+.11*Math.sin(y/.53);
     return {line,crest,spacing};
   }
+  // A crest with index n lies this many spacings offshore. The gaps
+  // grow with distance from the beach. Invert once to shade and pick.
+  const offshore=n=>n*(.89+.11*n);
+  const phase=s=>s<=0 ? s/.89 : 2*s/(.89+Math.sqrt(.89*.89+.44*s));
   function waves(p) {
     const {spacing,crest}=profile(p.y);
-    const u=(crest-p.x)/spacing;
-    if(u<0) return;
-    const start=(fraction(u)-1)*spacing;
-    return {axis:{x:1,y:0},start,end:start+spacing,value:spacing};
+    const d=crest-p.x;
+    if(d<0) return;
+    const n=Math.floor(phase(d/spacing));
+    const start=d-offshore(n+1)*spacing,end=d-offshore(n)*spacing;
+    return {axis:{x:1,y:0},start,end,value:end-start};
   }
   const beach=scene('shore','Sandy shore','Earth');
   const line=scene('waterline','Waterline','Earth','Sandy shore');
   const contact=scene('contact','Water and quartz','Sandy shore','Waterline');
   const sea=scene('sea','Seawater','Earth','Sandy shore');
-  const wet=scene('duneGrain','Beach sand','Earth','Sandy shore');
+  const beachSand=scene('duneGrain','Beach sand','Earth','Sandy shore');
+  const wet=scene('waterline','Wet sand','Earth','Sandy shore');
+  wet.article={
+    short:'Wet sand usually looks darker than dry sand. Water between the grains changes how much light escapes.',
+    more:'Some of the light scattered by the grains reaches the surface of the water at a shallow angle. It can reflect back into the sand, giving the grains another chance to absorb it.',
+    model:'The dark strip marks sand wetted by earlier waves. Its width and colour are invented. The drawing omits reflections of the sky on the surface.',
+    activity:['Why some things are darker when wet · Applied Optics','https://pubmed.ncbi.nlm.nih.gov/20531554/']
+  };
+  const moisture=(d,stripes)=>1-ease(clip((-d-.7-.65*stripes)/2.3));
   const liquid=scene('water','Water · H₂O','Sandy shore','Seawater');
   const solid=scene('quartz','Quartz','Sandy shore','Beach sand');
   function context(px,point,span) {
@@ -58,30 +71,41 @@ function sandyShore(site,relative,detail) {
     if(px>.00035) return beach;
     if(Math.abs(d)<.48*span) return px>1.3e-6 ? line : contact;
     if(d>0) return px>.2e-9 ? sea : liquid;
-    return px>1.3e-6 ? wet : solid;
+    return px>1.3e-6 ? beachSand : solid;
   }
   // Leave room for both hydrogens when the molecules are individually
   // resolved. This is a drawing convention, not a hydration model.
   const fits=(x,y)=>!onLand(x+.14e-9,y) && !onLand(x+.14e-9,y+.14e-9) && !onLand(x+.14e-9,y-.14e-9);
   function inspect(point,px,level) {
     const p=local(point),d=edge(p.y)-p.x;
-    if(px>.9) return d>0 ? sea : wet;
+    if(px>.9) return d>0 ? sea : beachSand;
     if(px>1.3e-6 && Math.abs(d)<px*1.6) return line;
     if(d>0) {
-      if(px<.2e-9) return {...water.inspect(p,px<.004e-9 ? 5 : 4,sea,px<=1e-9/160 ? fits : null),illustration:true};
+      if(px<.2e-9) {
+        const hit=water.inspect(p,px<.004e-9 ? 5 : 4,sea,px<=1e-9/160 ? fits : null);
+        const title=hit.topic==='waterO' ? 'Oxygen in water' : hit.title;
+        return {...hit,title,illustration:true};
+      }
       if(px<.00035 || d>55) return sea;
       const measure=waves(p);
       if(!measure) return {...line,title:'Swash',article:{...fieldGuide.get('waterline'),
         short:'After a wave breaks, a shallow sheet of water runs up the beach. Some drains back down the slope and some soaks into the sand.'}};
       const crest=Math.min(-measure.start,measure.end)<.075*measure.value;
-      return {...beach,title:crest?'Breaking wave':'Surf',measure,
+      const article=crest ? undefined : {...fieldGuide.get('shore'),
+        short:'The surf is the strip of water where waves break. As waves slow down on the approach to a beach, successive crests get closer together.'};
+      return {...beach,title:crest?'Breaking wave':'Surf',measure,article,
         observation:'Crest spacing · '+measure.value.toFixed(1)+' m'};
     }
-    if(px>.000045) return wet;
+    if(px>.000045) {
+      const stripes=noise(p.x*.65-p.y*.22,p.y*.07);
+      return moisture(d,stripes)>.5 ? wet : beachSand;
+    }
     const hit=sand.inspect(p,px,level,onLand);
+    if(hit.topic==='atomO') return {...hit,title:'Oxygen in quartz'};
     if(hit.topic==='duneGrain' && hit.measure) {
       // Do not attribute a full width to a partly submerged grain.
-      if(p.x+hit.measure.start<edge(p.y+hit.measure.offset)) return wet;
+      if(p.x+hit.measure.start<edge(p.y+hit.measure.offset))
+        return {...beachSand,title:'Sand grain'};
     }
     return hit;
   }
@@ -93,8 +117,8 @@ function sandyShore(site,relative,detail) {
       const point=x=>({x:c.centre.x+(x-p.x),y:c.centre.y+(y-p.y),site:c.centre.site});
       yield point(line);
       if(c.pixel>.003) {
-        const n=Math.max(0,Math.round((crest-p.x)/spacing));
-        yield point(crest-(n+.015)*spacing);
+        const n=Math.max(0,Math.round(phase((crest-p.x)/spacing)));
+        yield point(crest-offshore(n+.015)*spacing);
       }
     }
   }
@@ -118,9 +142,9 @@ function sandyShore(site,relative,detail) {
         if(d<=0 || (d<width && close && clear<1)) {
           ground(out,k,i,j,x,y);
           const stripes=noise(x*.65-y*.22,y*.07);
-          const wet=1-ease(clip((-d-.7-.65*stripes)/2.3));
+          const damp=moisture(d,stripes);
           const tide=noise(x*3-y,.73*y)+.72*noise(x*32-y*10,y*12);
-          const l=15*stripes-42*wet+19*noise(x*.037,y*.01)+tide*11;
+          const l=15*stripes-42*damp+19*noise(x*.037,y*.01)+tide*11;
           out[k]+=18+l;out[k+1]+=53+l;out[k+2]+=62+l;
           if(d<=0) continue;
         }
@@ -131,9 +155,9 @@ function sandyShore(site,relative,detail) {
         let light=rough*12+16*noise(x*.04,y*.026)+12*noise(x*.17-y*.06,y*.085);
         let white=0;
         if(breakers && close<1) {
-          const u=(crest-x)/spacing;
+          const u=phase((crest-x)/spacing);
           const warp=noise(x*1.9,y*1.8);
-          const t=fraction(u+.024*warp+.5)-.5;
+          const t=fraction(u+.5)-.5;
           const swell=Math.cos(6.283*t);
           const chop=noise(1.43*x-.47*y,.55*y)+.51*noise(4*x-1.3*y,1.3*y);
           light+=breakers*(15*swell+chop*35+27*clip(3*chop-.66));

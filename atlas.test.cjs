@@ -324,6 +324,9 @@ test('one shore supports cross-boundary pans and reproducible zooms down to atom
     at(centre,.083);
     const surf=hit({...centre,x:centre.x-6});
     assert.equal(surf.measure.value,9);
+    const farther=hit({...centre,x:centre.x-15}).measure;
+    assert.ok(farther.value>surf.measure.value);
+    assert.ok(Math.abs(farther.end-9-surf.measure.start)<1e-10);
     assert.ok(Math.abs(surf.measure.start+6)<1e-10 && Math.abs(surf.measure.end-3)<1e-10);
     for(const y of [0,.00134,-.00038,2.38,-17.35]) {
       const x=shore.edge(y);
@@ -383,4 +386,74 @@ test('a later gesture cancels pending terrain rows without publishing a partial 
   render(view(40),1,false);
   render.cancel();
   assert.equal(timers.size,0);
+});
+
+test('woodland backgrounds are requested together on approach and ignored after cancellation',async()=>{
+  const loads=[];
+  let redraws=0;
+  const {woodlandLayer}=vm.runInNewContext(fs.readFileSync(__dirname+'/woodland.js','utf8')+
+    '\n;({woodlandLayer})',{
+      AbortController,performance:{now:()=>0},
+      loadImage:(src,signal)=>new Promise(resolve=>loads.push({src,signal,resolve}))
+    });
+  const scene={floor:{}};
+  const attach=()=>woodlandLayer(scene,null,()=>redraws++);
+  const first=attach();
+  assert.equal(loads.length,0);
+  first.warm();first.warm();
+  assert.deepEqual(loads.map(r=>r.src),['woodland.webp','humus.webp']);
+  first.cancel();
+  assert.ok(loads.every(r=>r.signal.aborted));
+  const second=attach();
+  second.warm();
+  for(const [i,r] of loads.entries()) r.resolve('image '+i);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(redraws,1);
+  assert.equal(scene.floor.image,'image 2');
+  assert.equal(scene.floor.earth,'image 3');
+  second.warm();
+  second.cancel();
+  assert.equal(loads.length,4);
+});
+
+test('terrain previews resolve dunes and keep the waterline in the same position as picking',()=>{
+  let frame;
+  const ctx={
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData:image=>{frame=image;}
+  };
+  const display={canvas:{width:96,height:72},save(){},restore(){},resetTransform(){},drawImage(){}};
+  const {sandSea,sandyShore}=vm.runInNewContext(source+'\n'+landscapes+'\n;({sandSea,sandyShore})',{
+    document:{createElement:()=>({getContext:()=>ctx})},fieldGuide:new Map()
+  });
+  const site={focus:{x:0,y:0}},p={...site.focus,site};
+  const sand=sandSea(site.focus,p=>p);
+  const shore=sandyShore(site,p=>p);
+  for(const [model,pixel] of [[sand,2.1],[sand,.002],[sand,.000012],[shore,.23],[shore,.000013]]) {
+    model.paint(display,{pixel},1,p,1,false);
+    const {data,width,height}=frame;
+    let min=255,max=0;
+    for(let i=1;i<data.length;i+=4) {min=Math.min(min,data[i]);max=Math.max(max,data[i]);}
+    assert.ok(max-min>35);
+    const buffer=data.slice();
+    model.paint(display,{pixel},1,p,1,true);
+    assert.ok(buffer.every((v,i)=>v===frame.data[i]));
+    if(model!==shore) continue;
+    // Translate the camera along the shore. A land probe must find
+    // warm sand and an offshore probe blue water, even off centre.
+    for(const delta of [-.35,.35]) {
+      const centre={...p,x:delta*pixel*width};
+      model.paint(display,{pixel},1,centre,1,false);
+      for(const row of [8,36,64]) {
+        const y=(row+.5-height/2)*pixel;
+        for(const sign of [-1,1]) {
+          const i=Math.round((model.edge(y)-centre.x)/pixel+width/2+sign*20);
+          if(i<0 || i>=width) continue;
+          const x=centre.x+(i+.5-width/2)*pixel,k=(row*width+i)*4;
+          assert.equal(model.inspect({x,y,site},pixel).topic==='duneGrain',sign>0);
+          assert.ok(sign*(frame.data[k]-frame.data[k+2])>0);
+        }
+      }
+    }
+  }
 });

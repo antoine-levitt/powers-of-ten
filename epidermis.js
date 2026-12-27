@@ -2,12 +2,18 @@
 function leafRenderer(canvas,scene,invalidate) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
   const planet=scene.globe && planetRenderer(scene,invalidate);
-  const ground=scene.floor && forestRenderer(scene,section);
+  const ground=scene.floor && woodlandLayer(scene,section,invalidate);
+  // Molecular sprites and membrane tiles are unnecessary overhead for
+  // a visitor who stays on the globe or enters another material.
+  function lazy(create) {
+    let render;
+    return (...args)=>(render??=create())(...args);
+  }
   const tau=Math.PI*2;
   const foldColor='#b3511f',rimColor='#984c22';
-  const cytoplasmField=cytoplasmRenderer();
-  const drawChromatin=chromatinRenderer(scene.chromatin);
-  const drawAntenna=antennaRenderer(scene.antenna);
+  const cytoplasmField=lazy(cytoplasmRenderer);
+  const drawChromatin=lazy(()=>chromatinRenderer(scene.chromatin));
+  const drawAntenna=lazy(()=>antennaRenderer(scene.antenna));
   const ellipse=(x,y,a,b=a,angle=0)=>{
     const shape=new Path2D();
     shape.ellipse(x,y,a,b,angle,0,tau);
@@ -17,7 +23,7 @@ function leafRenderer(canvas,scene,invalidate) {
     colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
     return grad;
   };
-  const wallField=wallRenderer(scene.wall);
+  const wallField=lazy(()=>wallRenderer(scene.wall));
   // A symbolic bilayer with two opposed rows of polar heads. A tile spans
   // one full stack repeat so the rows remain registered with the lumen.
   function lipidTile() {
@@ -48,7 +54,7 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     return tile;
   }
-  const bilayer=filteredImage(lipidTile());
+  const bilayer=lazy(()=>filteredImage(lipidTile()));
   // The unresolved silhouette is the envelope of the actual sacs.
   // Cache it separately so a cell viewed from afar never builds thousands
   // of subpixel membrane paths. Bridges also stay in the plastid frame.
@@ -633,6 +639,9 @@ function leafRenderer(canvas,scene,invalidate) {
     // through the relief. The cutaway progressively removes that lighting.
     const light=surface*(1-refinement(k,.52,5.2));
     const material=viewport.site && viewport.site.kind!=='wood';
+    if(ground && !scene.floor.image && !material && pixel<.12 &&
+        (!planet || scene.globe.kind({x:min.x+w*pixel/(2*dpr),y:min.y+h*pixel/(2*dpr),site:viewport.site})==='wood'))
+      ground.warm();
     if(planet && (material || pixel>.00048)) {
       planet(ctx,viewport,dpr,moving);
       if(material || pixel>=.003) return;
@@ -640,7 +649,7 @@ function leafRenderer(canvas,scene,invalidate) {
     const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
     ctx.save();ctx.resetTransform();
     function background() {
-      if(ground) return ground(ctx,viewport,dpr);
+      if(ground) return ground.paint(ctx,viewport,dpr);
       ctx.globalAlpha=1;
       const shade=ctx.createRadialGradient(w*.32,0,0,w*.5,h*.4,Math.hypot(w,h)*.75);
       shade.addColorStop(0,'#274939');shade.addColorStop(.58,'#112e2a');shade.addColorStop(1,'#061a20');
@@ -728,6 +737,7 @@ function leafRenderer(canvas,scene,invalidate) {
     cancel();
     stream?.cancel();
     planet?.cancel();
+    ground?.cancel();
     scene.floor?.detail.composite.release();
   };
   render.plates=plates;

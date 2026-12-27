@@ -1,0 +1,66 @@
+# Adding a landscape
+
+The first question is what someone should be able to compare at the same
+scale. On the [shore](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore),
+oxygen belongs to a discrete molecule on one side and to a crystal on
+the other. This gives us a reason to keep both sides of the waterline in
+the same view.
+
+## What has to stay fixed?
+
+* During a gesture, the point under the fingers, a pin, its measurement and
+  the ends of label lines must agree. Keep the same geometry when changing
+  resolution. It is fine to change the lighting or drop unresolved detail.
+* On a return visit, the location, material, useful scale and scientific
+  example matter. A named example must still work. Matching every grain
+  or molecule is optional.
+* Keep distance in metres in the scene. The camera reports metres per
+  CSS pixel. The device pixel ratio only changes the drawing resolution.
+  Pick a nearby origin before doing arithmetic on atomic positions.
+
+## Implementation
+
+| Decision | Current example |
+|---|---|
+| Which model is active? | `earth.js` uses a coarse map and two local exceptions. The viewer doesn't need to know about grains or waves. |
+| Where is the boundary? | `shore.js` defines one signed test for land. The waterline is its zero contour. At grain scale it bends according to the nearest seed. |
+| What is the parent scene? | `context(pixel,point,span)` describes the surroundings. `inspect(point,pixel,level)` describes one selected feature. Selecting a feature leaves the parent alone. |
+| Which features are worth labelling? | `labels(camera)` supplies candidate points on narrow features. The layout also probes the screen and tries to retain existing examples. |
+| Where does fine detail come from? | `desert.js` gives each grain a rotation. Drawing and picking use opposite transforms. The shore reuses the same grains, quartz and water as other scenes. |
+| How does the reader check a claim? | A measurement gives an axis and two distances relative to the pin. The inspector explains the quantity. The longer article describes the assumptions and links to the data where possible. |
+
+The large map chooses a setting. Within a setting the visible materials
+can vary from point to point. Usually the hard part is deciding which
+physical features have to survive a transition. A photograph can supply
+colour and light. A boundary that must stay measurable needs geometry.
+
+## Drawing budget
+
+Use a repeated, filtered tile for a homogeneous material. Use a generated
+field for a feature with a meaningful position, such as a crest. Use a
+clip where two materials meet. Generate only what is visible.
+
+`terrain.js` caps the raster at roughly 38,000 samples in motion and
+465,000 when still. The interactive renderer reuses a padded frame during
+small gestures. It gives opaque surfaces about 5 ms at a time for the
+sharper pass, checked between rows. These are work limits, not guarantees
+about frame rate. A new gesture discards the unfinished pass. The canvas
+only receives complete images. Transparent blends and exports are synchronous.
+
+## Checks for another scene
+
+1. Open a named example directly on a narrow phone and a wide screen.
+   Pan off the centre before zooming. Keep a pin beside a boundary.
+2. Select both sides. Check the titles, the article about the surrounding
+   scene and the article about the point. Check where both ends of a
+   measurement land after a zoom.
+3. Reverse direction during refinement. Switch subjects before an asset
+   arrives. Check for late frames, unexpected downloads and missing pixels.
+4. Distinguish a measured reference value from a value computed on an
+   invented shape. Record both in the guide. If the geometry cannot
+   support a measurement, omit the line.
+
+The next useful test is a boundary that closes on itself, such as a
+puddle on a rock. The current shore has one crossing per horizontal row.
+A closed outline would need several. Keep the point test and clipping
+geometry together. A global coastline generator can wait until that works.
