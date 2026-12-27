@@ -1,0 +1,107 @@
+// Both views use the same subcellular model and the same picking order.
+// The parent supplies its own projection and the surrounding tissue.
+function leafCells(transverse=false) {
+  const coverage=modelCoverage({
+    nucleus:[2,'Nucleus','Chromatin and nuclear pores are still missing.'],
+    mitochondrion:[3,'Mitochondrion','The folds are sketched. Their membrane proteins are still missing.'],
+    cytoplasm:[2,'Cytoplasm','The cytoskeleton and smaller organelles are still missing.'],
+    vacuole:[2,'Vacuole','Dissolved substances and membrane transport are still missing.'],
+    wall:[3,'Cell wall','Individual cellulose chains and the surrounding matrix are still missing.'],
+    ...(transverse ? {transport:[2,'Cuticle and vascular tissue','Wax, sap and the smaller structures in this tissue are still missing.']} :
+      {seam:[3,'Middle lamella','The pectin network is still missing.']}),
+    membrane:[3,'Cell membranes','The molecular structure of this membrane is still missing.'],
+    stroma:[3,'Stroma','Soluble proteins and metabolites are still missing.'],
+
+    lipid:[5,'Thylakoid lipids','Individual atoms in the lipid heads and tails are still missing.'],
+    protein:[5,'LHCII protein','Each bead represents one residue. Its individual atoms are still missing.']
+  });
+  // An oblong central granum always crosses the plastid centre. Stagger
+  // its neighbours and taper the stacks towards the envelope.
+  const repeat=.0157, sac=.0125, membrane=.004;
+  function prepare(p) {
+    if(p.rows) return;
+    const id=Math.round(p.cs*81+p.sn*17);
+
+    p.rows=[];
+    for(let j=-4;j<=4;j++) {
+      const row=[];
+      for(let i=-3;i<=3;i++) {
+        const x=i*.595+(j%2)*.24, y=j*.31+.034*Math.sin(i*3.8+j+id)*Math.sign(i);
+        const w=.41+.06*Math.cos(17*i+5*j+id);
+        const n=i||j?6+Math.round(2*Math.sin(i*23+j*7+id)):9;
+        if(((Math.abs(x)+w/2)/(p.a-.05))**2+((Math.abs(y)+n*.008)/(p.b-.05))**2<1)
+          row.push({x,y,w,n});
+      }
+      if(row.length) p.rows.push(row);
+    }
+  }
+  const antenna=antennaField({repeat,sac,membrane});
+  const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
+  function inspectOrganelles(patch,x,y,inside,point,world,level,layers) {
+    const {mitochondria,nuclei,plastids}=patch;
+    let find,pinRadius;
+    const info=(title,description,id)=>({title,description,layers,find,pinRadius,todo:coverage.at(id,level)});
+    for(const list of [mitochondria,nuclei,plastids]) for(const o of list) {
+      if(!!o.side!==inside) continue;
+      const {u,v}=o.local(x,y);
+      const r=Math.hypot(u/o.a,v/o.b);
+      if(r>1) continue;
+      if(list===mitochondria) return info('Mitochondrion','The folds of its inner membrane are called cristae. This is one place the cell makes ATP.','mitochondrion');
+      if(list===nuclei) return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.','nucleus');
+      prepare(o);
+      // An explicit visit targets this particular plastid, never a global
+      // example. Convert its local target back to metres only at the boundary.
+      function destination(q) {
+        const pos=o.world(q.x,q.y);
+        return world(pos.x,pos.y);
+      }
+      find={label:'Find chlorophyll',span:8e-9,target:()=>destination(antenna.nearest(o,u,v))};
+      if(level<2) return info('Chloroplast','Each dark green band contains a stack of flattened sacs. Pick a band and zoom in to separate the membranes.');
+      layers.push({name:'Chloroplast',color:'#18794e'});
+      if((1-r)*o.b<.026) return info('Double envelope','Two membranes surround this chloroplast. The thylakoids form a separate membrane system inside.','membrane');
+      for(const row of o.rows) for(const stack of row) {
+        const dy=v-stack.y, idx=Math.round(dy/repeat+(stack.n-1)/2);
+        if(idx<0 || idx>=stack.n || Math.abs(u-stack.x)>stack.w/2) continue;
+        const end=Math.max(0,Math.abs(u-stack.x)-(stack.w-sac)/2);
+        const d=Math.hypot(end,dy-(idx-(stack.n-1)/2)*repeat);
+        const detail='This granum contains '+stack.n+' thylakoids. The model repeats every 15.7 nm.';
+        if(level===2) return info('Granum',detail);
+        const hit=antenna.hit(stack,u,v);
+        if(hit) {
+          const {pose,pigment,atom}=hit;
+          layers.shift();
+          layers.push({name:'LHCII',color:'#c07142'});
+          if(!pigment) return info('Light-harvesting protein','This antenna holds chlorophylls that collect light for photosystem II. Each amber bead marks an amino acid.','protein');
+          const name='Chlorophyll '+pigment.kind+' · '+pigment.site;
+          const mg=pigment.mg;
+          find={label:'See magnesium',span:1e-9,target:()=>destination(pose.world(mg.x,mg.y))};
+          if(level>=5 && atom) {
+            const q=pose.local(u,v);
+            if(Math.hypot(q.u-atom.x,q.v-atom.y)<atom.r*.05) pinRadius=atom.r*1e-9;
+            layers.splice(0,1,{name,color:'#268654'});
+            if(atom.el==='Mg') {
+              find=null;
+              return info('Magnesium · Mg','Four nitrogen atoms surround this magnesium ion in the light-absorbing ring. The blue spheres are nitrogen.');
+            }
+            return info(atom.name+' · '+atom.el,atom.el==='N' ?
+              'This nitrogen is one of four that coordinate the magnesium ion.' :
+              'This atom belongs to the pigment. The drawing shows the heavy atoms in the crystal structure. Hydrogens are omitted.');
+          }
+          return info(name,'One of the pigments that collect light in a leaf. The gold sphere at the centre of its ring is magnesium. This view uses a spinach structure.');
+        }
+        if(d>sac/2) return info('Stromal gap','A narrow gap separates adjacent sacs in this stack. '+detail,'stroma');
+        if(d<sac/2-membrane) return water.inspect(point,level,info('Thylakoid lumen','The gold slit lies inside a thylakoid. Protons accumulate here in the light. Zoom in to see water.'));
+        return info('Thylakoid membrane','The twin rows show lipids. Amber clusters hold green light-collecting pigments. '+detail,'lipid');
+      }
+      for(const row of o.rows) for(let j=1;j<row.length;j++) {
+        const a=row[j-1],b=row[j];
+        if(u<a.x || u>b.x) continue;
+        const t=(u-a.x)/(b.x-a.x);
+        if(Math.abs(v-(a.y+t*(b.y-a.y)))<.008)
+          return info('Stroma lamella','This unstacked stretch of thylakoid membrane joins two grana.','membrane');
+      }
+      return info('Stroma','Fluid surrounds the stacks of thylakoids. The thin green bridges are unstacked membranes. Zoom out slightly to find a stack.','stroma');
+    }
+  }
+  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles};
+}

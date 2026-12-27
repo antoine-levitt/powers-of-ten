@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = ['camera.js','air.js','polymer.js','cloth.js','regions.js','lhcii-data.js','antenna.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
-const {Camera,cloth,air,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,cloth:makeCloth(),placement,modelCoverage,antennaField})');
+const source = ['camera.js','air.js','water.js','polymer.js','cloth.js','regions.js','lhcii-data.js','antenna.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const {Camera,cloth,air,water,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,water,cloth:makeCloth(),placement,modelCoverage,antennaField})');
 const at = (u,v) => cloth.inspect({
   x:(cloth.origin.x+u)*cloth.width/cloth.columns,
   y:(cloth.origin.y+v)*cloth.height/cloth.rows
@@ -162,4 +162,33 @@ test('PDB pigments retain their Mg coordination and repeat in the same lanes whe
     n++;
   });
   assert.ok(n>400);
+});
+
+test('water geometry, periodicity and atom picking use the same coordinates',()=>{
+  const fluid={title:'Vacuole',layers:[]};
+  const at=(x,y)=>water.inspect({x:x*1e-9,y:y*1e-9},5,fluid).title;
+  assert.ok(water.molecules.length>150);
+  for(const {x,y,atoms} of water.molecules) {
+    const [a,b]=atoms;
+    assert.ok(Math.abs(Math.hypot(a.x,a.y)-.09578)<1e-10);
+    const angle=Math.acos((a.x*b.x+a.y*b.y)/.09578**2)*180/Math.PI;
+    assert.ok(Math.abs(angle-104.4776)<1e-8);
+    assert.equal(at(x,y),'Oxygen · O');
+    assert.equal(at(x+a.x+water.size,y+a.y-water.size),'Hydrogen · H');
+  }
+});
+
+test('the whole leaf fits both phone and laptop before a point is magnified',()=>{
+  const leaf={width:.04096,height:.06144,fit:true,focus:.02048,maxZoom:8.1};
+  for(const [w,h] of [[320,600],[1366,820]]) {
+    const c=new Camera(leaf);
+    c.resize(w,h);
+    assert.ok(leaf.width/c.pixel<w && leaf.height/c.pixel<h);
+    const finger={x:w*.58,y:h*.56}, point=c.world(finger);
+    for(const z of [1,3.8,6.6,8.1,3.1,0]) {
+      c.place(point,finger,z);
+      const q=c.screen(point);
+      assert.ok(Math.hypot(q.x-finger.x,q.y-finger.y)<.0001);
+    }
+  }
 });

@@ -7,11 +7,14 @@ class Camera {
   resize(w, h) {
     this.w = w;
     this.h = h;
-    this.base = Math.min(this.scene.width / w, this.scene.height / h);
+    this.base = this.scene.fit ?
+      Math.max(this.scene.width/(w*.91),this.scene.height/(h*.79)) :
+      Math.min(this.scene.width/w,this.scene.height/h);
     if (!this.centre) this.centre = this.home;
   }
   get home() {
     const {width, height, focus} = this.scene;
+    if(this.scene.fit) return {x:focus,y:height/2};
     const inset = this.w * this.base / 2;
     return {x: Math.max(inset, Math.min(width - inset, focus)), y: height / 2};
   }

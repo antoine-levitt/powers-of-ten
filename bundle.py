@@ -10,6 +10,7 @@ html = re.sub(r'<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">',
 scripts = re.findall(r'<script defer src="(.*?)"></script>', html)
 html = re.sub(r'<script defer src=".*?"></script>', '', html)
 code = '\n'.join((root / path.partition("?")[0]).read_text() for path in scripts)
-data = b64encode((root / "coast.png").read_bytes()).decode()
-code = code.replace("'coast.png'", "'data:image/png;base64," + data + "'")
+for name, mime in (("coast.png", "png"), ("blade.webp", "webp"), ("relief.webp", "webp"), ("tissue.webp", "webp")):
+    data = b64encode((root / name).read_bytes()).decode()
+    code = code.replace(f"'{name}'", f"'data:image/{mime};base64,{data}'")
 (root / "atlas.html").write_text(html.replace("</body>", "<script>\n" + code + "\n</script></body>"))

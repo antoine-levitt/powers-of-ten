@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Ink on paper · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="camera.js"></script>
+  <title>Leaf · Powers of Ten</title>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script defer src="camera.js?v=5"></script>
   <script defer src="print.js"></script>
   <script defer src="renderer.js"></script>
   <script defer src="air.js"></script>
+  <script defer src="water.js"></script>
   <script defer src="polymer.js"></script>
   <script defer src="cutaway.js"></script>
   <script defer src="cloth.js"></script>
@@ -16,13 +17,17 @@
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js"></script>
-  <script defer src="leaf.js"></script>
-  <script defer src="epidermis.js?v=2"></script>
-  <script defer src="viewer.js?v=4"></script>
+  <script defer src="blade.js"></script>
+  <script defer src="pavement.js"></script>
+  <script defer src="leaf-cells.js"></script>
+  <script defer src="slice.js"></script>
+  <script defer src="leaf.js?v=5"></script>
+  <script defer src="epidermis.js?v=5"></script>
+  <script defer src="viewer.js?v=5"></script>
   <script defer src="continuity.js"></script>
 </head>
 <body>
-  <canvas id="view" aria-label="Zoomable print of a lighthouse at sunset" tabindex="0"></canvas>
+  <canvas id="view" aria-label="Leaf underside, from the whole blade to atoms" tabindex="0"></canvas>
   <div id="shade"></div>
   <header class="surface">
     <svg class="logo" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
@@ -33,9 +38,10 @@
     <h1>Powers of Ten</h1>
     <label class="picker">
       <select id="specimen" aria-label="Specimen">
-        <option value="print">Ink on paper</option>
+        <option value="leaf">Leaf</option>
+        <option value="slice">Leaf slice</option>
         <option value="cloth">Woven cloth</option>
-        <option value="leaf">Leaf surface</option>
+        <option value="print">Ink on paper</option>
       </select>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
     </label>
@@ -87,12 +93,35 @@
       <p>Each thread has 48 fibres wound around its surface in this model. Pick one and zoom in. Use Trace to follow the thread. Dashes mark where it passes underneath. The fibre numbers follow the twist, even where another thread hides it.</p>
       <p>This invented swatch has the same dimensions as the print. The distance between two warp threads is 400 µm, the same as the spacing of the ink dots. Switch specimens to compare them at the same scale.</p>
     </section>
+    <section id="slice-story">
+      <small>Transverse section · 264 µm wide</small>
+      <h2>Inside a leaf</h2>
+      <p>Light enters from above. The tall cells catch it. Air enters through the opening at the bottom and spreads between the loosely packed cells. In the vein, blue xylem vessels carry water and pink phloem transports sugars.</p>
+      <div class="landmarks">
+        <a href="#slice/palisade">Palisade</a><a href="#slice/pore">Air passage</a>
+        <a href="#slice/xylem">Vein</a><a href="#slice/water">Water</a>
+        <a href="#leaf">Whole leaf</a>
+      </div>
+      <p>This drawing follows the <a href="https://openstax.org/books/biology/pages/30-4-leaves" target="_blank" rel="noopener">anatomy of a typical leaf</a>. It illustrates a separate cut through the tissues. Positions and dimensions are illustrative.</p>
+    </section>
     <section id="leaf-story">
-      <small>Lower epidermis · Arabidopsis thaliana</small>
-      <h2>Leaf model</h2>
+      <small>Lower surface · About 6 cm long</small>
+      <h2>From leaf to atom</h2>
+      <p>Look for a dark slit between two green guard cells. Zoom into the slit to see air, or into a green oval to see a chloroplast. The bright veins lie underneath the skin. Choose Leaf slice to look inside a vein.</p>
+      <div class="landmarks">
+        <a href="#leaf/surface">Veins</a><a href="#leaf/epidermis">Skin</a>
+        <a href="#leaf/stoma">Stoma</a><a href="#leaf/chloroplast">Chloroplast</a>
+        <a href="#leaf/granum">Granum</a><a href="#leaf/chlorophyll">Chlorophyll</a>
+        <a href="#leaf/magnesium">Magnesium</a><a href="#leaf/wall">Cell wall</a>
+        <a href="#leaf/water">Water</a><a href="#slice">Leaf slice</a>
+      </div>
+      <h3>Where the model changes</h3>
+      <p>The backlit leaf is AI-generated. The outline follows that image. Vein labels are approximate. At higher magnification a repeating 624 × 528 µm model of the lower epidermis comes into view. The surface becomes transparent to show cell interiors. The arrangement is invented and repeats even over veins and the stalk.</p>
+    </section>
+    <section id="cell-story">
+      <h3>Cells and molecules</h3>
       <p>Each amber cluster represents one subunit of LHCII, an antenna for photosystem II. We project the <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach structure 1RWT</a> into the drawing. Four of its fourteen chlorophylls are shown in front of the protein. Their atom positions come from the structure. Placement in the membrane is illustrative.</p>
-      <h3>What’s drawn here?</h3>
-      <p>This invented 90 × 60 µm patch shows a cutaway seen from below. The positions, colours, wall texture and depth of cut are illustrative. At high magnification the drawing suggests cellulose fibres and the two layers of lipids in each thylakoid membrane. The amber clusters in the stacks show one kind of light-harvesting protein.</p>
+      <p>Red and white groups in water are H₂O. Each molecule faces the viewer. The <a href="https://cccbdb.nist.gov/exp2x.asp?casno=7732185" target="_blank" rel="noopener">bond angle and length</a> are for an isolated molecule. The arrangement is illustrative. Dissolved substances are omitted.</p>
       <p>We used the <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">Arabidopsis leaf atlas</a> for guard cell dimensions, chloroplast counts and an average wall thickness of 150 nm. The 15.7 nm spacing in the stacks comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">spinach chloroplasts</a>.</p>
     </section>
     <details id="coverage" hidden>
@@ -132,8 +161,8 @@
     <section id="guide">
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
-      <p>Scroll or pinch over a point to magnify it. Drag to move around. On a phone, move the object to the centre and tap its name at the bottom for details. With a mouse, click a point to inspect it. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
-      <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view. Open the ⓘ beside the specimen name for model notes.</p>
+      <p>Scroll or pinch over a point to magnify it. Drag to move around. On a phone, move the object to the centre and tap its name at the bottom for details. With a mouse, click a point to inspect it. Choose a specimen at the top left. The print and cloth share a scale. Open the ⓘ beside Leaf or Leaf slice to jump to a particular structure.</p>
+      <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
       <p>TODO marks a region where more detail still needs to be drawn. Open its details to see what’s missing. You can keep zooming or pan into a neighbouring region.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
       <button id="check">Compare this patch</button>

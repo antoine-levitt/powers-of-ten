@@ -1,6 +1,6 @@
 // Botanical section. Paths stay in micrometres down to the individual sacs.
 function leafRenderer(canvas,scene) {
-  const {walls,guard,pore,angle,centre,plastids,mitochondria,nuclei,repeat,sac,membrane}=scene;
+  const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
   const tau=Math.PI*2;
   const drawAntenna=antennaRenderer(scene.antenna);
   const ellipse=(x,y,a,b=a,angle=0)=>{
@@ -39,9 +39,9 @@ function leafRenderer(canvas,scene) {
     return tile;
   }
   const granules=pigment(135), fibrils=pigment(896,true);
-  function texture(ctx,image,period) {
+  function texture(ctx,image,period,dx=0,dy=0) {
     const pattern=ctx.createPattern(image,'repeat');
-    pattern.setTransform(new DOMMatrix().scale(period/image.width));
+    pattern.setTransform(new DOMMatrix().translate(-dx%period,-dy%period).scale(period/image.width));
     return pattern;
   }
   // A symbolic bilayer with two opposed rows of polar heads. A tile spans
@@ -95,8 +95,12 @@ function leafRenderer(canvas,scene) {
   }
   function section(ctx,viewport,dpr,preview=false) {
     const k=1e-6*dpr/viewport.pixel;
-    const x=viewport.min.x*1e6, y=viewport.min.y*1e6;
     const w=ctx.canvas.width/k,h=ctx.canvas.height/k;
+    const mid={x:viewport.min.x+w*.5e-6,y:viewport.min.y+h*.5e-6};
+    const region=scene.neighbourhood(mid,w,h);
+    const {edges,stomata,cells,plastids,mitochondria,nuclei,locate,stroke:touches}=region.patch;
+    const x=region.x-w/2,y=region.y-h/2;
+    const dx=mid.x*1e6-region.x,dy=mid.y*1e6-region.y;
     const visible=(u,v,r)=>u+r>=x && u-r<=x+w && v+r>=y && v-r<=y+h;
     const fade=(a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a)));
     function fill(path,color) {
@@ -134,6 +138,10 @@ function leafRenderer(canvas,scene) {
       }
       ctx.globalAlpha=detail;
       fill(lumen,'#f9d55d');
+      if(viewport.pixel<1e-9) {
+        ctx.clip(lumen);
+        drawWater(ctx,viewport,dpr);
+      }
       ctx.restore();
       drawAntenna(ctx,p,stack,{x,y,w,h},fade,preview);
     }
@@ -156,26 +164,38 @@ function leafRenderer(canvas,scene) {
         return;
       }
     }
-    const {inPore,inGuard,nearWall}=scene.field(x,y,w,h);
+    if(scene.paintTissue) {
+      ctx.save();
+      ctx.setTransform(k,0,0,k,-x*k,-y*k);
+      scene.paintTissue(ctx,viewport,dpr,{visible,stroke,fill,linear,wash});
+      contents(false);
+      ctx.restore();
+      grain();
+      return;
+    }
+    const {inside,u,v,inPore}=locate(region.x,region.y);
+    const diameter=Math.hypot(w,h);
+    const inGuard=inside && diameter<9 && !touches(guard,Math.abs(u),v,diameter);
+    const walls=new Path2D();
+    for(const e of edges) if(visible(e.x,e.y,e.r)) walls.addPath(e.edge);
+    const nearWall=!inGuard && (diameter>12 || touches(walls,region.x,region.y,diameter+5.1));
     ctx.save();
     ctx.resetTransform();
-    if(inPore && k/dpr>=200) {
+    if(inPore && diameter<4.4 && !touches(pore,u,v,diameter+1.2) && k/dpr>=200) {
       // The pore fits inside the section. No plant paths reach this field.
       drawAir(ctx,viewport,dpr);
       ctx.restore();
       return;
     }
-    ctx.fillStyle='#153931';
-    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
     ctx.setTransform(k,0,0,k,-x*k,-y*k);
-    ctx.beginPath();ctx.rect(0,0,90,60);ctx.clip();
     ctx.lineJoin=ctx.lineCap='round';
-    ctx.fillStyle=linear(9,0,61,65,'#71bca8','#d7ecb0','#93d3b5','#53a494');
-    ctx.fillRect(0,0,90,60);
-    for(const [u,v,r] of [[22,17,17],[72,28,21],[14,52,15],[47,50,16],[42,8,24],[88,3,15]]) {
-      if(!visible(u,v,r)) continue;
-      fill(ellipse(u,v,r),wash(u,v,r,'#f8ffcb9c','#ecf5ac49','#eaffad00'));
+    ctx.fillStyle='#85c2a8';
+    ctx.fillRect(x-1,y-1,w+2,h+2);
+    for(const {x:u,y:v,seed} of cells) {
+      if(!visible(u,v,16)) continue;
+      fill(ellipse(u,v,16),wash(u-1,v-1,16,seed(22)<.48?'#e7f2ab':'#c6ebc6','#c7e298b3','#eaffad00'));
     }
+    if(!inGuard) drawWater(ctx,viewport,dpr);
     if(nearWall) {
       // A soft cytoplasmic rim, tonoplast, and a shared triple-layer wall.
       for(const [width,col] of [[5,'#1064540d'],[3.6,'#21634024'],[3,'#ecffbf85'],
@@ -184,7 +204,7 @@ function leafRenderer(canvas,scene) {
         stroke(walls,width,col);
       if(k>55) {
         ctx.globalAlpha=fade(55,180);
-        stroke(walls,.327,texture(ctx,fibrils,.43));
+        stroke(walls,.327,texture(ctx,fibrils,.43,dx,dy));
         ctx.globalAlpha=1;
       }
       stroke(walls,.044,'#74562d');
@@ -192,6 +212,7 @@ function leafRenderer(canvas,scene) {
       stroke(walls,.012,'#fff093');
     }
     function stacks(p) {
+      scene.prepare(p);
       // Thin bridges join successive stacks in each row.
       for(const row of p.rows) {
         const arc=new Path2D();
@@ -259,15 +280,20 @@ function leafRenderer(canvas,scene) {
           const path=ellipse(0,0,o.a,o.b);
           stroke(path,.33,'#0a534520');
           stroke(path,.17,'#00443339');
-          paint(o,path);
+          if(k<5 || (preview && k<12)) {
+            fill(path,list===plastids?wash(-.45,-.4,o.a*1.35,'#9bce3f','#307e3d','#085039'):
+              list===nuclei?wash(-.7,-.6,o.a*1.34,'#c7e6cb','#69999c','#305675'):'#ed9841');
+            stroke(path,.16,list===plastids?'#8fbd50':'#c4e7a3');
+          } else paint(o,path);
           ctx.restore();
         }
       }
     }
     if(!inGuard) contents(false);
-    if(visible(centre.x,centre.y,13)) {
+    for(const frame of stomata) {
+      if(!visible(frame.x,frame.y,13)) continue;
       ctx.save();
-      ctx.translate(centre.x,centre.y);ctx.rotate(angle);
+      frame.apply(ctx);
       for(const side of [-1,1]) {
         ctx.save();
         ctx.scale(side,1);
@@ -301,48 +327,87 @@ function leafRenderer(canvas,scene) {
       stroke(pore,.32,'#a5bf54');
       stroke(pore,.18,'#467438');
       ctx.restore();
-      contents(true);
     }
+    contents(true);
     ctx.restore();
     grain();
     function grain() {
       ctx.save();
       ctx.setTransform(k,0,0,k,-x*k,-y*k);
-      ctx.beginPath();ctx.rect(0,0,90,60);ctx.clip();
+
       // Lose each wash gradually as its grains grow, then reveal a finer one.
       for(const period of [14,1.4,.14,.014]) {
         const scale=k*period;
         if(scale<32 || scale>1450) continue;
         ctx.globalAlpha=.78*Math.min(1,(scale-32)/120,(1450-scale)/850);
-        ctx.fillStyle=texture(ctx,granules,period);
+        ctx.fillStyle=texture(ctx,granules,period,dx,dy);
         ctx.fillRect(x,y,w,h);
       }
       ctx.globalAlpha=1;
       ctx.restore();
     }
   }
-  // The full field and the more expensive cluster around the pore are
-  // sampled from the same paths. Use them only near their native resolution.
-  function sample(x,y,w,h,k) {
-    const image=document.createElement('canvas');
-    image.width=w*k;
-    image.height=h*k;
-    section(image.getContext('2d'),{min:{x:x*1e-6,y:y*1e-6},pixel:1e-6/k},1);
-    return {image,x,y,w,h};
+  // The two cached plates share the section's coordinate system. Blend
+  // in log space so changing phone resolution doesn't change the biology.
+  // Generated from this geometry by bake-leaf.cjs. They only replace
+  // distant views. All hit testing and close views use the original paths.
+  function plates() {
+    const tissue=document.createElement('canvas');
+    tissue.width=pavement.width*4; tissue.height=pavement.height*4;
+    section(tissue.getContext('2d'),{min:scene.centre,pixel:.25e-6},1);
+    return {tissue,relief:surfaceRelief(scene)};
   }
-  const whole=sample(0,0,90,60,24);
-  const stoma=sample(29,17,32,26,64);
+  const {relief,tissue}=scene.maps ?? {};
+  const mix=(k,a,b)=>{
+    const t=Math.max(0,Math.min(1,Math.log(k/a)/Math.log(b/a)));
+    return t*t*(3-2*t);
+  };
   function draw(ctx,viewport,dpr,trace,preview) {
-    const k=1e-6*dpr/viewport.pixel;
-    const x=viewport.min.x*1e6,y=viewport.min.y*1e6;
-    const fits=x>=stoma.x && y>=stoma.y && x+ctx.canvas.width/k<=stoma.x+stoma.w &&
-      y+ctx.canvas.height/k<=stoma.y+stoma.h;
-    const tile=k<36 ? whole : fits && k<94 ? stoma : null;
-    if(!tile) return section(ctx,viewport,dpr,preview);
-    ctx.resetTransform();
-    ctx.fillStyle='#153931';
-    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    ctx.drawImage(tile.image,(tile.x-x)*k,(tile.y-y)*k,tile.w*k,tile.h*k);
+    if(scene.paintTissue) return section(ctx,viewport,dpr,preview);
+    const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
+    const k=1e-6/pixel, scale=k*dpr;
+    const x=(min.x-scene.centre.x)*1e6,y=(min.y-scene.centre.y)*1e6;
+    const left=-min.x*scale*1e6,top=-min.y*scale*1e6;
+    const surface=mix(k,.053,1.5), interior=mix(k,.94,7.3);
+    const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
+    ctx.save();ctx.resetTransform();
+    if(relation!==1) {
+      const shade=ctx.createRadialGradient(w*.32,0,0,w*.5,h*.4,Math.hypot(w,h)*.75);
+      shade.addColorStop(0,'#274939');shade.addColorStop(.58,'#112e2a');shade.addColorStop(1,'#061a20');
+      ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+      if(k>2) drawAir(ctx,viewport,dpr);
+      if(relation===-1) {ctx.restore();return;}
+      const factor=blade.unit*1e6*scale;
+      // Clip only near the edge. Transform the silhouette before drawing
+      // any detail, including when a viewport straddles blade and air.
+      ctx.setTransform(factor,0,0,factor,left,top);
+      ctx.clip(blade.boundary);
+      ctx.resetTransform();
+    }
+    if(surface<1) {
+      ctx.fillStyle='#153629';ctx.fillRect(0,0,w,h);
+      ctx.imageSmoothingQuality='medium';
+      ctx.drawImage(blade.source,left,top,scene.width*1e6*scale,scene.height*1e6*scale);
+    }
+    function plate(image,alpha) {
+      const pattern=ctx.createPattern(image,'repeat');
+      const s=scale*pavement.width/image.width;
+      pattern.setTransform(new DOMMatrix([s,0,0,s,-(x%pavement.width)*scale,-(y%pavement.height)*scale]));
+      ctx.globalAlpha=alpha;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
+      ctx.globalAlpha=1;
+    }
+    const detail=mix(k,6,13);
+    if(detail) {
+      section(ctx,viewport,dpr,preview);
+      if(detail<1) plate(tissue,1-detail);
+      if(interior<1) plate(relief,1-interior);
+    } else {
+      if(surface) plate(relief,surface);
+      if(interior) plate(tissue,interior);
+    }
+    ctx.restore();
   }
-  return interactiveRenderer(canvas,draw,v=>v.pixel<8e-8);
+  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6);
+  render.plates=plates;
+  return render;
 }

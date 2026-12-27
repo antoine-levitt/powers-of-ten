@@ -17,8 +17,21 @@ const specimens = {
     renderer:clothRenderer
   },
   leaf: {
-    label:'Lower leaf surface with an open stoma',
-    make:makeLeaf,
+    label:'Leaf underside, from the whole blade to atoms',
+    async make() {
+      const [image,relief,tissue]=await Promise.all(['blade.webp','relief.webp','tissue.webp'].map(async src=>{
+        const img=new Image();
+        img.src=src;
+        await img.decode();
+        return img;
+      }));
+      return {...makeLeaf(image),maps:{relief,tissue}};
+    },
+    renderer:leafRenderer
+  },
+  slice: {
+    label:'Leaf cross-section from upper skin to lower pores',
+    make:makeSlice,
     renderer:leafRenderer
   }
 };
@@ -80,6 +93,7 @@ function start() {
   }
   let inspectedLevel, pinRadius;
   function lengthLabel(m) {
+    m=+m.toPrecision(3);
     const [unit,label] = m>=.01 ? [.01,'cm'] : m>=.001 ? [.001,'mm'] :
       m>=1e-6 ? [1e-6,'µm'] : m>=1e-9 ? [1e-9,'nm'] : [1e-10,'Å'];
     return +(m/unit).toPrecision(3)+' '+label;
@@ -445,6 +459,7 @@ function start() {
   function openGuide(about,details=false,compare=false) {
     for (const id of Object.keys(specimens))
       $('#'+id+'-story').hidden = !about || picker.value!==id;
+    $('#cell-story').hidden=!about || !scene.inspectOrganelles;
     $('#coverage').hidden=!about || !scene.coverage;
     $('#air-story').hidden = !(about || details) || picker.value==='print';
     $('#guide').hidden = about || details || compare;
@@ -480,6 +495,11 @@ function start() {
     else inspect(camera.middle,true);
   };
   $('#help').onclick = () => openGuide(false);
+  for(const a of dialog.querySelectorAll('.landmarks a')) a.onclick=e=>{
+    if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    dialog.close();
+    if(a.hash===location.hash) route();
+  };
   $('dialog .close').onclick = () => dialog.close();
   dialog.onclick = e => { if (e.target===dialog) dialog.close(); };
   $('#full').hidden = !document.fullscreenEnabled;
@@ -513,7 +533,7 @@ function start() {
   function route() {
     const [id,landmark]=location.hash.slice(1).split('/');
     if(!landmark && scene && scene===specimens[id]?.scene) return reset();
-    switchTo(Object.hasOwn(specimens,id) ? id : 'print',landmark);
+    switchTo(Object.hasOwn(specimens,id) ? id : 'leaf',landmark);
   }
   window.addEventListener('resize',() => { if (camera) resize(); });
   window.addEventListener('hashchange',route);

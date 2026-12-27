@@ -1,6 +1,6 @@
 # Powers of Ten · Paper, cloth and a leaf
 
-**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
+**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Leaf slice](https://antoine-levitt.github.io/powers-of-ten/#slice) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
@@ -20,9 +20,15 @@ GitHub Pages serves the source files from the root of `main`.
 The generated bundle and reference PDFs stay outside Git.
 
 ## A leaf
-Choose **Leaf surface** at the top left or open [the leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf).
-The three paths start a few micrometres apart.
+The atlas opens on a backlit leaf about 6 cm long. Zoom in anywhere
+on the blade. A network of veins comes into view, then a sheet of
+interlocking cells. The surface becomes transparent to reveal the cell
+interiors. The ⓘ button beside **Leaf** has shortcuts to individual views.
 
+- Start on the [surface](https://antoine-levitt.github.io/powers-of-ten/#leaf/surface),
+  then try the [epidermis](https://antoine-levitt.github.io/powers-of-ten/#leaf/epidermis).
+  A slit with two green cells on either side is a
+  [stoma](https://antoine-levitt.github.io/powers-of-ten/#leaf/stoma).
 - Pick a green oval in either guard cell. Zoom into a dark band until
   it separates into a stack of thylakoids. Look inside one membrane.
   The small heads and tails represent lipids.
@@ -33,14 +39,42 @@ The three paths start a few micrometres apart.
   directly.
 - Stay in the slit between the two cells. Zoom in until the air resolves
   into particles. Pan to the edge of the opening at any intermediate scale.
-- Pick a line between two interlocking pavement cells. Look for
+- Pick a [line between two interlocking pavement cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/wall). Look for
   two pale walls with a gold seam. Inspect each region to identify it.
 
 ![Four fields centred on the same point in one chloroplast](leaf-preview.jpg)
 
-The drawing shows an invented 90 × 60 µm patch of the lower epidermis,
-viewed from below with the cell interiors exposed. Switching to or from
-the leaf resets the view because its extent differs from the paper and cloth.
+### Across the leaf
+
+[Leaf slice](https://antoine-levitt.github.io/powers-of-ten/#slice) is a
+separate drawing of a transverse section, 264 µm wide. Look for the
+[air passage](https://antoine-levitt.github.io/powers-of-ten/#slice/pore)
+on the lower surface. Air spreads among the loosely packed cells.
+The [tall cells](https://antoine-levitt.github.io/powers-of-ten/#slice/palisade)
+near the top have chloroplasts that you can follow down to chlorophyll.
+
+The [vein](https://antoine-levitt.github.io/powers-of-ten/#slice/xylem)
+has blue xylem vessels above pink phloem. Follow the water in a vessel
+down to [individual molecules](https://antoine-levitt.github.io/powers-of-ten/#slice/water).
+This arrangement follows [OpenStax, Biology §30.4](https://openstax.org/books/biology/pages/30-4-leaves).
+The shapes, dimensions, positions and number of cells are illustrative.
+
+The same water model appears in vacuoles and
+[inside thylakoids](https://antoine-levitt.github.io/powers-of-ten/#leaf/water).
+It uses a 4.8 nm square of randomly placed, face-on molecules with a minimum
+O–O separation of 0.266 nm. The O–H length and H–O–H angle come from the
+[NIST gas-phase geometry](https://cccbdb.nist.gov/exp2x.asp?casno=7732185).
+The layer illustrates the bent shape of a molecule. It omits solutes,
+intermolecular forces and motion.
+
+### What is measured?
+
+The blade is an AI-generated image. Its assigned scale is illustrative.
+We trace its outline, approximate the midrib and use colour to estimate
+where the smaller veins are. The microscopic model represents a typical
+lower epidermis. A 624 × 528 µm field repeats across the blade, including
+over the veins and petiole. The transverse section is independent of
+this image. Switching between cutting planes resets the camera.
 
 [Tolleter et al. (2024)](https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/)
 use five chloroplasts per guard cell, roughly 4 µm in diameter (§4.4.4).
@@ -67,7 +101,7 @@ Each amber bead marks a resolved protein Cα site in chain A. We bring
 four chlorophylls to the front of the drawing, a at sites 610, 611 and
 612 and b at 607. The coordinates and bonds within each pigment come from
 the deposit. The ball sizes, side view, stacking order, orientation and
-spacing of the copies in the Arabidopsis drawing are illustrative.
+spacing of the copies in both drawings are illustrative.
 Projection can shorten bonds or hide atoms. Hydrogen atoms are omitted.
 
 The small coordinate file is part of the checkout. To regenerate it, download
@@ -159,7 +193,7 @@ fabric. The cutaway is a model of an ordered region of the polymer.
 Press **V** or choose **Compare this patch** in Help. The two images show
 the same square at the selected point (otherwise the centre). One is drawn
 directly. The other is built from four adjacent tiles at twice the resolution,
-then averaged back down. This works on all three specimens.
+then averaged back down. This works in both leaf views, on paper and on cloth.
 
 ![Cloth at two sets of four magnifications before and after the change](transitions.jpg)
 
@@ -192,8 +226,8 @@ explain the change. The comparison measures consistency, not accuracy.
 
 ## How it works
 
-- `camera.js` maps metres to CSS pixels. A zoom of 1× fills the window,
-  cropping the specimen as needed. A 10× increase divides the width by ten.
+- `camera.js` maps metres to CSS pixels. The leaf views fit the whole specimen
+  at 1×. Paper and cloth fill the window and crop as needed. A 10× increase divides the width by ten.
   The camera centre stays within the specimen rectangle.
 - `viewer.js` handles gestures, inspection and the ruler.
 - `print.js` constructs four screens and a repeating 3.2 mm square of fibres
@@ -239,10 +273,16 @@ explain the change. The comparison measures consistency, not accuracy.
   `antenna.js` places copies of one LHCII model in each visible stack.
   The same transforms carry pigment positions into the viewer and map a
   tap back to the original atomic sites.
-- `leaf.js` defines the paths and organelles in µm. `epidermis.js` samples
-  the complete section and central stoma for low zoom, then draws visible
-  organelles and stacks from the same geometry. The interactive canvas and
-  the continuity check share these caches and the cloth textures.
+- `blade.js` traces the outline and draws the uncut surface. `pavement.js`
+  generates the shared walls and organelles. `leaf.js` shifts each view
+  to a nearby frame in µm and maps inspection targets back into metres.
+- `slice.js` defines the transverse section. Both cuts use `leaf-cells.js`
+  to specify the organelles and `epidermis.js` to draw them. `water.js`
+  shares a single geometry between picking and rendering.
+- After changing the cell geometry or colours, run `node bake-leaf.cjs`
+  to rebuild `relief.webp` and `tissue.webp` from the same paths used at
+  high zoom. This needs the browser test dependencies below. Run
+  `python3 bundle.py` afterwards to refresh the standalone viewer.
 
 The viewer still assumes a rectangular extent and an inspector
 with colour swatches. To register another model, see `specimens` in
@@ -257,6 +297,11 @@ use `playwright-core` and Chrome. Set `CHROME` to the browser executable if
 it lives elsewhere than `/usr/bin/google-chrome`.
 
 ## Artwork
+
+[blade.webp](blade.webp) was made with the built-in image generation tool
+and encoded as WebP. The prompt was
+
+> Create a single isolated photorealistic botanical macro photograph cutout asset for a scientific zoom atlas. Portrait orientation. One absolutely beautiful healthy fresh broad green dicot leaf, seen from below, perfectly straight on, flattened nearly parallel to the camera. Entire leaf silhouette fully inside frame, tip pointing up, small natural stub of petiole at bottom. Broad ovate blade, subtly scalloped slightly toothed edges, slightly asymmetric, fills practically the entire canvas with narrow safety margin, about two-thirds as wide as long. Main pale luminous midrib gently arcs up just LEFT of center at its midpoint, nice arching branching lateral veins, fine reticulate veins and tiny translucent areoles, very detailed subtle cellular texture in between. Shot against the light, sunshine transmitted through the blade from top left, inspiring radiant chartreuse highlights at the thin rim and warm yellow-green patches alternating with rich darker emerald green areas, dimensional delicate vein ridges, high local contrast, infinitely sharp focus stacking, realistic organic imperfections. Natural history museum quality. The underside, hairless. No dew, no watermark, no holes, no other subjects or text, no glow outside the leaf, fully transparent background.
 
 [coast.png](coast.png) was generated with the built-in imagegen tool using the following prompt.
 
