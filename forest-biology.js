@@ -90,9 +90,10 @@ function forestBiology({tile,polygon,oval,tau,random}) {
       for(const {x,y,seed} of list) {
         const side=seed()<.5?1:-1,offset=5*(seed()-.5);
         nuclei.push([x+side*(1+1.6*seed()),y+offset,3.05,2.4,seed()*tau]);
-        for(let i=0;i<(rib?12:14);i++) {
-          const a=tau*(i+.49*seed())/(rib?12:14);
-          const u=x+(rib?4:6.8+seed())*Math.cos(a),v=y+(rib?25:12+seed()*3.2)*Math.sin(a);
+        const count=(rib?10:12)+Math.floor(4*seed()),phase=seed()*tau;
+        for(let i=0;i<count;i++) {
+          const a=phase+tau*(i+.39*seed())/count;
+          const u=x+(rib?4:5.7+seed()*2.9)*Math.cos(a),v=y+(rib?25:10+seed()*6)*Math.sin(a);
           chloroplasts.push([u,v,1.94+.34*seed(),1.42,a+1.24+.64*seed()]);
           mitos.push([u-2*Math.cos(a),v-2*Math.sin(a),.68,.28,seed()*tau]);
         }
@@ -143,7 +144,7 @@ function forestBiology({tile,polygon,oval,tau,random}) {
         for(const offset of [0,-size,size]) {
           const p=polygon(band.map(([u,v])=>vertical?[v+offset,u]:[u,v+offset]));
           if(d===2) {wall.addPath(p);fill(p,'#6a5246ba');}
-          else {inside.addPath(p);fill(p,'#ffe0a6c7');stroke(p,'#fff6d1e6',.3);}
+          else {inside.addPath(p);fill(p,'#ffe0a6a4');stroke(p,'#fff6d1e6',.3);}
         }
       }
       path(0,size,2);
@@ -151,8 +152,8 @@ function forestBiology({tile,polygon,oval,tau,random}) {
     }
     // Clip the two directions separately so opposite winding cannot
     // punch a hole where threads cross.
-    for(const wall of walls) zone('fungalWall','chitin',wall,true);
-    for(const core of cores) zone('hypha','fungus',core,true);
+    for(const wall of walls) zone('fungalWall','chitin',wall,{separate:true});
+    for(const core of cores) zone('hypha','fungus',core,{separate:true});
   }
   tile('symbiosis',-2,3.2,96,api=>{
     const {size,c,zone,fill,stroke,radial,organelle}=api;
@@ -168,7 +169,7 @@ function forestBiology({tile,polygon,oval,tau,random}) {
       const p=oval(x,y,r);
       // Keep the thread behind the cell faintly visible through the
       // cytoplasm. The cell wall and its organelles have distinct edges.
-      fill(p,radial(x,y,r,'#d5fa79df','#90d34fa6','#237c4bc9','#135643ef'));
+      fill(p,radial(x,y,r,'#d5fa79c9','#90d34f82','#237c4b95','#135643df'));
       stroke(p,'#c9ffb365',.68);stroke(p,'#edffd2',.21);
       zone('alga','cyto',p);algae.push({x,y});
     }

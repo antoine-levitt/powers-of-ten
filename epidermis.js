@@ -97,6 +97,27 @@ function leafRenderer(canvas,scene) {
     if(width>margin && contains(width-margin)) return 1;
     return 0;
   }
+  // The epidermis uses a small set of recurring organelle sizes. At
+  // cell scale, reuse one drawing per size. Each stamp is painted by the
+  // same section renderer, in the organelle's own frame.
+  const stamps=new Map();
+  function stamp(ctx,kind,{a,b}) {
+    const key=kind+','+a+','+b;
+    let tile=stamps.get(key);
+    const density=32;
+    if(!tile) {
+      tile=document.createElement('canvas');
+      tile.width=2*Math.ceil((a+.25)*density);
+      tile.height=2*Math.ceil((b+.25)*density);
+      const patch={plastids:[],nuclei:[],mitochondria:[]};
+      patch[kind].push({...placement(0,0),a,b});
+      const v={min:{x:0,y:0},pixel:1e-6/density};
+      section(tile.getContext('2d'),v,1,false,{x:0,y:0,patch,stamp:true});
+      stamps.set(key,tile);
+    }
+    const w=tile.width/density,h=tile.height/density;
+    ctx.drawImage(tile,-w/2,-h/2,w,h);
+  }
   function section(ctx,viewport,dpr,ridge=false,custom) {
     const res=1e-6/viewport.pixel;
     const k=res*dpr;
@@ -317,26 +338,33 @@ function leafRenderer(canvas,scene) {
     }
     if(nearWall) {
       // A soft cytoplasmic rim, tonoplast, and a shared triple-layer wall.
-      ctx.globalAlpha=1-fade(250,620);
-      if(ctx.globalAlpha) for(const [width,col] of [[5,'#1064540d'],[3.6,'#21634024'],[3,'#ecffbf85'],
-          [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
-          [.84,'#246f56'],[.59,'#125049']]) stroke(walls,width,col);
-      ctx.globalAlpha=1;
-      if(res>250) {
-        ctx.globalAlpha=fade(250,620);
-        stroke(walls,2.912,'#357567');
-        coat(walls,2.912);
+      if(res<24) {
+        // Merge the narrow highlights while the middle lamella is
+        // less than a pixel wide. All bands follow the same cell edges.
+        for(const [width,col] of [[2.93,'#c7dd85'],[1.9,'#a4d05d'],[1.2,'#4e9e56'],
+            [.68,'#175843'],[.34,'#d7e899'],[.05,'#c59a47']]) stroke(walls,width,col);
+      } else {
+        ctx.globalAlpha=1-fade(250,620);
+        if(ctx.globalAlpha) for(const [width,col] of [[5,'#1064540d'],[3.6,'#21634024'],[3,'#ecffbf85'],
+            [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
+            [.84,'#246f56'],[.59,'#125049']]) stroke(walls,width,col);
         ctx.globalAlpha=1;
+        if(res>250) {
+          ctx.globalAlpha=fade(250,620);
+          stroke(walls,2.912,'#357567');
+          coat(walls,2.912);
+          ctx.globalAlpha=1;
+        }
+        paintCytoplasm(walls,2.9);
+        stroke(walls,.35,'#0c5244');
+        coat(walls,.35);
+        stroke(walls,.334,'#d7e899');
+        paintWall(walls,.334);
+        if(res<1150) stroke(walls,.034+.010*(1-fade(520,1150)),'#74562d');
+        stroke(walls,.034,'#e7aa42');
+        stroke(walls,.012,'#fff093');
+        paintWall(walls,.034,true);
       }
-      paintCytoplasm(walls,2.9);
-      stroke(walls,.35,'#0c5244');
-      coat(walls,.35);
-      stroke(walls,.334,'#d7e899');
-      paintWall(walls,.334);
-      if(res<1150) stroke(walls,.034+.010*(1-fade(520,1150)),'#74562d');
-      stroke(walls,.034,'#e7aa42');
-      stroke(walls,.012,'#fff093');
-      paintWall(walls,.034,true);
     }
     function stacks(p) {
       scene.prepare(p);
@@ -377,18 +405,21 @@ function leafRenderer(canvas,scene) {
       return wash(-.3*a,-.55*b,1.66*a,'#d7f358','#89cc3e','#23884b','#06433a');
     }
     function chloroplast(p,path) {
+      // A thin translucent rim separates the plastid from its host.
+      stroke(path,.22,'#f3ffe643');
       fill(path,stroma(p));
 
       ctx.save();
       ctx.clip(path);
       scene.fluids.stroma.paint(ctx,viewport,dpr);
       stroke(path,.32,'#083d2e33');
+      stroke(path,.2,'#deffad3d');
       stroke(path,.15,'#063c3860');
       stroke(path,.086,'#095637');
       stroke(path,.052,'#0e382d');
       stroke(path,.042,'#dbed86');
       stroke(path,.012,'#285844');
-      const reveal=fade(4,17);
+      const reveal=custom?.stamp ? 0 : fade(4,17);
       if(reveal) {
         ctx.globalAlpha=reveal;
         stacks(p);
@@ -507,6 +538,16 @@ function leafRenderer(canvas,scene) {
           if(!!o.side!==inside || !visible(o.x,o.y,o.a+.2)) continue;
           ctx.save();
           o.apply(ctx);
+          if(!custom && res<26) {
+            stamp(ctx,list===plastids?'plastids':list===nuclei?'nuclei':'mitochondria',o);
+            // Each chloroplast has its own stack layout and orientation.
+            if(list===plastids) {
+              ctx.globalAlpha=fade(4,17);
+              stacks(o);
+            }
+            ctx.restore();
+            continue;
+          }
           const path=ellipse(0,0,o.a,o.b);
           stroke(path,.33,'#0a534520');
           stroke(path,.17,'#00443339');
@@ -625,13 +666,15 @@ function leafRenderer(canvas,scene) {
       ctx.globalAlpha=1;
     }
     const ridge=surface ? blade.ridgeRelation(min,w/scale*1e-6,h/scale*1e-6) : -1;
-    const detail=refinement(k,8,17);
+    // The reduced-resolution gesture preview can use the tissue image
+    // longer. Keep the same settled transition on high-DPI screens.
+    const detail=refinement(Math.min(scale,k),10,19);
     if(ridge!==1) {
       if(detail) {
         section(ctx,viewport,dpr);
         if(detail<1) plate(tissue,1-detail);
       } else {
-        if(surface) plate(relief,surface);
+        if(surface && interior<1) plate(relief,surface);
         if(interior) plate(tissue,interior);
       }
     }

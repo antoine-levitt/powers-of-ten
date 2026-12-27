@@ -150,7 +150,7 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
     threads(api,4);
   });
   tile('microbes',1,.086,18,({c,size,zone,fill,stroke,radial})=>{
-    c.fillStyle='#145564';c.fillRect(0,0,size,size);zone('film','water');
+    c.fillStyle='#145564';c.fillRect(0,0,size,size);zone('film','microbeWater');
     const rand=random(712),list=[];
     for(let i=0;i<80;i++) {
       const x=1.2+rand()*(size-2.4),y=1.2+rand()*(size-2.4),a=rand()*tau;
@@ -162,30 +162,35 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
     }
     for(const {x,y,a} of list) {
       const p=oval(x,y,1.036,.368,a);
-      zone('bacterium','bacterialInterior',p);
+      zone('bacterium','bacterialInterior',p,{frame:placement(x,y,a)});
     }
   });
-  tile('bacterialInterior',2,.008,.94,({c,size,zone,fill,stroke,radial})=>{
-    c.fillStyle='#c98545';c.fillRect(0,0,size,size);zone('bacterium','water');
+  tile('bacterialInterior',2,.014,2.2,({c,size,zone,fill,stroke,radial})=>{
+    c.fillStyle='#c98545';c.fillRect(0,0,size,size);
+    const body=oval(1.1,1.1,1.036,.368);
+    fill(body,radial(1.1,1.1,1.04,'#ffcb7a','#d97842','#a84a30'));
+    stroke(body,'#ffe7a7ac',.043);
+    zone('bacterium','water');
     const rand=random(706);
     // A folded ribbon represents DNA bundles in projection. Keep the
     // drawing and the hit region on the same curved path.
-    for(let i=0;i<24;i++) {
-      const centre=.47+.011*i,phase=rand()*tau;
+    for(let i=0;i<26;i++) {
+      const centre=1.1+.008*(i-12.5),phase=rand()*tau;
       const pts=[];
       for(let j=0;j<=96;j++) {
         const a=tau*j/96;
-        const x=.47+(.21+.025*Math.cos(5*a+phase))*Math.cos(a);
-        const y=centre-.125+.13*Math.sin(a)+.045*Math.sin(6*a+phase);
+        const x=1.1+(.58+.048*Math.cos(5*a+phase))*Math.cos(a);
+        const y=centre+.088*Math.sin(a)+.045*Math.sin(10*a+phase);
         pts.push([x,y]);
       }
-      const p=polygon([...pts.map(([x,y])=>[x,y-.005]),...pts.reverse().map(([x,y])=>[x,y+.005])]);
-      fill(p,i%2?'#235582':'#377c9a');stroke(p,'#9bdef0',.0014);
+      const p=polygon([...pts.map(([x,y])=>[x,y-.006]),...pts.reverse().map(([x,y])=>[x,y+.006])]);
+      fill(p,i%2?'#235582cc':'#377c9ac4');stroke(p,'#9bdef0a1',.0014);
       zone('nucleoid','nucleoid',p);
     }
-    for(let i=0;i<460;i++) {
-      const x=rand()*size,y=rand()*size;
-      if(Math.hypot(x-.48,y-.46)<.28) continue;
+    for(let i=0;i<870;i++) {
+      const x=.1+rand()*2,y=.75+rand()*.7;
+      if(Math.hypot((x-1.1)/1.01,(y-1.1)/.35)>1 ||
+          Math.hypot((x-1.1)/.69,(y-1.1)/.26)<1) continue;
       const p=oval(x,y,.011,.009);
       fill(p,radial(x,y,.011,'#fcefa8','#b24652'));zone('bacterialRNA','bacterialRNA',p);
     }

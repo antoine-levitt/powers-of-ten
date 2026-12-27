@@ -25,7 +25,8 @@ tap the name at the bottom to read about the selected point.
 
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
-After a larger movement, new labels fade in over 320 ms. Reduced motion disables the fade.
+Over longer movements the captions fade as their anchors travel across
+the screen. New captions fade in over 320 ms. Reduced motion disables the fades.
 Small or crowded features may be omitted. Tap the tag button or press **L**
 to toggle labels. Select **Unfinished detail** above the ruler to toggle the
 checkerboard independently. The browser remembers both choices.
@@ -339,11 +340,19 @@ explain the change. The comparison measures consistency, not accuracy.
   own bounds. The cell image includes small organelles, so their internal
   paths can wait until the membranes resolve. Translucent moss leaves,
   algal cells and water films are blended into the samples once. The
-  inspector follows the foreground. A fully opaque region can skip drawing
+  inspector follows the foreground. A region can also have its own
+  position and orientation within a repeat. The bacterial envelope, DNA
+  and ribosomes use the same local coordinates for drawing and inspection.
+  A fully opaque region can skip drawing
   its ancestors when it fills the view. `forest-biology.js` and
   `forest-geology.js` define the regions. `forest-chemistry.js` connects
   them to molecular and crystal structures. The moss and lichen also
   reuse the leaf's organelle renderer.
+- At cell scale, `epidermis.js` caches drawings of organelles of equal
+  size. Each chloroplast keeps its own arrangement of membrane stacks.
+  At higher magnification `antenna.js` draws small proteins in batches
+  along each membrane. The row spacing and the position of each protein
+  come from the same calculation used by the inspector.
 - `viewer.js` handles gestures, inspection and the ruler. One scene is
   active. A new route cancels unfinished image requests. After the new scene
   is ready the viewer drops the previous model, renderer and inspection

@@ -175,10 +175,12 @@ test('the forest floor zooms continuously into the leaf and the acorn shell',
   const wide=await readZoom(page);
   // The leaf stays under the crosshair for multiple zoom steps. Wait
   // for the final keypress to be painted before comparing the ruler.
-  const width=await page.locator('#ruler div').evaluate(el=>el.style.width);
+  // Two consecutive powers of two can give the same CSS width.
+  const ruler=await page.locator('#ruler').evaluate(el=>[el.textContent,el.querySelector('div').style.width]);
   const overview=async()=>{
     await title('Leaf blade');
-    await page.waitForFunction(w=>document.querySelector('#ruler div').style.width===w,width);
+    await page.waitForFunction(([text,w])=>document.querySelector('#ruler').textContent===text &&
+      document.querySelector('#ruler div').style.width===w,ruler);
     assert.equal(await readZoom(page),wide);
   };
   assert.ok(wide<-.3);
@@ -627,6 +629,7 @@ test('a gesture settling at the same physical scale preserves the leaf represent
     const scene=specimens.leaf.scene, snapshots=[];
     for(const [name,scales] of [
       ['stoma',[.2,1,6,9,13]],['chloroplast',[30,50,80,120]],
+      ['granum',[750,1250,2200,4000]],
       ['nucleosome',[270,490,850,1320,2500,3500,18000,79000]],
       ['cytoplasm',[290,850,1020,1500,2800,5000,15000,60000]],
       ['magnesium',[620,1400,2400,4000,6000,10000,22000,50000,205000,300000]]
@@ -766,6 +769,14 @@ test('gentle off-centre zoom keeps the same labelled examples and nearby caption
       }
       before=settled;
     }
+    const opacity=await page.evaluate(async()=>{
+      document.querySelector('#view').dispatchEvent(new WheelEvent('wheel',{
+        clientX:innerWidth/2,clientY:innerHeight/2,deltaY:22
+      }));
+      await new Promise(requestAnimationFrame);
+      return +document.querySelector('#labels').style.opacity;
+    });
+    assert.ok(opacity>0 && opacity<1,'captions should fade partway through a zoom');
   }
 });
 
@@ -797,7 +808,7 @@ test('the gesture cache reuses a padded image and restores a sharp settled view'
   assert.deepEqual(draws.at(-1),[true,.9,2]);
 });
 
-test('dense woodland views bound the number of submitted paths and patterns',
+test('dense woodland and leaf views bound the number of submitted paths and patterns',
   {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -819,7 +830,7 @@ test('dense woodland views bound the number of submitted paths and patterns',
         return original.apply(this,args);
       };
     }
-    for(const name of ['mossCell','film','alga']) {
+    for(const name of ['mossCell','film','alga','pore']) {
       const {target,pixel}=atlasIndex.find(e=>e.topic===name).view(scene);
       camera.place(target,camera.middle,Math.log10(camera.base/pixel));
       paths=patterns=0;
@@ -857,6 +868,20 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
     // must not obscure the water or bacteria beyond its own outline.
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
     canvas.width=390;canvas.height=844;
+    // Blue DNA strands must agree with picking in the rotated bacterium.
+    const dna=atlasIndex.find(e=>e.topic==='nucleoid').view(s);
+    const origin={x:dna.target.x-dna.pixel*195,y:dna.target.y-dna.pixel*422};
+    specimens.leaf.draw.drawTo(g,{min:origin,pixel:dna.pixel},1);
+    const image=g.getImageData(0,0,390,844).data;
+    let sites=0,matches=0;
+    for(let i=8;i<390;i+=13) for(let j=8;j<844;j+=17) {
+      const probe=dx=>s.inspect({x:origin.x+(i+.5+dx)*dna.pixel,y:origin.y+(j+.5)*dna.pixel},2).topic;
+      if(probe(0)!=='nucleoid' || probe(2)!=='nucleoid' || probe(-2)!=='nucleoid') continue;
+      sites++;
+      const k=(j*390+i)*4;
+      if(image[k+2]>image[k]) matches++;
+    }
+    if(sites<20 || matches<sites*.90) errors.push({sites,matches});
     const pixel=.044e-6,host={title:'Soil',topic:'soil'};
     const at=(x,y)=>detail.inspect('pores',{x,y},s.stage(pixel),host).topic;
     let checked=0,missing=0;

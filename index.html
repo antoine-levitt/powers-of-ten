@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Forest · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
   <script defer src="camera.js?v=19"></script>
   <script defer src="detail.js?v=7"></script>
   <script defer src="print.js?v=16"></script>
@@ -14,31 +14,31 @@
   <script defer src="sites.js?v=20"></script>
   <script defer src="chemistry.js?v=20"></script>
   <script defer src="materials.js?v=18"></script>
-  <script defer src="cytoplasm.js?v=18"></script>
+  <script defer src="cytoplasm.js?v=22"></script>
   <script defer src="polymer.js?v=16"></script>
   <script defer src="cutaway.js?v=12"></script>
   <script defer src="cloth.js?v=16"></script>
   <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js?v=18"></script>
   <script defer src="lhcii-data.js"></script>
-  <script defer src="antenna.js?v=18"></script>
+  <script defer src="antenna.js?v=22"></script>
   <script defer src="blade.js?v=18"></script>
   <script defer src="pavement.js?v=18"></script>
   <script defer src="nucleosome-data.js"></script>
   <script defer src="chromatin.js?v=18"></script>
   <script defer src="wall.js?v=20"></script>
-  <script defer src="leaf-cells.js?v=18"></script>
+  <script defer src="leaf-cells.js?v=22"></script>
   <script defer src="leaf.js?v=18"></script>
-  <script defer src="forest-biology.js?v=21"></script>
-  <script defer src="forest-geology.js?v=21"></script>
-  <script defer src="forest-chemistry.js?v=21"></script>
-  <script defer src="fields.js?v=21"></script>
+  <script defer src="forest-biology.js?v=22"></script>
+  <script defer src="forest-geology.js?v=22"></script>
+  <script defer src="forest-chemistry.js?v=22"></script>
+  <script defer src="fields.js?v=22"></script>
   <script defer src="woodland.js?v=20"></script>
-  <script defer src="epidermis.js?v=21"></script>
-  <script defer src="labels.js?v=21"></script>
-  <script defer src="forest-guide.js?v=21"></script>
+  <script defer src="epidermis.js?v=22"></script>
+  <script defer src="labels.js?v=22"></script>
+  <script defer src="forest-guide.js?v=22"></script>
   <script defer src="guide.js?v=20"></script>
-  <script defer src="search.js?v=20"></script>
+  <script defer src="search.js?v=22"></script>
   <script defer src="viewer.js?v=21"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
@@ -99,7 +99,11 @@
   <footer>
     <div id="ruler"><span></span><div></div></div>
     <button id="coverage-key" hidden aria-pressed="true" title="Toggle checkerboard"><i class="swatch"></i>Unfinished detail</button>
-    <button id="stage" aria-label="Inspect centre"><b hidden class="swatch" title="Unfinished detail"></b><span></span>
+    <button id="stage" aria-label="Inspect centre"><svg class="focus" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2v6m0 8v6M2 12h6m8 0h6"/>
+        <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+      </svg>
+      <b hidden class="swatch" title="Unfinished detail"></b><span></span>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
   </footer>

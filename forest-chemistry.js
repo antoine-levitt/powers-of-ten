@@ -170,7 +170,20 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
       const {pattern,matrix}=cyto(c,v,dpr);
       pattern.setTransform(matrix);paintPattern(c,pattern,alpha);
     }};
-  for(const [key,material] of [['bacterialRNA','rna'],['bacterialWall','lipid'],['nucleoid','dna']]) {
+  // Resolve the thin outer edge against the water before the low
+  // resolution colour sample stretches into a visible halo.
+  fields.microbeWater={pitch:.009,level:4,inspect:water.inspect,
+    paint(c,v,dpr,alpha) {
+      paintPattern(c,'#145564',alpha);
+      drawWater(c,v,dpr);
+    }};
+  fields.bacterialWall={pitch:.009,level:5,
+    inspect:(p,l,h)=>materials.inspect('lipid',p,l,h),
+    paint(c,v,dpr,alpha) {
+      paintPattern(c,'#ffe7ab',alpha);
+      materials.field('lipid').paint(c,v,dpr,p=>paintPattern(c,p,c.globalAlpha));
+    }};
+  for(const [key,material] of [['bacterialRNA','rna'],['nucleoid','dna']]) {
     fields[key]={pitch:.0008,opaqueAt:0,level:5,
       inspect:(p,l,h)=>materials.inspect(material,p,l,h),
       paint(c,v,dpr){materials.field(material).paint(c,v,dpr,p=>paintPattern(c,p,c.globalAlpha));}};

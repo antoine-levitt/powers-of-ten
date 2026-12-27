@@ -136,8 +136,8 @@ function leafCells() {
         if(hit.kind==='histone') return molecule('Histone · '+['H3','H4','H2A','H2B'][hit.index],'histone');
         return hit.kind==='pair'?molecule('Base pair','pair'):molecule('DNA backbone','dna');
       }
-      prepare(o);
       if(level<2) return info('Chloroplast','chloroplast');
+      prepare(o);
       layers.push({name:'Chloroplast',color:'#18794e'});
       if((1-r)*o.b<.026) return band('Double envelope','plastidEnvelope');
       for(const row of o.rows) for(const stack of row) {

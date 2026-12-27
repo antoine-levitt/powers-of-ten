@@ -26,7 +26,7 @@ function forestFields(leaf) {
   // repeat. Its resolution never affects the inspector or the next level.
   function tile(key,level,pitch,size,build,n=768) {
     let model;
-    fields[key]={level,pitch,get(){return model??=makeTile(size,build,n);}};
+    fields[key]={level,pitch,size,get(){return model??=makeTile(size,build,n);}};
   }
   function makeTile(size,build,n) {
     const canvas=document.createElement('canvas');
@@ -35,12 +35,12 @@ function forestFields(leaf) {
     c.scale(n/size,n/size);
     c.lineJoin=c.lineCap='round';
     const zones=[],parts={plastids:[],mitochondria:[],nuclei:[]};
-    function zone(topic,next,path,separate=false) {
+    function zone(topic,next,path,{separate=false,frame}={}) {
       // Merge adjacent masks with the same destination. Preserve overlap
       // order between different kinds of region.
       let z=zones.at(-1);
-      if(separate || !path || !z?.path || z.topic!==topic || z.next!==next) {
-        z={topic,next,path:path?new Path2D():null};
+      if(frame || z?.frame || separate || !path || !z?.path || z.topic!==topic || z.next!==next) {
+        z={topic,next,frame,path:path?new Path2D():null};
         zones.push(z);
       }
       if(path) z.path.addPath(path);
@@ -94,7 +94,7 @@ function forestFields(leaf) {
   const local=p=>({x:p.x+shift,y:p.y+shift});
   function inspect(key,p,level,parent) {
     const point=local(p);
-    let branch=key,hit=parent;
+    let branch=key,hit=parent,localPoint;
     const lineage=[];
     while(fields[branch] && level>=fields[branch].level) {
       const field=fields[branch];
@@ -103,7 +103,8 @@ function forestFields(leaf) {
         break;
       }
       const {size,zones,parts}=field.get();
-      const x=mod(point.x*1e6,size),y=mod(point.y*1e6,size);
+      const x=localPoint ? size/2+localPoint.u : mod(point.x*1e6,size);
+      const y=localPoint ? size/2+localPoint.v : mod(point.y*1e6,size);
       let z;
       for(let i=zones.length-1;i>=0;i--) {
         const item=zones[i];
@@ -115,9 +116,12 @@ function forestFields(leaf) {
         hit=host(z.topic,[{name:hit.title,color:'#698661'}]);
       }
       if(z.next==='organelle') {
-        if(level>=0) hit=leaf.inspectOrganelles(parts,x,y,false,point,level,hit.layers) ?? hit;
+        // Up to this point the paths already identify the organelle.
+        if(level>=2 || level===1 && z.topic==='nucleus') hit=leaf.inspectOrganelles(parts,x,y,false,point,level,hit.layers) ?? hit;
+        else if(level>=0) hit={...hit,organelle:hit.title};
         break;
       }
+      localPoint=z.frame?.local(x,y);
       branch=z.next;
     }
     return {...hit,ground:true,origin:parent.title,lineage};
@@ -145,7 +149,7 @@ function forestFields(leaf) {
     const opaque=field=>opacity(field,v.pixel)===1 && v.pixel<=(field.opaqueAt??Infinity);
     // Bounds are in micrometres relative to the viewport centre. A
     // nested repeat only visits the portion inside its parent tile.
-    function draw(key,x0=-w/(2*k),y0=-h/(2*k),x1=-x0,y1=-y0) {
+    function draw(key,x0=-w/(2*k),y0=-h/(2*k),x1=-x0,y1=-y0,pose) {
       const field=fields[key],alpha=opacity(field,v.pixel);
       if(!alpha) return;
       if(field.paint) {
@@ -153,44 +157,52 @@ function forestFields(leaf) {
         return;
       }
       const {size,layers,parts,sample}=field.get();
-      const x=mod(v.min.x*1e6+w/(2*k),size),y=mod(v.min.y*1e6+h/(2*k),size);
+      // A placed child is a single sample centred inside its parent
+      // outline. Its finer materials still share world coordinates.
+      const centre=pose?.local(0,0);
+      const x=centre ? size/2+centre.u : mod(v.min.x*1e6+w/(2*k),size);
+      const y=centre ? size/2+centre.v : mod(v.min.y*1e6+h/(2*k),size);
+      const cs=pose?.cs ?? 1,sn=pose?.sn ?? 0;
       function base(blend=alpha) {
         const image=sample(size*k),scale=size*k/image.width;
         const pattern=c.createPattern(image,'repeat');
-        pattern.setTransform(new DOMMatrix([scale,0,0,scale,w/2-x*k,h/2-y*k]));
+        pattern.setTransform(new DOMMatrix([scale*cs,scale*sn,-scale*sn,scale*cs,
+          w/2-k*(x*cs-y*sn),h/2-k*(x*sn+y*cs)]));
         c.save();c.globalAlpha=blend;c.fillStyle=pattern;c.fillRect(0,0,w,h);c.restore();
       }
       if(!layers.some(z=>opacity(fields[z.next],v.pixel))) return base();
-      const left=Math.floor((x+x0)/size),right=Math.floor((x+x1)/size);
-      const top=Math.floor((y+y0)/size),bottom=Math.floor((y+y1)/size);
+      const left=pose?0:Math.floor((x+x0)/size),right=pose?0:Math.floor((x+x1)/size);
+      const top=pose?0:Math.floor((y+y0)/size),bottom=pose?0:Math.floor((y+y1)/size);
       const single=left===right && top===bottom;
       if(!single) base();
       for(let i=left;i<=right;i++) for(let j=top;j<=bottom;j++) {
         const u=x-i*size,t=y-j*size;
-        const l=Math.max(-u,x0),r=Math.min(size-u,x1);
-        const a=Math.max(-t,y0),b=Math.min(size-t,y1);
-        const cx=u+(l+r)/2,cy=t+(a+b)/2,radius=Math.hypot(r-l,b-a)/2;
+        const l=pose?x0:Math.max(-u,x0),r=pose?x1:Math.min(size-u,x1);
+        const a=pose?y0:Math.max(-t,y0),b=pose?y1:Math.min(size-t,y1);
+        const dx=(l+r)/2,dy=(a+b)/2,radius=Math.hypot(r-l,b-a)/2;
+        const cx=u+dx*cs+dy*sn,cy=t+dy*cs-dx*sn;
 
         // Cull front to back, then paint in the original depth order.
         const visible=[];
         for(let m=layers.length-1;m>=0;m--) {
-          const {path,next}=layers[m];
+          const {path,next,frame}=layers[m];
+          if(frame && Math.hypot(cx-frame.x,cy-frame.y)>radius+fields[next].size/Math.SQRT2) continue;
           // For a large view, clipping is cheaper than stroking the
           // entire contour to test for a possible intersection.
           const where=path && radius>size*.15 ? 0 : relation(path,cx,cy,radius);
           if(where<0) continue;
-          visible.push({mask:where?null:path,next});
+          visible.push({mask:where?null:path,next,frame});
           if(where===1) break;
         }
         const back=visible.at(-1);
         if(single && (!back || back.mask || !opaque(fields[back.next]))) base();
         let painted=false;
-        for(const {mask,next} of visible.reverse()) {
+        for(const {mask,next,frame} of visible.reverse()) {
           const active=opacity(fields[next],v.pixel);
           if(!active && !painted) continue;
           c.save();
           if(!single || mask) {
-            c.setTransform(k,0,0,k,w/2-u*k,h/2-t*k);
+            c.setTransform(k*cs,k*sn,-k*sn,k*cs,w/2-k*(u*cs-t*sn),h/2-k*(u*sn+t*cs));
             if(!single) {
               c.beginPath();c.rect(0,0,size,size);c.clip();
             }
@@ -203,6 +215,9 @@ function forestFields(leaf) {
             if(next==='organelle') {
               section(c,v,dpr,false,{x:u,y:t,patch:parts});
               if(active<1) base(1-active);
+            } else if(frame) {
+              const x=frame.x-u,y=frame.y-t;
+              draw(next,l,a,r,b,placement(x*cs-y*sn,x*sn+y*cs,frame.phi+(pose?.phi ?? 0)));
             } else draw(next,l,a,r,b);
             painted=true;
           }

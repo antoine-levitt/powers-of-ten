@@ -68,8 +68,8 @@ const atlasIndex=(()=>{
     ['soil','film',0.5,-740.91856,777.39024],
     ['soil','bacterium',0.013,-730.68574,777.19446,'bacteria'],
     ['soil','bacterialWall',0.01,-713.06706,759.39674],
-    ['soil','bacterialRNA',0.00136,-731.24302,776.33158],
-    ['soil','nucleoid',0.00136,-728.908652,776.449308,'bacterial DNA'],
+    ['soil','bacterialRNA',0.00136,-730.706656,776.728224],
+    ['soil','nucleoid',0.00136,-730.73343544,777.32567576,'bacterial DNA'],
   ];
   for(const [root,topic,pixel,x,y,terms=''] of woodlandSpots) {
     entries.push({id:'leaf',topic,name:forestNames[topic],terms,overview:true,view(scene){

@@ -95,6 +95,7 @@ function followLabel(old,a) {
 
 function labelOverlay(svg,button,key) {
   const measure=document.createElement('canvas').getContext('2d');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let timer, last;
   function clear() {
     last=null;
@@ -103,7 +104,8 @@ function labelOverlay(svg,button,key) {
   function hide() {
     clearTimeout(timer);
     key.hidden=true;
-    svg.classList.remove('visible');
+    svg.classList.remove('visible','following');
+    svg.style.removeProperty('opacity');
     if(svg.childElementCount) {
       svg.setAttribute('aria-hidden','true');
       svg.replaceChildren();
@@ -121,8 +123,14 @@ function labelOverlay(svg,button,key) {
     if(scale<.67 || scale>1.5 || distance>Math.min(camera.w,camera.h)*.4) last=null;
     // Keep gentle wheel and pinch adjustments visible. This preview
     // only projects a handful of points, with no geometry queries.
-    if(last && last.context===context && (svg.childElementCount || !enabled) && distance+Math.abs(scale-1)*Math.max(camera.w,camera.h)/2<28 &&
-        last.inspectorHidden===inspector.hidden && last.pinHidden===pin.hidden) {
+    // Measure travel from the last layout, not the last input event.
+    // Fade while still following the same points. Crossing a context
+    // boundary alone shouldn't wipe out all of the surviving captions.
+    const travel=distance+Math.abs(scale-1)*Math.hypot(camera.w,camera.h)/2;
+    if(last && svg.childElementCount && travel<64 && last.inspectorHidden===inspector.hidden) {
+      const fade=reduced.matches ? 0 : Math.max(0,(travel-16)/48);
+      svg.classList.add('following');
+      svg.style.opacity=String(1-fade*fade*(3-2*fade));
       for(const old of last.labels) {
         const {dx,dy}=followLabel(old,camera.screen(old.point));
         old.group.setAttribute('transform',`translate(${dx} ${dy})`);
@@ -197,8 +205,8 @@ function labelOverlay(svg,button,key) {
         // Retaining the SVG group preserves an in-flight fade across
         // small camera updates. Only a genuinely new caption fades in.
         const removed=new Set(svg.children);
-        last={context,width:camera.w,height:camera.h,pixel:camera.pixel,centre:camera.centre,
-          inspectorHidden:inspector.hidden,pinHidden:pin.hidden,labels:[]};
+        last={width:camera.w,height:camera.h,pixel:camera.pixel,centre:camera.centre,
+          inspectorHidden:inspector.hidden,labels:[]};
         for(const {name,a,b,left,w,height} of labels) {
           const group=a.previous?.group.isConnected ? a.previous.group : node('g',{});
           removed.delete(group);
@@ -220,6 +228,8 @@ function labelOverlay(svg,button,key) {
           svg.setAttribute('aria-label',labels.map(label=>label.name).join(', '));
           svg.removeAttribute('aria-hidden');
         } else svg.setAttribute('aria-hidden','true');
+        svg.style.removeProperty('opacity');
+        svg.classList.remove('following');
         svg.classList.add('visible');
       }
       batch();
@@ -228,7 +238,7 @@ function labelOverlay(svg,button,key) {
   // The overlay stays transparent to drags, wheel and touch gestures.
   // Read the transformed bounds only on a completed mouse click.
   function hit(p,camera) {
-    if(!last || !svg.classList.contains('visible')) return;
+    if(!last || !svg.classList.contains('visible') || parseFloat(svg.style.opacity)<.5) return;
     return last.labels.find(item=>{
       const r=item.rect.getBoundingClientRect(), a=camera.screen(item.point);
       return (p.x>=r.left && p.x<=r.right && p.y>=r.top && p.y<=r.bottom) ||

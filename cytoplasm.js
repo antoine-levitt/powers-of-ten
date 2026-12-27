@@ -121,10 +121,13 @@ function cytoplasmRenderer() {
           const stroke=(color,lineWidth)=>{
             c.strokeStyle=color;c.lineWidth=lineWidth;c.stroke(path);
           };
-          stroke(color,width);
+          // Overlaps stay legible through the lumen at cell scale. As
+          // individual lipids resolve the membrane replaces this shading.
+          stroke(color+'bb',width);
           if(viewport) materials.field('lipid').paint(c,viewport,dpr,p=>stroke(p,width));
-          stroke(light,width-9);
-          stroke('#fff7cb55',width*.42);
+          stroke(light+'c9',width-9);
+          stroke('#fff7cb39',width*.55);
+          stroke('#fffbcc27',width*.26);
           if(waterPattern) {
             // Reuse the water already painted in the surrounding cytosol.
             waterPattern.setTransform(c.getTransform().inverse());

@@ -154,7 +154,7 @@ function forestGuide(add) {
   add('bacterium',
     'A bacterium is a single cell. Many soil bacteria use organic matter as a source of carbon and energy.',
     'Bacteria vary in shape and size. Some are spherical, others form rods or spirals. Most are small enough that dissolved molecules can travel across the cell quickly by diffusion.',
-    'The drawing represents an unspecified rod-shaped soil bacterium about 2 µm long. Its contents are a repeating sample.',bacteria);
+    'The drawing represents an unspecified rod-shaped soil bacterium about 2 µm long. The envelope becomes transparent to reveal a simplified arrangement of DNA and ribosomes. The same arrangement is used in each cell.',bacteria);
   add('bacterialWall',
     'The cell envelope separates a bacterium from its surroundings. It includes a membrane and, in most bacteria, a supporting wall.',
     'The membrane controls which substances enter and leave. The wall helps prevent the cell from bursting as water moves in.',

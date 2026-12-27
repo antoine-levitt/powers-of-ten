@@ -42,7 +42,7 @@ function lightHarvester(data) {
 function antennaField({repeat,sac,membrane}) {
   const model=lightHarvester(lhciiData);
   const radius=.0032;
-  function visit(stack,u,v,du,dv,fn) {
+  function rows(stack,u,v,du,dv,fn) {
     const {x,y,n,w}=stack;
     if(Math.abs(x-u)>du+w/2 || Math.abs(y-v)>dv+n*repeat/2) return;
     for(let i=0;i<n;i++) for(const side of [-1,1]) {
@@ -53,11 +53,13 @@ function antennaField({repeat,sac,membrane}) {
       const length=w/2-sac/2-radius;
       const first=Math.ceil((Math.max(u-du-radius,x-length)-origin)/pitch);
       const last=Math.floor((Math.min(u+du+radius,x+length)-origin)/pitch);
-      for(let j=first;j<=last;j++) {
-        const pose=placement(origin+j*pitch,cy,side<0?0:Math.PI,.001);
-        fn(pose);
-      }
+      if(first<=last) fn(origin,cy,pitch,first,last,side);
     }
+  }
+  function visit(stack,u,v,du,dv,fn) {
+    rows(stack,u,v,du,dv,(origin,cy,pitch,first,last,side)=>{
+      for(let j=first;j<=last;j++) fn(placement(origin+j*pitch,cy,side<0?0:Math.PI,.001));
+    });
   }
   function hit(stack,u,v,level) {
     let result;
@@ -83,10 +85,10 @@ function antennaField({repeat,sac,membrane}) {
     }
     return best;
   }
-  return {model,visit,hit,nearest};
+  return {model,rows,visit,hit,nearest};
 }
 
-function antennaRenderer({model,visit}) {
+function antennaRenderer({model,rows,visit}) {
   const {residues,pigments}=model;
   const extent=6.4;
   function paint(c,atoms,clip=false,res=0) {
@@ -133,6 +135,22 @@ function antennaRenderer({model,visit}) {
   // The subpixel pigments and the final atomic view use the same
   // projected sites. Filter both so a tiny antenna keeps its average tint.
   const coarse=filteredImage(sprite(160,false));
+  // At low magnification thousands of proteins can be visible. Stamp
+  // sixteen at a time. Only the sprite's internal sampling is rounded.
+  // Align each strip with the exact pitch and origin used for picking.
+  const strips=new Map(),batch=16;
+  function strip(step) {
+    let image=strips.get(step);
+    if(!image) {
+      const tile=document.createElement('canvas');
+      tile.width=batch*step;tile.height=32;
+      const c=tile.getContext('2d'),sprite=coarse(32);
+      for(let i=0;i<batch;i++) c.drawImage(sprite,(i+.5)*step-16,0,32,32);
+      image=filteredImage(tile);
+      strips.set(step,image);
+    }
+    return image;
+  }
   let fine;
   function labels(c,alpha,dpr) {
     const m=c.getTransform(),scale=Math.hypot(m.a,m.b);
@@ -167,6 +185,26 @@ function antennaRenderer({model,visit}) {
     const detail=refinement(res,13000,72000);
     const labelAlpha=refinement(res,155000,345000);
     const width=extent*.001*res*dpr;
+    if(!detail && width<24) {
+      ctx.save();
+      ctx.globalAlpha=alpha;
+      rows(stack,u,v,du,dv,(x,y,pitch,first,last,side)=>{
+        const step=Math.round(32*pitch*1000/extent);
+        const tile=strip(step)(batch*pitch*res*dpr);
+        ctx.save();
+        ctx.translate(x,y);
+        if(side>0) ctx.scale(-1,-1);
+        for(let j=first;j<=last;j+=batch) {
+          const n=Math.min(batch,last-j+1);
+          const start=side>0 ? 1-j-n : j;
+          ctx.drawImage(tile,0,0,tile.width*n/batch,tile.height,
+            (start-.5)*pitch,-extent*.0005,n*pitch,extent*.001);
+        }
+        ctx.restore();
+      });
+      ctx.restore();
+      return;
+    }
     const pigment=detail<1 && coarse(width);
     const vectors=detail===1 && (res>95000 || width>1650);
     if(detail>0 && !vectors && !fine) fine=filteredImage(sprite(1024,true));
