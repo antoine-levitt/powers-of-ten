@@ -143,6 +143,13 @@ function makePrint(image) {
     const scale = pitch/pixel;
     return {box,scale,dots:scale>22 ? near(...box) : null, fibres:scale>450 ? fibresIn(...box) : null};
   }
-  return {width:width*pitch, height:height*pitch, focus:.613*width*pitch, query, inspect,
+  function labelAt(point,pixel) {
+    // At low magnification the screen dots and paper are unresolved.
+    if(pitch/pixel<6) return;
+    const {title}=inspect(point);
+    if(title==='Paper' || (title==='Paper fibre' && pitch/pixel<100)) return;
+    return title;
+  }
+  return {labelAt,width:width*pitch, height:height*pitch, focus:.613*width*pitch, query, inspect,
           tileSize:size, tileFibres: fibresIn(0,0,size,size), image, pitch, plates, contours, forEachDot, columns:width, rows:height};
 }

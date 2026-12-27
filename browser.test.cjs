@@ -609,3 +609,57 @@ test('a gesture settling at the same physical scale preserves the leaf represent
     assert.ok(row.drift<4,JSON.stringify(row));
   }
 });
+
+test('phone labels point to distinct structures, avoid each other and remember the toggle',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,
+    isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const settled=async (...expected)=>{
+    await page.waitForFunction(names=>{
+      const labels=[...document.querySelectorAll('#labels.visible text')].map(e=>e.textContent);
+      return names.every(name=>labels.includes(name));
+    },expected,{timeout:3500});
+    const labels=await page.evaluate(()=>[...document.querySelectorAll('#labels g')].map(g=>{
+      const {left,right,top,bottom}=g.querySelector('rect').getBoundingClientRect();
+      return {name:g.querySelector('text').textContent,left,right,top,bottom};
+    }));
+    assert.equal(new Set(labels.map(l=>l.name)).size,labels.length);
+    for(const a of labels) {
+      assert.ok(a.left>=0 && a.right<=390 && a.top>50 && a.bottom<790,a.name);
+      for(const b of labels) if(a!==b) {
+        assert.ok(a.left>=b.right || b.left>=a.right || a.top>=b.bottom || b.top>=a.bottom,
+          a.name+' overlaps '+b.name);
+      }
+    }
+  };
+  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await settled('Midrib','Leaf blade');
+  assert.equal(await page.locator('#labels').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  await page.tap('#label-toggle');
+  await page.waitForSelector('#labels g',{state:'detached'});
+  await page.reload();
+  await page.waitForSelector('#loading',{state:'hidden'});
+  assert.equal(await page.getAttribute('#label-toggle','aria-pressed'),'false');
+  await page.keyboard.press('l');
+  await settled('Midrib');
+  await page.evaluate(()=>location.hash='leaf/stoma');
+  await settled('Guard cell','Chloroplast','Stomatal pore');
+  const mismatches=await page.evaluate(()=>{
+    const scene=specimens.leaf.scene, camera=new Camera(scene);
+    camera.resize(innerWidth,innerHeight);
+    const {target,span}=scene.views.stoma();
+    camera.place(target,camera.middle,Math.log10(camera.base*Math.min(camera.w,camera.h)/span));
+    return [...document.querySelectorAll('#labels g')].filter(g=>{
+      const dot=g.querySelector('circle');
+      const p=camera.world({x:+dot.getAttribute('cx'),y:+dot.getAttribute('cy')});
+      return scene.labelAt(p,camera.pixel)!==g.querySelector('text').textContent;
+    }).map(g=>g.textContent);
+  });
+  assert.deepEqual(mismatches,[]);
+  await page.evaluate(()=>location.hash='leaf/water');
+  await settled('Hydrogen','Oxygen');
+  await page.evaluate(()=>location.hash='slice');
+  await settled('Xylem vessel','Phloem','Upper epidermis');
+});

@@ -63,8 +63,20 @@ const specimens = {
 function start() {
   let scene, render, camera, trace, availableTrace;
   const picker = $('#specimen');
+  const labelButton=$('#label-toggle');
+  const labels=labelOverlay($('#labels'),labelButton);
+  try {
+    if(localStorage.getItem('atlas.labels')==='off') labelButton.setAttribute('aria-pressed','false');
+  } catch {} // Some browsers disallow storage on local files.
+  labelButton.onclick=()=>{
+    const enabled=labelButton.getAttribute('aria-pressed')!=='true';
+    labelButton.setAttribute('aria-pressed',String(enabled));
+    try { localStorage.setItem('atlas.labels',enabled?'on':'off'); } catch {}
+    if(camera) redraw();
+  };
   let active, loading;
   async function switchTo(id,landmark) {
+    labels.clear();
     loading?.abort();
     const request = loading = new AbortController();
     const entry = specimens[id];
@@ -93,6 +105,7 @@ function start() {
         status.textContent='Could not load the specimen. Open via localhost or use the standalone file.';
         if(active) {
           status.classList.add('error');
+          labels.update(scene,camera,inspector,$('#pin'));
           status.textContent='Could not load this specimen. Please try again.';
           setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
           picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
@@ -219,6 +232,8 @@ function start() {
         inspector.classList.toggle('right',x<camera.w/2);
       }
     }
+    if(animation || trace || !$('#loading').hidden) labels.clear();
+    else labels.update(scene,camera,inspector,$('#pin'));
   }
 
   function setTrace(value) {
@@ -549,7 +564,7 @@ function start() {
   stage.onclick=()=>{
     interrupt();
     previousTap=null;
-    if(selected) inspector.hidden=false;
+    if(selected) {inspector.hidden=false;redraw();}
     else inspect(camera.middle,true);
   };
   $('#help').onclick = () => openGuide(false);
@@ -566,6 +581,7 @@ function start() {
     if (!camera || dialog.open || e.target===picker || e.ctrlKey || e.metaKey || e.altKey) return;
     const point = camera.middle;
     switch(e.key) {
+      case 'l': case 'L': labelButton.click(); break;
       case 'v': case 'V': comparePatch(); break;
       case 'Home': reset(); break;
       case 'Escape': clearPoint(); break;

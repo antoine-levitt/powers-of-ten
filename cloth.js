@@ -72,6 +72,15 @@ function makeCloth() {
     if(point && level===3 && pixel<=air.pickPixel && !inspect(point).layers.length) return 4;
     return level;
   }
-  return {maxZoom:8,polymer,stage,width:columns*pitch,height:rows*pitch,focus:columns*pitch/2,query,inspect,
+  function labelAt(point,pixel) {
+    const level=stage(pixel,point);
+    const {title,layers}=inspect(point,level);
+    if(['Beyond the cloth','Between atoms','Air between molecules'].includes(title)) return;
+    if(!level && layers.length) return layers[0].vertical ? 'Warp' : 'Weft';
+    if(title==='Gap in the weave' && pixel>8e-6) return;
+    if(title.startsWith('Microfibril')) return 'Microfibril';
+    return title.split(' · ')[0];
+  }
+  return {labelAt,labelPoints:air.labelPoints,maxZoom:8,polymer,stage,width:columns*pitch,height:rows*pitch,focus:columns*pitch/2,query,inspect,
           columns,rows,origin,warp,weft,warpAbove,palette,radius,phase,winding,repeat:band.length};
 }

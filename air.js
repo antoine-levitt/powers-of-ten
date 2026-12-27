@@ -57,7 +57,23 @@ function makeAir() {
       'Argon is a noble gas. It travels through the air as individual atoms.';
     return {layers:[{name:location,color:hit.colors[1]}],title:hit.name,description:detail};
   }
-  return {size,depth,density,gases,molecules,inspect,visit,nearest,pickPixel:.25e-9};
+  // The gaps between gas molecules are much larger than the atoms.
+  // Take a few anchors directly from the visible particles in one pass.
+  function labelPoints(camera) {
+    if(camera.pixel>.03e-9) return [];
+    const {title}=camera.scene.inspect(camera.centre,4);
+    if(title!=='Air between molecules' && !gases.some(g=>g.name===title)) return [];
+    const {min,max}=camera.viewport;
+    const points=[],counts=new Map();
+    visit(min.x*1e9,min.y*1e9,(max.x-min.x)*1e9,(max.y-min.y)*1e9,(gas,u,v)=>{
+      const n=counts.get(gas) || 0;
+      if(n>=6) return;
+      points.push({x:min.x+u*1e-9,y:min.y+v*1e-9});
+      counts.set(gas,n+1);
+    });
+    return points;
+  }
+  return {size,depth,density,gases,molecules,inspect,visit,nearest,labelPoints,pickPixel:.25e-9};
 }
 const air=makeAir();
 

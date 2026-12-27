@@ -1,0 +1,151 @@
+// Lay out one example of each visible kind. The specimen supplies world
+// points and names, while the layout works entirely in CSS pixels.
+function placeLabels(groups,width,top,bottom,obstacles,measure,bounds) {
+  const placed=[];
+  const compact=width<600, height=compact?23:26, margin=compact?12:24;
+  const contains=(box,p)=>p.x>=box.left && p.x<=box.right && p.y>=box.top && p.y<=box.bottom;
+  const overlap=(a,b)=>a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
+  const side=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const crosses=(a,b,c,d)=>side(a,b,c)*side(a,b,d)<=0 && side(c,d,a)*side(c,d,b)<=0;
+  function through(a,b,box) {
+    if(!overlap({left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),
+                 top:Math.min(a.y,b.y),bottom:Math.max(a.y,b.y)},box)) return false;
+    const tl={x:box.left,y:box.top},br={x:box.right,y:box.bottom};
+    return contains(box,a) || contains(box,b) || crosses(a,b,tl,br) ||
+      crosses(a,b,{x:box.left,y:box.bottom},{x:box.right,y:box.top});
+  }
+  // Give structures with few possible anchors first choice.
+  const entries=[...groups].sort((a,b)=>a[1].length-b[1].length);
+  for(const [name,points] of entries) {
+    const w=Math.ceil(measure(name))+14;
+    let best;
+    function tryLabel(a,left,y,score) {
+      if(best && best.score<=score) return;
+      const box={left:left-6,right:left+w+6,top:y-height/2-6,bottom:y+height/2+6};
+      if(box.top<top || box.bottom>bottom) return;
+      // End at the closest point on the edge of the caption.
+      const b={x:Math.min(left+w,Math.max(left,a.x)),y};
+      if(Math.hypot(a.x-b.x,a.y-b.y)<34) return;
+      if(obstacles.some(o=>overlap(box,o)||through(a,b,o))) return;
+      if(placed.some(p=>overlap(box,p.box) || through(a,b,p.box) || through(p.a,p.b,box) ||
+        crosses(a,b,p.a,p.b) || Math.hypot(p.a.x-a.x,p.a.y-a.y)<(compact?18:28) ||
+        Math.abs(p.b.y-y)<height+21 && Math.abs(p.left-left)<60)) return;
+      best={name,a,b,box,left,w,height,score};
+    }
+    for(const a of points) {
+      const centre=Math.abs(a.y-(top+bottom)/2);
+      const cost=centre*.16+(a.preferred?0:38);
+      for(const dir of [-1,1]) {
+        const distance=dir<0 ? a.x-margin-w : width-margin-w-a.x;
+        if(distance<10) continue;
+        const length=Math.min(distance,compact?185:200);
+        const left=Math.round(a.x+dir*length)-(dir<0?w:0);
+        for(const offset of [0,-42,42,-86,86,-132,132]) {
+          const y=Math.round(a.y+offset);
+          const score=cost+Math.abs(length-(compact?64:96))*.5+Math.abs(offset)*.53+
+            (offset===0?13:0)+Math.max(0,distance-length)*.24;
+          tryLabel(a,left,y,score);
+        }
+      }
+      // A thin transverse section leaves room for captions on both sides
+      // of the drawing, even when it fills the entire width of the phone.
+      if(bounds) for(const dir of [-1,1]) {
+        const edge=dir<0?bounds.top:bounds.bottom;
+        if(Math.abs(edge-a.y)>175) continue;
+        for(const shift of [0,-65,65,-135,135]) for(const gap of [41,96,151]) {
+          const left=Math.round(Math.max(margin,Math.min(width-margin-w,a.x-w/2+shift)));
+          const y=Math.round(edge+gap*dir);
+          const score=cost+Math.abs(shift)*.24+Math.abs(a.y-y)*.51-70;
+          tryLabel(a,left,y,score);
+        }
+      }
+    }
+    if(best) placed.push(best);
+  }
+  return placed;
+}
+
+function labelOverlay(svg,button) {
+  const measure=document.createElement('canvas').getContext('2d');
+  let timer;
+  function clear() {
+    clearTimeout(timer);
+    svg.classList.remove('visible');
+    if(svg.childElementCount) {
+      svg.setAttribute('aria-hidden','true');
+      svg.replaceChildren();
+    }
+  }
+  function update(scene,camera,inspector,pin) {
+    clear();
+    if(!scene.labelAt || button.getAttribute('aria-pressed')!=='true') return;
+    // Never compete with a pinch or the renderer's full resolution redraw.
+    timer=setTimeout(()=>{
+      const top=Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+                         document.querySelector('aside').getBoundingClientRect().bottom)+8;
+      const footer=document.querySelector('footer');
+      const bottom=footer.offsetHeight ? footer.getBoundingClientRect().top-10 : camera.h-12;
+      const obstacles=[inspector,pin].filter(el=>!el.hidden).map(el=>{
+        const {left,right,top,bottom}=el.getBoundingClientRect();
+        return {left:left-7,right:right+7,top:top-7,bottom:bottom+7};
+      });
+      const groups=new Map();
+      function* probes() {
+        for(const target of scene.labelPoints?.(camera) ?? []) {
+          yield {...camera.screen(target),preferred:true};
+        }
+        // A bounded low-discrepancy sample covers arbitrary off-axis pans.
+        for(let i=0;i<112;i++) yield {
+          x:camera.w*((.5+i*.754877666)%1),y:top+(bottom-top)*((.5+i*.569840296)%1)
+        };
+      }
+      const points=probes();
+      function batch() {
+        const until=performance.now()+4;
+        for(;;) {
+          if(performance.now()>until) {
+            timer=setTimeout(batch,0);
+            return;
+          }
+          const {value:a,done}=points.next();
+          if(done) break;
+          if(a.x<10 || a.x>camera.w-10 || a.y<top+8 || a.y>bottom-8) continue;
+          const point=camera.world(a);
+          const name=scene.labelAt(point,camera.pixel);
+          if(name) {
+            if(!groups.has(name)) groups.set(name,[]);
+            const group=groups.get(name);
+            if(group.length<14) group.push(a);
+          }
+        }
+        const size=camera.w<600?15:17;
+        measure.font=size+'px Georgia, serif';
+        const bounds=scene.fit && {top:camera.screen({x:0,y:0}).y,
+          bottom:camera.screen({x:0,y:scene.height}).y};
+        const labels=placeLabels(groups,camera.w,top,bottom,obstacles,name=>measure.measureText(name).width,bounds);
+        const node=(name,attrs)=>{
+          const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+          for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+          return el;
+        };
+        for(const {name,a,b,left,w,height} of labels) {
+          const group=node('g',{});
+          const line={x1:a.x,y1:a.y,x2:b.x,y2:b.y};
+          const text=node('text',{x:left+7,y:b.y+size*.33,'font-size':size});
+          text.textContent=name;
+          group.append(node('line',{...line,class:'halo'}),node('line',line),
+            node('circle',{cx:a.x,cy:a.y,r:3}),
+            node('rect',{x:left,y:b.y-height/2,width:w,height,rx:3}),text);
+          svg.append(group);
+        }
+        if(labels.length) {
+          svg.setAttribute('aria-label',labels.map(label=>label.name).join(', '));
+          svg.removeAttribute('aria-hidden');
+        }
+        svg.classList.add('visible');
+      }
+      batch();
+    },145);
+  }
+  return {clear,update};
+}

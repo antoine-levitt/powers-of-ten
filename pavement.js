@@ -64,7 +64,25 @@ function pavementField(guard,pore) {
     const i=Math.floor(2*((x%width+width)%width)),j=Math.floor(2*((y%height+height)%height));
     return distances[i+2*width*j]<(r>2 ? 80 : 155);
   }
-  function patch(left,top,w,h,surface=false) {
+  function poreFrame(i,j,a) {
+    const phi=mod(i)||mod(j) ? Math.PI*noise(i,j,15) : .47;
+    return placement(a.x,a.y,phi);
+  }
+  function locate(stomata,x,y) {
+    for(const frame of stomata) {
+      if(Math.abs(x-frame.x)>12 || Math.abs(y-frame.y)>12) continue;
+      const {u,v}=frame.local(x,y);
+      return {u,v,inside:hit.isPointInPath(guard,Math.abs(u),v),inPore:hit.isPointInPath(pore,u,v)};
+    }
+    return {u:20,v:20,inside:false,inPore:false};
+  }
+  // The relief only needs pores. Keep their placements from one repeat
+  // with a one-cell margin, without constructing walls or organelles.
+  const surface=[];
+  for(let j=-count/2-1;j<=count/2+1;j++) for(let i=-count/2-1;i<=count/2+1;i++) {
+    if(hasPore(i,j)) surface.push(poreFrame(i,j,node(i,j,false)));
+  }
+  function patch(left,top,w,h,surfaceOnly=false) {
     const walls=new Path2D(),edges=[],stomata=[],cells=[],plastids=[],nuclei=[],mitochondria=[];
     const visible=(x,y,r)=>x+r>=left && x-r<=left+w && y+r>=top && y-r<=top+h;
     for(let j=Math.floor((top-21)/row);j<=(top+h+27)/row;j++)
@@ -88,17 +106,14 @@ function pavementField(guard,pore) {
           walls.addPath(edge);
           edges.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:Math.hypot(dx,dy)/2+4,edge});
         }
-        if(stoma && visible(a.x,a.y,30)) {
-          const phi=mod(i)||mod(j) ? Math.PI*seed(15) : .47;
-          stomata.push(placement(a.x,a.y,phi));
-        }
+        if(stoma && visible(a.x,a.y,30)) stomata.push(poreFrame(i,j,a));
         const x=a.x+pitch/2+3*(seed(16)-.5), y=a.y+row/3+3*(seed(17)-.5);
         if(visible(x,y,15)) cells.push({x,y,seed});
       }
     const add=(list,x,y,a,b,theta,side=0)=>{
       if(visible(x,y,a+.4)) list.push({...placement(x,y,theta),a,b,side});
     };
-    if(!surface) {
+    if(!surfaceOnly) {
       for(const frame of stomata) for(const s of [-1,1]) {
         const t=-s;
         function put(list,x,y,a,b,theta) {
@@ -127,21 +142,13 @@ function pavementField(guard,pore) {
         }
       }
     }
-    function locate(x,y) {
-      for(const frame of stomata) {
-        if(Math.abs(x-frame.x)>12 || Math.abs(y-frame.y)>12) continue;
-        const {u,v}=frame.local(x,y);
-        return {u,v,inside:hit.isPointInPath(guard,Math.abs(u),v),inPore:hit.isPointInPath(pore,u,v)};
-      }
-      return {u:20,v:20,inside:false,inPore:false};
-    }
     // Testing a sub-nanometre stroke on the entire patch makes Canvas
     // flatten hundreds of unrelated curves. Test nearby edges only.
     function onWall(x,y,width) {
       return edges.some(e=>Math.abs(x-e.x)<=e.r+width/2 &&
         Math.abs(y-e.y)<=e.r+width/2 && stroke(e.edge,x,y,width));
     }
-    return {onWall,walls,edges,stomata,cells,plastids,nuclei,mitochondria,locate,stroke};
+    return {onWall,walls,edges,stomata,cells,plastids,nuclei,mitochondria,locate:(x,y)=>locate(stomata,x,y),stroke};
   }
-  return {patch,width,height};
+  return {patch,width,height,surface:{stomata:surface,locate:(x,y)=>locate(surface,x,y)}};
 }

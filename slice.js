@@ -176,7 +176,18 @@ function makeSlice() {
     palisade:()=>({target:world(57.75,42),span:48e-6}),
     pore:()=>({target:world(54,151),span:41e-6})
   };
-  return {...organism,width,height,fit:true,focus:width/2,maxZoom:5.85,views,inspect,paintTissue,
+  function labelAt(point,pixel) {
+    const level=Math.max(0,organism.stage(pixel));
+    return organism.cellLabel(inspect,point,pixel,level);
+  }
+  function* labelPoints(camera) {
+    const {pixel}=camera;
+    if(pixel<5e-9) return yield* air.labelPoints(camera);
+    for(const o of all) yield world(o.x,o.y);
+    if(pixel<=350e-9) for(const o of nuclei) yield world(o.x,o.y);
+    if(pixel<=155e-9) for(const o of mitochondria) yield world(o.x,o.y);
+  }
+  return {...organism,labelAt,labelPoints,width,height,fit:true,focus:width/2,maxZoom:5.85,views,inspect,paintTissue,
     stage:pixel=>Math.max(0,organism.stage(pixel)),
     neighbourhood:p=>({x:p.x*1e6,y:p.y*1e6,patch,world})};
 }

@@ -141,5 +141,28 @@ function leafCells(transverse=false) {
       return info('Stroma','Fluid surrounds the stacks of thylakoids. The thin green bridges are unstacked membranes. Zoom out slightly to find a stack.','stroma');
     }
   }
-  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape};
+  // The inspector can identify features too small to label. Only name
+  // structures at scales where the drawing has actually resolved them.
+  function cellLabel(inspect,point,pixel,level) {
+    let {title}=inspect(point,level);
+    if(title==='Mitochondrion' && pixel<10e-9) title=inspect(point,3).title;
+    if(title==='Chloroplast' && pixel<25e-9 && inspect(point,2).title==='Granum') return 'Granum';
+    if(title==='Water · H₂O' && pixel<.012e-9) {
+      if(level===5) return; // between atoms
+      title=inspect(point,5).title;
+      if(title==='Water · H₂O') return;
+    }
+    if(title==='Air between molecules' || title==='Outside air' || title==='Air around the leaf') return;
+    if(title==='Vessel wall' && pixel>250e-9) return;
+    if(title==='Mitochondrion' && pixel>155e-9) return;
+    if((title==='Chloroplast' || title==='Nucleus') && pixel>350e-9) return;
+    if((title==='Guard cell wall' || title==='Pore wall' || title==='Cell wall' ||
+        title==='Two adjoining walls') && pixel>170e-9) return;
+    if(title==='Cytoplasm' && pixel>220e-9) return;
+    if(title==='Light-harvesting protein') return 'LHCII protein';
+    if(title==='Two adjoining walls') return 'Cell wall';
+    if(title.startsWith('Chlorophyll') && pixel>.18e-9) return;
+    return title.split(' · ')[0];
+  }
+  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel};
 }

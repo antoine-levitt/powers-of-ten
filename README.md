@@ -11,6 +11,10 @@ To stop precisely, pause before lifting or touch again to brake.
 The device’s reduced motion setting disables inertia.
 On a computer, scroll over the point you want to explore.
 
+When you stop moving, labels point to one example of each visible structure.
+Small or crowded features may be omitted. Tap the tag button or press **L**
+to hide or restore the labels. The browser remembers your choice.
+
 ## Running locally
 
 Run `python3 -m http.server 8000 --bind 127.0.0.1` here and open

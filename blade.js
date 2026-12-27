@@ -37,7 +37,12 @@ function bladeModel(source) {
   const boundary=new Path2D();
   for(const [x,y] of west.concat(east.slice().reverse())) boundary.lineTo(x,y);
   boundary.closePath();
-  const contains=point=>g.isPointInPath(boundary,point.x/unit,point.y/unit);
+  // The scanline bounds usually settle a point query. Reserve the full
+  // silhouette test for the sliver between two consecutive rows.
+  function contains(point) {
+    const where=relation(point,0,0);
+    return where===1 || (where===0 && g.isPointInPath(boundary,point.x/unit,point.y/unit));
+  }
   // A hand trace in image pixels. Pick fine veins by local contrast.
   const rib=new Path2D('M398 1526 C382 1360 321 1110 360 807 S525 127 494 9');
   function feature(p) {

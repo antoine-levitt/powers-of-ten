@@ -4,32 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Leaf · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <script defer src="camera.js?v=7"></script>
   <script defer src="detail.js?v=7"></script>
-  <script defer src="print.js?v=7"></script>
+  <script defer src="print.js?v=8"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=7"></script>
+  <script defer src="air.js?v=8"></script>
   <script defer src="water.js?v=7"></script>
   <script defer src="polymer.js"></script>
   <script defer src="cutaway.js?v=7"></script>
-  <script defer src="cloth.js"></script>
+  <script defer src="cloth.js?v=8"></script>
   <script defer src="weave.js?v=2"></script>
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js?v=7"></script>
-  <script defer src="blade.js?v=7"></script>
-  <script defer src="pavement.js?v=7"></script>
-  <script defer src="leaf-cells.js?v=6"></script>
-  <script defer src="slice.js"></script>
-  <script defer src="leaf.js?v=7"></script>
+  <script defer src="blade.js?v=8"></script>
+  <script defer src="pavement.js?v=8"></script>
+  <script defer src="leaf-cells.js?v=8"></script>
+  <script defer src="slice.js?v=8"></script>
+  <script defer src="leaf.js?v=8"></script>
   <script defer src="epidermis.js?v=7"></script>
-  <script defer src="viewer.js?v=7"></script>
+  <script defer src="labels.js?v=8"></script>
+  <script defer src="viewer.js?v=8"></script>
   <script defer src="continuity.js?v=7"></script>
 </head>
 <body>
   <canvas id="view" aria-label="Leaf underside, from the whole blade to atoms" tabindex="0"></canvas>
   <div id="shade"></div>
+  <svg id="labels" role="img" aria-hidden="true"></svg>
   <header class="surface">
     <svg class="logo" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
       <rect x="2" y="2" width="32" height="32" rx="4"/>
@@ -51,6 +53,9 @@
     </button>
   </header>
   <aside>
+    <button id="label-toggle" class="surface" aria-label="Labels" aria-pressed="true" aria-keyshortcuts="L" title="Labels (L)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="8" r="1"/></svg>
+    </button>
     <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
     <button class="surface" id="help" aria-label="How to explore" title="How to explore">
       <svg viewBox="0 0 24 24"><path d="M8.2 8a3.9 3.9 0 0 1 7.7.7c0 3-3.9 3-3.9 5.3M12 18v.1"/></svg>
@@ -164,6 +169,7 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch over a point to magnify it. Drag to move around. On a phone, move the object to the centre and tap its name at the bottom for details. With a mouse, click a point to inspect it. Choose a specimen at the top left. The print and cloth share a scale. Open the ⓘ beside Leaf or Leaf slice to jump to a particular structure.</p>
+      <p>Use the tag button or press L to show or hide labels. When the view settles, a line points to one example of each structure that fits.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
       <p>TODO marks a region where more detail still needs to be drawn. Open its details to see what’s missing. You can keep zooming or pan into a neighbouring region.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
