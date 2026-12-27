@@ -1,0 +1,312 @@
+// Botanical section. Paths stay in micrometres down to the individual sacs.
+function leafRenderer(canvas,scene) {
+  const {walls,guard,pore,angle,centre,plastids,mitochondria,nuclei,repeat,sac,membrane}=scene;
+  const tau=Math.PI*2;
+  const ellipse=(x,y,a,b=a,angle=0)=>{
+    const shape=new Path2D();
+    shape.ellipse(x,y,a,b,angle,0,tau);
+    return shape;
+  };
+  const stops=(grad,colors)=>{
+    colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
+    return grad;
+  };
+  // Transparent washes of pigment. Each octave is fixed to the specimen.
+  function pigment(seed,lines=false) {
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=384;
+    const c=tile.getContext('2d');
+    const rand=()=>(seed=(1664525*seed+1013904223)>>>0)/4294967296;
+    if(lines) {
+      for(let i=0;i<180;i++) {
+        const x=384*rand(), y=384*rand(), slope=(rand()-.5)*.8+(i%2?.28:-.85);
+        c.strokeStyle=i%3?'#4793848a':'#246457a3';
+        c.lineWidth=2+2*rand();
+        for(const u of [x-384,x,x+384]) for(const v of [y-384,y,y+384]) {
+          c.beginPath();c.moveTo(u,v);
+          c.bezierCurveTo(u+45,v+slope*45+5,u+90,v+slope*90-7,u+139,v+slope*139);
+          c.stroke();
+        }
+      }
+    } else {
+      for(let i=0;i<4500;i++) {
+        const x=384*rand(), y=384*rand(), r=.65+3.4*rand()**5;
+        c.fillStyle=i%2?'#073c3722':'#fffee650';
+        c.fill(ellipse(x,y,r,r*.79,x));
+      }
+    }
+    return tile;
+  }
+  const granules=pigment(135), fibrils=pigment(896,true);
+  function texture(ctx,image,period) {
+    const pattern=ctx.createPattern(image,'repeat');
+    pattern.setTransform(new DOMMatrix().scale(period/image.width));
+    return pattern;
+  }
+  // A symbolic bilayer with two opposed rows of polar heads. A tile spans
+  // one full stack repeat so the rows remain registered with the lumen.
+  function lipidTile() {
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=512;
+    const c=tile.getContext('2d');
+    const scale=512/repeat;
+    c.translate(0,256);
+    c.scale(scale,scale);
+    c.lineCap='round';
+    const spacing=repeat/21;
+    for(const side of [-1,1]) for(const dir of [-1,1]) for(let i=0;i<21;i++) {
+      const x=spacing*(i+.5+.09*Math.sin(i*7.7+side+dir));
+      const y=side*(sac-membrane)/2+dir*(membrane/2-.00039+.00006*Math.cos(i*2.7+dir));
+      for(const sign of [-1,1]) {
+        const u=x+sign*.000145, bend=.00009*Math.cos(i*4.82+sign);
+        c.strokeStyle=sign===1?'#5ea475':'#42785c';
+        c.lineWidth=.00017;
+        c.beginPath();
+        c.moveTo(u,y);
+        c.lineTo(u+bend,y-dir*.00078);
+        c.lineTo(u-.5*bend,y-dir*.00147);
+        c.stroke();
+      }
+      const col=stops(c.createRadialGradient(x-.0001,y-.0001,0,x,y,.00034),['#dbef96','#66c599','#167770','#0e4b46']);
+      c.fillStyle=col;
+      c.fill(ellipse(x,y,.00034));
+    }
+    return tile;
+  }
+  const bilayer=lipidTile();
+  // Batch all sacs in a granum. Their outlines are independent of zoom.
+  const outlines=new WeakMap();
+  function paths(stack) {
+    if(outlines.has(stack)) return outlines.get(stack);
+    const {x,y,w,n}=stack;
+    const block=new Path2D(), lipid=new Path2D(), core=new Path2D(), lumen=new Path2D();
+    const height=repeat*(n-1)+sac;
+    block.roundRect(x-w/2,y-height/2,w,height,.016);
+    for(let i=0;i<n;i++) {
+      const top=y+(i-(n-1)/2)*repeat-sac/2;
+      for(const [path,inset] of [[lipid,0],[core,.0009],[lumen,membrane]]) {
+        path.roundRect(x-w/2+inset,top+inset,w-2*inset,sac-2*inset,sac/2-inset);
+      }
+    }
+    const result={block,lipid,core,lumen};
+    outlines.set(stack,result);
+    return result;
+  }
+  function section(ctx,viewport,dpr) {
+    const k=1e-6*dpr/viewport.pixel;
+    const x=viewport.min.x*1e6, y=viewport.min.y*1e6;
+    const w=ctx.canvas.width/k,h=ctx.canvas.height/k;
+    const visible=(u,v,r)=>u+r>=x && u-r<=x+w && v+r>=y && v-r<=y+h;
+    const fade=(a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a)));
+    function fill(path,color) {
+      ctx.fillStyle=color;
+      ctx.fill(path);
+    }
+    function stroke(path,width,color) {
+      ctx.strokeStyle=color;
+      ctx.lineWidth=width;
+      ctx.stroke(path);
+    }
+    const wash=(x,y,r,...colors)=>stops(ctx.createRadialGradient(x,y,0,x,y,r),colors);
+    const linear=(x,y,u,v,...colors)=>stops(ctx.createLinearGradient(x,y,u,v),colors);
+    const {inPore,inGuard,nearWall}=scene.field(x,y,w,h);
+    ctx.save();
+    ctx.resetTransform();
+    if(inPore && k/dpr>=200) {
+      // The pore fits inside the section. No plant paths reach this field.
+      drawAir(ctx,viewport,dpr);
+      ctx.restore();
+      return;
+    }
+    ctx.fillStyle='#153931';
+    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    ctx.setTransform(k,0,0,k,-x*k,-y*k);
+    ctx.beginPath();ctx.rect(0,0,90,60);ctx.clip();
+    ctx.lineJoin=ctx.lineCap='round';
+    ctx.fillStyle=linear(9,0,61,65,'#71bca8','#d7ecb0','#93d3b5','#53a494');
+    ctx.fillRect(0,0,90,60);
+    for(const [u,v,r] of [[22,17,17],[72,28,21],[14,52,15],[47,50,16],[42,8,24],[88,3,15]]) {
+      if(!visible(u,v,r)) continue;
+      fill(ellipse(u,v,r),wash(u,v,r,'#f8ffcb9c','#ecf5ac49','#eaffad00'));
+    }
+    if(nearWall) {
+      // A soft cytoplasmic rim, tonoplast, and a shared triple-layer wall.
+      for(const [width,col] of [[5,'#1064540d'],[3.6,'#21634024'],[3,'#ecffbf85'],
+          [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
+          [.84,'#246f56'],[.59,'#125049'],[.35,'#0c5244'],[.334,'#d7e899']])
+        stroke(walls,width,col);
+      if(k>55) {
+        ctx.globalAlpha=fade(55,180);
+        stroke(walls,.327,texture(ctx,fibrils,.43));
+        ctx.globalAlpha=1;
+      }
+      stroke(walls,.044,'#74562d');
+      stroke(walls,.034,'#e7aa42');
+      stroke(walls,.012,'#fff093');
+    }
+    function chloroplast(p,path) {
+      const {a,b}=p;
+      fill(path,wash(-.3*a,-.55*b,1.66*a,'#d7f358','#89cc3e','#23884b','#06433a'));
+      ctx.save();
+      ctx.clip(path);
+      stroke(path,.32,'#083d2e33');
+      stroke(path,.15,'#063c3860');
+      stroke(path,.086,'#095637');
+      stroke(path,.052,'#0e382d');
+      stroke(path,.042,'#dbed86');
+      stroke(path,.012,'#285844');
+      // Thin bridges join successive stacks in each row.
+      for(const row of p.rows) {
+        const arc=new Path2D();
+        row.forEach(({x,y},i)=>i?arc.lineTo(x,y):arc.moveTo(x,y));
+        stroke(arc,.016,'#165733');
+        stroke(arc,.006,'#9bb748');
+        for(const stack of row) {
+          const {x:u,y:v,n}=stack;
+          if(!visible(p.x+u*p.cs-v*p.sn,p.y+u*p.sn+v*p.cs,.32)) continue;
+          const {block,lipid,core,lumen}=paths(stack);
+          fill(block,'#135435');
+          const detail=fade(40,160);
+          if(!detail) continue;
+          ctx.save();
+          ctx.globalAlpha=detail;
+          fill(block,'#98be48');
+          fill(lipid,'#063b39');
+          const alpha=fade(1450,8200);
+          if(k>150) {
+            ctx.globalAlpha=fade(150,480)*(1-alpha*.85);
+            stroke(lipid,.00065,'#064137');
+            stroke(core,.0019,'#2b8a65');
+          }
+          if(alpha>0) {
+            const pattern=ctx.createPattern(bilayer,'repeat');
+            pattern.setTransform(new DOMMatrix().translate(u,v-n*repeat/2).scale(repeat/512));
+            ctx.globalAlpha=alpha;
+            fill(lipid,pattern);
+          }
+          ctx.globalAlpha=detail;
+          fill(lumen,'#f9d55d');
+          ctx.restore();
+        }
+      }
+      stroke(path,.034,'#ceec8c');
+      stroke(path,.022,'#13553c');
+      stroke(path,.013,'#d6ee8f');
+      ctx.restore();
+      stroke(path,.007,'#0c4131');
+    }
+    function nucleus(o,path) {
+      const {a,b}=o;
+      fill(path,wash(-a*.32,-b*.4,a*1.35,'#daefe8','#93bbb8','#548997','#355769'));
+      stroke(path,.13,'#295b6480');
+      stroke(path,.063,'#deffc9');
+      stroke(path,.02,'#1b6064');
+      const spot=ellipse(a*.26,b*.18,b*.39,b*.36);
+      fill(spot,wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a'));
+      stroke(spot,.026,'#e3ffde90');
+      for(let i=1;i<63;i++) {
+        const r=.87*Math.sqrt(i/64),u=r*Math.cos(i*2.39),v=r*Math.sin(i*2.39);
+        if(Math.hypot(u-.26,v-.18)>.4) fill(ellipse(a*u,b*v,.035+.021*Math.sin(i)),i%2?'#37608063':'#fffdd0a8');
+      }
+    }
+    function mitochondrion(o,path) {
+      const {a,b}=o;
+      fill(path,linear(0,-b,0,b,'#f2ae3d','#ffe99c','#dc743a'));
+      stroke(path,.036,'#984c22');
+      const folds=new Path2D();
+      for(let i=-3;i<=3;i++) {
+        const x=a*i/4, v=b*Math.sqrt(1-(i/4)**2)*(i%2?1:-1);
+        folds.moveTo(x,v);folds.quadraticCurveTo(x-.08,-v*.3,x+.017,-v*.54);
+      }
+      stroke(folds,.026,'#b3511f');
+    }
+    function contents(inside) {
+      for(const [list,paint] of [[plastids,chloroplast],[nuclei,nucleus],[mitochondria,mitochondrion]]) {
+        for(const o of list) {
+          if(!!o.side!==inside || !visible(o.x,o.y,o.a+.2)) continue;
+          ctx.save();
+          ctx.translate(o.x,o.y);ctx.rotate(o.phi);
+          const path=ellipse(0,0,o.a,o.b);
+          stroke(path,.33,'#0a534520');
+          stroke(path,.17,'#00443339');
+          paint(o,path);
+          ctx.restore();
+        }
+      }
+    }
+    if(!inGuard) contents(false);
+    if(visible(centre.x,centre.y,13)) {
+      ctx.save();
+      ctx.translate(centre.x,centre.y);ctx.rotate(angle);
+      for(const side of [-1,1]) {
+        ctx.save();
+        ctx.scale(side,1);
+        for(const [width,color] of [[2.3,'#00524518'],[1.54,'#00403429'],[.91,'#00443978'],[.63,'#063c31']])
+          stroke(guard,width,color);
+        ctx.restore();
+      }
+      for(const side of [-1,1]) {
+        ctx.save();
+        ctx.scale(side,1);
+        fill(guard,linear(1,-8,8,9,'#d9ed55','#98cc33','#7abe35','#438934'));
+        ctx.clip(guard);
+        stroke(guard,3.8,'#cef6454f');
+        stroke(guard,2.4,'#529e3982');
+        stroke(guard,1.4,'#246c37a8');
+        stroke(guard,.81,'#093d32');
+        stroke(guard,.63,'#f3fa9a');
+        stroke(guard,.37,'#89b44c');
+        stroke(guard,.16,'#376f3b');
+        ctx.restore();
+      }
+      fill(pore,wash(0,0,5,'#193d40','#08232b'));
+      ctx.save();
+      ctx.clip(pore);
+      drawAir(ctx,viewport,dpr);
+      ctx.restore();
+      stroke(pore,1.18,'#154b3085');
+      stroke(pore,.87,'#0a4637');
+      stroke(pore,.75,'#879c44');
+      stroke(pore,.54,'#e7f078');
+      stroke(pore,.32,'#a5bf54');
+      stroke(pore,.18,'#467438');
+      ctx.restore();
+      contents(true);
+    }
+    // Lose each wash gradually as its grains grow, then reveal a finer one.
+    for(const period of [14,1.4,.14,.014]) {
+      const scale=k*period;
+      if(scale<32 || scale>1450) continue;
+      ctx.globalAlpha=.78*Math.min(1,(scale-32)/120,(1450-scale)/850);
+      ctx.fillStyle=texture(ctx,granules,period);
+      ctx.fillRect(x,y,w,h);
+    }
+    ctx.globalAlpha=1;
+    ctx.restore();
+  }
+  // The full field and the more expensive cluster around the pore are
+  // sampled from the same paths. Use them only near their native resolution.
+  function sample(x,y,w,h,k) {
+    const image=document.createElement('canvas');
+    image.width=w*k;
+    image.height=h*k;
+    section(image.getContext('2d'),{min:{x:x*1e-6,y:y*1e-6},pixel:1e-6/k},1);
+    return {image,x,y,w,h};
+  }
+  const whole=sample(0,0,90,60,24);
+  const stoma=sample(29,17,32,26,64);
+  scene.image=whole.image;
+  function draw(ctx,viewport,dpr) {
+    const k=1e-6*dpr/viewport.pixel;
+    const x=viewport.min.x*1e6,y=viewport.min.y*1e6;
+    const fits=x>=stoma.x && y>=stoma.y && x+ctx.canvas.width/k<=stoma.x+stoma.w &&
+      y+ctx.canvas.height/k<=stoma.y+stoma.h;
+    const tile=k<36 ? whole : fits && k<94 ? stoma : null;
+    if(!tile) return section(ctx,viewport,dpr);
+    ctx.resetTransform();
+    ctx.fillStyle='#153931';
+    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    ctx.drawImage(tile.image,(tile.x-x)*k,(tile.y-y)*k,tile.w*k,tile.h*k);
+  }
+  return interactiveRenderer(canvas,draw,v=>v.pixel<8e-8);
+}

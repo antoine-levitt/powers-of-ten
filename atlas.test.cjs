@@ -1,0 +1,120 @@
+// Run with node --test atlas.test.cjs. Only the models are needed here.
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = ['camera.js','air.js','polymer.js','cloth.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const {Camera,cloth,air} = vm.runInNewContext(source+'\n;({Camera,air,cloth:makeCloth()})');
+const at = (u,v) => cloth.inspect({
+  x:(cloth.origin.x+u)*cloth.width/cloth.columns,
+  y:(cloth.origin.y+v)*cloth.height/cloth.rows
+});
+
+test('one warp alternates over and under, with room between yarns',()=>{
+  const front = at(14,32);
+  assert.equal(front.layers[0].name,'Warp 15');
+  assert.equal(at(14,33).layers[1].name,'Warp 15');
+  assert.equal(at(14,34).layers[0].name,'Warp 15');
+  assert.equal(at(14,32.5).layers.length,1);
+  assert.equal(at(14.5,32.5).layers.length,0);
+  assert.equal(at(-1,32).title,'Beyond the cloth');
+});
+
+test('the same fibre emerges after an occluded crossing',()=>{
+  // Follow the centre of one helical stripe on the front half of the yarn.
+  const ids = new Set();
+  for(let i=0;i<=200;i++) {
+    const v = 32+i/100;
+    const angle = 2*Math.PI*(-3.5+cloth.winding(v)-cloth.winding(32))/48;
+    const u = 14+cloth.radius*Math.sin(angle);
+    const warp = at(u,v).layers.find(l=>l.vertical);
+    ids.add(warp.fibre);
+  }
+  assert.equal(ids.size,1);
+});
+
+test('pinching about a moving midpoint preserves the selected world point',()=>{
+  const camera = new Camera(cloth);
+  camera.resize(390,844);
+  const anchor = camera.world({x:155,y:350});
+  const pointer = {x:170,y:360};
+  const initial = camera.pixel;
+  for(const z of [.301,1.3,3,1.3,.301]) {
+    camera.place(anchor,pointer,z);
+    const point = camera.screen(anchor);
+    assert.ok(Math.hypot(point.x-pointer.x,point.y-pointer.y)<1e-8);
+    assert.ok(Math.abs(camera.pixel*10**z/initial-1)<1e-12);
+  }
+});
+
+test('3D geometry and axial repeat of the polyethylene chain',()=>{
+  const {group,c,distance}=cloth.polymer;
+  for (const j of [-3,0,1,7]) {
+    const [carbon,h1,h2] = group(j);
+    assert.ok(Math.abs(distance(carbon,group(j+1)[0])-.15233)<1e-5);
+    for(const hydrogen of [h1,h2]) assert.ok(Math.abs(distance(carbon,hydrogen)-.109)<.001);
+    assert.ok(Math.abs(group(j+2)[0].v-carbon.v-c)<1e-12);
+    assert.equal(carbon.u,group(j+2)[0].u);
+  }
+});
+
+test('picking agrees with every atomic site and both backbone bonds across repeat boundaries',()=>{
+  const {b,c,group,pick}=cloth.polymer;
+  for (const chain of [-10000000,0,20000000]) for(const j of [-3,0,1,8]) {
+    const [carbon,h1,h2] = group(j);
+    const site=(u,v)=>pick(u+chain*b,v+50000000*c);
+    for (const atom of [carbon,h1,h2]) {
+      const hit = site(atom.u,atom.v);
+      assert.equal(hit.atom.element,atom.element);
+      assert.equal(hit.chain,chain);
+    }
+    for (const atom of [h1,h2,group(j+1)[0]]) {
+      const t=atom.element==='C'?.5:.63;
+      const hit = site(carbon.u+(atom.u-carbon.u)*t,carbon.v+(atom.v-carbon.v)*t);
+      assert.equal(hit.bond,'C–'+atom.element);
+    }
+  }
+});
+
+test('zooming eight decades into a gap stays in the gap',()=>{
+  const camera = new Camera(cloth);
+  camera.resize(1366,850);
+  const point={x:(cloth.origin.x+50.5)*.0004,y:(cloth.origin.y+80.5)*.0004};
+  const pointer = camera.screen(point);
+  for(let z=0;z<=8;z++) {
+    camera.place(point,pointer,z);
+    const sample=cloth.inspect(camera.world(pointer),cloth.stage(camera.pixel));
+    assert.ok(!sample.trace && !sample.layers.some(layer=>layer.fibre));
+    if(z<6) assert.equal(sample.title,'Gap in the weave');
+    assert.ok(Math.abs(camera.screen(point).x-pointer.x)<.0001);
+  }
+  assert.equal(camera.z,8);
+});
+
+test('air is dilute, fixed in world coordinates and pickable across tile boundaries',()=>{
+  const counts=air.gases.map(gas=>air.molecules.filter(m=>m.gas===gas).length);
+  assert.ok(Math.abs(air.molecules.length/(air.size**2*air.depth)-.025)<.0001);
+  assert.ok(counts.every((n,i)=>Math.abs(n/air.molecules.length-[.78,.21,.01][i])<.015));
+  for (const gas of air.gases) {
+    const {atoms}=air.molecules.find(m=>m.gas===gas);
+    assert.equal(atoms.length,gas.bond?2:1);
+    for(const n of [0,1000000,-2000]) {
+      const pt={x:(atoms[0].x+air.size*n)*1e-9,y:atoms[0].y*1e-9};
+      assert.equal(air.inspect(pt,5,'Air').title,gas.name);
+    }
+  }
+});
+
+test('finding a particle in a cloth gap respects its edges and symbolic atoms',()=>{
+  const inner=(cloth.origin.x+50+cloth.radius)*.0004;
+  const y=(cloth.origin.y+80.5)*.0004;
+  const point={x:inner+1e-12,y};
+  assert.equal(cloth.stage(.2e-9,point),4);
+  assert.equal(cloth.stage(.2e-9,{x:inner-1e-12,y}),3);
+  const target=air.nearest(point,q=>cloth.inspect(q).title==='Gap in the weave');
+  assert.ok(target && target.x>inner);
+  const sample=cloth.inspect(target,4);
+  assert.ok(air.gases.some(gas=>gas.name===sample.title));
+  assert.equal(air.nearest(point,()=>false),null);
+});

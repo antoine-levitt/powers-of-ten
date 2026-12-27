@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ink on paper · Powers of Ten</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="camera.js"></script>
+  <script defer src="print.js"></script>
+  <script defer src="renderer.js"></script>
+  <script defer src="air.js"></script>
+  <script defer src="polymer.js"></script>
+  <script defer src="cutaway.js"></script>
+  <script defer src="cloth.js"></script>
+  <script defer src="weave.js"></script>
+  <script defer src="leaf.js"></script>
+  <script defer src="epidermis.js"></script>
+  <script defer src="viewer.js"></script>
+  <script defer src="continuity.js"></script>
+</head>
+<body>
+  <canvas id="view" aria-label="Zoomable print of a lighthouse at sunset" tabindex="0"></canvas>
+  <div id="shade"></div>
+  <header class="surface">
+    <svg class="logo" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+      <rect x="2" y="2" width="32" height="32" rx="4"/>
+      <rect x="8" y="8" width="20" height="20" rx="2"/>
+      <rect x="14" y="14" width="8" height="8" rx="1" stroke="none" fill="#ec531c"/>
+    </svg>
+    <h1>Powers of Ten</h1>
+    <label class="picker">
+      <select id="specimen" aria-label="Specimen">
+        <option value="print">Ink on paper</option>
+        <option value="cloth">Woven cloth</option>
+        <option value="leaf">Leaf surface</option>
+      </select>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </label>
+    <button id="about" aria-label="About this specimen">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
+    </button>
+  </header>
+  <aside>
+    <button class="surface" id="help" aria-label="How to explore" title="How to explore">
+      <svg viewBox="0 0 24 24"><path d="M8.2 8a3.9 3.9 0 0 1 7.7.7c0 3-3.9 3-3.9 5.3M12 18v.1"/></svg>
+    </button>
+    <button class="surface" id="full" aria-label="Toggle fullscreen" title="Toggle fullscreen">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+    </button>
+  </aside>
+  <div id="pin" hidden></div>
+  <article id="inspect" class="surface" hidden aria-live="polite">
+    <button class="close" aria-label="Close inspection">×</button>
+    <small id="position"></small>
+    <h2 id="material"></h2>
+    <div id="layers"></div>
+    <p id="description"></p>
+    <button id="find" hidden></button>
+    <button id="trace" aria-pressed="false" hidden></button>
+    <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+  </article>
+  <div id="ruler"><span></span><div></div></div>
+  <div id="overview" hidden><canvas width="336" height="224" aria-label="Overview. Click to move."></canvas></div>
+  <footer>
+    <button id="stage" hidden aria-label="About this scale"><span></span><i></i><output></output>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
+    </button>
+    <div id="hint"></div>
+    <nav aria-label="Magnification">
+      <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <div id="scale">
+        <div id="ticks"></div>
+        <input id="zoom" type="range" min="0" max="3" step="0.001" value="0" aria-label="Logarithmic zoom">
+        <div id="decades">
+          <button data-z="0">1×</button><button data-z="1">10×</button>
+          <button data-z="2">100×</button><button data-z="3">1000×</button>
+        </div>
+      </div>
+      <button id="plus" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
+    </nav>
+  </footer>
+  <dialog class="surface">
+    <button class="close" aria-label="Close">×</button>
+    <section id="print-story">
+      <small>Powers of Ten</small>
+      <h2>Ink on paper</h2>
+      <p>Pick a point on the edge of the sun and follow it down to the paper. Try the same thing on a sail.</p>
+      <p>This imaginary print measures 15.36 × 10.24 cm. Up close, the illustration resolves into four layers of dots on a bed of fibres. The spacing between dots of the same colour is 400 µm.</p>
+      <p>The coastal scene is AI-generated. The print and fibres are a simplified model with invented dimensions. Colours are approximate. The model stops at individual fibres.</p>
+    </section>
+    <section id="cloth-story">
+      <small>Powers of Ten</small>
+      <h2>Woven polyethylene</h2>
+      <p>We chose a synthetic fibre made from very long polyethylene molecules. The pattern, dyes and positions of all the threads are invented.</p>
+      <p>Follow one vertical thread (the warp). It goes over one horizontal thread (the weft), under the next, then over again. The colours belong to the threads.</p>
+      <p>Each thread has 48 fibres wound around its surface in this model. Pick one and zoom in. Use Trace to follow the thread. Dashes mark where it passes underneath. The fibre numbers follow the twist, even where another thread hides it.</p>
+      <p>This invented swatch has the same dimensions as the print. The distance between two warp threads is 400 µm, the same as the spacing of the ink dots. Switch specimens to compare them at the same scale.</p>
+    </section>
+    <section id="leaf-story">
+      <small>Lower epidermis · Arabidopsis thaliana</small>
+      <h2>One open stoma</h2>
+      <p>Two curved guard cells surround the slit. Follow a dark green oval inside either cell. At 10×, pick one of its dark bands. At 100× the band separates into a stack of flattened sacs called thylakoids. At 1k×, look for the gold space inside each sac.</p>
+      <p>Try the same trip down the slit. Or zoom in on the line where two pavement cells meet. Each has its own wall, joined to its neighbour by the middle lamella.</p>
+      <h3>What’s drawn here?</h3>
+      <p>This invented 90 × 60 µm patch shows a cutaway seen from below. The positions, colours, wall texture and depth of cut are illustrative. At high magnification the drawing suggests cellulose fibres and the two layers of lipids in each thylakoid membrane. It omits individual proteins.</p>
+      <p>We used the <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">Arabidopsis leaf atlas</a> for guard cell dimensions, chloroplast counts and an average wall thickness of 150 nm. The 15.7 nm spacing in the stacks comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">spinach chloroplasts</a>.</p>
+    </section>
+    <section id="air-story">
+      <h3>Air in the gaps</h3>
+      <p>Zoom into the leaf pore or a dark square between yarns. Blue pairs are nitrogen, red pairs oxygen and violet singles argon. You can land between molecules. Tap empty air at high magnification and choose “Find a molecule” to centre a nearby particle.</p>
+      <p>This frozen view projects a 20 nm slice of dry air at 20 °C and 1 atm. The mixture is rounded to 78% N₂, 21% O₂ and 1% Ar. A real pore also carries water vapour and carbon dioxide. Particle sizes are symbolic.</p>
+    </section>
+    <section id="detail">
+      <small>Woven cloth · Model notes</small>
+      <h2>Inside a filament</h2>
+      <p>This cutaway follows highly drawn, ultra-high-molecular-weight polyethylene (UHMWPE). Drawing aligns its long chains. The yarn colour fades as the cutaway reveals finer structures.</p>
+      <p>Microfibrils are about 10–20 nm across. Here each is 14.8 nm wide. We group 24 into a bundle and show one row of 30 chains in each microfibril. These counts and the positions are illustrative.</p>
+      <h3>Inside a crystal</h3>
+      <p>We show an ordered region throughout. Real fibres also contain disordered material and voids. The illustration leaves those and the dyes out of the molecular view.</p>
+      <p>At first each chain looks like a continuous ridge. The bumps come from shading the projected atom positions. This is a drawing aid, not a computed electron density.</p>
+      <p>In the ball-and-stick model dark spheres are carbon and pale ones hydrogen. The oblique view shows one row of chains in the <i>bc</i> plane. The pattern repeats every 2.534 Å along a chain and 4.939 Å across. Sphere sizes are symbolic.</p>
+      <p>We used the 300 K fractional coordinates for deuterated polyethylene, with hydrogen in place of deuterium, and the room-temperature chain repeat. Tap an atom or bond to inspect it. “Show chain repeat” highlights one chain and frames two successive CH₂ groups in gold. The frame is one repeat wide and one repeat long. The second chain of the full unit cell lies outside this row.</p>
+      <h3>Sources</h3>
+      <p><a href="https://doi.org/10.3390/polym14214771" target="_blank" rel="noopener">Ivan’kova et al. (2022), §3.3</a> · microfibrils<br>
+      <a href="https://doi.org/10.1021/acsomega.8b00506" target="_blank" rel="noopener">Kurita et al. (2018), table 2</a> · crystal structure</p>
+    </section>
+    <section id="compare" hidden>
+      <small>Scale continuity</small>
+      <h2>One patch, two resolutions</h2>
+      <p id="patch"></p>
+      <div class="pair">
+        <figure><canvas width="224" height="224"></canvas><figcaption>Current scale</figcaption></figure>
+        <figure><canvas width="224" height="224"></canvas><figcaption>Four views at 2×</figcaption></figure>
+      </div>
+      <p id="metrics" role="status"></p>
+      <p>Both images cover the same area. On the right, four tiles at twice the magnification are stitched together and reduced to the original size. Watch for shifting edges or a change in colour.</p>
+    </section>
+    <section id="guide">
+      <small>Powers of Ten</small>
+      <h2>How to explore</h2>
+      <p>Scroll or pinch over a point to magnify it. Drag to move around. Tap anywhere to inspect that point. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
+      <p>Use the scale below to zoom around the centre or a selected point. Each step makes the field of view ten times narrower. The ruler measures distance on the specimen. On the slider, k means thousand and M means million. At high zoom, tap the scale caption for model notes.</p>
+      <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
+      <button id="check">Compare this patch</button>
+      <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
+    </section>
+  </dialog>
+  <div id="loading" role="status">Preparing the atlas…</div>
+</body>
+</html>
