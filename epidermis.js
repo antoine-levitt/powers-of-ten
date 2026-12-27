@@ -1,6 +1,7 @@
 // Botanical section. Paths stay in micrometres down to the individual sacs.
 function leafRenderer(canvas,scene,invalidate) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
+  const planet=scene.globe && planetRenderer(scene,invalidate);
   const ground=scene.floor && forestRenderer(scene,section);
   const tau=Math.PI*2;
   const foldColor='#b3511f',rimColor='#984c22';
@@ -631,6 +632,10 @@ function leafRenderer(canvas,scene,invalidate) {
     // Keep the large veins visible as variations in transmitted light
     // through the relief. The cutaway progressively removes that lighting.
     const light=surface*(1-refinement(k,.52,5.2));
+    if(planet && pixel>.00048) {
+      planet(ctx,viewport,dpr);
+      if(pixel>.006) return;
+    }
     const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
     ctx.save();ctx.resetTransform();
     function background() {
@@ -716,6 +721,7 @@ function leafRenderer(canvas,scene,invalidate) {
   render.cancel=()=>{
     cancel();
     stream?.cancel();
+    planet?.cancel();
     scene.floor?.detail.composite.release();
   };
   render.plates=plates;

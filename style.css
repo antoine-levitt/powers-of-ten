@@ -48,15 +48,18 @@ footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-event
   color:white; text-shadow:0 1px 4px #001c29; font:600 14px system-ui}
 #ruler div {margin-top:5px; height:9px; border:solid 2px; border-top:none; filter:drop-shadow(0 1px 2px #001c29)}
 #ruler div:after {content:''; display:block; height:6px; border-right:2px solid; width:calc(50% - 1px); padding-top:2px}
-#stage {pointer-events:auto; min-width:0; white-space:nowrap; padding:7px 13px; gap:9px;
-  font-size:13px; background:var(--paper); border-radius:20px; box-shadow:0 2px 6px #091a2b38}
-#stage span {font-weight:600; overflow:hidden; text-overflow:ellipsis}
-#point {pointer-events:auto; position:relative; flex:none; width:40px; height:40px;
-  background:var(--paper); border-radius:50%; box-shadow:0 2px 6px #091a2b38}
-#point .focus {width:21px; height:21px}
-#point b {position:absolute; top:-2px; right:-2px}
-#pin[hidden] ~ footer .focus circle,#pin:not([hidden]) ~ footer .focus path {display:none}
-#stage svg {width:17px; height:17px; flex-shrink:0}
+#stage {pointer-events:auto; min-width:0; text-align:left; white-space:nowrap; padding:9px 14px; gap:14px;
+  font-size:14px; background:var(--paper); border-radius:14px; box-shadow:0 2px 6px #091a2b38}
+#stage div {min-width:0}
+#stage small,#stage span {display:block; overflow:hidden; text-overflow:ellipsis}
+#stage small {font:500 11px/1.35 system-ui; color:#4b655d; margin-bottom:2px}
+#stage small:empty {display:none}
+#stage span {font-weight:650}
+#stage svg {width:18px; height:18px; flex-shrink:0}
+#point {margin-top:14px; min-height:40px; font-weight:600; color:#155f50; gap:7px; text-align:left}
+#view.over-label:not(:active) {cursor:pointer}
+#labels .hovered rect {fill:#fff; stroke:#173a39; stroke-width:1.5px}
+#labels .hovered circle {fill:#ff713d}
 #aim {display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
   pointer-events:none; width:24px; height:24px; opacity:.85; fill:none;
   stroke:white; stroke-width:1.75; stroke-linecap:round; filter:drop-shadow(0 0 1px #081c27) drop-shadow(0 0 1px #081c27)}
@@ -148,7 +151,7 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
 @media(pointer:coarse),(max-width:635px) {
   #view {-webkit-touch-callout:none; -webkit-user-select:none}
   footer {gap:8px}
-  #stage {min-height:40px; font-size:12px; padding:7px 12px; gap:7px}
+  #stage {min-height:42px; font-size:13px; padding:7px 12px; gap:9px}
   #inspect,#inspect.right {
     inset:auto auto var(--bottom) 50%; transform:translateX(-50%);
     width:min(390px,100% - 2 * var(--edge)); max-width:none;

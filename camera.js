@@ -29,21 +29,43 @@ class Camera {
   get minZoom() {
     return this.scene.overview ? Math.min(0,Math.log10(this.base/this.scene.overview(this.w,this.h))) : 0;
   }
+  get forestZoom() {
+    return this.scene.woodland ? Math.log10(this.base/this.scene.woodland(this.w,this.h)) : this.minZoom;
+  }
   get maxZoom() { return this.scene.maxZoom ?? 3; }
   get pixel() { return this.base * 10 ** -this.z; }
   get middle() { return {x:this.w / 2, y:this.h / 2}; }
   world({x,y}) {
+    if(this.scene.globe && this.pixel>180)
+      return this.scene.globe.offset(this.centre,(x-this.w/2)*this.pixel,(y-this.h/2)*this.pixel);
     return {x:this.centre.x + (x - this.w / 2) * this.pixel,
             y:this.centre.y + (y - this.h / 2) * this.pixel};
   }
   screen({x,y}) {
+    if(this.scene.globe && this.pixel>180) {
+      const q=this.scene.globe.screen(this.centre,{x,y});
+      return {x:this.w/2+q.x/this.pixel,y:this.h/2+q.y/this.pixel};
+    }
     return {x:this.w / 2 + (x - this.centre.x) / this.pixel,
             y:this.h / 2 + (y - this.centre.y) / this.pixel};
   }
   // Put a fixed world point under the current pointer or pinch midpoint.
   place(anchor, pointer, z) {
+    const before=this.z;
     this.z = Math.max(this.minZoom, Math.min(this.maxZoom, z));
-    const {width,height,extent} = this.scene;
+    const {width,height,extent,globe} = this.scene;
+    if(globe) {
+      const position=()=>{
+        const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
+        return this.pixel>180 ? globe.offset(anchor,dx,dy,true) : {x:anchor.x-dx,y:anchor.y-dy};
+      };
+      const p=position(),bound=globe.limit(p);
+      if(bound>this.pixel*1.000001) {
+        this.z=Math.min(this.z,Math.max(before,Math.log10(this.base/bound)));
+        this.centre=globe.constrain(position(),this.pixel);
+      } else this.centre=p;
+      return;
+    }
     const min=extent?.min ?? {x:0,y:0},max=extent?.max ?? {x:width,y:height};
     this.centre = {
       x: Math.max(min.x, Math.min(max.x, anchor.x - (pointer.x - this.w / 2) * this.pixel)),
@@ -51,7 +73,10 @@ class Camera {
     };
   }
   get viewport() {
-    return {min:this.world({x:0,y:0}), max:this.world({x:this.w,y:this.h}), pixel:this.pixel};
+    // A renderer receives a tangent plane. The globe shader performs
+    // the same spherical projection as screen() and world().
+    const {x,y}=this.centre,w=this.w*this.pixel/2,h=this.h*this.pixel/2;
+    return {min:{x:x-w,y:y-h},max:{x:x+w,y:y+h},pixel:this.pixel};
   }
 }
 

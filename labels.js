@@ -111,11 +111,15 @@ function labelOverlay(svg,button,key) {
       svg.replaceChildren();
     }
   }
-  function update(scene,camera,inspector,pin,context,animating=false) {
+  function update(scene,camera,inspector,pin,context,animating=false,selection) {
     clearTimeout(timer);
     const enabled=button.getAttribute('aria-pressed')==='true';
     if(!scene.labelAt || (!enabled && !scene.coverage?.todos.length)) return clear();
     if(!enabled && svg.childElementCount) clear();
+    // A pin sits on the existing dot. Opening the article must not
+    // remove or move the very caption the user just selected.
+    if(enabled && selection && last?.centre===camera.centre && last.labels.includes(selection)
+        && last.width===camera.w && last.height===camera.h) return;
     if(last && (last.width!==camera.w || last.height!==camera.h)) last=null;
     const scale=last ? last.pixel/camera.pixel : 1;
     const shift=last ? camera.screen(last.centre) : camera.middle;
@@ -157,10 +161,13 @@ function labelOverlay(svg,button,key) {
         obstacles.push({left:x-13,right:x+13,top:y-13,bottom:y+13});
       }
       const groups=new Map(), visibleGaps=new Set();
+      if(scene.globe && camera.pixel<=scene.globe.limit(camera.centre)*1.02) visibleGaps.add('limit');
       function* probes() {
-        for(const previous of last?.labels ?? []) yield {...camera.screen(previous.point),previous};
+        for(const previous of last?.labels ?? []) if(!previous.landmark) yield {...camera.screen(previous.point),previous};
         for(const target of scene.labelPoints?.(camera) ?? []) {
-          yield {...camera.screen(target),preferred:true};
+          const landmark=target.title;
+          const previous=landmark && last?.labels.find(label=>label.landmark===landmark);
+          yield {...camera.screen(target),preferred:true,landmark,previous};
         }
         // A bounded low-discrepancy sample covers arbitrary off-axis pans.
         for(let i=0;i<112;i++) yield {
@@ -194,7 +201,7 @@ function labelOverlay(svg,button,key) {
         if(!key.hidden && footer.offsetHeight) obstacles.push(key.getBoundingClientRect());
         const size=camera.w<600?15:17;
         measure.font=size+'px Georgia, serif';
-        const bounds=scene.fit && {top:camera.screen({x:0,y:0}).y,
+        const bounds=scene.fit && camera.z>=-.16 && {top:camera.screen({x:0,y:0}).y,
           bottom:camera.screen({x:0,y:scene.height}).y};
         const labels=placeLabels(groups,camera.w,top,bottom,obstacles,name=>measure.measureText(name).width,bounds);
         const node=(name,attrs)=>{
@@ -218,7 +225,7 @@ function labelOverlay(svg,button,key) {
           const rect=node('rect',{x:left,y:b.y-height/2,width:w,height,rx:3});
           group.replaceChildren(...lines,node('circle',{cx:a.x,cy:a.y,r:3}),rect,text);
           const margin=camera.w<600?12:24;
-          last.labels.push({name,detail:a.detail,point:a.previous?.point ?? camera.world(a),left,y:b.y,
+          last.labels.push({name,landmark:a.landmark,detail:a.detail,point:a.previous?.point ?? camera.world(a),left,y:b.y,
             fixed:left===margin || left+w===camera.w-margin,
             anchor:{x:a.x,y:a.y},end:b.x,group,text,rect,lines});
           if(!group.isConnected) svg.append(group);

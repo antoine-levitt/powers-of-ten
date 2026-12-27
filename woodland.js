@@ -143,7 +143,9 @@ function forestRenderer(scene,section) {
       const dirt=ctx.createPattern(earth,'repeat');
       const scale=1.8*k;
       dirt.setTransform(new DOMMatrix([scale,0,0,scale,dx-154*k,dy-871*k]));
+      ctx.globalAlpha=1-refinement(pixel,.00048,.0021);
       ctx.fillStyle=dirt;ctx.fillRect(0,0,w,h);
+      ctx.globalAlpha=1;
     }
     ctx.drawImage(plate,dx,dy,1536*k,1024*k);
     if(near) ctx.drawImage(shadow,dx+(768-shadow.width/2)*k,dy+(512-shadow.height/2)*k,

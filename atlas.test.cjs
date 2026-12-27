@@ -223,3 +223,35 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
     assert.ok(t>0 && t<.5);
   }
 });
+
+test('globe projection keeps a drag anchored across the dateline and the edge of aerial coverage',()=>{
+  const onEarth=vm.runInNewContext(source+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+'\n;onEarth');
+  const origin={x:.023,y:.031};
+  const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
+    views:{magnesium:()=>({target:origin})}});
+  const camera=new Camera(scene);
+  camera.resize(390,844);
+  const {globe}=scene;
+  for(const centre of [origin,globe.position(179,5),globe.position(-178,-22)]) {
+    camera.place(centre,camera.middle,camera.minZoom);
+    const target=camera.world({x:243,y:407});
+    const pointer={x:212,y:456};
+    camera.place(target,pointer,camera.z+.08);
+    const q=camera.screen(target);
+    assert.ok(Math.hypot(q.x-pointer.x,q.y-pointer.y)<1e-8);
+  }
+  const z=Math.log10(camera.base/8);
+  camera.place(origin,camera.middle,z);
+  for(const x of [5800,5900,6100,6300,5800,5400]) {
+    camera.place(origin,{x:camera.middle.x-x/8,y:camera.middle.y},z);
+    assert.equal(camera.z,z);
+    assert.ok(Math.abs(globe.distance(camera.centre)-Math.min(x,5950))<1e-6);
+  }
+  const pointer={x:225,y:330};
+  camera.place(origin,camera.middle,camera.maxZoom);
+  const atom=camera.world(pointer);
+  for(let z=camera.maxZoom;z>camera.minZoom;z-=.12) camera.place(origin,camera.middle,z);
+  camera.place(origin,camera.middle,camera.maxZoom);
+  const projected=camera.screen(atom);
+  assert.ok(Math.hypot(projected.x-pointer.x,projected.y-pointer.y)<.00001);
+});

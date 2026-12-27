@@ -21,8 +21,15 @@ const atlasIndex=(()=>{
     view(scene,camera) {
       const target=scene.centre ?? {x:scene.width/2,y:scene.height/2};
       const {w,h}=camera;
-      return {target,pixel:pixel ?? (span ? span/Math.min(w,h) : scene.overview(w,h))};
+      return {target,pixel:pixel ?? (span ? span/Math.min(w,h) : scene.woodland(w,h))};
     }});
+  for(const [topic,name,span] of earthViews) entries.push({
+    id:'leaf',topic,name,terms:topic==='earth'?'world globe planet':'',enclosing:true,planet:true,
+    view(scene,camera) {
+      const {w,h}=camera;
+      return {target:scene.globe.origin,pixel:span ? span/Math.min(w,h) : scene.overview(w,h)};
+    }
+  });
   const terms={cone:'conifer pinecone',needle:'pine needles',pebble:'rock stone',twig:'wood branch',
     acorn:'oak seed',lichen:'fungus',soil:'earth humus dirt',moss:'bryophyte'};
   for(const [topic,name] of woodlandObjects) {
@@ -224,7 +231,7 @@ const atlasIndex=(()=>{
 // destinations. Normalise subscripts so a keyboard can enter H2O or O2.
 function setupSearch(open,go) {
   const box=$('#query'), list=$('#matches'), feedback=$('#search-status');
-  const labels={leaf:'Forest',cloth:'Woven cloth',print:'Ink on paper'};
+  const labels={leaf:'Earth',cloth:'Woven cloth',print:'Ink on paper'};
   const normal=s=>s.toLowerCase().replace(/₂/g,'2').replace(/[^a-z0-9]+/g,' ').trim();
   const index=atlasIndex.map(item=>({...item,key:normal(item.name),
     text:normal([item.name,item.terms,labels[item.id]].join(' '))}));

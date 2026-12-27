@@ -1,15 +1,20 @@
-# Powers of Ten · Forest floor, cloth and paper
+# Powers of Ten · Earth, cloth and paper
 
 **[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
 
+The atlas opens over Fontainebleau, south of Paris. Zoom on the crosshair
+or press **+** repeatedly to follow a single point from Earth to the
+magnesium atom in a chlorophyll molecule. Drag the globe to explore.
+Only this woodland has detail all the way to atoms. A checkerboard
+marks the current limit elsewhere.
+
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
-The name at the bottom right describes the enclosing scene. Tap it to
-read about that scene. The round button beside it inspects the centre
-crosshair or the selected pin. For example, in the [magnesium view](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
-the name opens Chlorophyll a and the round button inspects the magnesium atom.
-A checkerboard marks unfinished detail, including on the round button
-when its target falls in one of these areas.
+Press and hold a label or object to inspect it. The trail at the bottom
+right describes the scene around the centre of the screen. Tap it to read
+about that scene. For example, in the [magnesium view](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
+the current scene is Chlorophyll a. Choose **Inspect pin** in the article
+to read about the magnesium atom.
 A single tap on the map only dismisses details.
 Flick, pinch or slide quickly and the view coasts when you let go.
 To stop precisely, pause before lifting or touch again to brake.
@@ -46,6 +51,22 @@ The generated bundle and reference PDFs stay outside Git.
 Keep the viewpoint fixed as you pan and zoom. Different instances can face
 different directions. The drawing can fade a surface to show the inside of a
 cell. Some structures will remain hidden from this viewpoint.
+
+## Earth
+
+The [globe](https://antoine-levitt.github.io/powers-of-ten/#leaf/earth)
+uses NASA satellite imagery. The view of the [Paris Basin](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-basin)
+blends into IGN aerial photography. Five illustrated views take over
+as the [forest canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-canopy)
+comes into focus. The trees and the clearing are invented. The [image
+credits and prompts](earth/SOURCES.md) give the bounds of each view.
+
+`earth.js` measures positions from the detailed point in the woodland.
+The camera can keep a subnanometre offset without adding it to the
+radius of the planet. `globe.js` draws an orthographic projection with
+WebGL 2 or a Canvas fallback. Near the forest it blends images on a local
+plane. Each image has a fixed footprint and a low-resolution preview.
+Higher resolution images load on demand from this site.
 
 ## Forest floor
 
@@ -456,7 +477,7 @@ explain the change. The comparison measures consistency, not accuracy.
   high zoom. This needs the browser test dependencies below. Run
   `python3 bundle.py` afterwards to refresh the standalone viewer.
 
-The viewer still assumes a rectangular extent and an inspector
+The viewer supports flat specimens or a globe and uses an inspector
 with colour swatches. To register another model, see `specimens` in
 `viewer.js`. Each renderer cancels its pending redraws when the user
 switches away. Switching between scenes of equal dimensions preserves the

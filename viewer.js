@@ -45,11 +45,11 @@ const specimens = {
     renderer:clothRenderer
   },
   leaf: {
-    label:'Forest floor, from a fallen leaf to atoms',
+    label:'Earth, from space to atoms in a fallen leaf',
     async make(signal) {
-      const [image,preview,ground,earth]=await Promise.all(
-        ['blade.webp','epidermis-preview.webp','woodland.webp','humus.webp'].map(src=>loadImage(src,signal)));
-      return forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth);
+      const [image,preview,ground,earth,sheet]=await Promise.all(
+        ['blade.webp','epidermis-preview.webp','woodland.webp','humus.webp','earth/overview.webp'].map(src=>loadImage(src,signal)));
+      return onEarth(forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth),sheet);
     },
     renderer:leafRenderer
   }
@@ -106,7 +106,7 @@ function start() {
     message.textContent='Preparing '+picker.selectedOptions[0].text.toLowerCase()+'…';
     status.hidden=false;
     if(active===entry && !landmark) {
-      wideHome=false;
+      wideHome='';
       status.hidden=true;
       $('#atlas').inert=false;
       return reset();
@@ -142,7 +142,7 @@ function start() {
           message.textContent='Could not load this specimen. Please try again.';
           setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
           picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
-          history.replaceState(null,'','#'+picker.value+(wideHome?'/woodland':''));
+          history.replaceState(null,'','#'+picker.value+(wideHome?'/'+wideHome:''));
         }
         return;
       }
@@ -177,10 +177,12 @@ function start() {
     }
     const result=landmark?.startsWith('locate-') &&
       atlasIndex.find(item=>item.id===id && item.topic===landmark.slice(7));
-    wideHome=!!scene.overview && (landmark==='woodland' || result?.overview===true);
-    if(landmark==='woodland' && scene.overview) {
+    wideHome=scene.globe && (landmark==='earth' || result?.planet) ? 'earth' :
+      (landmark==='woodland' || result?.overview===true) ? 'woodland' : '';
+    if(scene.globe && ['earth','woodland'].includes(landmark)) {
       clearPoint();
-      camera.place(camera.home,camera.middle,camera.minZoom);
+      if(landmark==='earth') camera.place(scene.globe.origin,camera.middle,camera.minZoom);
+      else camera.place(camera.home,camera.middle,camera.forestZoom);
       redraw();
     } else if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
       history.replaceState(null,'','#'+id);
@@ -196,10 +198,10 @@ function start() {
     $('#loading').hidden = true;
     $('#atlas').inert=false;
   }
-  let inspectedLevel, inspectedDetail, pinRadius;
+  let inspectedLevel, inspectedDetail, pinRadius, selectedLabel;
   function lengthLabel(m) {
     m=+m.toPrecision(3);
-    const [unit,label] = m>=.01 ? [.01,'cm'] : m>=.001 ? [.001,'mm'] :
+    const [unit,label] = m>=1000 ? [1000,'km'] : m>=1 ? [1,'m'] : m>=.01 ? [.01,'cm'] : m>=.001 ? [.001,'mm'] :
       m>=1e-6 ? [1e-6,'µm'] : m>=1e-9 ? [1e-9,'nm'] : [1e-10,'Å'];
     return +(m/unit).toPrecision(3)+' '+label;
   }
@@ -238,6 +240,7 @@ function start() {
     // Camera.place replaces the centre on every move. Opening the inspector
     // alone should leave an already sharp canvas untouched.
     if (camera.centre !== lastCentre) {
+      hover(null);
       const moving = !!lastCentre && (!animating || !!animation);
       const viewport=camera.viewport;
       viewport.hideCoverage=coverageKey.getAttribute('aria-pressed')!=='true';
@@ -268,7 +271,7 @@ function start() {
         // A tiny off-centre zoom can move the pin across the midline.
         // Keep the panel (and its exclusion area for labels) on its side.
         const slack=Math.min(48,Math.max(0,camera.w/2-320));
-        if(Math.abs(x-camera.w/2)>slack) inspector.classList.toggle('right',x<camera.w/2);
+        if(!selectedLabel && Math.abs(x-camera.w/2)>slack) inspector.classList.toggle('right',x<camera.w/2);
       }
     }
     // A pin can be anywhere, including outside the enclosing scene.
@@ -276,13 +279,16 @@ function start() {
     const centre=camera.centre;
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
-    if(stage.firstElementChild.textContent!==context.title) stage.firstElementChild.textContent=context.title;
+    const trail=sceneTrail(scene,context,sample);
+    if($('#ancestry').textContent!==trail) $('#ancestry').textContent=trail;
+    if($('#stage span').textContent!==context.title) $('#stage span').textContent=context.title;
     const target=$('#pin').hidden ? sample : inspectedDetail;
     $('#point b').hidden=!target.todo;
     if(pointButton.title!==target.title) pointButton.title=target.title;
-    pointButton.setAttribute('aria-label','Inspect '+target.title+(target.todo?' (unfinished detail)':''));
+    const pointName=($('#pin').hidden ? 'Inspect centre · ' : 'Inspect pin · ')+target.title;
+    if($('#point span').textContent!==pointName) $('#point span').textContent=pointName;
     if(trace || !$('#loading').hidden) labels.clear();
-    else labels.update(scene,camera,inspector,$('#pin'),context?.title,!!animation);
+    else labels.update(scene,camera,inspector,$('#pin'),context?.title,!!animation,selectedLabel);
   }
 
   function setTrace(value) {
@@ -302,20 +308,25 @@ function start() {
     availableTrace = null;
     $('#read-more').onclick = null;
     setTrace(null);
-    selected = inspectedDetail = null;
+    selectedLabel = selected = inspectedDetail = null;
     $('#inspect').hidden = $('#pin').hidden = true;
     redraw();
   }
   function inspect(point,open=!compact.matches,label) {
+    if(!label && scene.globe && distance(point,camera.middle)*camera.pixel>scene.globe.R)
+      return clearPoint();
     selected = label?.point ?? camera.world(point);
-    inspector.classList.toggle('right',camera.screen(selected).x<camera.w/2);
+    selectedLabel=label;
+    const avoid=label ? label.left+label.rect.getBoundingClientRect().width/2 : camera.screen(selected).x;
+    inspector.classList.toggle('right',avoid<camera.w/2);
     inspector.hidden=!open;
     $('#pin').hidden=false;
     describe(scene.stage?.(camera.pixel,selected) ?? 0,label?.detail);
     redraw();
   }
-  function read(result) {
-    const entry=fieldGuide.get(result.topic);
+  function read(result,location=false) {
+    pointButton.hidden=!location;
+    const entry=result.article ?? fieldGuide.get(result.topic);
     $('#reading h2').textContent=result.title;
     $('#intro').textContent=entry.short;
     $('#explanation').textContent=entry.more;
@@ -331,7 +342,7 @@ function start() {
     inspectedLevel = level;
     const result = detail ?? scene.inspect(selected,level);
     inspectedDetail=result;
-    const entry=fieldGuide.get(result.topic);
+    const entry=result.article ?? fieldGuide.get(result.topic);
     $('#description').textContent=entry.short;
     $('#read-more').onclick=()=>read(result);
     pinRadius=result.pinRadius;
@@ -339,7 +350,11 @@ function start() {
     setTrace(null);
     const [unit,label]=scene.width<.001 ? [1e-6,'µm'] : [1e-3,'mm'];
     const places=Math.max(2,Math.ceil(Math.log10(unit/camera.pixel)));
-    $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
+    if(scene.globe && level<=-5) {
+      const {lat,lon}=scene.globe.angles(selected);
+      const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
+      $('#position').textContent=camera.pixel<2?'Illustrative woodland':angle(lat,'N','S')+'  '+angle(lon,'E','W');
+    } else $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
     $('#material').textContent = result.title;
     $('#todo').hidden=!result.todo;
     $('#todo span').textContent=result.todo?.note ?? '';
@@ -359,10 +374,11 @@ function start() {
     const start = performance.now(), from = camera.z;
     const to = Math.max(camera.minZoom, Math.min(camera.maxZoom,z));
     const anchor = camera.world(pointer);
-    const target = home ? camera.home : anchor;
+    const target = home ? (wideHome==='earth'?scene.globe.origin:camera.home) : anchor;
     function move(t) {
       const next = from+(to-from)*t;
       const progress = home && from-to>.01 ? (10**(-next)-10**(-from))/(10**(-to)-10**(-from)) : t;
+      if(t===1 && home) return camera.place(target,pointer,to);
       camera.place({x:anchor.x+(target.x-anchor.x)*progress,y:anchor.y+(target.y-anchor.y)*progress},pointer,next);
     }
     if (!duration || reduced.matches) move(1);
@@ -379,11 +395,12 @@ function start() {
   }
   function reset() {
     // Resetting a named view should survive a reload.
-    const path='#'+picker.value+(wideHome?'/woodland':'');
+    const path='#'+picker.value+(wideHome?'/'+wideHome:'');
     if(location.hash && location.hash!==path) history.pushState(null,'',path);
     previousTap=null;
     clearPoint();
-    zoom(wideHome?camera.minZoom:0,camera.middle,480+Math.max(0,camera.z-3)*125,true);
+    const goal=wideHome==='earth' ? camera.minZoom : wideHome ? camera.forestZoom : 0;
+    zoom(goal,camera.middle,480+Math.max(0,Math.abs(camera.z-goal)-3)*115,true);
   }
   const step = direction => zoom((animation?.goal ?? camera.z)+direction*Math.log10(2));
   $('#home').onclick = reset;
@@ -395,6 +412,16 @@ function start() {
   };
   const pos = e => ({x:e.clientX,y:e.clientY});
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  // Keep the initial line of sight through a long series of centre zooms.
+  // Panning even slightly releases it. Pinches always follow both fingers.
+  function zoomAnchor(p) {
+    if(!scene.globe) return p;
+    const r=distance(p,camera.middle);
+    if(r*camera.pixel>scene.globe.R) return camera.middle;
+    if(scene.globe.distance(camera.centre)<camera.pixel*.01 && r<(compact.matches?25:14))
+      return camera.middle;
+    return p;
+  }
   const pointers = new Map();
   let gesture, tap, previousTap;
   function fingers() {
@@ -402,9 +429,10 @@ function start() {
     return b ? {point:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},span:Math.max(1,distance(a,b))} : {point:a,span:1};
   }
   function begin(time,doubleTap=false) {
-    const {point,span} = fingers();
+    const {point:input,span} = fingers();
+    const point=doubleTap ? zoomAnchor(input) : input;
     const z=camera.z;
-    gesture = {anchor:camera.world(point),point,span,z,doubleTap,samples:[{point,time,z}]};
+    gesture = {anchor:camera.world(point),point,span,z,doubleTap,startY:input.y,samples:[{point,time,z}]};
   }
   // Measure velocity in screen pixels and log magnification per millisecond.
   // Keep the last pair even when a slow frame spans the sampling window.
@@ -452,9 +480,20 @@ function start() {
   // each tap. Only deliberate vertical motion should start drag zoom.
   const touchTap={interval:430,radius:42,slop:14};
   const mouseTap={interval:330,radius:24,slop:4};
+  let hovered,hold;
+  function hover(label) {
+    if(hovered===label) return;
+    hovered?.group.classList.remove('hovered');
+    hovered=label;
+    hovered?.group.classList.add('hovered');
+    view.classList.toggle('over-label',!!label);
+  }
+  view.onpointerleave=()=>hover(null);
   view.onpointerdown = e => {
     if(e.button!==0) return;
     interrupt();
+    hover(null);
+    clearTimeout(hold);
     const touch=e.pointerType==='touch';
     if(touch || compact.matches) {
       // A canvas tap only dismisses details. Keep an explicit trace alive
@@ -471,9 +510,17 @@ function start() {
     previousTap=null;
     begin(e.timeStamp,!!twice);
     if(twice && selected) clearPoint();
+    if(touch && !twice && tap) hold=setTimeout(()=>{
+      if(!tap || pointers.size!==1) return;
+      inspect(tap,true,labels.hit(tap,camera));
+      tap=null;
+    },520);
   };
   view.onpointermove = e => {
-    if(!pointers.has(e.pointerId)) return;
+    if(!pointers.has(e.pointerId)) {
+      if(e.pointerType==='mouse' && !compact.matches) hover(labels.hit(pos(e),camera));
+      return;
+    }
     pointers.set(e.pointerId,pos(e));
     const {point,span}=fingers();
     const touch=e.pointerType==='touch';
@@ -490,7 +537,7 @@ function start() {
     }
     if(dragZoom) {
       // Anchor to the second touch, even when the thumb drifts sideways.
-      const dy=point.y-gesture.point.y;
+      const dy=point.y-gesture.startY;
       camera.place(gesture.anchor,gesture.point,gesture.z+dy/230);
     } else {
       camera.place(gesture.anchor,point,gesture.z+Math.log10(span/gesture.span));
@@ -500,8 +547,9 @@ function start() {
   };
   view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => {
     if(!pointers.delete(e.pointerId)) return;
+    clearTimeout(hold);
     if(tap && e.type==='pointerup') {
-      if(gesture.doubleTap) zoom(camera.z+Math.log10(3),tap,240);
+      if(gesture.doubleTap) zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
       else {
         if(e.pointerType!=='touch' && !compact.matches) {
           // A reset or wheel event can change the camera before its next
@@ -536,7 +584,7 @@ function start() {
     const change = Math.min(.38,Math.max(-.38,delta*(e.ctrlKey ? .009 : .00145)));
     // A wheel emits discrete notches. Accumulate their targets and
     // approach them without restarting an ease-in on every event.
-    const pointer=pos(e);
+    const pointer=zoomAnchor(pos(e));
     const scrolling=animation?.wheel && Math.sign(animation.goal-camera.z)===-Math.sign(change);
     const previous=scrolling ? animation.goal : camera.z;
     const goal=Math.min(camera.maxZoom,Math.max(camera.minZoom,previous-change));
@@ -603,9 +651,10 @@ function start() {
   stage.onclick=()=>{
     interrupt();
     previousTap=null;
-    read(context);
+    read(context,true);
   };
   pointButton.onclick=()=>{
+    dialog.close();
     interrupt();
     previousTap=null;
     if(selected && !$('#pin').hidden) {inspector.hidden=false;redraw();}
@@ -647,14 +696,14 @@ function start() {
     e.preventDefault();
   });
   picker.onchange = () => {
-    location.hash = picker.value==='leaf' ? 'leaf/woodland' : picker.value;
+    location.hash = picker.value==='leaf' ? 'leaf/earth' : picker.value;
     view.focus();
   };
   function route() {
     const [id,landmark]=location.hash.slice(1).split('/');
     if(!Object.hasOwn(specimens,id)) {
       if(id) history.replaceState(null,'','#leaf');
-      return switchTo('leaf',id ? undefined : 'woodland');
+      return switchTo('leaf',id ? undefined : 'earth');
     }
     switchTo(id,landmark);
   }
@@ -664,3 +713,36 @@ function start() {
   route();
 }
 start();
+
+// A short address for the view. Keep the two nearest ancestors on small
+// screens, and never let a selected point redefine the surrounding scene.
+function sceneTrail(scene,current,sample) {
+  const {topic,title}=current;
+  let path=[];
+  if(scene.globe) {
+    const index=earthViews.findIndex(row=>row[0]===topic);
+    if(index>=0) path=earthViews.slice(0,index).map(row=>row[1]);
+    else if(topic==='forest') path=['France','Fontainebleau','Clearing'];
+    else if(sample.ground) path=['Forest floor',sample.origin,...sample.lineage.map(h=>h.title)];
+    else {
+      path=['Forest floor','Leaf'];
+      if(topic==='blade') path.pop();
+      else if(!['surface','lower','midrib','petiole','vein','outside'].includes(topic)) {
+        path.push('Epidermis');
+        if(topic!=='stoma' && sample.layers[0]?.name==='Guard cell') path.push('Guard cell');
+        if(sample.organelle) path.push(sample.organelle);
+        else if(sample.cytoplasm) path.push('Cytoplasm');
+        else if(sample.wall) path.push(sample.wall);
+        if(['chromatin','nucleosome','dna','histone'].includes(topic)) path.push('Nucleus','Chromatin');
+        if(sample.part) path.push('Granum');
+        if(sample.pigmentName) path.push('LHCII protein');
+      }
+    }
+  } else if(scene.polymer) {
+    path=['Woven cloth','Yarn','Polyethylene fibre','Fibril bundle','Microfibril','Polyethylene chain'];
+    if(!path.includes(title)) path=['Woven cloth'];
+  } else if(title!=='Ink on paper') path=['Ink on paper'];
+  const at=path.indexOf(title);
+  if(at>=0) path.length=at;
+  return [...new Set(path)].slice(-2).join('  ›  ');
+}

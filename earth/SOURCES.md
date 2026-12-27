@@ -1,0 +1,66 @@
+# Earth imagery
+
+All filenames below are relative to `earth/`. The client loads the files
+from this repository. It makes no requests to external map services.
+
+## Satellite and aerial views
+
+- `world.webp` comes from [Blue Marble Next Generation, September 2004](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/).
+  Credit NASA Earth Observatory, Reto Stöckli, NASA Goddard Space Flight Center.
+  [Original JPEG](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/september/world.topo.200409.3x5400x2700.jpg)
+  resized to 3584 × 1792, WebP quality 83.
+- `clouds.webp` comes from NASA Earth Observatory’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/).
+  [Cloud composite](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg),
+  WebP quality 71. It represents no particular day.
+- `france.webp` uses [NASA GIBS Blue Marble shaded relief](https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlueMarble_ShadedRelief&SRS=EPSG:4326&BBOX=-9,40,15,57&WIDTH=3072&HEIGHT=2176&FORMAT=image/jpeg)
+  resized to 2352 pixels wide, WebP quality 80.
+
+The next three images use [IGN BD ORTHO](https://www.data.gouv.fr/datasets/bd-ortho-r)
+under the [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+Source IGN, Géoplateforme, retrieved 27 December 2026. The capture dates
+vary across the mosaic. The renderer approximates local distances with
+the length of one degree at 48.43° N and blends neighbouring resolutions.
+
+| Image | Source bounds (west, south, east, north) in degrees | Output width | WebP quality |
+|---|---|---:|---:|
+| `basin.webp` | [1.13, 47.43, 4.07, 49.43](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&CRS=CRS:84&BBOX=1.13,47.43,4.07,49.43&WIDTH=2048&HEIGHT=2048&FORMAT=image/jpeg) | 1680 | 62 |
+| `region.webp` | [2.19, 48.15, 3.01, 48.71](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&CRS=CRS:84&BBOX=2.19,48.15,3.01,48.71&WIDTH=1400&HEIGHT=1400&FORMAT=image/jpeg) | 1400 | 68 |
+| `bois.webp` | [2.49, 48.36, 2.71, 48.50](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&CRS=CRS:84&BBOX=2.49,48.36,2.71,48.50&WIDTH=1680&HEIGHT=1680&FORMAT=image/jpeg) | 1680 | 68 |
+
+## Illustrative woodland
+
+The following five images were generated with the built-in ImageGen tool
+and converted to WebP. The renderer places them at 48.43° N, 2.60° E,
+with widths of 1900, 370, 84, 18 and 5 metres respectively. Individual
+trees and landmarks are fictional. The prompts describe the desired
+composition. The renderer sets the actual footprint of each image.
+
+### `forest.webp`
+
+> Full bleed square photorealistic satellite orthoimage, perfectly vertical overhead. A vast continuous French forest in early autumn, roughly 2.8 km across, part of Fontainebleau woodland, completely filling the frame. Texture scale like true satellite photography, 350 very tiny tree crowns across the image, appearing as very fine points. Dark forest green, muted emerald with olive and warm ochre flecks. Large irregular subtle patches of different tones characteristic of mixed forest species and gently undulating terrain. The center is solid natural forest with NO large clearing at center. Scattered subtle irregular pale sandstone outcrops and muted golden glades toward one edge. Fine realistic natural aerial forest texture, branching contours, slight depth from sunlight from top left. No mountains, no horizon, no atmosphere, no man-made paths, no fields, no roads or buildings, no rivers. No symbols, frame, text or labels. Single overhead photo, no collage.
+
+### `crowns.webp`
+
+> Full-bleed square tack-sharp aerial landscape photograph with a perfectly vertical nadir perspective. A dense continuous French mixed forest canopy fills the entire square, like a detailed satellite view photographed from directly above in early autumn. The frame covers 340 metres of forest, about 55 different tree crowns across and 55 down the image. Thousands of trees, individually distinguishable rounded crowns irregularly interlocked, natural clusters of different species. Predominantly rich fresh olive and muted forest greens with darker patches of pine, pale yellow-green and gold birches, small splashes of rust. A few tree shadows on the right of each large tree, bright warm sunlight from upper left. Canopy at the center uninterrupted green. Photorealistic real aerial texture suitable for a nature atlas. No roads no paths no patches of bare ground no houses no water no mountain ridges no sky or horizon no tilt no inset no labels no text.
+
+### `canopy.webp`
+
+> Square, full bleed orthographic aerial photograph for a scientific zoom atlas. One perfectly vertical nadir view down into a real-looking temperate mixed oak, birch and pine woodland in northern France in early autumn, from a drone directly overhead. Framing spans about 110 metres, about fourteen full grown tree crowns across, hundreds of separate trees. Irregular interlocking emerald, dark green, olive, sage and yellow ochre deciduous crowns, several rusty orange trees, varied sizes, richly detailed natural foliage. Slanting sun from upper left, soft shadows to lower right. At the exact center of this square, a single small irregular natural break in the canopy reveals a sunlit brown earthy floor of russet dry leaf litter sparsely dotted with green undergrowth. The gap is only about one tenth the width of the image, irregular and surrounded by overhanging branches. Natural dense forest all around all the way to four edges. Beautiful realistic field photography, fine details, no vignette or border. No horizon, sky, tilted view, stream, roads, text, paths, people, buildings, markings, frames or collage.
+
+### `gap.webp`
+
+> Nadir drone photograph, square. Looking straight down from directly ABOVE a real northern French mixed forest clearing on a sunny early autumn day. This is a VERY CLOSE view of the canopy, an area just 17 metres across. Broad irregular branches covered in masses of small separate sunlit leaves of lime green, olive, dark pine and a little gold in the corners form an uneven natural frame around all edges of the photograph. These oak and birch branches reach in from either side. Through a gap in the middle measuring about EIGHT metres (half the width of the frame), we can clearly see a flat sunlit clearing on the ground far below. The clearing is a carpet of dark cinnamon brown pine needles and tiny dry leaves with some scattered stones, a weathered log on the left, tufts of fern and green moss around its margins. The exact centre is clear dark earth. Dappled natural shadows, light comes from upper left, green and gold leaves catch the light; sharp photographic focus over entire photo. The visual impression is of looking vertically down between the overhanging branches at the forest floor directly beneath. No artificial paths or traces of humans, no roads or structures, no labels, no sky or horizon, no perspective tilt. Single full bleed image.
+
+### `clearing.webp`
+
+> Ultra realistic nature photograph for a scientific zoom atlas. Square frame, directly overhead looking vertically down onto a small sun-dappled woodland clearing in Fontainebleau, France in early autumn. It is a 6 metre wide area on the ground, shot from above, perfectly perpendicular to the horizontal ground, completely filling the frame, no horizon. Rich physical detail and dramatic but natural soft shadows from branches. The middle half of the frame is a carpet of dark brown forest humus, reddish pine needles, tiny dry scattered oak and yellow birch leaves, twigs, some growing cushions of green moss. The exact centre is an unobstructed sunlit patch of dark brown earth mixed with pine needles. Around the periphery, delicate fern fronds, some mossy pale sandstone boulders, one rotting fallen log entering the upper left corner, bramble leaves and low bushes along the margins. Warm sunlight from upper left, richly layered details. Muted earthy colours and lush greens. National Geographic quality. No flowers, no manufactured objects, no people, no path, no road, no text, no graphics, no border.
+
+## Preview sheet
+
+Rebuild the low-resolution fallback from this directory using ImageMagick.
+
+```sh
+montage world.webp clouds.webp france.webp basin.webp region.webp bois.webp \
+  forest.webp crowns.webp canopy.webp gap.webp clearing.webp \
+  -tile 3x4 -geometry '336x252!+0+0' -quality 66 overview.webp
+```

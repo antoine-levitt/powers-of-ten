@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Forest · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=23">
-  <script defer src="camera.js?v=23"></script>
+  <title>Earth · Powers of Ten</title>
+  <link rel="stylesheet" href="style.css?v=24">
+  <script defer src="camera.js?v=24"></script>
   <script defer src="detail.js?v=7"></script>
   <script defer src="print.js?v=23"></script>
   <script defer src="renderer.js?v=7"></script>
@@ -34,13 +34,15 @@
   <script defer src="forest-chemistry.js?v=22"></script>
   <script defer src="composite.js?v=23"></script>
   <script defer src="fields.js?v=23"></script>
-  <script defer src="woodland.js?v=23"></script>
-  <script defer src="epidermis.js?v=23"></script>
-  <script defer src="labels.js?v=22"></script>
-  <script defer src="forest-guide.js?v=22"></script>
-  <script defer src="guide.js?v=23"></script>
-  <script defer src="search.js?v=23"></script>
-  <script defer src="viewer.js?v=23"></script>
+  <script defer src="earth.js?v=24"></script>
+  <script defer src="globe.js?v=24"></script>
+  <script defer src="woodland.js?v=24"></script>
+  <script defer src="epidermis.js?v=24"></script>
+  <script defer src="labels.js?v=24"></script>
+  <script defer src="forest-guide.js?v=24"></script>
+  <script defer src="guide.js?v=24"></script>
+  <script defer src="search.js?v=24"></script>
+  <script defer src="viewer.js?v=24"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -57,7 +59,7 @@
     <h1>Powers of Ten</h1>
     <label class="picker">
       <select id="specimen" aria-label="Specimen">
-        <option value="leaf">Forest</option>
+        <option value="leaf">Earth</option>
         <option value="cloth">Woven cloth</option>
         <option value="print">Ink on paper</option>
       </select>
@@ -100,14 +102,9 @@
   <footer>
     <div id="ruler"><span></span><div></div></div>
     <button id="coverage-key" hidden aria-pressed="true" title="Toggle checkerboard"><i class="swatch"></i>Unfinished detail</button>
-    <button id="stage" aria-haspopup="dialog"><span></span>
+    <button id="stage" aria-haspopup="dialog">
+      <div><small id="ancestry"></small><span></span></div>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
-    </button>
-    <button id="point" aria-label="Inspect centre"><svg class="focus" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 2v6m0 8v6M2 12h6m8 0h6"/>
-        <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
-      </svg>
-      <b hidden class="swatch" title="Unfinished detail"></b>
     </button>
   </footer>
   <dialog class="surface">
@@ -121,6 +118,7 @@
     <section id="reading" hidden>
       <h2 id="reading-title"></h2>
       <p id="intro"></p>
+      <button id="point" hidden><b hidden class="swatch" title="Unfinished detail"></b><span></span> →</button>
       <p id="explanation"></p>
       <div class="model-note">
         <h3>In this model</h3>
@@ -143,6 +141,10 @@
     </section>
     <section id="leaf-story">
       <small>Powers of Ten</small>
+      <h2>Earth to a leaf</h2>
+      <p>The globe opens over the forest of Fontainebleau, south of Paris. The view follows a single clearing down to a leaf. Other regions stop at lower magnification.</p>
+      <p>The globe uses NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener">Blue Marble</a> and a separate <a href="https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/" target="_blank" rel="noopener">cloud mosaic</a>. France uses NASA GIBS and <a href="https://www.data.gouv.fr/datasets/bd-ortho-r" target="_blank" rel="noopener">IGN aerial photography</a> (© IGN, BD ORTHO®, December 2026, Licence Ouverte 2.0).</p>
+      <p>As individual trees appear, real aerial imagery gives way to an imagined woodland. Its trees, clearing and leaf are illustrations, not observations at this location.</p>
       <h2>Forest floor</h2>
       <p>The leaf lies underside up among moss, fallen seeds and a pine cone. The ground is an AI-generated image about 25 cm wide. The outlines are approximate. At higher magnification the surfaces give way to illustrative models, with repeated tissue and mineral patterns. The shapes, positions and species are examples.</p>
       <p>The pebble is modelled as quartz sandstone with hematite. The twig has exposed wood, the needle is dry, and the lichen contains green algae. These are choices for the illustration. The air immediately around the leaf is modelled separately.</p>
@@ -187,9 +189,9 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The name at the bottom describes the surrounding scene. Tap it to read about that scene. The button next to it inspects the centre crosshair or the selected pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
+      <p>The trail at the bottom shows where you are. Tap it to read about the current scene or inspect the point at the crosshair. On a phone, press and hold an object or its label to inspect it. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
       <p>Use the tag button or press L to show or hide labels. Each label points to one visible example.</p>
-      <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
+      <p>On Earth, zoom at the centre to stay over the detailed woodland. Farther away, the checkerboard marks the limit of detail. The ruler measures distance near the centre. Use the reset arrow at the top right to return to the starting view.</p>
       <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
       <button id="check">Compare this patch</button>
