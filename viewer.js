@@ -162,14 +162,16 @@ function start() {
       list.append(dt,dd);
     }
     $('#coverage').open=false;
-    if(landmark && !Object.hasOwn(scene.views ?? {},landmark)) {
+    const result=landmark?.startsWith('locate-') &&
+      atlasIndex.find(item=>item.id===id && item.topic===landmark.slice(7));
+    if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
       history.replaceState(null,'','#'+id);
       reset();
     } else if(landmark) {
-      const {target,span}=scene.views[landmark]();
+      const {target,span,pixel}=result ? result.view(scene) : scene.views[landmark]();
       interrupt();
       clearPoint();
-      camera.place(target,camera.middle,Math.log10(camera.base*Math.min(camera.w,camera.h)/span));
+      camera.place(target,camera.middle,Math.log10(camera.base/(pixel ?? span/Math.min(camera.w,camera.h))));
       inspect(camera.middle);
     }
     $('#loading').hidden = true;
@@ -546,8 +548,9 @@ function start() {
     $('#cell-story').hidden=$('#coverage').hidden=!about || id!=='leaf';
     $('#air-story').hidden=!about || id==='print';
     $('#detail').hidden=!about || id!=='cloth';
-    for(const name of ['guide','compare','reading']) $('#'+name).hidden=mode!==name;
+    for(const name of ['guide','compare','reading','lookup']) $('#'+name).hidden=mode!==name;
     if(mode==='reading') dialog.setAttribute('aria-labelledby','reading-title');
+    else if(mode==='lookup') dialog.setAttribute('aria-labelledby','lookup-title');
     else dialog.removeAttribute('aria-labelledby');
     if(!dialog.open) dialog.showModal();
     dialog.scrollTop=0;
@@ -578,6 +581,12 @@ function start() {
     if(selected) {inspector.hidden=false;redraw();}
     else inspect(camera.middle,true);
   };
+  setupSearch(()=>{interrupt();openGuide('lookup')},path=>{
+    dialog.close();
+    view.focus();
+    if(location.hash==='#'+path) route();
+    else location.hash=path;
+  });
   $('#help').onclick=()=>openGuide('guide');
   $('dialog .close').onclick = () => dialog.close();
   dialog.onclick = e => { if (e.target===dialog) dialog.close(); };
@@ -587,6 +596,7 @@ function start() {
     if (!camera || $('#atlas').inert || dialog.open || e.target===picker || e.ctrlKey || e.metaKey || e.altKey) return;
     const point = camera.middle;
     switch(e.key) {
+      case '/': $('#search').click(); break;
       case 'l': case 'L': labelButton.click(); break;
       case 'v': case 'V': comparePatch(); break;
       case 'Home': reset(); break;

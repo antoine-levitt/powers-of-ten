@@ -103,7 +103,7 @@ dialog:has(#reading:not([hidden])) {width:min(475px,92vw)}
   article {max-height:calc(100% - 145px)}
 }
 #layers:empty {display:none}
-@media(max-width:740px) {
+@media(max-width:820px) {
   h1 {display:none}
 }
 @media(max-width:445px) {
@@ -179,7 +179,24 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
   aside {gap:4px}
 }
 @media(max-width:380px) {
-  #full {display:none}
   aside {gap:3px}
   select {width:82px}
+}
+
+dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100px) auto auto}
+#lookup h2 {margin-top:0}
+#query {width:100%; margin-top:16px; padding:11px 12px; color:inherit; font:16px system-ui;
+  border:1px solid #76968c; border-radius:9px; background:white; user-select:text}
+#query:focus {outline:2px solid #287467; outline-offset:1px}
+#search-status:empty,#matches:empty {display:none}
+#matches {overflow:auto; overscroll-behavior:contain; margin:12px -4px -6px; max-height:min(44dvh,340px)}
+#matches button {width:100%; min-height:46px; padding:10px 6px; justify-content:space-between;
+  gap:12px; text-align:left; font-weight:550; border-bottom:1px solid #1026331a}
+#matches button span {font-size:12px; color:#486061; font-weight:400; flex-shrink:0}
+#matches button:is(:hover,:focus-visible) {background:#e6f0dc; color:inherit; outline-offset:-3px}
+@media(max-width:470px) {#full {display:none}}
+@media(max-width:370px) {
+  aside button {width:35px; height:40px}
+  header {gap:3px}
+  select {width:70px}
 }

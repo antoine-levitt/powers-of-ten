@@ -255,10 +255,10 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
     await page.evaluate(k=>{location.hash='leaf/'+k},key);
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,name);
     assert.ok(await page.isHidden('#inspect'));
-    assert.equal(await page.isVisible('#stage b'),key==='nucleus');
+    assert.ok(await page.isHidden('#stage b'));
   }
   await page.tap('#stage');
-  assert.match(await page.textContent('#todo'),/DNA/);
+  assert.match(await page.textContent('#description'),/DNA/);
   assert.deepEqual(errors,[]);
 });
 
@@ -556,6 +556,7 @@ test('a gesture settling at the same physical scale preserves the leaf represent
     const scene=specimens.leaf.scene, snapshots=[];
     for(const [name,scales] of [
       ['stoma',[.2,1,6,9,13]],['chloroplast',[30,50,80,120]],
+      ['nucleosome',[270,490,850,1320,2500,3500,18000,79000]],
       ['cytoplasm',[290,850,1020,1500,2800,5000,15000,60000]],
       ['magnesium',[620,1400,2400,4000,6000,10000,22000,50000,205000,300000]]
     ]) for(const res of scales) {
@@ -915,4 +916,57 @@ test('the field guide covers all specimen landmarks and sampled points at every 
     return [...missing];
   });
   assert.deepEqual(missing,[]);
+});
+
+test('each search result selects its own guide topic on small and large screens',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4500);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
+  await page.goto(url.split('#')[0]+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const mismatches=await page.evaluate(async()=>{
+    const missing=new Set(fieldGuide.keys()),errors=[];
+    for(const [id,entry] of Object.entries(specimens)) {
+      const scene=entry.scene ?? await entry.make();
+      for(const item of atlasIndex.filter(a=>a.id===id)) {
+        if(!missing.delete(item.topic)) errors.push(item.topic);
+        const {target,pixel}=item.view(scene);
+        for(const [w,h] of [[320,680],[390,844],[1200,850],[2560,1440]]) {
+          const c=new Camera(scene);
+          c.resize(w,h);
+          c.place(target,c.middle,Math.log10(c.base/pixel));
+          const hit=scene.inspect(c.centre,scene.stage?.(c.pixel,c.centre) ?? 0);
+          if(hit.topic!==item.topic) errors.push([item.topic,hit.topic,w]);
+        }
+      }
+    }
+    return [...missing,...errors];
+  });
+  assert.deepEqual(mismatches,[]);
+  await page.keyboard.press('/');
+  await page.fill('#query','zzzzzz');
+  assert.equal(await page.locator('#matches button').count(),0);
+  assert.ok(await page.isVisible('#search-status'));
+  await page.tap('dialog .close');
+  assert.equal(await readZoom(page),0);
+  for(const [query,title] of [['mitochondria','Mitochondrion'],['DNA','DNA backbone'],
+                              ['fibril bundle','Fibril bundle'],['cyan','Cyan ink'],['H2O','Water · H₂O']]) {
+    await page.tap('#search');
+    await page.fill('#query',query);
+    if(query==='DNA') await page.tap('#matches button:first-child');
+    else await page.press('#query','Enter');
+    await page.waitForFunction(title=>document.querySelector('#material').textContent===title,title);
+    assert.ok(await page.isHidden('dialog'));
+    assert.ok(await page.isVisible('#pin'));
+    await page.tap('#stage');
+    assert.equal(await page.innerText('#material'),title);
+  }
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#material').textContent==='Water · H₂O');
+  assert.deepEqual(errors,[]);
 });

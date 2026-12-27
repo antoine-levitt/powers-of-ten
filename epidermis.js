@@ -4,6 +4,7 @@ function leafRenderer(canvas,scene) {
   const tau=Math.PI*2;
   const foldColor='#b3511f',rimColor='#984c22';
   const cytoplasmField=cytoplasmRenderer();
+  const drawChromatin=chromatinRenderer(scene.chromatin);
   const drawAntenna=antennaRenderer(scene.antenna);
   // Keep the coverage key square and screen-aligned at every scale.
   // Translucent checks retain the geometry and colour underneath.
@@ -392,22 +393,42 @@ function leafRenderer(canvas,scene) {
     function nucleus(o,path) {
       const {a,b}=o;
       const color=wash(-a*.32,-b*.4,a*1.35,'#daefe8','#93bbb8','#548997','#355769');
+      const {u,v}=o.local(region.x,region.y);
+      const radius=Math.hypot(w,h)/2;
+      if(path) fill(path,color);
+      else {
+        ctx.fillStyle=color;
+        ctx.fillRect(u-radius,v-radius,2*radius,2*radius);
+      }
+      const {x,y,rx,ry}=scene.nucleolus(o);
+      const distance=Math.hypot((u-x)/rx,(v-y)/ry);
+      if(distance+radius/ry<=1) {
+        ctx.fillStyle=wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a');
+        ctx.fillRect(u-radius,v-radius,2*radius,2*radius);
+        markIncomplete('nucleolus');
+        return;
+      }
+      if(res>110) {
+        ctx.save();
+        if(path) ctx.clip(path);
+        if(res>1000) drawWater(ctx,viewport,dpr);
+        ctx.globalAlpha=fade(110,430);
+        ctx.translate(scene.nuclearOrigin,0);
+        drawChromatin(ctx,u-scene.nuclearOrigin,v,radius,res,dpr,
+          level===5 && !viewport.hideCoverage ? markIncomplete : null);
+        ctx.restore();
+      }
+      if(distance-radius/ry<=1) {
+        const spot=ellipse(x,y,rx,ry);
+        fill(spot,wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a'));
+        markIncomplete('nucleolus',spot);
+      }
       if(path) {
-        fill(path,color);
         stroke(path,.13,'#295b6480');
         stroke(path,.063,'#deffc9');
         stroke(path,.02,'#1b6064');
-      } else {
-        const {u,v}=o.local(region.x,region.y);
-        const r=w+h;
-        ctx.fillStyle=color;
-        ctx.fillRect(u-r,v-r,2*r,2*r);
+        markIncomplete('nuclearEnvelope',path,.063);
       }
-      const {x,y,rx,ry}=scene.nucleolus(o);
-      const spot=ellipse(x,y,rx,ry);
-      fill(spot,wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a'));
-      stroke(spot,.026,'#e3ffde90');
-      markIncomplete('nucleus',path);
     }
     function drawMitochondrion(o,interior=false) {
       const {rim,folds}=scene.mitochondrialShape(o);

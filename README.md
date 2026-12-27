@@ -17,6 +17,11 @@ explanation and a note on what the model simplifies. Close it to return to
 the same point. All explanations are available offline. Optional links open
 the relevant measurements or molecular structures in a new tab.
 
+The magnifying glass or **/** opens search across all three specimens.
+Select a result or press Enter to centre one example. The address identifies
+the example, so reloading or sharing it restores that location. On a phone,
+tap the scene name to read about the selected point.
+
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
 They disappear during larger movements and return when you stop.
@@ -104,18 +109,34 @@ The small coordinate file is part of the checkout. To regenerate it, download
 [1RWT.pdb](https://files.rcsb.org/download/1RWT.pdb) and run
 `python3 extract_lhcii.py /path/to/1RWT.pdb`. No download is needed at runtime.
 
+### Inside a nucleus
+
+The [nucleosome](https://antoine-levitt.github.io/powers-of-ten/#leaf/nucleosome)
+uses the [Arabidopsis structure 9K42](https://www.rcsb.org/structure/9K42).
+It contains eight histones with 746 resolved Cα sites and 145 resolved
+positions per DNA strand in the coordinate file. Each backbone follows the
+C4′ sites of the sugars. A connection across the strands represents a
+base pair. The laboratory DNA sequence is common to all copies.
+
+The paths and linker DNA between cores are illustrative. Short runs of
+nucleosomes repeat in an 864 nm square. This represents one plane of
+chromatin and makes no prediction about how particular genes fold.
+Regenerate the small coordinate file with
+`python3 extract_nucleosome.py /path/to/9K42.pdb` using
+[9K42.pdb](https://files.rcsb.org/download/9K42.pdb).
+
 ### Missing detail
 
 The checkerboard marks regions where finer detail is missing. For example,
-the model includes the nucleus and nucleolus but omits their molecular
-structure. The inspector explains each gap. **About** lists all unfinished
+the model includes chromatin but omits the molecules assembling in the
+nucleolus. The inspector explains each gap. **About** lists all unfinished
 regions for the specimen.
 
-A model can declare `modelCoverage({nucleus:[2, 'Nucleus', 'Chromatin is missing.']})`
-and return `todo: coverage.at('nucleus', level)` from the relevant geometry
+A model can declare `modelCoverage({nucleolus:[2, 'Nucleolus', 'RNA is missing.']})`
+and return `todo: coverage.at('nucleolus', level)` from the relevant geometry
 test in `inspect`. The first value is the earliest local level at which the
 omission matters. The same record supplies the badge, inspector and
-specimen list. Call `markIncomplete('nucleus', path)` after painting the region
+specimen list. Call `markIncomplete('nucleolus', path)` after painting the region
 and before painting any resolved structures inside it. Remove the entry
 and its uses once the detail exists.
 
@@ -301,6 +322,9 @@ explain the change. The comparison measures consistency, not accuracy.
 - `blade.js` traces the outline and draws the uncut surface. `pavement.js`
   generates the shared walls and organelles. `leaf.js` shifts each view
   to a nearby frame in µm and maps inspection targets back into metres.
+- `search.js` locates one example of each guide topic using a physical
+  offset from a named view or the specimen centre. Its browser test checks
+  every result against the model at phone and desktop sizes.
 - `guide.js` holds a short description, a longer explanation and a model
   note for each topic. An inspection returns the topic key, optionally
   with an observation about that particular instance. The same element

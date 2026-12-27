@@ -102,11 +102,45 @@ const fieldGuide=(()=>{
   add('nucleus',
     'The nucleus contains most of the cell’s DNA. The cell controls which genes it uses by regulating which parts of the DNA it copies into RNA.',
     'Nearly all the cells in a leaf carry the same genes. A guard cell and a pavement cell develop different shapes and functions because they use different sets of genes.',
-    'The model includes the nuclear envelope and nucleolus. It omits DNA, the proteins that package it and the pores that allow RNA to leave.');
+    'The model includes the nucleolus and short stretches of DNA wrapped around proteins. Their arrangement is illustrative. Whole chromosomes and nuclear pores are omitted.');
   add('nucleolus',
     'The nucleolus is a region of the nucleus where the cell makes much of its ribosomal RNA and starts assembling ribosomes.',
     'Proteins made in the cytoplasm enter the nucleus and combine with this RNA. The two ribosome subunits leave the nucleus separately and complete their development in the cytoplasm.',
     'The nucleolus has a distinct outline for clarity. It has no surrounding membrane.');
+
+  const nucleosomeData=['Arabidopsis nucleosome · PDB 9K42','https://www.rcsb.org/structure/9K42'];
+  add('nuclearEnvelope',
+    'The nuclear envelope consists of two membranes that separate the nucleus from the cytoplasm.',
+    'Pores through both membranes regulate the passage of large molecules. Proteins that help copy DNA enter through these pores, while copies of genetic instructions leave in the form of RNA.',
+    'The boundary represents both membranes and the space between them. The model omits the pores.');
+  add('nucleoplasm',
+    'The nucleoplasm is the fluid inside the nucleus. It surrounds the DNA and the proteins associated with it.',
+    'Before a cell divides, it copies its DNA. The nucleus needs a supply of nucleotides, the molecular units that make up DNA. These can enter from the cytoplasm through pores in the nuclear envelope.',
+    'The molecular view includes water. It omits dissolved salts, free nucleotides and most proteins.');
+  add('chromatin',
+    'Chromatin consists of DNA and the proteins that organise it within the nucleus. Each chromosome contains a continuous length of DNA.',
+    'How tightly a region of DNA is packed affects which proteins can reach it. Cells can change the packing around a gene, making it easier or harder to copy its instructions into RNA.',
+    'Short stretches of chromatin repeat across the nucleus. Their positions and spacing are invented. The individual nucleosomes use a measured plant structure.',nucleosomeData);
+  add('nucleosome',
+    'A nucleosome is a length of DNA wrapped around eight proteins called histones. A single chromosome contains many nucleosomes.',
+    'About 147 pairs of DNA bases make nearly two turns around the histones. To read a gene, the cell may have to shift nucleosomes along the DNA or temporarily remove some of the histones.',
+    'Each copy uses the same structure measured by electron microscopy. The experiment combined histones from Arabidopsis with a DNA sequence chosen for laboratory studies.',nucleosomeData);
+  add('histone',
+    'Histones are proteins that bind DNA. Two copies of each of four types of histone form the core of a nucleosome.',
+    'DNA carries a negative electric charge along its backbone. Many of the amino acids in histones carry a positive charge, which helps keep the DNA bound to the proteins.',
+    'Each amino acid is represented by the position of one carbon atom in the measured protein. The four types of histone are H2A, H2B, H3 and H4.',nucleosomeData);
+  add('linker',
+    'Linker DNA connects neighbouring nucleosomes. It is part of the same continuous DNA molecule as the stretches wrapped around histones.',
+    'The length of these exposed stretches varies. Proteins can bind to them and influence the angle between neighbouring nucleosomes, changing how tightly a region of DNA folds.',
+    'The connecting double helices are generated between copies of the measured nucleosome. Their lengths and paths are illustrative.');
+  add('dna',
+    'Each strand of DNA has a backbone of alternating sugar and phosphate groups. A chemical base attaches to each sugar.',
+    'The order of the four bases along a strand carries genetic information. The two strands run in opposite directions and twist around each other to form a double helix.',
+    'One carbon atom in each sugar defines the course of the strand. The model connects these positions without showing individual chemical bonds.',nucleosomeData);
+  add('pair',
+    'A base pair joins the two strands of DNA. Adenine usually pairs with thymine, and guanine with cytosine.',
+    'The sequence of bases on one strand determines the sequence on the other. When the strands separate during DNA replication, each serves as a template for a new partner.',
+    'A connection between two sugars represents a pair of bases. The model omits the individual atoms and the hydrogen bonds between the bases.',nucleosomeData);
 
   // Energy and photosynthesis
   add('mitochondrion',

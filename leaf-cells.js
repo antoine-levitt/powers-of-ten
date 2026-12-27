@@ -1,6 +1,8 @@
 function leafCells() {
   const coverage=modelCoverage({
-    nucleus:[2,'Nucleus','DNA and pores in the nuclear envelope are omitted.'],
+    nucleolus:[2,'Nucleolus','The RNA and proteins that assemble here are missing.'],
+    nuclearEnvelope:[3,'Nuclear envelope','Individual pores and the molecules in each membrane are omitted.'],
+    chromatin:[5,'DNA and histones','DNA and histones are resolved down to individual nucleotides and amino acids. Their atoms are omitted.'],
     mitochondrion:[3,'Mitochondrion','The folds are simplified. Most proteins and dissolved substances are omitted.'],
     cytoplasm:[4,'Ribosomes and actin','The model stops at the shape of each ribosome or actin protein.'],
     vacuole:[2,'Vacuole','The model omits dissolved substances and their transport across the membrane.'],
@@ -60,6 +62,8 @@ function leafCells() {
     return shape;
   }
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
+  const chromatin=chromatinLayer(nucleosomeSites);
+  const nuclearOrigin=-.26;
   const nucleolus=({a,b})=>({x:a*.26,y:b*.18,rx:b*.39,ry:b*.36});
   function inspectOrganelles(patch,x,y,inside,point,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
@@ -86,8 +90,25 @@ function leafCells() {
       if(list===nuclei) {
         const {x,y,rx,ry}=nucleolus(o);
         if(level>=1 && Math.hypot((u-x)/rx,(v-y)/ry)<=1)
-          return info('Nucleolus','nucleolus','nucleus');
-        return info('Nucleus','nucleus','nucleus');
+          return info('Nucleolus','nucleolus','nucleolus');
+        if(level<2) return info('Nucleus','nucleus');
+        layers.push({name:'Nucleus',color:'#47677b'});
+        const nx=(u-nuclearOrigin)*1000,ny=v*1000;
+        if(level===2) {
+          if((1-r)*o.b>.0315 && chromatin.hit(nx,ny,3)) return info('Chromatin','chromatin');
+          layers.pop();
+          return info('Nucleus','nucleus');
+        }
+        if((1-r)*o.b<.0315) return info('Nuclear envelope','nuclearEnvelope','nuclearEnvelope');
+        const hit=chromatin.hit(nx,ny,level);
+        if(!hit) return water.inspect(point,level,info('Nucleoplasm','nucleoplasm'));
+        const molecule=(title,topic)=>({...info(title,topic,'chromatin'),core:hit.kind!=='linker'});
+        if(hit.kind==='nucleosome') return molecule('Nucleosome','nucleosome');
+        if(hit.kind==='linker') return molecule('Linker DNA','linker');
+        layers.shift();
+        layers.push({name:'Nucleosome',color:'#c76e32'});
+        if(hit.kind==='histone') return molecule('Histone · '+['H3','H4','H2A','H2B'][hit.index],'histone');
+        return hit.kind==='pair'?molecule('Base pair','pair'):molecule('DNA backbone','dna');
       }
       prepare(o);
       if(level<2) return info('Chloroplast','chloroplast');
@@ -144,6 +165,8 @@ function leafCells() {
       return detail.title;
     }
     let {title}=sample;
+    if(title==='Chromatin' && pixel>4e-9) return;
+    if(title==='Base pair' && pixel>.06e-9) return;
     if(sample.ribosome && level>2 && pixel>.55e-9) title=resolve(2);
     if(title==='Mitochondrion' && pixel<10e-9) title=resolve(3);
     if(title==='Chloroplast' && pixel<25e-9) {
@@ -188,6 +211,9 @@ function leafCells() {
     }
     if(gas || fluid) return gas || fluid;
     if(span<=10e-6 && organelle) {
+      if(sample.core && span<=19e-9) return 'Nucleosome';
+      if(sample.core!==undefined && span<450e-9) return 'Chromatin';
+      if(title==='Nucleolus' && span<1.1e-6) return title;
       if(pigmentName && span<=3e-9) return pigmentName;
       if(part==='LHCII protein' && span<=16e-9) return part;
       if(part && span<=1.5e-6) return 'Granum';
@@ -198,5 +224,5 @@ function leafCells() {
     if(span<3e-6 && sample.todo) return title;
     return tissue || title;
   }
-  return {coverage,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
+  return {coverage,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
 }

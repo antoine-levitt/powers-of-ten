@@ -88,10 +88,14 @@ function makeLeaf(source) {
     chlorophyll:()=>({target:featured(),span:8e-9}),
     magnesium:()=>({target:featured(),span:1e-9}),
     mitochondrion:()=>({target:centreOf(organelles(mitochondria)[1]),span:2.4e-6}),
+    nucleosome:()=>{
+      const {x,y}=views.nucleus().target;
+      return {target:{x:x+.5e-9,y:y+.2e-9},span:16e-9};
+    },
     nucleus:()=>{
       const nucleus=organelles(nuclei)[0];
       // Centre on the nucleus with its nucleolus visible beside the pin.
-      const p=nucleus.world(-.26,0);
+      const p=nucleus.world(organism.nuclearOrigin,0);
       return {target:central.world(p.x,p.y),span:2.6e-6};
     }
   };

@@ -4,29 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Leaf · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
   <script defer src="camera.js?v=12"></script>
   <script defer src="detail.js?v=7"></script>
-  <script defer src="print.js?v=15"></script>
+  <script defer src="print.js?v=16"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=15"></script>
-  <script defer src="water.js?v=15"></script>
-  <script defer src="cytoplasm.js?v=15"></script>
-  <script defer src="polymer.js?v=15"></script>
+  <script defer src="air.js?v=16"></script>
+  <script defer src="water.js?v=16"></script>
+  <script defer src="cytoplasm.js?v=16"></script>
+  <script defer src="polymer.js?v=16"></script>
   <script defer src="cutaway.js?v=12"></script>
-  <script defer src="cloth.js?v=15"></script>
+  <script defer src="cloth.js?v=16"></script>
   <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js?v=12"></script>
   <script defer src="blade.js?v=8"></script>
   <script defer src="pavement.js?v=8"></script>
-  <script defer src="leaf-cells.js?v=15"></script>
-  <script defer src="leaf.js?v=15"></script>
-  <script defer src="epidermis.js?v=15"></script>
-  <script defer src="labels.js?v=15"></script>
-  <script defer src="guide.js?v=15"></script>
-  <script defer src="viewer.js?v=15"></script>
+  <script defer src="nucleosome-data.js"></script>
+  <script defer src="chromatin.js?v=16"></script>
+  <script defer src="leaf-cells.js?v=16"></script>
+  <script defer src="leaf.js?v=16"></script>
+  <script defer src="epidermis.js?v=16"></script>
+  <script defer src="labels.js?v=16"></script>
+  <script defer src="guide.js?v=16"></script>
+  <script defer src="search.js?v=16"></script>
+  <script defer src="viewer.js?v=16"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -52,6 +55,9 @@
     <button id="about" title="About this model">About</button>
   </header>
   <aside>
+    <button id="search" class="surface" aria-label="Search the atlas" aria-keyshortcuts="/" title="Search the atlas (/)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.5 15.5L21 21"/></svg>
+    </button>
     <button id="label-toggle" class="surface" aria-label="Labels" aria-pressed="true" aria-keyshortcuts="L" title="Labels (L)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="8" r="1"/></svg>
     </button>
@@ -86,6 +92,12 @@
   </footer>
   <dialog class="surface">
     <button class="close" aria-label="Close">×</button>
+    <section id="lookup" hidden>
+      <h2 id="lookup-title">Search the atlas</h2>
+      <input id="query" type="search" placeholder="Name of a structure or material" aria-label="Name of a structure or material" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <p id="search-status" role="status"></p>
+      <div id="matches"></div>
+    </section>
     <section id="reading" hidden>
       <h2 id="reading-title"></h2>
       <p id="intro"></p>
@@ -119,6 +131,7 @@
       <h3>Where the measurements come from</h3>
       <p>The model combines data from several plants. Guard cell dimensions, chloroplast counts and wall thickness are based on an <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">atlas of Arabidopsis leaves</a>. Individual cell shapes and positions are invented.</p>
       <p>The spacing of the membranes that absorb light comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">measurements in spinach</a>. The positions of atoms in chlorophyll come from a <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach protein structure</a>.</p>
+      <p>The histones and the DNA wrapped around them come from an <a href="https://www.rcsb.org/structure/9K42" target="_blank" rel="noopener">Arabidopsis nucleosome</a>. Their arrangement within the nucleus is illustrative.</p>
     </section>
     <details id="coverage" hidden>
       <summary>Unfinished regions</summary>
@@ -153,7 +166,7 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. About lists the sources and limits of each model.</p>
+      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
       <p>Use the tag button or press L to show or hide labels. Select “Unfinished detail” above the ruler to toggle the checkerboard separately. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
       <p>A checkerboard marks missing detail. When the same symbol appears beside the scene name, tap the name to see what’s missing at that point. You can keep zooming or pan into a neighbouring region.</p>
