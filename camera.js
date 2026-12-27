@@ -7,13 +7,15 @@ class Camera {
   resize(w, h) {
     // Keep the physical span of the short side across a phone rotation.
     // At home, refit the whole specimen to the new viewport instead.
-    const span=this.z>0 && this.pixel*Math.min(this.w,this.h);
+    const wide=this.z<0 && this.z===this.minZoom;
+    const span=this.z!==0 && this.pixel*Math.min(this.w,this.h);
     this.w = w;
     this.h = h;
     this.base = this.scene.fit ?
       Math.max(this.scene.width/(w*.91),this.scene.height/(h*.79)) :
       Math.min(this.scene.width/w,this.scene.height/h);
-    if(span) this.z=Math.max(0,Math.min(this.maxZoom,Math.log10(this.base*Math.min(w,h)/span)));
+    if(wide) this.z=this.minZoom;
+    else if(span) this.z=Math.max(this.minZoom,Math.min(this.maxZoom,Math.log10(this.base*Math.min(w,h)/span)));
     if (!this.centre) this.centre = this.home;
   }
   get home() {
@@ -21,6 +23,11 @@ class Camera {
     if(this.scene.fit) return {x:focus,y:height/2};
     const inset = this.w * this.base / 2;
     return {x: Math.max(inset, Math.min(width - inset, focus)), y: height / 2};
+  }
+  // The familiar specimen framing stays at zero. An enclosing scene
+  // extends the range below it without changing the existing zoom scale.
+  get minZoom() {
+    return this.scene.overview ? Math.min(0,Math.log10(this.base/this.scene.overview(this.w,this.h))) : 0;
   }
   get maxZoom() { return this.scene.maxZoom ?? 3; }
   get pixel() { return this.base * 10 ** -this.z; }
@@ -35,11 +42,12 @@ class Camera {
   }
   // Put a fixed world point under the current pointer or pinch midpoint.
   place(anchor, pointer, z) {
-    this.z = Math.max(0, Math.min(this.maxZoom, z));
-    const {width,height} = this.scene;
+    this.z = Math.max(this.minZoom, Math.min(this.maxZoom, z));
+    const {width,height,extent} = this.scene;
+    const min=extent?.min ?? {x:0,y:0},max=extent?.max ?? {x:width,y:height};
     this.centre = {
-      x: Math.max(0, Math.min(width, anchor.x - (pointer.x - this.w / 2) * this.pixel)),
-      y: Math.max(0, Math.min(height, anchor.y - (pointer.y - this.h / 2) * this.pixel))
+      x: Math.max(min.x, Math.min(max.x, anchor.x - (pointer.x - this.w / 2) * this.pixel)),
+      y: Math.max(min.y, Math.min(max.y, anchor.y - (pointer.y - this.h / 2) * this.pixel))
     };
   }
   get viewport() {

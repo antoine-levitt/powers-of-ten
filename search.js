@@ -11,6 +11,13 @@ const atlasIndex=(()=>{
       }});
     }
   }
+  const terms={cone:'conifer pinecone',needle:'pine needles',pebble:'rock stone',twig:'wood branch',
+    acorn:'oak seed',lichen:'fungus',soil:'earth humus dirt',moss:'bryophyte'};
+  for(const [topic,name] of woodlandObjects) {
+    entries.push({id:'leaf',topic,name,terms:terms[topic],overview:true,view(scene){
+      return {target:scene.floor.anchors.get(topic),pixel:topic==='lichen'?53e-6:115e-6};
+    }});
+  }
   group('leaf','stoma',[
     ['glucose','Glucose',.008,-8315.7524,-9294.1004,'sugar'],
     ['potassium','Potassium ion · K⁺',.007,-8306.2705,-9307.0555],
@@ -146,7 +153,7 @@ const atlasIndex=(()=>{
 // destinations. Normalise subscripts so a keyboard can enter H2O or O2.
 function setupSearch(open,go) {
   const box=$('#query'), list=$('#matches'), feedback=$('#search-status');
-  const labels={leaf:'Leaf',cloth:'Woven cloth',print:'Ink on paper'};
+  const labels={leaf:'Forest',cloth:'Woven cloth',print:'Ink on paper'};
   const normal=s=>s.toLowerCase().replace(/₂/g,'2').replace(/[^a-z0-9]+/g,' ').trim();
   const index=atlasIndex.map(item=>({...item,key:normal(item.name),
     text:normal([item.name,item.terms,labels[item.id]].join(' '))}));

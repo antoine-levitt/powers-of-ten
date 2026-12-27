@@ -45,11 +45,11 @@ const specimens = {
     renderer:clothRenderer
   },
   leaf: {
-    label:'Leaf underside, from the whole blade to atoms',
+    label:'Forest floor, from a fallen leaf to atoms',
     async make(signal) {
-      const [image,relief,tissue]=await Promise.all(
-        ['blade.webp','relief.webp','tissue.webp?v=12'].map(src=>loadImage(src,signal)));
-      return {...makeLeaf(image),maps:{relief,tissue}};
+      const [image,relief,tissue,ground,earth]=await Promise.all(
+        ['blade.webp','relief.webp','tissue.webp?v=12','woodland.webp','humus.webp'].map(src=>loadImage(src,signal)));
+      return forestFloor({...makeLeaf(image),maps:{relief,tissue}},ground,earth);
     },
     renderer:leafRenderer
   }
@@ -73,7 +73,7 @@ function start() {
       if(camera) redraw();
     };
   }
-  let active, loading;
+  let active, loading, wideHome;
   async function switchTo(id,landmark) {
     labels.clear();
     loading?.abort();
@@ -89,6 +89,7 @@ function start() {
     message.textContent='Preparing '+picker.selectedOptions[0].text.toLowerCase()+'…';
     status.hidden=false;
     if(active===entry && !landmark) {
+      wideHome=false;
       status.hidden=true;
       $('#atlas').inert=false;
       return reset();
@@ -121,7 +122,7 @@ function start() {
           message.textContent='Could not load this specimen. Please try again.';
           setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
           picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
-          history.replaceState(null,'','#'+picker.value);
+          history.replaceState(null,'','#'+picker.value+(wideHome?'/woodland':''));
         }
         return;
       }
@@ -155,7 +156,12 @@ function start() {
     }
     const result=landmark?.startsWith('locate-') &&
       atlasIndex.find(item=>item.id===id && item.topic===landmark.slice(7));
-    if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
+    wideHome=!!scene.overview && (landmark==='woodland' || result?.overview===true);
+    if(landmark==='woodland' && scene.overview) {
+      clearPoint();
+      camera.place(camera.home,camera.middle,camera.minZoom);
+      redraw();
+    } else if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
       history.replaceState(null,'','#'+id);
       reset();
     } else if(landmark) {
@@ -324,12 +330,12 @@ function start() {
   function zoom(z, pointer = selected && !$('#pin').hidden ? camera.screen(selected) : camera.middle, duration = 350, home = false) {
     interrupt();
     const start = performance.now(), from = camera.z;
-    const to = Math.max(0, Math.min(camera.maxZoom,z));
+    const to = Math.max(camera.minZoom, Math.min(camera.maxZoom,z));
     const anchor = camera.world(pointer);
     const target = home ? camera.home : anchor;
     function move(t) {
       const next = from+(to-from)*t;
-      const progress = home && from>.01 ? (10**(-next)-10**(-from))/(1-10**(-from)) : t;
+      const progress = home && from-to>.01 ? (10**(-next)-10**(-from))/(10**(-to)-10**(-from)) : t;
       camera.place({x:anchor.x+(target.x-anchor.x)*progress,y:anchor.y+(target.y-anchor.y)*progress},pointer,next);
     }
     if (!duration || reduced.matches) move(1);
@@ -346,10 +352,11 @@ function start() {
   }
   function reset() {
     // Resetting a named view should survive a reload.
-    if(location.hash.includes('/')) history.pushState(null,'','#'+picker.value);
+    const path='#'+picker.value+(wideHome?'/woodland':'');
+    if(location.hash && location.hash!==path) history.pushState(null,'',path);
     previousTap=null;
     clearPoint();
-    zoom(0,camera.middle,480+Math.max(0,camera.z-3)*125,true);
+    zoom(wideHome?camera.minZoom:0,camera.middle,480+Math.max(0,camera.z-3)*125,true);
   }
   const step = direction => zoom((animation?.goal ?? camera.z)+direction*Math.log10(2));
   $('#home').onclick = reset;
@@ -505,7 +512,7 @@ function start() {
     const pointer=pos(e);
     const scrolling=animation?.wheel && Math.sign(animation.goal-camera.z)===-Math.sign(change);
     const previous=scrolling ? animation.goal : camera.z;
-    const goal=Math.min(camera.maxZoom,Math.max(0,previous-change));
+    const goal=Math.min(camera.maxZoom,Math.max(camera.minZoom,previous-change));
     if (reduced.matches || e.ctrlKey || Math.abs(delta)<45) {
       zoom(goal,pointer,0);
       return;
@@ -608,14 +615,14 @@ function start() {
     e.preventDefault();
   });
   picker.onchange = () => {
-    location.hash = picker.value;
+    location.hash = picker.value==='leaf' ? 'leaf/woodland' : picker.value;
     view.focus();
   };
   function route() {
     const [id,landmark]=location.hash.slice(1).split('/');
     if(!Object.hasOwn(specimens,id)) {
       if(id) history.replaceState(null,'','#leaf');
-      return switchTo('leaf');
+      return switchTo('leaf',id ? undefined : 'woodland');
     }
     switchTo(id,landmark);
   }

@@ -167,6 +167,7 @@ function labelOverlay(svg,button,key) {
           if(done) break;
           if(a.x<10 || a.x>camera.w-10 || a.y<top+8 || a.y>bottom-8) continue;
           const point=a.previous?.point ?? camera.world(a);
+          a.context=context;
           const name=scene.labelAt(point,camera.pixel,visibleGaps,a);
           if(!enabled && visibleGaps.size) break;
           if(enabled && name && name!==context && (!a.previous || a.previous.name===name)) {

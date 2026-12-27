@@ -12,6 +12,40 @@ const fieldGuide=(()=>{
   const lhcii=['Spinach light-harvesting complex · PDB 1RWT','https://www.rcsb.org/structure/1RWT'];
   const ribosome=['Plant ribosome structure · PDB 9H3G','https://www.rcsb.org/structure/9H3G'];
 
+  // Forest floor
+  const ground='The outline follows an illustration of the forest floor. The size is approximate.';
+  add('cone',
+    'A pine cone carries seeds on overlapping woody scales.',
+    'In many pines the scales spread apart in dry weather and curl back together when damp. Two layers of tissue in a scale swell by different amounts as they take up water. The scale can keep moving after its cells die.',
+    ground+' The cone stays open in the model.',['How pine cones open and close','https://pmc.ncbi.nlm.nih.gov/articles/PMC2838359/']);
+  add('acorn',
+    'An acorn is the fruit of an oak. Its hard shell usually encloses one seed.',
+    'Two thick seed leaves hold food reserves. As the seed germinates, these reserves support the young root and shoot until the first green leaves can supply enough sugar.',
+    ground+' The seed and shell are represented together.');
+  add('moss',
+    'Mosses are small plants that absorb water over much of their surface. Their shoots often grow close together in cushions.',
+    'Narrow spaces between shoots hold water by capillary action. Some mosses can survive long periods of drying and resume photosynthesis when water returns.',
+    ground+' Each patch represents many shoots.');
+  add('lichen',
+    'A lichen consists of a fungus living together with algae or photosynthetic bacteria.',
+    'The fungus forms most of the body and helps retain water. Its photosynthetic partners use light to make sugars and supply some of the carbon the fungus needs.',
+    ground+' Several lobes share one outline. The species is unspecified.');
+  add('twig',
+    'A twig is a small woody branch. Bark covers the wood and protects the living tissues of a growing twig.',
+    'After a branch falls, fungi can break down the cellulose and lignin in its wood. The rate depends on moisture, temperature and the kinds of fungi present.',
+    ground+' The tree species is unspecified.');
+  add('needle',
+    'A pine needle is a narrow leaf. Its waxy outer coating helps reduce water loss.',
+    'Many pines keep each set of needles for several years. As older needles fall, they build up a layer of litter that gradually decomposes.',
+    ground+' Only a few needles have individual outlines.');
+  add('pebble',
+    'A pebble is a small piece of rock. It may contain grains of several minerals.',
+    'As rock fragments travel in moving water, they collide and scrape against each other. Sharp corners wear away relatively quickly, leaving a rounder shape.',
+    ground+' The illustration gives too little information to identify the minerals or the origin of the pebble.');
+  add('soil',
+    'Soil contains mineral grains and the remains of living things. Water and air fill the spaces between them.',
+    'Fungi, bacteria and small animals break down dead leaves and wood. Some of the carbon returns to the air as carbon dioxide. Some stays in the soil as organic matter.',
+    'The model groups the soil, loose fragments of bark and smaller pieces of leaf litter into one surface.');
   // Leaf surface
   add('blade',
     'The blade is the broad part of a leaf. Its large surface lets it absorb sunlight and exchange gases with the air.',

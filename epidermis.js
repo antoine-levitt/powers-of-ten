@@ -1,6 +1,7 @@
 // Botanical section. Paths stay in micrometres down to the individual sacs.
 function leafRenderer(canvas,scene) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
+  const ground=scene.floor && forestRenderer(scene);
   const tau=Math.PI*2;
   const foldColor='#b3511f',rimColor='#984c22';
   const cytoplasmField=cytoplasmRenderer();
@@ -570,6 +571,7 @@ function leafRenderer(canvas,scene) {
     const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
     ctx.save();ctx.resetTransform();
     function background() {
+      if(ground) return ground(ctx,viewport,dpr);
       ctx.globalAlpha=1;
       const shade=ctx.createRadialGradient(w*.32,0,0,w*.5,h*.4,Math.hypot(w,h)*.75);
       shade.addColorStop(0,'#274939');shade.addColorStop(.58,'#112e2a');shade.addColorStop(1,'#061a20');

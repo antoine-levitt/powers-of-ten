@@ -1,4 +1,4 @@
-# Powers of Ten · Paper, cloth and a leaf
+# Powers of Ten · Forest floor, cloth and paper
 
 **[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
 
@@ -43,8 +43,26 @@ Keep the viewpoint fixed as you pan and zoom. Different instances can face
 different directions. The drawing can fade a surface to show the inside of a
 cell. Some structures will remain hidden from this viewpoint.
 
+## Forest floor
+
+The [wide view](https://antoine-levitt.github.io/powers-of-ten/#leaf/woodland)
+opens on a patch of forest floor. Zoom in on the green leaf to follow it
+all the way to atoms. Zooming out from an existing leaf bookmark returns
+to the same forest floor without switching specimens.
+
+The acorn, pine cone, moss, twig, lichen, pebble, pine needle and soil have
+searchable examples and descriptions. Their outlines are approximate.
+A checkerboard appears at about 42 µm per screen pixel as the illustration
+runs out of detail. The inspector explains what is missing at each point.
+
+The two WebP ground images are AI-generated illustrations. The central
+image represents 24.6 × 16.4 cm. Soil continues beyond its edges to fill
+tall screens. At high magnification, the area immediately around the leaf
+resolves into air. The extent of that area is a drawing choice.
+
 ## A leaf
-The atlas opens on the underside of a backlit leaf about 6 cm long.
+
+The leaf is about 6 cm long and lies underside up.
 The surface becomes transparent at higher magnification. The model includes
 pavement cells and pairs of guard cells around pores in the epidermis.
 
@@ -288,7 +306,10 @@ explain the change. The comparison measures consistency, not accuracy.
 
 - `camera.js` maps metres to CSS pixels. The leaf views fit the whole specimen
   at 1×. Paper and cloth fill the window and crop as needed. A 10× increase divides the width by ten.
-  The camera centre stays within the specimen rectangle.
+  The leaf retains its local origin and its 1× framing. The optional
+  `extent` and `overview` extend the camera beyond it. `woodland.js` places
+  the ground around it and shares anchors between labels and search.
+  The camera centre stays inside the enclosing rectangle.
   During motion the leaf draws a padded preview of about 420,000 pixels or
   fewer. A small pan or zoom samples this original image while the field
   fits and the scale ratio stays within 0.81–1.23. A settled view gets a

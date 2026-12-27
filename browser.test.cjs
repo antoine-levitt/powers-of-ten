@@ -41,7 +41,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   const pick=()=>page.textContent('#material');
   const select=async id=>{
     await page.selectOption('#specimen',id);
-    await page.waitForFunction(id=>location.hash==='#'+id && document.title.startsWith(
+    await page.waitForFunction(id=>location.hash===(id==='leaf'?'#leaf/woodland':'#'+id) && document.title.startsWith(
       document.querySelector('#specimen').selectedOptions[0].text),id);
     await ready();
   };
@@ -66,7 +66,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
       nuclei:central(patch.nuclei).map(o=>at(o.x,o.y)),
       mitochondria:central(patch.mitochondria).map(o=>at(o.x,o.y)),
       detail:[stack(.004),stack(.007),stack(.0157)],
-      paths:[at(0,0),s.inspect(s.views.wall().target,2).title,at(0,13,2),s.inspect({x:1e-6,y:1e-6},0).title],
+      paths:[at(0,0),s.inspect(s.views.wall().target,2).title,at(0,13,2),s.inspect(world(16920,-19510),0).title],
       point:[p.x,p.y]
     };
   });
@@ -155,7 +155,60 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   await select('print');
   assert.equal(await readZoom(page),3);
   await select('leaf');
-  assert.equal(await readZoom(page),0);
+  assert.ok(await readZoom(page)<0);
+  assert.deepEqual(errors,[]);
+});
+
+test('the forest floor zooms continuously into the leaf and marks unfinished neighbours',
+  {skip:!chromium && 'requires playwright-core',timeout:18000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
+  await page.goto(url.split('#')[0]);
+  const title=name=>page.waitForFunction(n=>document.querySelector('#stage span').textContent===n,name);
+  await title('Forest floor');
+  const wide=await readZoom(page);
+  assert.ok(wide<-.3);
+  for(const name of ['Leaf','Acorn','Pine cone','Pebble'])
+    await page.waitForSelector('#labels.visible text:text-is("'+name+'")');
+  assert.ok(await page.isHidden('#coverage-key'));
+  const scene=await page.evaluateHandle(()=>specimens.leaf.scene);
+  for(let i=0;i<9;i++) await page.keyboard.press('+');
+  await title('Lower epidermis');
+  assert.ok(await scene.evaluate(s=>s===specimens.leaf.scene));
+  for(let i=0;i<9;i++) await page.keyboard.press('-');
+  await title('Forest floor');
+  assert.equal(await readZoom(page),wide);
+  await page.evaluate(()=>location.hash='leaf/locate-acorn');
+  await page.waitForFunction(()=>document.querySelector('#material').textContent==='Acorn');
+  assert.ok(await page.isVisible('#pin'));
+  await page.tap('#stage');
+  assert.ok(await page.isHidden('#todo'));
+  await page.tap('#closer');
+  await title('Acorn');
+  await page.waitForSelector('#coverage-key');
+  const pixels=()=>page.evaluate(()=>view.toDataURL());
+  const marked=await pixels();
+  await page.tap('#coverage-key');
+  await page.waitForTimeout(140);
+  assert.notEqual(marked,await pixels());
+  await page.tap('#stage');
+  assert.match(await page.innerText('#todo'),/shell/);
+  await page.tap('#inspect .close');
+  await page.tap('#home');
+  await title('Forest floor');
+  assert.equal(await readZoom(page),wide);
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>view.width===844);
+  await page.waitForSelector('#labels.visible text:text-is("Pine cone")');
+  await page.evaluate(()=>location.hash='leaf/magnesium');
+  await page.waitForFunction(()=>document.querySelector('#material').textContent==='Magnesium · Mg');
+  assert.ok(await page.isHidden('#coverage-key'));
+  assert.ok(await scene.evaluate(s=>s===specimens.leaf.scene));
   assert.deepEqual(errors,[]);
 });
 
@@ -359,7 +412,7 @@ test('local touch zoom and bookmarked views work without a destination menu',
     assert.ok(await page.isHidden('#inspect'));
     assert.ok(await page.isHidden('dialog'));
   };
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href);
+  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href)+'#leaf');
   await title('Leaf blade');
   for(let i=1;i<=3;i++) {
     await page.tap('#stage');
@@ -753,7 +806,8 @@ test('leaf search anchors can reach atomic scale, including the two membrane ban
       const {target}=a.view(scene);
       camera.place(target,camera.middle,camera.maxZoom);
       const hit=scene.inspect(target,5);
-      if(!fieldGuide.has(hit.topic) || hit.todo) errors.push([a.topic,hit.topic]);
+      if(!fieldGuide.has(hit.topic) || (hit.ground ? hit.todo?.id!==a.topic : hit.todo))
+        errors.push([a.topic,hit.topic]);
       g.fillStyle='#000';g.fillRect(0,0,180,240);
       draw.drawTo(g,camera.viewport,1);
       const [r,b,c]=g.getImageData(90,120,1,1).data;
