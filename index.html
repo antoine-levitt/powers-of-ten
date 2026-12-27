@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ink on paper · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
   <script defer src="camera.js"></script>
   <script defer src="print.js"></script>
   <script defer src="renderer.js"></script>
@@ -18,7 +18,7 @@
   <script defer src="antenna.js"></script>
   <script defer src="leaf.js"></script>
   <script defer src="epidermis.js?v=2"></script>
-  <script defer src="viewer.js?v=2"></script>
+  <script defer src="viewer.js?v=3"></script>
   <script defer src="continuity.js"></script>
 </head>
 <body>
@@ -44,6 +44,7 @@
     </button>
   </header>
   <aside>
+    <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
     <button class="surface" id="help" aria-label="How to explore" title="How to explore">
       <svg viewBox="0 0 24 24"><path d="M8.2 8a3.9 3.9 0 0 1 7.7.7c0 3-3.9 3-3.9 5.3M12 18v.1"/></svg>
     </button>
@@ -63,25 +64,11 @@
     <button id="trace" aria-pressed="false" hidden></button>
     <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
   </article>
-  <div id="ruler"><span></span><div></div></div>
   <footer>
-    <button id="stage" hidden aria-label="About this scale"><b hidden>TODO</b><span></span><i></i><output></output>
+    <div id="ruler"><span></span><div></div></div>
+    <button id="stage" aria-label="About this scale"><b hidden>TODO</b><span></span><i></i><output></output>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
-    <div id="hint">Scroll to zoom · Drag to pan · Click to inspect</div>
-    <nav aria-label="Magnification">
-      <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-      <div id="scale">
-        <div id="ticks"></div>
-        <input id="zoom" type="range" min="0" max="3" step="0.001" value="0" aria-label="Logarithmic zoom">
-        <div id="decades">
-          <button data-z="0">1×</button><button data-z="1">10×</button>
-          <button data-z="2">100×</button><button data-z="3">1000×</button>
-        </div>
-      </div>
-      <button id="plus" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
-      <button id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
-    </nav>
   </footer>
   <dialog class="surface">
     <button class="close" aria-label="Close">×</button>
@@ -145,8 +132,8 @@
     <section id="guide">
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
-      <p>Scroll or pinch over a point to magnify it. Drag to move around. On a phone, move the object to the centre and tap its name above the slider for details. With a mouse, click a point to inspect it. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
-      <p>Use the scale below to zoom around the centre or a selected point. Each step makes the field of view ten times narrower. The ruler measures distance on the specimen. On the slider, k means thousand and M means million. Open the ⓘ beside the specimen name for model notes.</p>
+      <p>Scroll or pinch over a point to magnify it. Drag to move around. On a phone, move the object to the centre and tap its name at the bottom for details. With a mouse, click a point to inspect it. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
+      <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view. Open the ⓘ beside the specimen name for model notes.</p>
       <p>TODO marks a region where more detail still needs to be drawn. Open its details to see what’s missing. You can keep zooming or pan into a neighbouring region.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
       <button id="check">Compare this patch</button>

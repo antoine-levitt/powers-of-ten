@@ -72,33 +72,13 @@ function start() {
       list.append(dt,dd);
     }
     $('#coverage').open=false;
-    buildScale();
     if(scene.views && Object.hasOwn(scene.views,landmark)) {
       const {target,span}=scene.views[landmark]();
       visit(target,span,false);
     }
     $('#loading').hidden = true;
   }
-  const slider = $('#zoom');
-  const footer = $('footer');
-  let decades, inspectedLevel, pinRadius;
-  function buildScale() {
-    const max=camera.maxZoom;
-    slider.max=max;
-    footer.classList.toggle('deep',max>3);
-    footer.classList.toggle('many',max>5);
-    footer.style.setProperty('--steps',max);
-    decades=Array.from({length:max+1},(_,z)=>{
-      const button=document.createElement('button');
-      button.dataset.z=z;
-      button.style.left=z/max*100+'%';
-      const power = max>3 ? Math.floor(z/3) : 0;
-      button.textContent = 10**(z-3*power)+['','k','M'][power]+'×';
-      button.onclick = () => magnifyTo(z);
-      return button;
-    });
-    $('#decades').replaceChildren(...decades);
-  }
+  let inspectedLevel, pinRadius;
   function lengthLabel(m) {
     const [unit,label] = m>=.01 ? [.01,'cm'] : m>=.001 ? [.001,'mm'] :
       m>=1e-6 ? [1e-6,'µm'] : m>=1e-9 ? [1e-9,'nm'] : [1e-10,'Å'];
@@ -143,26 +123,16 @@ function start() {
       render(camera.viewport,dpr,moving,trace);
       lastCentre = camera.centre;
     }
-    slider.value = camera.z;
-    slider.setAttribute('aria-valuetext', +(10**camera.z).toFixed(2)+'×');
-    const max=camera.maxZoom;
-    $('#scale').style.setProperty('--progress',camera.z/max*100+'%');
-    for (const button of decades) button.classList.toggle('active',Math.abs(camera.z-button.dataset.z)<.01);
-    $('#minus').disabled = camera.z===0;
-    $('#plus').disabled = camera.z===max;
-    $('#closer').hidden = camera.z>=max-.001;
-    $('#closer').firstChild.textContent = camera.z>max-1 ? 'Zoom to '+decades[max].textContent+' ' : 'Zoom in 10× ';
+    const remaining=camera.maxZoom-camera.z;
+    $('#closer').hidden = remaining<=.001;
+    $('#closer').firstChild.textContent = remaining<1 ? 'Zoom in ' : 'Zoom in 10× ';
     const focus=selected && !$('#pin').hidden ? selected : camera.centre;
     const level=scene.stage?.(camera.pixel,focus) ?? 0;
-    stage.hidden=!compact.matches && !level;
-    if(!stage.hidden) {
-      const sample=scene.inspect(focus,level);
-      const title=sample.title;
-      $('#stage span').textContent=title;
-      $('#stage b').hidden=!sample.todo;
-      stage.setAttribute('aria-label','Inspect '+title);
-      $('#stage output').textContent=lengthLabel(camera.w*camera.pixel)+' across';
-    }
+    const sample=scene.inspect(focus,level);
+    $('#stage span').textContent=sample.title;
+    $('#stage b').hidden=!sample.todo;
+    stage.setAttribute('aria-label','Inspect '+sample.title);
+    $('#stage output').textContent=lengthLabel(camera.w*camera.pixel)+' across';
     if(selected && level!==inspectedLevel) {
       const wasTracing=!!trace?.stop;
       describe(level);
@@ -267,7 +237,6 @@ function start() {
   }
   function interrupt() {
     animation = null;
-    $('#hint').style.opacity = 0;
   }
   function zoom(z, pointer = selected && !$('#pin').hidden ? camera.screen(selected) : camera.middle, duration = 350, home = false) {
     interrupt();
@@ -292,27 +261,19 @@ function start() {
     }
     redraw();
   }
-  function foldInspector() {
-    if(compact.matches) inspector.hidden=true;
-  }
-  function magnifyTo(z) {
-    // Limit speed in decades per second even on a long jump.
-    foldInspector();
-    const distance=Math.abs(camera.z-z);
-    zoom(z,undefined,Math.min(1,distance)*220+400*distance);
-  }
   function reset() {
     previousTap=null;
     clearPoint();
     zoom(0,camera.middle,480+Math.max(0,camera.z-3)*125,true);
   }
   const step = direction => zoom((animation?.goal ?? camera.z)+direction*Math.log10(2));
-  $('#minus').onclick = () => step(-1);
-  $('#plus').onclick = () => step(1);
   $('#home').onclick = reset;
   $('#inspect .close').onclick = clearPoint;
-  $('#closer').onclick = () => magnifyTo(Math.min(camera.maxZoom,camera.z+1));
-  slider.oninput = () => { foldInspector(); zoom(+slider.value,undefined,0); };
+  $('#closer').onclick = () => {
+    if(compact.matches) inspector.hidden=true;
+    const distance=Math.min(1,camera.maxZoom-camera.z);
+    zoom(camera.z+distance,undefined,620*distance);
+  };
   const pos = e => ({x:e.clientX,y:e.clientY});
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
   const pointers = new Map();
@@ -321,9 +282,42 @@ function start() {
     const [a,b] = pointers.values();
     return b ? {point:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},span:Math.max(1,distance(a,b))} : {point:a,span:1};
   }
-  function begin(doubleTap=false) {
+  function begin(time,doubleTap=false) {
     const {point,span} = fingers();
-    gesture = {anchor:camera.world(point),point,span,z:camera.z,doubleTap};
+    gesture = {anchor:camera.world(point),point,span,z:camera.z,doubleTap,samples:[]};
+    if(time!==undefined) gesture.samples.push({point,time});
+  }
+  // Measure flicks in CSS pixels, independent of the physical scale.
+  // Releasing after a pause or lifting the two fingers of a pinch should
+  // leave a carefully positioned view exactly where it is.
+  function glide(time) {
+    const {samples,dragZoom}=gesture;
+    if(reduced.matches || samples.length<2) return;
+    const first=samples[0], last=samples.at(-1);
+    if(time-last.time>55) return;
+    const dt=Math.max(16,time-first.time);
+    const vx=dragZoom ? 0 : (last.point.x-first.point.x)/dt;
+    const vy=(last.point.y-first.point.y)/dt;
+    const speed=Math.hypot(vx,vy);
+    if(speed<.22) return;
+
+    // Cubic ease-out starts at the release velocity. Limit zoom drift to
+    // about 20% so a small target stays under the thumb.
+    const duration=dragZoom ? 145 : Math.min(390,140+125*speed);
+    const travel=duration/3*Math.min(1,(dragZoom ? .38 : 2.2)/speed);
+    const point=dragZoom ? gesture.point : camera.middle;
+    const anchor=camera.world(point), z=camera.z;
+    const start=performance.now();
+    animation=now=>{
+      const t=Math.max(0,Math.min(1,(now-start)/duration));
+      const d=travel*(1-(1-t)**3);
+      if(dragZoom) camera.place(anchor,point,z+vy*d/230);
+      else camera.place(anchor,{x:point.x+vx*d,y:point.y+vy*d},z);
+      if(t===1) animation=null;
+      else redraw();
+    };
+    animation.glide=true;
+    redraw();
   }
   // Distances are CSS pixels. A thumb can land a little differently on
   // each tap. Only deliberate vertical motion should start drag zoom.
@@ -346,7 +340,7 @@ function start() {
     const twice=tap && previousTap && previousTap.type===e.pointerType &&
       e.timeStamp-previousTap.time<=limits.interval && distance(previousTap,tap)<=limits.radius;
     previousTap=null;
-    begin(!!twice);
+    begin(e.timeStamp,!!twice);
     if(twice && selected) clearPoint();
   };
   view.onpointermove = e => {
@@ -359,6 +353,12 @@ function start() {
       const travel=dragZoom ? Math.abs(point.y-tap.y) : distance(tap,point);
       if(travel<(touch ? touchTap : mouseTap).slop) return;
       tap=null;
+    }
+    if(pointers.size===1) {
+      const samples=gesture.samples;
+      while(samples.length && e.timeStamp-samples[0].time>90) samples.shift();
+      samples.push({point,time:e.timeStamp});
+      gesture.dragZoom=dragZoom;
     }
     if(dragZoom) {
       // Anchor to the second touch, even when the thumb drifts sideways.
@@ -377,7 +377,7 @@ function start() {
         if(e.pointerType!=='touch' && !compact.matches) inspect(tap);
         previousTap={...tap,time:e.timeStamp,type:e.pointerType};
       }
-    }
+    } else if(!pointers.size && e.type==='pointerup') glide(e.timeStamp);
     tap=null;
     if(pointers.size) begin();
   };
@@ -386,6 +386,7 @@ function start() {
   view.addEventListener('touchstart',e=>{ if(e.cancelable) e.preventDefault(); },{passive:false});
   view.oncontextmenu=e=>{ if(compact.matches) e.preventDefault(); };
   document.addEventListener('pointerdown',e=>{
+    if(animation?.glide) interrupt();
     if(e.target!==view) previousTap=null;
   },true);
 
@@ -469,7 +470,6 @@ function start() {
   $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   window.addEventListener('keydown',e => {
     if (!camera || dialog.open || e.target===picker || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target===slider && e.key.startsWith('Arrow')) return;
     const point = camera.middle;
     switch(e.key) {
       case 'v': case 'V': comparePatch(); break;

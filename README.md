@@ -4,8 +4,11 @@
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
-Pan to centre an object, then tap its name above the slider for details.
+Pan to centre an object, then tap its name at the bottom for details.
 A single tap on the map only dismisses details.
+Flick to coast, then touch again to stop. Pinching stops when you lift
+your fingers. A fast one-handed zoom coasts a little. Both kinds of
+inertia respect the device’s reduced motion setting.
 On a computer, scroll over the point you want to explore.
 
 ## Running locally
@@ -20,17 +23,17 @@ The generated bundle and reference PDFs stay outside Git.
 Choose **Leaf surface** at the top left or open [the leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf).
 The three paths start a few micrometres apart.
 
-- Pick a green oval in either guard cell. At 10×, pick a dark band.
-  At 100× the band separates into a stack of thylakoids. At 1000×
-  look inside one membrane. The small heads and tails represent lipids.
+- Pick a green oval in either guard cell. Zoom into a dark band until
+  it separates into a stack of thylakoids. Look inside one membrane.
+  The small heads and tails represent lipids.
   The amber clusters hold green pigments. Choose **Find chlorophyll**
   in the inspector, then **See magnesium** in the pigment's details.
   Open [chlorophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/chlorophyll)
   or [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
   directly.
-- Stay in the slit between the two cells. At 10,000× the air resolves
+- Stay in the slit between the two cells. Zoom in until the air resolves
   into particles. Pan to the edge of the opening at any intermediate scale.
-- Pick a line between two interlocking pavement cells. At 100×, look for
+- Pick a line between two interlocking pavement cells. Look for
   two pale walls with a gold seam. Inspect each region to identify it.
 
 ![Four fields centred on the same point in one chloroplast](leaf-preview.jpg)
@@ -104,11 +107,11 @@ and [O₂](https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0).
 
 ## Paper and cloth
 
-Try picking the edge of the sun and pressing 10×, 100×, 1000×. At 100×, move
-sideways to a gap in the ink. Pick it, zoom out, then zoom back in.
-The ring marks a fixed point on the paper. Scrolling and pinching zoom
-around the pointer or fingers. The slider follows the ring, or the centre
-if nothing is selected. Home returns to the starting view.
+Pick the edge of the sun and choose **Zoom in 10×** twice. Move sideways
+to a gap in the ink. Pick it, zoom out, then zoom back in. The ring marks
+a fixed point on the paper. Scrolling and pinching zoom around the pointer
+or fingers. The + and − keys zoom around the ring, or the centre if nothing
+is selected. The reset arrow and Home return to the starting view.
 
 Choose **Woven cloth** in the top left, or open the [cloth directly](https://antoine-levitt.github.io/powers-of-ten/#cloth).
 At 10×, inspect a crossing and trace the top thread. Dashes connect the visible
@@ -179,7 +182,7 @@ for (const [x,y] of [[.0768,.0512],[.061283,.043329]]) {
   A large error can indicate a change of position or contrast. A small
   one can hide a missing thin structure. Check the images alongside the
   numbers. The final sample also evaluates the renderer one octave past
-  the slider limit.
+  the zoom limit.
 
 For each new specimen, decide which fine features contribute to the
 coarse view. Reduce their geometry or average their appearance before

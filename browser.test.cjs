@@ -7,6 +7,17 @@ let chromium;
 try { ({chromium}=require('playwright-core')); }
 catch(error) { if(error.code!=='MODULE_NOT_FOUND') throw error; }
 
+// Measure the rendered scale independently of the gesture that set it.
+const readZoom=page=>page.evaluate(()=>{
+  const [length,unit]=document.querySelector('#ruler span').textContent.split(' ');
+  const metres=length*{cm:.01,mm:.001,'µm':1e-6,nm:1e-9,'Å':1e-10}[unit];
+  const pixels=parseFloat(document.querySelector('#ruler div').style.width);
+  const scene=specimens[document.querySelector('#specimen').value].scene;
+  const base=Math.min(scene.width/innerWidth,scene.height/innerHeight);
+  const z=Math.log10(base*pixels/metres);
+  return Math.abs(z)<.00005 ? 0 : +z.toFixed(4);
+});
+
 test('leaf paths, cloth air, anchored navigation and specimen changes',
   {skip:!chromium && 'requires playwright-core',timeout:30000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
@@ -19,7 +30,12 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
     await page.waitForSelector('#loading',{state:'hidden'});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   };
-  const zoom=async z=>{await page.click('[data-z="'+z+'"]');await ready()};
+  const closer=async steps=>{
+    for(let i=0;i<steps;i++) {
+      await page.click('#closer');
+      await ready();
+    }
+  };
   const pick=()=>page.textContent('#material');
   const select=async id=>{
     await page.selectOption('#specimen',id);
@@ -52,9 +68,9 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.equal(await pick(),'Chloroplast');
   const pin=async()=>page.locator('#pin').boundingBox();
   const start=await pin();
-  await zoom(1);
+  await closer(1);
   assert.equal(await pick(),'Granum');
-  await zoom(3);
+  await closer(2);
   assert.equal(await pick(),'Thylakoid lumen');
   assert.deepEqual(await pin(),start);
   await page.keyboard.press('v');
@@ -74,16 +90,12 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   await ready();
   assert.equal(await pick(),'Magnesium · Mg');
   assert.ok(await page.isHidden('#find'));
-  await zoom(5);
+  await closer(1);
+  assert.equal(await readZoom(page),5);
   await page.waitForTimeout(140);  // Let the high-resolution redraw replace the motion preview.
   const mg=await page.evaluate(()=>view.toDataURL());
-  const z=await page.inputValue('#zoom');
-  await zoom(3);
-  await page.evaluate(z=>{
-    const slider=document.querySelector('#zoom');
-    slider.value=z;
-    slider.dispatchEvent(new Event('input'));
-  },z);
+  for(const key of ['-','-','=','=']) await page.keyboard.press(key);
+  await ready();
   await page.waitForTimeout(140);
   assert.equal(await pick(),'Magnesium · Mg');
   assert.ok(await page.evaluate(()=>view.toDataURL())===mg);
@@ -105,28 +117,30 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   await page.mouse.click(600,400);
   assert.equal(await pick(),'Stomatal pore');
   assert.ok(await page.isHidden('#todo'));
-  await zoom(4);
+  await closer(4);
   assert.ok(await page.isVisible('#find'));
   await page.click('#find');
   assert.match(await pick(),/N₂|O₂|Ar$/);
   await select('cloth');
-  assert.equal(await page.inputValue('#zoom'),'0');
+  assert.equal(await readZoom(page),0);
   assert.ok(await page.isHidden('#inspect'));
-  await zoom(2);
+  await page.mouse.click(600,400);
+  await closer(2);
+  await page.keyboard.press('Escape');
   await page.mouse.click(600-.28*1200*100/384,400-.17*1200*100/384);
   assert.equal(await pick(),'Gap in the weave');
-  await zoom(8);
+  await closer(6);
   if(await page.isVisible('#find')) await page.click('#find');
   assert.match(await pick(),/N₂|O₂|Ar$/);
   await ready();
-  assert.equal(await page.locator('#overview').count(),0);
+  assert.equal(await page.locator('#overview,#zoom,#decades').count(),0);
   assert.ok(await page.evaluate(()=>!specimens.cloth.scene.image && !specimens.leaf.scene.image));
   const rgb=await page.evaluate(()=>Array.from(view.getContext('2d').getImageData(600,400,1,1).data));
   assert.notDeepEqual(rgb,[16,37,54,255]);
   await select('print');
-  assert.equal(await page.inputValue('#zoom'),'3');
+  assert.equal(await readZoom(page),3);
   await select('leaf');
-  assert.equal(await page.inputValue('#zoom'),'0');
+  assert.equal(await readZoom(page),0);
   assert.deepEqual(errors,[]);
 });
 
@@ -142,7 +156,7 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   const touch=await page.context().newCDPSession(page);
   const send=(type,...touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
   const ready=async()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  const z=async()=>Number(await page.inputValue('#zoom'));
+  const z=()=>readZoom(page);
   const anchor={x:156,y:428,id:1};
   const tap=()=>page.touchscreen.tap(anchor.x,anchor.y);
   await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
@@ -244,4 +258,58 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await page.tap('#stage');
   assert.match(await page.textContent('#todo'),/Chromatin/);
   assert.deepEqual(errors,[]);
+});
+
+test('phone flicks coast briefly, while a pause or a new touch stops motion',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:360,height:600},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(4000);
+  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const touch=await page.context().newCDPSession(page);
+  const send=(type,x,y,time)=>touch.send('Input.dispatchTouchEvent',{
+    type,timestamp:time/1000,touchPoints:type==='touchEnd' ? [] : [{x,y,id:1}]
+  });
+  const centre=async()=>{
+    await page.tap('#stage');
+    const x=parseFloat(await page.textContent('#position'));
+    await page.tap('#inspect .close');
+    return x;
+  };
+  // At this viewport size 60 px spans 6 µm. Keep event timestamps
+  // reproducible even if the test machine renders slowly.
+  const drag=async pause=>{
+    const start=Date.now()-pause-60;
+    await send('touchStart',150,300,start);
+    await send('touchMove',180,300,start+25);
+    await send('touchMove',210,300,start+50);
+    await send('touchEnd',210,300,start+60+pause);
+  };
+  const initial=await centre();
+  await drag(120);
+  await page.waitForTimeout(450);
+  assert.equal(await centre(),initial-6);
+  await drag(0);
+  await page.waitForTimeout(450);
+  const after=await centre();
+  assert.ok(after<initial-15 && after>initial-25);
+  await drag(0);
+  await page.touchscreen.tap(155,310);
+  await page.waitForTimeout(450);
+  const stopped=await centre();
+  assert.ok(after-stopped>=6 && after-stopped<14);
+
+  // A fast one-handed zoom has a much shorter coast, at most another 20%.
+  await page.touchscreen.tap(180,300);
+  const start=Date.now();
+  await send('touchStart',180,300,start);
+  await send('touchMove',180,350,start+30);
+  await send('touchMove',180,415,start+60);
+  await send('touchEnd',180,415,start+70);
+  await page.waitForTimeout(300);
+  const z=await readZoom(page);
+  assert.ok(z>.5 && z<=.58);
+  assert.ok(await page.isHidden('#inspect'));
 });

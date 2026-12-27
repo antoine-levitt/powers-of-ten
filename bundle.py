@@ -5,8 +5,8 @@ import re
 
 root = Path(__file__).parent
 html = (root / "index.html").read_text()
-html = html.replace('<link rel="stylesheet" href="style.css">',
-                    '<style>' + (root / "style.css").read_text() + '</style>')
+html = re.sub(r'<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">',
+              lambda _: '<style>' + (root / "style.css").read_text() + '</style>', html)
 scripts = re.findall(r'<script defer src="(.*?)"></script>', html)
 html = re.sub(r'<script defer src=".*?"></script>', '', html)
 code = '\n'.join((root / path.partition("?")[0]).read_text() for path in scripts)
