@@ -51,30 +51,88 @@ function cytoplasmLayer() {
       if(inspect(q,2).ribosome) return q;
     }
   }
-  function inspect(point,level,layers,coverage) {
+  // Continuous tubules and a Golgi stack in the plane behind the free
+  // ribosomes. Paths are in nm. Duplicate the joins across tile edges.
+  const pen=document.createElement('canvas').getContext('2d');
+  pen.lineCap='round';
+  const network=[];
+  function add(topic,title,d,width,color,light) {
+    const path=new Path2D(d);
+    network.push({topic,title,path,width,color,light});
+  }
+  add('er','Endoplasmic reticulum',
+    'M-60 153 Q0 120 60 87 C270 -20 202 292 383 169 S620 219 740 153 Q800 120 860 87 '+
+    'M146 68 C128 239 4 269 86 441 S-3 637 79 741 Q126 800 144 859 '+
+    'M79 -59 Q126 0 144 59 L146 68 M55 316 C299 327 238 54 484 131 '+
+    'M752 144 C704 262 797 406 692 499 S749 713 622 830 M647 -30 L622 30 Q540 125 682 163',
+    46,'#255d78','#7bc8c9');
+  for(let i=0;i<5;i++) {
+    const x=202+Math.abs(2-i)*20,y=422+i*56;
+    add('golgi','Golgi apparatus','M'+x+' '+y+' Q408 '+(y-111)+' '+(808-x)+' '+y,
+      43,'#984751',i<2?'#fda665':'#ffce87');
+  }
+  for(const [x,y] of [[151,457],[186,590],[293,704],[592,695],[645,533],[633,402],[548,313]]) {
+    add('vesicle','Transport vesicle','M'+x+' '+y+'h.01',57,'#923d61','#eda994');
+  }
+  function inspect(point,level,layers) {
     let hit;
     visit(point.x*1e9,point.y*1e9,0,0,(p,u,v)=>{
       if(p.angle===undefined ? u*u+v*v<=2.4**2 :
         ((p.cs*u+p.sn*v)/p.a)**2+((p.cs*v-p.sn*u)/p.b)**2<=1) hit=p;
     });
     if(!hit) {
+      const x=point.x*1e9%size,y=point.y*1e9%size;
+      for(let i=network.length-1;i>=0;i--) {
+        const {topic,title,path,width}=network[i];
+        pen.lineWidth=width;
+        if(!pen.isPointInStroke(path,x,y)) continue;
+        const host={topic,title,cytoplasm:true,layers};
+        if(level<4) return host;
+        pen.lineWidth=width-9;
+        return pen.isPointInStroke(path,x,y) ? water.inspect(point,level,host) :
+          materials.inspect('lipid',point,level,host);
+      }
       const fluid={title:'Cytosol',topic:'cytosol',layers,cytoplasm:true};
       return water.inspect(point,level,fluid);
     }
-    const todo=coverage.at('cytoplasm',level);
-    if(hit.angle===undefined) return {title:'Actin filament',topic:'actin',layers,todo,cytoplasm:true};
+    if(hit.angle===undefined) return materials.inspect('actin',point,level,
+      {title:'Actin filament',topic:'actin',layers,cytoplasm:true});
     const title=level===2?'Ribosome':hit.small?'Small subunit · 40S':'Large subunit · 60S';
     const topic=level===2?'ribosome':hit.small?'smallSubunit':'largeSubunit';
-    return {title,topic,layers,todo,cytoplasm:true,ribosome:true};
+    return materials.inspect('rna',point,level,{title,topic,layers,cytoplasm:true,ribosome:true});
   }
-  return {size,visit,inspect,nearest};
+  return {size,network,visit,inspect,nearest};
 }
 const cytoplasm=cytoplasmLayer();
 
 function cytoplasmRenderer() {
-  const {size,visit}=cytoplasm;
+  const {size,network,visit}=cytoplasm;
   let sample,field;
-  function paint(c,x,y,k,checks) {
+  function paint(c,x,y,k,viewport,dpr) {
+    const w=c.canvas.width/k,h=c.canvas.height/k;
+    const waterPattern=viewport?.pixel<.25e-9 && c.createPattern(c.canvas,'no-repeat');
+    c.lineCap='round';
+    for(let i=Math.floor(x/size);i<=(x+w)/size;i++)
+      for(let j=Math.floor(y/size);j<=(y+h)/size;j++) {
+        c.save();
+        c.setTransform(k,0,0,k,k*(i*size-x),k*(j*size-y));
+        c.beginPath();c.rect(0,0,size,size);c.clip();
+        for(const {path,width,color,light} of network) {
+          const stroke=(color,lineWidth)=>{
+            c.strokeStyle=color;c.lineWidth=lineWidth;c.stroke(path);
+          };
+          stroke(color,width);
+          if(viewport) materials.field('lipid').paint(c,viewport,dpr,p=>stroke(p,width));
+          stroke(light,width-9);
+          stroke('#fff7cb55',width*.42);
+          if(waterPattern) {
+            // Reuse the water already painted in the surrounding cytosol.
+            waterPattern.setTransform(c.getTransform().inverse());
+            stroke(waterPattern,width-9);
+          }
+        }
+        c.restore();
+      }
     visit(x,y,c.canvas.width/k,c.canvas.height/k,(p,u,v)=>{
       const bead=p.angle===undefined;
       const colors=!bead ? p.small ? ['#efbbde','#a75b9e','#472451'] : ['#fff8a4','#ed9c39','#9b392b'] :
@@ -86,16 +144,16 @@ function cytoplasmRenderer() {
       shade.addColorStop(0,colors[0]);shade.addColorStop(.58,colors[1]);shade.addColorStop(1,colors[2]);
       c.fillStyle=shade;
       c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();
-      if(checks) {
+      if(viewport && viewport.pixel<1e-9/58) {
         c.resetTransform();
-        c.fillStyle=checks;c.fill();
+        materials.field(bead?'actin':'rna').paint(c,viewport,dpr,p=>{c.fillStyle=p;c.fill()});
       }
     });
     c.resetTransform();
   }
   // Small-scale views use a filtered tile. At high magnification draw only
   // visible subunits over water, with one scratch surface per renderer.
-  return (ctx,viewport,dpr,unfinished)=>{
+  return (ctx,viewport,dpr)=>{
     const x=viewport.min.x*1e9,y=viewport.min.y*1e9,k=dpr*1e-9/viewport.pixel;
     if(viewport.pixel>=1e-9) {
       if(!sample) {
@@ -118,9 +176,7 @@ function cytoplasmRenderer() {
     const c=field.getContext('2d');
     c.fillStyle='#92c789';c.fillRect(0,0,width,height);
     drawWater(c,viewport,dpr);
-    const checks=unfinished && c.createPattern(unfinished,'repeat');
-    if(checks) checks.setTransform(new DOMMatrix().scale(dpr));
-    paint(c,x,y,k,checks);
+    paint(c,x,y,k,viewport,dpr);
     return {pattern:ctx.createPattern(field,'no-repeat'),matrix:new DOMMatrix()};
   };
 }

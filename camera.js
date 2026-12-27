@@ -49,7 +49,7 @@ class Camera {
 
 // Share the expensive specimen caches with the comparison canvases. Only
 // the interactive canvas gets a lower-resolution preview during a gesture.
-function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[]}={}) {
+function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[],reuse=false}={}) {
   const output=canvas.getContext('2d',{alpha:false});
   const preview=document.createElement('canvas');
   const draft=preview.getContext('2d',{alpha:false});
@@ -62,23 +62,55 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[]}={})
     });
   }
   prefetch();
+  // During a gesture, translate and scale one overscanned image until
+  // the viewport outgrows it. Always sample from the original render, so
+  // a sequence of small adjustments never accumulates blur or drift.
+  let cached;
   function render(viewport,dpr,moving,trace) {
     clearTimeout(pending);
-    const factor=moving && previewWhen(viewport)
-      ? Math.min(1,Math.sqrt(budget/(canvas.width*canvas.height))) : 1;
-    if(factor===1) return draw(output,viewport,dpr,trace);
-    const w=Math.ceil(canvas.width*factor), h=Math.ceil(canvas.height*factor);
-    if(preview.width!==w || preview.height!==h) {
-      preview.width=w;
-      preview.height=h;
+    const {width,height}=canvas;
+    if(!moving || !previewWhen(viewport)) {
+      cached=null;
+      return draw(output,viewport,dpr,trace);
     }
-    draw(draft,viewport,dpr*factor,trace,true);
+    const {min,pixel,hideCoverage}=viewport;
+    const margin=reuse ? .13 : 0;
+    const factor=Math.min(1,Math.sqrt(budget/(width*height))/(1+2*margin));
+    if(factor===1 && !reuse) return draw(output,viewport,dpr,trace);
+    const w=Math.ceil(width*factor*(1+2*margin)),h=Math.ceil(height*factor*(1+2*margin));
+    let rect;
+    if(reuse && cached && cached.dpr===dpr && cached.width===width && cached.height===height &&
+       cached.hideCoverage===hideCoverage && cached.trace===trace) {
+      const ratio=cached.pixel/pixel;
+      if(ratio>=.81 && ratio<=1.23) {
+        const s=dpr*factor/cached.pixel;
+        const x=(min.x-cached.x)*s,y=(min.y-cached.y)*s;
+        const sw=width*factor/ratio,sh=height*factor/ratio;
+        if(x>=0 && y>=0 && x+sw<=w && y+sh<=h) rect=[x,y,sw,sh];
+      }
+    }
+    if(!rect) {
+      if(preview.width!==w || preview.height!==h) {
+        preview.width=w;
+        preview.height=h;
+      }
+      const dx=width*margin/dpr*pixel,dy=height*margin/dpr*pixel;
+      const x=min.x-dx,y=min.y-dy;
+      const padded=reuse ? {...viewport,min:{x,y},max:{x:viewport.max.x+dx,y:viewport.max.y+dy}} : viewport;
+      draw(draft,padded,dpr*factor,trace,true);
+      cached={width,height,dpr,hideCoverage,trace,x,y,pixel};
+      rect=[width*factor*margin,height*factor*margin,width*factor,height*factor];
+    }
     output.resetTransform();
-    output.drawImage(preview,0,0,w/factor,h/factor);
-    pending=setTimeout(()=>draw(output,viewport,dpr,trace),75);
+    output.drawImage(preview,...rect,0,0,width,height);
+    pending=setTimeout(()=>{
+      cached=null;
+      draw(output,viewport,dpr,trace);
+    },75);
   }
   render.drawTo=draw;
   render.cancel=()=>{
+    cached=null;
     clearTimeout(pending);
     if(idle!==undefined) cancelIdleCallback(idle);
     preview.width=preview.height=0;

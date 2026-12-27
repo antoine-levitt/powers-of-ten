@@ -44,14 +44,20 @@ function celluloseModel() {
         paint(f,i,u,v,a,b);
     }
   }
-  function inspect(point,level,host,coverage) {
+  function inspect(point,level,host) {
     if(level<3) return host;
     const middle=host.topic==='middle';
     let hit;
     visit(middle,point.x*1e9,point.y*1e9,0,0,(f,i,u,v)=>{
       const dy=v-curve(f,i,u);
       if(f.pectin) {
-        if(Math.abs(dy)<=.31) hit={title:'Pectin',topic:'pectin',todo:coverage.at('pectin',level)};
+        if(Math.abs(dy)<=.31) {
+          hit={title:'Pectin',topic:'pectin'};
+          if(level===5) {
+            const t=Math.round(u/.46)*.46;
+            hit=chemistry.pick('ADA',u-t,v-curve(f,i,t),{...hit,layers:host.layers});
+          }
+        }
         return;
       }
       if(Math.abs(dy)>=fibre/2) return;
@@ -135,7 +141,7 @@ function wallRenderer(model) {
     tiles.set(f,sample);
     return sample;
   }
-  return (ctx,viewport,dpr,middle,unfinished)=>{
+  return (ctx,viewport,dpr,middle)=>{
     const {width:w,height:h}=ctx.canvas;
     if(sheet.width!==w || sheet.height!==h) {sheet.width=w;sheet.height=h;}
     const res=1e-9/viewport.pixel,k=res*dpr;
@@ -144,8 +150,6 @@ function wallRenderer(model) {
     g.fillStyle=middle?'#f0c56c':'#d7e899';
     g.fillRect(0,0,w,h);
     drawWater(g,viewport,dpr);
-    const checks=unfinished && g.createPattern(unfinished,'repeat');
-    if(checks) checks.setTransform(new DOMMatrix().scale(dpr));
     const atoms=refinement(res,12,39);
     const pectin=refinement(res,.5,2);
     function cached(f) {
@@ -184,10 +188,14 @@ function wallRenderer(model) {
         strand(0,.62,'#9b5327');
         for(let j=Math.floor((u-a-1)/.46);j<=(u+a+1)/.46;j++) {
           const t=j*.46-u,z=Y(t);
-          if(Math.abs(z)<b+.4) g.drawImage(sprites.P,t-.29,z-.29,.58,.58);
-        }
-        if(checks) {
-          g.resetTransform();g.lineWidth=.62*k;g.strokeStyle=checks;g.stroke();
+          if(Math.abs(z)>b+.4) continue;
+          const detail=refinement(res,35,110);
+          g.globalAlpha=1-.78*detail;
+          g.drawImage(sprites.P,t-.29,z-.29,.58,.58);
+          if(detail) {
+            g.globalAlpha=detail;
+            chemistry.molecule(g,'ADA',t,z,res);
+          }
         }
       } else {
         const light=f.sn>0;

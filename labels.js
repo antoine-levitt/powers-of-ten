@@ -112,7 +112,7 @@ function labelOverlay(svg,button,key) {
   function update(scene,camera,inspector,pin,context,animating=false) {
     clearTimeout(timer);
     const enabled=button.getAttribute('aria-pressed')==='true';
-    if(!scene.labelAt || (!enabled && !scene.coverage)) return clear();
+    if(!scene.labelAt || (!enabled && !scene.coverage?.todos.length)) return clear();
     if(!enabled && svg.childElementCount) clear();
     if(last && (last.width!==camera.w || last.height!==camera.h)) last=null;
     const scale=last ? last.pixel/camera.pixel : 1;
@@ -189,23 +189,28 @@ function labelOverlay(svg,button,key) {
           for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
           return el;
         };
-        svg.replaceChildren();
+        // Retaining the SVG group preserves an in-flight fade across
+        // small camera updates. Only a genuinely new caption fades in.
+        const removed=new Set(svg.children);
         last={context,width:camera.w,height:camera.h,pixel:camera.pixel,centre:camera.centre,
           inspectorHidden:inspector.hidden,pinHidden:pin.hidden,labels:[]};
         for(const {name,a,b,left,w,height} of labels) {
-          const group=node('g',{});
+          const group=a.previous?.group.isConnected ? a.previous.group : node('g',{});
+          removed.delete(group);
+          group.removeAttribute('transform');
           const line={x1:a.x,y1:a.y,x2:b.x,y2:b.y};
           const text=node('text',{x:left+7,y:b.y+size*.33,'font-size':size});
           text.textContent=name;
           const lines=[node('line',{...line,class:'halo'}),node('line',line)];
           const rect=node('rect',{x:left,y:b.y-height/2,width:w,height,rx:3});
-          group.append(...lines,node('circle',{cx:a.x,cy:a.y,r:3}),rect,text);
+          group.replaceChildren(...lines,node('circle',{cx:a.x,cy:a.y,r:3}),rect,text);
           const margin=camera.w<600?12:24;
           last.labels.push({name,detail:a.detail,point:a.previous?.point ?? camera.world(a),left,y:b.y,
             fixed:left===margin || left+w===camera.w-margin,
             anchor:{x:a.x,y:a.y},end:b.x,group,text,rect,lines});
-          svg.append(group);
+          if(!group.isConnected) svg.append(group);
         }
+        for(const group of removed) group.remove();
         if(labels.length) {
           svg.setAttribute('aria-label',labels.map(label=>label.name).join(', '));
           svg.removeAttribute('aria-hidden');
@@ -213,7 +218,7 @@ function labelOverlay(svg,button,key) {
         svg.classList.add('visible');
       }
       batch();
-    },145);
+    },100);
   }
   // The overlay stays transparent to drags, wheel and touch gestures.
   // Read the transformed bounds only on a completed mouse click.

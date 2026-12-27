@@ -101,6 +101,10 @@ function chromatinLayer(sites) {
       }
       if(dx*dx+dy*dy>radius*radius) return;
       const a=p.cs*dx+p.sn*dy,b=p.cs*dy-p.sn*dx;
+      if(level===5) {
+        const el=chemistry.core.hit(a,b);
+        if(el) {core={el};return;}
+      }
       for(let i=cores.length-1;i>=0;i--) {
         if(contains(cores[i],a,b)) {
           core=level===3?{kind:'nucleosome'}:cores[i];
@@ -130,8 +134,7 @@ function chromatinRenderer(layer) {
       shape.lineTo(q.x,q.y);
     }
   }
-  function paint(ctx,parts,mark) {
-    const masks=new Map();
+  function paint(ctx,parts) {
     ctx.lineCap='round';
     for(const piece of parts) {
       const {p,q,r,kind,index}=piece;
@@ -155,16 +158,10 @@ function chromatinRenderer(layer) {
         ctx.fillStyle=shade;
         ctx.fill();
       }
-      if(mark) {
-        const width=line?2*r:0;
-        if(!masks.has(width)) masks.set(width,new Path2D());
-        path(piece,masks.get(width));
-      }
     }
-    for(const [width,shape] of masks) mark('chromatin',shape,width);
   }
   let sprite,field;
-  function draw(ctx,x,y,w,h,res,dpr,mark) {
+  function draw(ctx,x,y,w,h,res,dpr) {
     const k=res*dpr;
     if(!sprite) {
       const tile=document.createElement('canvas');
@@ -179,8 +176,9 @@ function chromatinRenderer(layer) {
       ctx.save();
       ctx.translate(u,v);
       ctx.rotate(p.phi);
-      if(mark || k>75) paint(ctx,cores,mark);
+      if(k>75) paint(ctx,cores);
       else ctx.drawImage(image,-radius,-radius,2*radius,2*radius);
+      if(res>95) chemistry.core.paint(ctx,res);
       ctx.restore();
     };
     ctx.lineCap='round';
@@ -190,12 +188,12 @@ function chromatinRenderer(layer) {
       if(res<3) {
         ctx.beginPath();ctx.moveTo(p.link.p.x,p.link.p.y);ctx.lineTo(p.link.q.x,p.link.q.y);
         ctx.strokeStyle='#306d97';ctx.lineWidth=1.35;ctx.stroke();
-      } else paint(ctx,p.link.parts,mark);
+      } else paint(ctx,p.link.parts);
       ctx.restore();
     });
     visit(x,y,w,h,drawCore,radius);
   }
-  return (ctx,u,v,r,res,dpr,mark)=>{
+  return (ctx,u,v,r,res,dpr)=>{
     ctx.save();
     ctx.scale(.001,.001);
     const x=u*1000,y=v*1000,d=r*1000,k=res*.001;
@@ -213,7 +211,7 @@ function chromatinRenderer(layer) {
       pattern.setTransform(new DOMMatrix().scale(size/tile.width));
       ctx.fillStyle=pattern;
       ctx.fillRect(x-d,y-d,2*d,2*d);
-    } else draw(ctx,x-d,y-d,2*d,2*d,k,dpr,mark);
+    } else draw(ctx,x-d,y-d,2*d,2*d,k,dpr);
     ctx.restore();
   };
 }

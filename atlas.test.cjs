@@ -95,10 +95,10 @@ test('zooming eight decades into a gap stays in the gap',()=>{
 test('air is dilute, fixed in world coordinates and pickable across tile boundaries',()=>{
   const counts=air.gases.map(gas=>air.molecules.filter(m=>m.gas===gas).length);
   assert.ok(Math.abs(air.molecules.length/(air.size**2*air.depth)-.025)<.0001);
-  assert.ok(counts.every((n,i)=>Math.abs(n/air.molecules.length-[.78,.21,.01][i])<.015));
+  assert.ok(counts.every((n,i)=>Math.abs(n/air.molecules.length-[.77,.21,.01,.00043,.011][i])<.015));
   for (const gas of air.gases) {
     const {atoms}=air.molecules.find(m=>m.gas===gas);
-    assert.equal(atoms.length,gas.bond?2:1);
+    assert.equal(atoms.length,gas.atoms ?? (gas.bond?2:1));
     for(const n of [0,1000000,-2000]) {
       const pt={x:(atoms[0].x+air.size*n)*1e-9,y:atoms[0].y*1e-9};
       assert.equal(air.inspect(pt,5,'Air').title,gas.name);

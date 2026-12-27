@@ -31,7 +31,7 @@ function pavementField(guard,pore) {
   // A subpixel tolerance in µm can miss the entire 34 nm middle lamella.
   const nmPaths=new WeakMap();
   function stroke(path,x,y,width) {
-    if(width<1) {
+    if(width<=3) {
       if(!nmPaths.has(path)) {
         const nm=new Path2D();
         nm.addPath(path,new DOMMatrix().scale(1000));
@@ -150,5 +150,36 @@ function pavementField(guard,pore) {
     }
     return {onWall,walls,edges,stomata,cells,plastids,nuclei,mitochondria,locate:(x,y)=>locate(stomata,x,y),stroke};
   }
-  return {patch,width,height,surface:{stomata:surface,locate:(x,y)=>locate(surface,x,y)}};
+  // The epidermis on the stalk and main vein has longer cells. Use
+  // the same repeat size, wall model, compartments and local µm frame.
+  function elongated(left,top,w,h) {
+    const walls=new Path2D(),edges=[],cells=[],nuclei=[],mitochondria=[];
+    const pos=(i,y)=>16*i+1.5*Math.sin(i*2*Math.PI/13+y*2*Math.PI/132);
+    const add=(edge,x,y,r)=>{walls.addPath(edge);edges.push({edge,x,y,r});};
+    for(let i=Math.floor(left/16)-1;i<=(left+w)/16+1;i++) {
+      const dy=22*((i%3+3)%3);
+      for(let j=Math.floor((top-dy)/66)-1;j<=(top+h-dy)/66;j++) {
+        const y=66*j+dy,x=pos(i,y);
+        const edge=new Path2D();
+        edge.moveTo(x,y);
+        for(let l=1;l<=6;l++) edge.lineTo(pos(i,y+11*l),y+11*l);
+        add(edge,x,y+33,37);
+        const join=new Path2D();
+        join.moveTo(x,y);join.quadraticCurveTo(x+8,y+3,pos(i+1,y),y);
+        add(join,x+8,y,10);
+        const seed=n=>noise((i%39+39)%39,(j%8+8)%8,n);
+        const u=pos(i,y+33)+8,v=y+20+seed(22)*24;
+        cells.push({x:u,y:v,seed});
+        nuclei.push({...placement(u,v,1.43),a:3.3,b:2.1});
+        for(let n=0;n<6;n++) {
+          const t=y+6+10*n;
+          mitochondria.push({...placement(pos(i,t)+(n%2?2:14),t,1.49),a:.63,b:.25});
+        }
+      }
+    }
+    const onWall=(x,y,d)=>edges.some(e=>Math.abs(x-e.x)<e.r+d && Math.abs(y-e.y)<e.r+d && stroke(e.edge,x,y,d));
+    return {onWall,walls,edges,cells,nuclei,mitochondria,plastids:[],stomata:[],stroke,
+      locate:()=>({u:20,v:20,inside:false,inPore:false})};
+  }
+  return {patch,elongated,width,height,surface:{stomata:surface,locate:(x,y)=>locate(surface,x,y)}};
 }

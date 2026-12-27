@@ -6,15 +6,6 @@ function leafRenderer(canvas,scene) {
   const cytoplasmField=cytoplasmRenderer();
   const drawChromatin=chromatinRenderer(scene.chromatin);
   const drawAntenna=antennaRenderer(scene.antenna);
-  // Keep the coverage key square and screen-aligned at every scale.
-  // Translucent checks retain the geometry and colour underneath.
-  const unfinished=document.createElement('canvas');
-  unfinished.width=unfinished.height=36;
-  const pen=unfinished.getContext('2d');
-  for(const [x,y] of [[0,0],[18,18],[0,18],[18,0]]) {
-    pen.fillStyle=x===y ? '#eeeaff3c' : '#31274933';
-    pen.fillRect(x,y,18,18);
-  }
   const ellipse=(x,y,a,b=a,angle=0)=>{
     const shape=new Path2D();
     shape.ellipse(x,y,a,b,angle,0,tau);
@@ -105,12 +96,12 @@ function leafRenderer(canvas,scene) {
     if(width>margin && contains(width-margin)) return 1;
     return 0;
   }
-  function section(ctx,viewport,dpr) {
+  function section(ctx,viewport,dpr,ridge=false) {
     const res=1e-6/viewport.pixel;
     const k=res*dpr;
     const w=ctx.canvas.width/k,h=ctx.canvas.height/k;
     const mid={x:viewport.min.x+w*.5e-6,y:viewport.min.y+h*.5e-6};
-    const region=scene.neighbourhood(mid,w,h);
+    const region=scene.neighbourhood(mid,w,h,ridge);
     const {edges,stomata,cells,plastids,mitochondria,nuclei,locate,stroke:touches}=region.patch;
     const x=region.x-w/2,y=region.y-h/2;
     const visible=(u,v,r)=>u+r>=x && u-r<=x+w && v+r>=y && v-r<=y+h;
@@ -120,15 +111,17 @@ function leafRenderer(canvas,scene) {
       ctx.fill(path);
     }
     function stroke(path,width,color) {
-      if(res>1600 && width*res>300) {
-        const extent=strokeRegion(ctx,path,width,Math.hypot(w,h));
+      // Paths may be in µm or nm. Compare lengths in the path's own frame.
+      const m=ctx.getTransform(),scale=Math.hypot(m.a,m.b);
+      if(res>1600 && width*scale>300*dpr) {
+        const extent=strokeRegion(ctx,path,width,Math.hypot(ctx.canvas.width,ctx.canvas.height)/scale);
         if(extent<0) return;
         if(extent>0) {
           ctx.fillStyle=color;
           // Preserve the local transform for patterns and gradients.
           const inv=ctx.getTransform().inverse();
           const centre=inv.transformPoint({x:ctx.canvas.width/2,y:ctx.canvas.height/2});
-          const r=w+h;
+          const r=(ctx.canvas.width+ctx.canvas.height)/scale;
           ctx.fillRect(centre.x-r,centre.y-r,2*r,2*r);
           return;
         }
@@ -144,8 +137,7 @@ function leafRenderer(canvas,scene) {
     let field;
     function paintCytoplasm(path,width) {
       if(level<2) return;
-      field ??=cytoplasmField(ctx,viewport,dpr,
-        !viewport.hideCoverage && scene.coverage.at('cytoplasm',level) && unfinished);
+      field ??=cytoplasmField(ctx,viewport,dpr);
       const {pattern,matrix}=field;
       pattern.setTransform(ctx.getTransform().inverse().multiply(matrix));
       ctx.save();
@@ -160,28 +152,23 @@ function leafRenderer(canvas,scene) {
     function paintWall(path,width,middle=false) {
       const alpha=middle ? fade(520,1150) : fade(150,720);
       if(!alpha || strokeRegion(ctx,path,width,Math.hypot(w,h))<0) return;
-      const pattern=wallPatterns[+middle] ??=wallField(ctx,viewport,dpr,middle,
-        !viewport.hideCoverage && scene.coverage.at('pectin',level) && unfinished);
+      const pattern=wallPatterns[+middle] ??=wallField(ctx,viewport,dpr,middle);
       pattern.setTransform(ctx.getTransform().inverse());
       ctx.save();
       ctx.globalAlpha=alpha;
       stroke(path,width,pattern);
       ctx.restore();
     }
-    let pattern;
-    function markIncomplete(id,path,width) {
-      if(viewport.hideCoverage || !scene.coverage.at(id,level)) return;
-      pattern ??=ctx.createPattern(unfinished,'repeat');
-      ctx.save();
-      if(!path) ctx.resetTransform();
-      pattern.setTransform(ctx.getTransform().inverse().scale(dpr));
-      if(width) stroke(path,width,pattern);
-      else if(path) fill(path,pattern);
-      else {
-        ctx.fillStyle=pattern;
-        ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-      }
-      ctx.restore();
+    function coat(path,width,kind='lipid') {
+      if(res<1000) return;
+      materials.field(kind).paint(ctx,viewport,dpr,pattern=>{
+        if(width) stroke(path,width,pattern);
+        else if(path) fill(path,pattern);
+        else {
+          ctx.fillStyle=pattern;
+          ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+        }
+      });
     }
     const wash=(x,y,r,...colors)=>stops(ctx.createRadialGradient(x,y,0,x,y,r),colors);
     const linear=(x,y,u,v,...colors)=>stops(ctx.createLinearGradient(x,y,u,v),colors);
@@ -199,7 +186,9 @@ function leafRenderer(canvas,scene) {
       ctx.save();
       ctx.globalAlpha=detail;
       fill(block,'#98be48');
-      markIncomplete('stroma',block);
+      if(res>1000) {
+        ctx.save();ctx.clip(block);drawWater(ctx,viewport,dpr);ctx.restore();
+      }
       fill(lipid,'#063b39');
       const alpha=fade(1050,6700);
       if(res>120) {
@@ -215,14 +204,14 @@ function leafRenderer(canvas,scene) {
         fill(lipid,pattern);
       }
       ctx.globalAlpha=detail;
-      markIncomplete('lipid',lipid);
+      scene.lipids.paint(ctx,stack,res,dpr,lipid);
       fill(lumen,'#f9d55d');
       if(viewport.pixel<1e-9) {
         ctx.clip(lumen);
         drawWater(ctx,viewport,dpr);
       }
       ctx.restore();
-      drawAntenna(ctx,p,stack,{x,y,w,h},res,dpr,level===5 ? markIncomplete : null);
+      drawAntenna(ctx,p,stack,{x,y,w,h},res,dpr);
     }
     // At molecular scales the surrounding cell can span tens of millions
     // of pixels. Skip it when an opaque organelle covers the entire view.
@@ -247,21 +236,26 @@ function leafRenderer(canvas,scene) {
           ctx.resetTransform();
           ctx.fillStyle=allFold ? foldColor : rimColor;
           ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+          coat();
+          if(allFold) {
+            ctx.setTransform(k,0,0,k,-x*k,-y*k);
+            o.apply(ctx);ctx.scale(.001,.001);
+            synthases(o);
+          }
         } else if(interior && viewport.pixel<=1e-9/16 && !folds.contains(u,v,radius)) {
-          drawWater(ctx,viewport,dpr);
+          scene.fluids.matrix.paint(ctx,viewport,dpr);
         } else {
           ctx.setTransform(k,0,0,k,-x*k,-y*k);
           o.apply(ctx);
           drawMitochondrion(o,interior);
         }
-        markIncomplete('mitochondrion');
         ctx.restore();
         return;
       }
       for(const o of nuclei) {
         if(!visible(o.x,o.y,o.a)) continue;
         const {u,v}=o.local(region.x,region.y);
-        if(Math.hypot(u/o.a,v/o.b)+(r+.07)/o.b>=1) continue;
+        if(Math.hypot(u/o.a,v/o.b)+(r+.09)/o.b>=1) continue;
         ctx.save();
         ctx.setTransform(k,0,0,k,-x*k,-y*k);
         o.apply(ctx);
@@ -278,7 +272,7 @@ function leafRenderer(canvas,scene) {
         p.apply(ctx);
         ctx.fillStyle=stroma(p);
         ctx.fillRect(q.u-r,q.v-r,2*r,2*r);
-        markIncomplete('stroma');
+        scene.fluids.stroma.paint(ctx,viewport,dpr);
         stacks(p);
         ctx.restore();
         return;
@@ -307,16 +301,24 @@ function leafRenderer(canvas,scene) {
       fill(ellipse(u,v,16),wash(u-1,v-1,16,seed(22)<.48?'#e7f2ab':'#c6ebc6','#c7e298b3','#eaffad00'));
     }
     if(!inGuard) {
-      drawWater(ctx,viewport,dpr);
-      if(level<4) markIncomplete('vacuole');
+      scene.fluids.vacuole.paint(ctx,viewport,dpr);
     }
     if(nearWall) {
       // A soft cytoplasmic rim, tonoplast, and a shared triple-layer wall.
-      for(const [width,col] of [[5,'#1064540d'],[3.6,'#21634024'],[3,'#ecffbf85'],
+      ctx.globalAlpha=1-fade(250,620);
+      if(ctx.globalAlpha) for(const [width,col] of [[5,'#1064540d'],[3.6,'#21634024'],[3,'#ecffbf85'],
           [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
           [.84,'#246f56'],[.59,'#125049']]) stroke(walls,width,col);
+      ctx.globalAlpha=1;
+      if(res>250) {
+        ctx.globalAlpha=fade(250,620);
+        stroke(walls,2.912,'#357567');
+        coat(walls,2.912);
+        ctx.globalAlpha=1;
+      }
       paintCytoplasm(walls,2.9);
       stroke(walls,.35,'#0c5244');
+      coat(walls,.35);
       stroke(walls,.334,'#d7e899');
       paintWall(walls,.334);
       if(res<1150) stroke(walls,.034+.010*(1-fade(520,1150)),'#74562d');
@@ -339,7 +341,7 @@ function leafRenderer(canvas,scene) {
         }
         stroke(arc,.016,'#165733');
         stroke(arc,.006,'#9bb748');
-        markIncomplete('membrane',arc,.016);
+        coat(arc,.016);
         for(const stack of row) {
           const {x:u,y:v}=stack;
           if(!visible(p.x+u*p.cs-v*p.sn,p.y+u*p.sn+v*p.cs,.32)) continue;
@@ -352,9 +354,10 @@ function leafRenderer(canvas,scene) {
     }
     function chloroplast(p,path) {
       fill(path,stroma(p));
-      markIncomplete('stroma',path);
+
       ctx.save();
       ctx.clip(path);
+      scene.fluids.stroma.paint(ctx,viewport,dpr);
       stroke(path,.32,'#083d2e33');
       stroke(path,.15,'#063c3860');
       stroke(path,.086,'#095637');
@@ -370,9 +373,9 @@ function leafRenderer(canvas,scene) {
       stroke(path,.034,'#ceec8c');
       stroke(path,.022,'#13553c');
       stroke(path,.013,'#d6ee8f');
-      markIncomplete('membrane',path,.052);
+      coat(path,.052);
       ctx.restore();
-      stroke(path,.007,'#0c4131');
+      if(res<1000) stroke(path,.007,'#0c4131');
     }
     function nucleus(o,path) {
       const {a,b}=o;
@@ -389,7 +392,7 @@ function leafRenderer(canvas,scene) {
       if(distance+radius/ry<=1) {
         ctx.fillStyle=wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a');
         ctx.fillRect(u-radius,v-radius,2*radius,2*radius);
-        markIncomplete('nucleolus');
+        scene.fluids.nucleolus.paint(ctx,viewport,dpr);
         return;
       }
       if(res>110) {
@@ -398,21 +401,60 @@ function leafRenderer(canvas,scene) {
         if(res>1000) drawWater(ctx,viewport,dpr);
         ctx.globalAlpha=fade(110,430);
         ctx.translate(scene.nuclearOrigin,0);
-        drawChromatin(ctx,u-scene.nuclearOrigin,v,radius,res,dpr,
-          level===5 && !viewport.hideCoverage ? markIncomplete : null);
+        drawChromatin(ctx,u-scene.nuclearOrigin,v,radius,res,dpr);
         ctx.restore();
       }
       if(distance-radius/ry<=1) {
         const spot=ellipse(x,y,rx,ry);
         fill(spot,wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a'));
-        markIncomplete('nucleolus',spot);
+        ctx.save();ctx.clip(spot);scene.fluids.nucleolus.paint(ctx,viewport,dpr);ctx.restore();
       }
       if(path) {
         stroke(path,.13,'#295b6480');
         stroke(path,.063,'#deffc9');
         stroke(path,.02,'#1b6064');
-        markIncomplete('nuclearEnvelope',path,.063);
+        coat(path,.063);
+        if(res>26) {
+          ctx.save();ctx.clip(path);
+          const {count}=scene.nuclearPore(o,0);
+          for(let i=0;i<count;i++) {
+            const pore=scene.nuclearPore(o,i);
+            if(Math.hypot(pore.x-u,pore.y-v)>radius+.055) continue;
+            const ring=ellipse(pore.x,pore.y,.05);
+            fill(ring,'#204854');
+            for(let j=0;j<8;j++) {
+              const x=pore.x+.035*Math.cos(j*tau/8),y=pore.y+.035*Math.sin(j*tau/8);
+              fill(ellipse(x,y,.014),wash(x-.004,y-.004,.019,'#fcecca','#d39461','#504462'));
+            }
+            coat(ring,null,'actin');
+            const channel=ellipse(pore.x,pore.y,.021);
+            fill(channel,'#193247');
+            if(res>1000) {
+              ctx.save();ctx.clip(channel);drawWater(ctx,viewport,dpr);ctx.restore();
+            }
+          }
+          ctx.restore();
+        }
       }
+    }
+    function synthases(o) {
+      if(res<240) return;
+      const {heads}=scene.mitochondrialShape(o);
+      const {u,v}=o.local(region.x,region.y),r=Math.hypot(w,h)*500+5.5;
+      ctx.save();
+      ctx.globalAlpha=fade(240,1100);
+      for(const {x,y} of heads) {
+        if(Math.abs(x-u*1000)>r || Math.abs(y-v*1000)>r) continue;
+        const head=ellipse(x,y,5.5);
+        fill(head,'#532548');
+        for(let i=0;i<6;i++) {
+          const a=i*tau/6;
+          chemistry.sphere(ctx,x+3.45*Math.cos(a),y+3.45*Math.sin(a),1.99,i%2?'#ffcd68':'#ff9671','#762d32');
+        }
+        chemistry.sphere(ctx,x,y,1.66,'#cc9add','#532449');
+        coat(head,null,'synthase');
+      }
+      ctx.restore();
     }
     function drawMitochondrion(o,interior=false) {
       const {rim,folds}=scene.mitochondrialShape(o);
@@ -422,13 +464,18 @@ function leafRenderer(canvas,scene) {
       if(viewport.pixel<=1e-9) {
         ctx.save();
         if(!interior) ctx.clip(rim.path);
-        drawWater(ctx,viewport,dpr);
+        scene.fluids.matrix.paint(ctx,viewport,dpr);
         ctx.restore();
       }
-      if(!interior) stroke(rim.path,rim.width,rimColor);
+      if(!interior) {
+        stroke(rim.path,rim.width,rimColor);
+        coat(rim.path,rim.width);
+      }
       ctx.globalAlpha=fade(4,14);
       if(ctx.globalAlpha) stroke(folds.path,folds.width,foldColor);
+      coat(folds.path,folds.width);
       ctx.globalAlpha=1;
+      synthases(o);
     }
     function contents(inside) {
       for(const [list,paint] of [[plastids,chloroplast],[nuclei,nucleus],[mitochondria,o=>drawMitochondrion(o)]]) {
@@ -440,7 +487,6 @@ function leafRenderer(canvas,scene) {
           stroke(path,.33,'#0a534520');
           stroke(path,.17,'#00443339');
           paint(o,path);
-          if(list===mitochondria) markIncomplete('mitochondrion',path);
           ctx.restore();
         }
       }
@@ -505,6 +551,13 @@ function leafRenderer(canvas,scene) {
   }
   const relief=scene.maps && filteredImage(scene.maps.relief);
   const tissue=scene.maps && filteredImage(scene.maps.tissue);
+  let ribPlate;
+  function elongatedPlate() {
+    const tile=document.createElement('canvas');
+    tile.width=pavement.width*2;tile.height=pavement.height*2;
+    section(tile.getContext('2d'),{min:scene.centre,pixel:1e-6/12},2/12,true);
+    return filteredImage(tile);
+  }
   function draw(ctx,viewport,dpr) {
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
     const k=1e-6/pixel, scale=k*dpr;
@@ -546,16 +599,33 @@ function leafRenderer(canvas,scene) {
       ctx.globalAlpha=alpha;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
       ctx.globalAlpha=1;
     }
+    const ridge=surface ? blade.ridgeRelation(min,w/scale*1e-6,h/scale*1e-6) : -1;
     const detail=refinement(k,8,17);
-    if(detail) {
-      section(ctx,viewport,dpr);
-      if(detail<1) plate(tissue,1-detail);
-      if(interior<1) plate(relief,1-interior);
-    } else {
-      if(surface) plate(relief,surface);
-      if(interior) plate(tissue,interior);
+    if(ridge!==1) {
+      if(detail) {
+        section(ctx,viewport,dpr);
+        if(detail<1) plate(tissue,1-detail);
+      } else {
+        if(surface) plate(relief,surface);
+        if(interior) plate(tissue,interior);
+      }
     }
+    if(ridge!==-1) {
+      ctx.save();
+      if(!ridge) {
+        const factor=blade.unit*1e6*scale;
+        ctx.setTransform(factor,0,0,factor,left,top);
+        ctx.clip(blade.ridge);ctx.resetTransform();
+      }
+      if(detail) section(ctx,viewport,dpr,true);
+      if(detail<1) plate(ribPlate??=elongatedPlate(),surface*(1-detail));
+      ctx.restore();
+    }
+    // A broad, translucent highlight follows the waxy outer surface.
     if(light) {
+      const sheen=ctx.createLinearGradient(left,top,left+scene.width*1e6*scale,top+scene.height*1e6*scale*.28);
+      sheen.addColorStop(0,'#eaffe900');sheen.addColorStop(.4,'#eaffe92d');sheen.addColorStop(1,'#eaffe906');
+      ctx.globalAlpha=light;ctx.fillStyle=sheen;ctx.fillRect(0,0,w,h);
       ctx.globalCompositeOperation='soft-light';
       ctx.globalAlpha=.83*light;
       ctx.drawImage(blade.source,left,top,scene.width*1e6*scale,scene.height*1e6*scale);
@@ -565,7 +635,7 @@ function leafRenderer(canvas,scene) {
   // The first use of a large image can require a decode and a full
   // reduction chain. Pre-filter one plate at a time outside the gesture.
   const warm=scene.maps ? [()=>relief(128),()=>tissue(512)] : [];
-  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6,{warm});
+  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6,{warm,reuse:true});
   render.plates=plates;
   return render;
 }

@@ -27,5 +27,29 @@ function modelCoverage(entries) {
     if(!item) throw new Error('Unknown model TODO '+id);
     if(level>=item.level) return item;
   }
-  return {todos,at};
+  // The renderer supplies the local path or stroke. Screen alignment
+  // keeps the checkerboard independent of the model's rotation and units.
+  let checks;
+  function mark(ctx,id,level,viewport,dpr,path,width) {
+    if(viewport.hideCoverage || !at(id,level)) return;
+    if(!checks) {
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=36;
+      const pen=tile.getContext('2d');
+      for(const [x,y] of [[0,0],[18,18],[0,18],[18,0]]) {
+        pen.fillStyle=x===y ? '#eeeaff3c' : '#31274933';
+        pen.fillRect(x,y,18,18);
+      }
+      checks=ctx.createPattern(tile,'repeat');
+    }
+    ctx.save();
+    checks.setTransform(ctx.getTransform().inverse().scale(dpr));
+    if(width) {
+      ctx.lineWidth=width;ctx.strokeStyle=checks;ctx.stroke(path);
+    } else {
+      ctx.fillStyle=checks;ctx.fill(path);
+    }
+    ctx.restore();
+  }
+  return {todos,at,mark};
 }

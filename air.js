@@ -1,4 +1,4 @@
-// A frozen projection of a 20 nm slice of dry air. Distances here are in nm.
+// A frozen projection of a 20 nm slice of humid air. Distances here are in nm.
 // Reuse each sample for drawing and inspection, including across tile edges.
 function makeAir() {
   const size=96, depth=20;
@@ -19,13 +19,33 @@ function makeAir() {
     const atoms=gas.bond ? [{x:x-dx,y:y-dy},{x:x+dx,y:y+dy}] : [{x,y}];
     return {gas,atoms};
   });
+  // Keep the existing sample positions. Two CO₂ molecules in this
+  // repeat correspond to roughly 430 ppm. About 1% is water vapour.
+  const carbon={symbol:'C',r:.062,colors:['#efffff','#8199a7','#344853','#0d1925']};
+  const hydrogen={symbol:'H',r:.035,colors:['#ffffff','#fffbe7','#bdc8d1','#546978']};
+  const co2={name:'Carbon dioxide · CO₂',symbol:'CO2',atoms:3};
+  const vapour={name:'Water vapour · H₂O',symbol:'H2O',atoms:3};
+  for(let i=37;i<count;i+=91) {
+    const m=molecules[i],{x,y}=m.atoms[0];
+    const theta=rand()*Math.PI*2;
+    const site=(a,r,style)=>({x:x+r*Math.cos(a),y:y+r*Math.sin(a),style});
+    if(i===37 || i===37+91*24) {
+      m.gas=co2;
+      m.atoms=[site(theta,.116,gases[1]),site(theta+Math.PI,.116,gases[1]),{x,y,style:carbon}];
+    } else {
+      m.gas=vapour;
+      const half=104.48*Math.PI/360;
+      m.atoms=[site(theta+half,.0958,hydrogen),site(theta-half,.0958,hydrogen),{x,y,style:gases[1]}];
+    }
+  }
+  gases.push(co2,vapour);
   function visit(x,y,w,h,paint) {
-    for(let i=Math.floor((x-.14)/size);i<=(x+w+.14)/size;i++)
-      for(let j=Math.floor((y-.14)/size);j<=(y+h+.14)/size;j++) {
+    for(let i=Math.floor((x-.27)/size);i<=(x+w+.27)/size;i++)
+      for(let j=Math.floor((y-.27)/size);j<=(y+h+.27)/size;j++) {
         const left=x-i*size, top=y-j*size;
         for(const {gas,atoms} of molecules) for(const a of atoms) {
-          const u=a.x-left, v=a.y-top, r=gas.r;
-          if(u>=-r && v>=-r && u<=w+r && v<=h+r) paint(gas,u,v);
+          const u=a.x-left, v=a.y-top, r=(a.style ?? gas).r;
+          if(u>=-r && v>=-r && u<=w+r && v<=h+r) paint(gas,u,v,a.style ?? gas);
         }
       }
   }
@@ -33,12 +53,12 @@ function makeAir() {
     const layers=[];
     if(level<4) return {title:location,topic,layers};
     let hit;
-    visit(point.x*1e9,point.y*1e9,0,0,(gas,u,v)=>{
-      if(u*u+v*v<=gas.r**2) hit=gas;
+    visit(point.x*1e9,point.y*1e9,0,0,(gas,u,v,atom)=>{
+      if(u*u+v*v<=atom.r**2) hit={gas,atom};
     });
     if(!hit) return {title:'Air between molecules',topic:'betweenGas',gas:location,layers};
-    return {gas:location,layers:[{name:location,color:hit.colors[1]}],title:hit.name,topic:'gas'+hit.symbol,
-      observation:hit.bond ? 'The centres of the two atoms are '+(1000*hit.bond).toFixed(2)+' picometres apart.' : null};
+    return {gas:location,layers:[{name:location,color:hit.atom.colors[1]}],title:hit.gas.name,topic:'gas'+hit.gas.symbol,
+      observation:hit.gas.bond ? 'The centres of the two atoms are '+(1000*hit.gas.bond).toFixed(2)+' picometres apart.' : null};
   }
   // The gaps between gas molecules are much larger than the atoms.
   // Take a few anchors directly from the visible particles in one pass.
@@ -77,7 +97,7 @@ function airRenderer() {
     return image;
   }
   function particles(g,x,y,w,h,k,labels) {
-    air.visit(x,y,w,h,(gas,u,v)=>{
+    air.visit(x,y,w,h,(_,u,v,gas)=>{
       const r=gas.r*k;
       g.drawImage(sprite(gas),u*k-r,v*k-r,r*2,r*2);
       if(labels>0) {

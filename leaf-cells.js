@@ -1,16 +1,6 @@
 function leafCells() {
   const coverage=modelCoverage({
-    nucleolus:[2,'Nucleolus','The RNA and proteins that assemble here are missing.'],
-    nuclearEnvelope:[3,'Nuclear envelope','Individual pores and the molecules in each membrane are omitted.'],
-    chromatin:[5,'DNA and histones','DNA and histones are resolved down to individual nucleotides and amino acids. Their atoms are omitted.'],
-    mitochondrion:[3,'Mitochondrion','The folds are simplified. Most proteins and dissolved substances are omitted.'],
-    cytoplasm:[4,'Ribosomes and actin','The model stops at the shape of each ribosome or actin protein.'],
-    vacuole:[2,'Vacuole','The model omits dissolved substances and their transport across the membrane.'],
-    pectin:[5,'Pectin','The model resolves individual sugar units in pectin but omits their atoms.'],
-    membrane:[3,'Cell membranes','The molecules that form this membrane are missing.'],
-    stroma:[3,'Stroma','The model omits dissolved proteins and other substances.'],
-    lipid:[5,'Thylakoid lipids','The model omits individual atoms in the lipid heads and tails.'],
-    protein:[5,'LHCII protein','Each amino acid is represented as a single unit.']
+    // Add level, region and explanation here when a new branch has a gap.
   });
   // An oblong central granum always crosses the plastid centre. Stagger
   // its neighbours and taper the stacks towards the envelope.
@@ -32,6 +22,14 @@ function leafCells() {
       if(row.length) p.rows.push(row);
     }
   }
+  const lipids=thylakoidLipids(repeat,sac,membrane);
+  // Pore centres lie just inside the nuclear perimeter. Use the same
+  // ellipse parameter for painting and for a constant-time nearest query.
+  function nuclearPore(o,i) {
+    const count=Math.round(o.a*27);
+    const a=2*Math.PI*i/count;
+    return {x:(o.a-.026)*Math.cos(a),y:(o.b-.026)*Math.sin(a),count};
+  }
   const antenna=antennaField({repeat,sac,membrane});
   // Use nm for both drawing and stroke picking so the same folds mask
   // the matrix water. Share geometry between equal sizes.
@@ -41,12 +39,25 @@ function leafCells() {
   function mitochondrialShape({a,b}) {
     const key=a+','+b;
     if(shapes.has(key)) return shapes.get(key);
-    const rim=new Path2D(),folds=new Path2D();
+    const rim=new Path2D(),folds=new Path2D(),heads=[];
     rim.ellipse(0,0,a*1000,b*1000,0,0,2*Math.PI);
     for(let i=-3;i<=3;i++) {
       const x=1000*a*i/4, v=1000*b*Math.sqrt(1-(i/4)**2)*(i%2?1:-1);
       folds.moveTo(x,v);
       folds.quadraticCurveTo(x-80,-v*.3,x+17,-v*.54);
+      // Space pairs of ATP synthase heads along the crest by arc length.
+      let spacing=0;
+      for(let j=12;j<96;j++) {
+        const t=j/100,dx=354*t-160,dy=v*(2.12*t-2.6);
+        const speed=Math.hypot(dx,dy);
+        spacing+=speed/100;
+        if(spacing<18) continue;
+        spacing-=18;
+        for(const offset of [-6,6]) heads.push({
+          x:x-160*t+177*t*t+offset*dy/speed,
+          y:v*(1-2.6*t+1.06*t*t)-offset*dx/speed
+        });
+      }
     }
     function band(path,width) {
       return {path,width,contains(u,v,padding=0) {
@@ -56,11 +67,12 @@ function leafCells() {
         return hit.isPointInStroke(path,u*1000,v*1000);
       }};
     }
-    const shape={rim:band(rim,36),folds:band(folds,26)};
+    const shape={heads,rim:band(rim,36),folds:band(folds,26)};
     shapes.set(key,shape);
     return shape;
   }
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
+  const fluids=Object.fromEntries(['stroma','vacuole','matrix','nucleolus'].map(name=>[name,cellFluid(name)]));
   const wall=celluloseModel();
   const chromatin=chromatinLayer(nucleosomeSites);
   const nuclearOrigin=-.26;
@@ -68,52 +80,66 @@ function leafCells() {
   function inspectOrganelles(patch,x,y,inside,point,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
     let pinRadius,organelle,part,pigmentName;
-    const info=(title,topic,id)=>({title,topic,layers,pinRadius,organelle,part,pigmentName,todo:coverage.at(id,level)});
+    const info=(title,topic)=>({title,topic,layers,pinRadius,organelle,part,pigmentName});
+    const band=(title,topic)=>materials.inspect('lipid',point,level,info(title,topic));
     for(const list of [mitochondria,nuclei,plastids]) for(const o of list) {
       if(!!o.side!==inside) continue;
       const {u,v}=o.local(x,y);
       const r=Math.hypot(u/o.a,v/o.b);
       if(list===mitochondria) {
-        const {rim,folds}=mitochondrialShape(o);
+        const {rim,folds,heads}=mitochondrialShape(o);
         if(r>1 && (r>1+rim.width*.0005/o.b || !rim.contains(u,v))) continue;
         organelle='Mitochondrion';
         if(level<3) return info('Mitochondrion','mitochondrion');
-        if(folds.contains(u,v))
-          return info('Crista','crista','mitochondrion');
+        if(folds.contains(u,v)) {
+          if(heads.some(h=>(u*1000-h.x)**2+(v*1000-h.y)**2<5.5**2))
+            return materials.inspect('synthase',point,level,info('ATP synthase','synthase'));
+          return band('Crista','crista');
+        }
         if(rim.contains(u,v))
-          return info('Mitochondrial envelope','mitoEnvelope','mitochondrion');
-        const fluid=info('Mitochondrial matrix','matrix','mitochondrion');
-        return {...water.inspect(point,level,fluid),todo:fluid.todo};
+          return band('Mitochondrial envelope','mitoEnvelope');
+        const fluid=info('Mitochondrial matrix','matrix');
+        return fluids.matrix.inspect(point,level,fluid);
       }
       if(r>1) continue;
       organelle=list===nuclei ? 'Nucleus' : 'Chloroplast';
       if(list===nuclei) {
         const {x,y,rx,ry}=nucleolus(o);
         if(level>=1 && Math.hypot((u-x)/rx,(v-y)/ry)<=1)
-          return info('Nucleolus','nucleolus','nucleolus');
+          return fluids.nucleolus.inspect(point,level,info('Nucleolus','nucleolus'));
         if(level<2) return info('Nucleus','nucleus');
         layers.push({name:'Nucleus',color:'#47677b'});
         const nx=(u-nuclearOrigin)*1000,ny=v*1000;
+        if((1-r)*o.b<.09) {
+          const angle=Math.atan2(v/(o.b-.026),u/(o.a-.026));
+          const pore=nuclearPore(o,Math.round(angle*nuclearPore(o,0).count/(2*Math.PI)));
+          const d=Math.hypot(u-pore.x,v-pore.y);
+          if(d<.05) {
+            const host=info('Nuclear pore','nuclearPore');
+            return d<.021 ? water.inspect(point,level,host) : materials.inspect('actin',point,level,host);
+          }
+        }
         if(level===2) {
           if((1-r)*o.b>.0315 && chromatin.hit(nx,ny,3)) return info('Chromatin','chromatin');
           layers.pop();
           return info('Nucleus','nucleus');
         }
-        if((1-r)*o.b<.0315) return info('Nuclear envelope','nuclearEnvelope','nuclearEnvelope');
+        if((1-r)*o.b<.0315) return band('Nuclear envelope','nuclearEnvelope');
         const hit=chromatin.hit(nx,ny,level);
         if(!hit) return water.inspect(point,level,info('Nucleoplasm','nucleoplasm'));
-        const molecule=(title,topic)=>({...info(title,topic,'chromatin'),core:hit.kind!=='linker'});
+        const molecule=(title,topic)=>({...info(title,topic),core:hit.kind!=='linker'});
         if(hit.kind==='nucleosome') return molecule('Nucleosome','nucleosome');
         if(hit.kind==='linker') return molecule('Linker DNA','linker');
         layers.shift();
         layers.push({name:'Nucleosome',color:'#c76e32'});
+        if(hit.el) return chemistry.identify(hit.el,molecule('Nucleosome','nucleosome'));
         if(hit.kind==='histone') return molecule('Histone · '+['H3','H4','H2A','H2B'][hit.index],'histone');
         return hit.kind==='pair'?molecule('Base pair','pair'):molecule('DNA backbone','dna');
       }
       prepare(o);
       if(level<2) return info('Chloroplast','chloroplast');
       layers.push({name:'Chloroplast',color:'#18794e'});
-      if((1-r)*o.b<.026) return info('Double envelope','plastidEnvelope','membrane');
+      if((1-r)*o.b<.026) return band('Double envelope','plastidEnvelope');
       for(const row of o.rows) for(const stack of row) {
         const dy=v-stack.y, idx=Math.round(dy/repeat+(stack.n-1)/2);
         if(idx<0 || idx>=stack.n || Math.abs(u-stack.x)>stack.w/2) continue;
@@ -122,13 +148,16 @@ function leafCells() {
         part='Granum';
         const observation='This stack has '+stack.n+' sacs, spaced 15.7 nm apart from centre to centre.';
         if(level===2) return {...info('Granum','granum'),observation};
-        const hit=antenna.hit(stack,u,v);
+        const hit=antenna.hit(stack,u,v,level);
         if(hit) {
           const {pose,pigment,atom}=hit;
           part='LHCII protein';
           layers.shift();
           layers.push({name:'LHCII',color:'#c07142'});
-          if(!pigment) return info('Light-harvesting protein','antenna','protein');
+          if(!pigment) {
+            const protein=info('Light-harvesting protein','antenna');
+            return hit.element ? chemistry.identify(hit.element,protein) : protein;
+          }
           pigmentName='Chlorophyll '+pigment.kind;
           const name=pigmentName+' · '+pigment.site;
           if(level>=5 && atom) {
@@ -139,18 +168,18 @@ function leafCells() {
           }
           return info(name,'chlorophyll'+pigment.kind);
         }
-        if(d>sac/2) return {...info('Stromal gap','stromalGap','stroma'),observation};
+        if(d>sac/2) return water.inspect(point,level,{...info('Stromal gap','stromalGap'),observation});
         if(d<sac/2-membrane) return water.inspect(point,level,info('Thylakoid lumen','lumen'));
-        return {...info('Thylakoid membrane','thylakoid','lipid'),observation};
+        return lipids.inspect(stack,u,v,level,{...info('Thylakoid membrane','thylakoid'),observation});
       }
       for(const row of o.rows) for(let j=1;j<row.length;j++) {
         const a=row[j-1],b=row[j];
         if(u<a.x || u>b.x) continue;
         const t=(u-a.x)/(b.x-a.x);
         if(Math.abs(v-(a.y+t*(b.y-a.y)))<.008)
-          return info('Stroma lamella','bridge','membrane');
+          return band('Stroma lamella','bridge');
       }
-      return info('Stroma','stroma','stroma');
+      return fluids.stroma.inspect(point,level,info('Stroma','stroma'));
     }
   }
   // The inspector can identify features too small to label. Only name
@@ -165,6 +194,7 @@ function leafCells() {
       return detail.title;
     }
     let {title}=sample;
+    if(['Glucose','ATP','Chloride ion · Cl⁻','Potassium ion · K⁺'].includes(title) && pixel>.075e-9) return;
     if(title==='Chromatin' && pixel>4e-9) return;
     if(title==='Base pair' && pixel>.06e-9) return;
     if(sample.topic==='pectin' && pixel>.43e-9) return;
@@ -207,6 +237,7 @@ function leafCells() {
     if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
       return 'Stoma';
     if(span>24e-6) return 'Lower epidermis';
+    if(sample.host) return sample.host;
     if(sample.wall) {
       if(span<3e-9 && sample.topic!=='pectin') return 'Cellulose chain';
       if(span<24e-9 && sample.topic!=='pectin') return 'Cellulose microfibril';
@@ -231,5 +262,5 @@ function leafCells() {
     if(span<3e-6 && sample.todo) return title;
     return tissue || title;
   }
-  return {coverage,wall,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
+  return {coverage,lipids,nuclearPore,fluids,wall,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
 }

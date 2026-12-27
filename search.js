@@ -12,11 +12,16 @@ const atlasIndex=(()=>{
     }
   }
   group('leaf','stoma',[
+    ['glucose','Glucose',.008,-8315.7524,-9294.1004,'sugar'],
+    ['potassium','Potassium ion · K⁺',.007,-8306.2705,-9307.0555],
+    ['chloride','Chloride ion · Cl⁻',.007,-8319.3444,-9303.5324],
     ['blade','Leaf blade',70000,4721000,-3431000,'leaf'],
     ['midrib','Midrib',18000,-6596000,11530000],
     ['vein','Vein',18000,-109400,19280000,'veins'],
     ['petiole','Petiole',18000,-4480000,28880000,'stalk'],
     ['outside','Air around the leaf',18000,16920000,-19510000],
+    ['cuticle','Cuticle',625,-8311,-9304,'wax cutin'],
+    ['elongated','Elongated epidermal cell',85,-4486000,28880000,'stalk petiole midrib'],
     ['lower','Lower epidermis',500,0,0,'skin epidermal cells'],
     ['pore','Stomatal pore',65,0,0,'stoma stomata'],
     ['guard','Guard cell',65,7758,1465,'guard cells'],
@@ -26,6 +31,8 @@ const atlasIndex=(()=>{
     ['poreWall','Pore wall',65,3069,-2230],
     ['adjoining','Adjoining cell walls',65,10840,-5048,'cell wall'],
     ['vacuole','Vacuole',5,-8311,-9304],
+    ['gasCO2','Carbon dioxide · CO₂',.005,69.841,3.656,'gas air'],
+    ['gasH2O','Water vapour · H₂O',.005,81.259,94.090,'gas air vapor'],
     ['gasN','Nitrogen · N₂',.007,-4.911,3.888,'nitrogen gas air'],
     ['gasAr','Argon · Ar',.007,17.995,41.894,'air'],
     ['gasO','Oxygen · O₂',.007,10.63,7.272,'oxygen gas air'],
@@ -39,9 +46,13 @@ const atlasIndex=(()=>{
     ['pectin','Pectin',.046,-5.9,0,'galacturonic acid'],
     ['primaryWall','Primary cell wall',2.4,-245.9,-257.4],
     ['membrane','Plasma membrane',1.6,287.2,119.1,'cell membrane'],
+    ['tonoplast','Vacuole membrane',.56,545.27,-1410.5,'tonoplast'],
     ['middle','Middle lamella',1.6,0,0]
   ]);
   group('leaf','cytoplasm',[
+    ['er','Endoplasmic reticulum',1.65,279.74,-203.31,'ER rough smooth'],
+    ['golgi','Golgi apparatus',1.85,-137.27,315.6,'golgi body stack'],
+    ['vesicle','Transport vesicle',1.4,-82.854,133.56],
     ['cytosol','Cytosol',1.6,-60.7,75.54],
     ['actin','Actin filament',1.6,7.565,-67.12,'filament cytoskeleton'],
     ['ribosome','Ribosome',1.6,0,0,'ribosomes'],
@@ -49,13 +60,23 @@ const atlasIndex=(()=>{
     ['smallSubunit','Small subunit · 40S',.45,1.495,5.47,'ribosomal subunit']
   ]);
   group('leaf','mitochondrion',[
+    ['synthase','ATP synthase',.29,106.63,-44.709,'enzyme'],
+    ['atp','ATP',.012,-43.347,194.4695,'adenosine triphosphate'],
     ['matrix','Mitochondrial matrix',.45,-33.44,188.2],
     ['crista','Crista',.45,-5.587,-35.73,'cristae'],
     ['mitoEnvelope','Mitochondrial envelope',.45,7.894,-550],
-    ['mitochondrion','Mitochondrion',3.7,0,0,'mitochondria respiration atp']
+    ['mitochondrion','Mitochondrion',3.7,0,0,'mitochondria respiration']
   ]);
   group('leaf','nucleus',[
-    ['nuclearEnvelope','Nuclear envelope',.45,-1531,-197.7],
+    ['precursor','Ribosome precursor',.37,779.738,88.676],
+    ['rRNA','Ribosomal RNA',.27,710.9845,163.234,'rrna'],
+    ['atomC','Carbon in a nucleosome',.0025,1.1095,-.80639],
+    ['atomN','Nitrogen in a nucleosome',.0025,3.3286,-2.4192],
+    ['atomO','Oxygen in a nucleosome',.0025,1.9571,-.13833],
+    ['atomP','Phosphorus · P',.0025,2.6046,-2.3044,'phosphate'],
+    ['atomS','Sulfur · S',.0025,1.022,-1.3662,'sulphur'],
+    ['nuclearPore','Nuclear pore',.45,-1533.406,131.76,'pore complex'],
+    ['nuclearEnvelope','Nuclear envelope',.45,-1551.286,-121.51],
     ['chromatin','Chromatin',2.2,0.5,0.2,'chromosomes'],
     ['nucleoplasm','Nucleoplasm',.45,1688,-707.9],
     ['nucleus','Nucleus',12,-633.4,788.2,'nuclei'],
@@ -67,6 +88,7 @@ const atlasIndex=(()=>{
     ['pair','Base pair',.012,2.835,2.953,'base pairs']
   ]);
   group('leaf','chloroplast',[
+    ['rubisco','Rubisco',.28,-213.752,-547.1,'enzyme'],
     ['chloroplast','Chloroplast',12,0,0,'chloroplasts photosynthesis'],
     ['plastidEnvelope','Chloroplast envelope',3.7,1235,-1350],
     ['granum','Granum',3.7,0,0,'grana thylakoids'],

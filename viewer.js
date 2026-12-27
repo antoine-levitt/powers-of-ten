@@ -153,15 +153,6 @@ function start() {
       if (selected) inspect(camera.screen(selected));
       redraw();
     }
-    const list=$('#coverage dl');
-    list.replaceChildren();
-    for(const {region,note} of scene.coverage?.todos ?? []) {
-      const dt=document.createElement('dt'),dd=document.createElement('dd');
-      dt.textContent=region;
-      dd.textContent=note;
-      list.append(dt,dd);
-    }
-    $('#coverage').open=false;
     const result=landmark?.startsWith('locate-') &&
       atlasIndex.find(item=>item.id===id && item.topic===landmark.slice(7));
     if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
@@ -545,7 +536,7 @@ function start() {
     const about=mode==='about', id=picker.value;
     for(const key of Object.keys(specimens))
       $('#'+key+'-story').hidden = !about || key!==id;
-    $('#cell-story').hidden=$('#coverage').hidden=!about || id!=='leaf';
+    $('#cell-story').hidden=!about || id!=='leaf';
     $('#air-story').hidden=!about || id==='print';
     $('#detail').hidden=!about || id!=='cloth';
     for(const name of ['guide','compare','reading','lookup']) $('#'+name).hidden=mode!==name;

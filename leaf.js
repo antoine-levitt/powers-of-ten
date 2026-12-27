@@ -20,30 +20,35 @@ function makeLeaf(source) {
     const world=(x,y)=>({x:centre.x+(x+dx)*1e-6,y:centre.y+(y+dy)*1e-6});
     return {x:u,y:v,world};
   }
-  function neighbourhood(point,w=0,h=0) {
+  function neighbourhood(point,w=0,h=0,ridge=blade.onRidge(point)) {
     const frame=localFrame(point);
     const left=104*Math.round(frame.x/104), top=88*Math.round(frame.y/88);
     const cols=Math.ceil(w/104)+1,rows=Math.ceil(h/88)+1;
-    const key=[left,top,cols,rows].join(',');
+    const key=[left,top,cols,rows,ridge].join(',');
     let patch=patches.get(key);
     if(!patch) {
-      patch=pavement.patch(left-52*cols,top-44*rows,104*cols,88*rows);
+      patch=(ridge?pavement.elongated:pavement.patch)(left-52*cols,top-44*rows,104*cols,88*rows);
       if(patches.size>=8) patches.delete(patches.keys().next().value);
       patches.set(key,patch);
     }
-    return {patch,...frame};
+    return {patch,ridge,...frame};
   }
   const surfaceTopics={'Leaf blade':'blade',Midrib:'midrib',Petiole:'petiole',Vein:'vein','Lower epidermis':'lower'};
   function inspect(point,level=0) {
     if(!blade.contains(point)) return air.inspect(point,level,'Air around the leaf','outside');
+    if(level===-1 && !blade.onRidge(point)) {
+      const {x,y}=localFrame(point);
+      const {inside,inPore}=pavement.surface.locate(x,y);
+      if(!inside && !inPore) return {title:'Cuticle',topic:'cuticle',layers:[]};
+    }
     if(level<0) {
       const title=level===-1?'Lower epidermis':blade.feature(point);
       return {title,topic:surfaceTopics[title],layers:[]};
     }
-    const {x,y,patch}=neighbourhood(point);
+    const {x,y,patch,ridge}=neighbourhood(point);
     const {onWall,stroke}=patch;
     const {u,v,inside,inPore}=patch.locate(x,y);
-    const layers=[inside?{name:'Guard cell',color:'#69a638'}:{name:'Pavement cell',color:'#59b89b'}];
+    const layers=[inside?{name:'Guard cell',color:'#69a638'}:{name:ridge?'Elongated epidermal cell':'Pavement cell',color:'#59b89b'}];
     const info=(title,topic,id)=>({title,topic,layers,todo:coverage.at(id,level)});
     const wall=(title,topic)=>organism.wall.inspect(point,level,info(title,topic),coverage);
     if(stroke(pore,u,v,.75)) {
@@ -54,16 +59,18 @@ function makeLeaf(source) {
     if(stroke(guard,Math.abs(u),v,.63)) return wall('Guard cell wall','guardWall');
     if(!inside && onWall(x,y,.35)) {
       if(level>1 && onWall(x,y,.034)) return wall('Middle lamella','middle');
-      if(level>1 && !onWall(x,y,.334)) return info('Plasma membrane','membrane','membrane');
+      if(level>1 && !onWall(x,y,.334)) return materials.inspect('lipid',point,level,info('Plasma membrane','membrane'));
       return level>1 ? wall('Primary cell wall','primaryWall') : info('Two adjoining walls','adjoining');
     }
     const result=organism.inspectOrganelles(patch,x,y,inside,point,level,layers);
     if(result) return result;
-    if(level>=2 && (inside || onWall(x,y,2.9))) return cytoplasm.inspect(point,level,layers,coverage);
+    if(level>=2 && (inside || onWall(x,y,2.9))) return cytoplasm.inspect(point,level,layers);
+    if(level>=2 && onWall(x,y,2.912))
+      return materials.inspect('lipid',point,level,info('Vacuole membrane','tonoplast'));
     if(inside) return info('Guard cell','guard');
     if(onWall(x,y,2.9)) return info('Cytoplasm','cytoplasm');
-    return level<2 ? info('Pavement cell','pavement') :
-      water.inspect(point,level,info('Vacuole','vacuole','vacuole'));
+    if(level<2) return ridge?info('Elongated epidermal cell','elongated'):info('Pavement cell','pavement');
+    return organism.fluids.vacuole.inspect(point,level,info('Vacuole','vacuole'));
   }
   // Named views refer to the model, so links survive changes in layout.
   const central=neighbourhood(centre);
@@ -105,9 +112,14 @@ function makeLeaf(source) {
     if(level<0 && !blade.contains(point)) return;
     if(level<-1) return blade.feature(point);
     if(level===-1) {
+      if(blade.onRidge(point)) {
+        if(anchor) anchor.detail={title:'Elongated epidermal cell',topic:'elongated',layers:[]};
+        return 'Elongated epidermal cell';
+      }
       // The relief already shows pores. Check only the surface geometry.
       const {x,y}=localFrame(point);
       const {inside,inPore}=pavement.surface.locate(x,y);
+      if(!inside && !inPore && pixel>530e-9) return 'Cuticle';
       const title=inPore ? 'Stomatal pore' : inside ? 'Guard cell' : 'Pavement cell';
       const topic=inPore ? 'pore' : inside ? 'guard' : 'pavement';
       if(anchor) anchor.detail={...inspect(point,level),title,topic};

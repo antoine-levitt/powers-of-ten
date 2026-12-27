@@ -24,7 +24,7 @@ tap the scene name to read about the selected point.
 
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
-They disappear during larger movements and return when you stop.
+After a larger movement, new labels fade in over 320 ms. Reduced motion disables the fade.
 Small or crowded features may be omitted. Tap the tag button or press **L**
 to toggle labels. Select **Unfinished detail** above the ruler to toggle the
 checkerboard independently. The browser remembers both choices.
@@ -65,16 +65,19 @@ The same water model appears in vacuoles, in the matrix of a
 It uses a 4.8 nm square of randomly placed, face-on molecules with a minimum
 O–O separation of 0.266 nm. The O–H length and H–O–H angle come from the
 [NIST gas-phase geometry](https://cccbdb.nist.gov/exp2x.asp?casno=7732185).
-The layer illustrates the bent shape of a molecule. It omits solutes,
-intermolecular forces and motion.
+The layer illustrates the bent shape of a molecule. The vacuole also contains
+glucose, potassium and chloride ions. The mitochondrial matrix contains ATP
+and ions. The stroma contains ATP and Rubisco. Concentrations are illustrative.
+The model omits intermolecular forces and motion.
 
 ### What is measured?
 
 The blade is an AI-generated image. Its assigned scale is illustrative.
 We trace its outline, approximate the midrib and use colour to estimate
 where the smaller veins are. The microscopic model represents a typical
-lower epidermis. A 624 × 528 µm field repeats across the blade, including
-over the veins and petiole. The view stays on the underside as you zoom,
+lower epidermis. A 624 × 528 µm field repeats across the blade.
+A separate field of elongated cells follows the midrib and petiole.
+A translucent sheen represents the cuticle. The view stays on the underside as you zoom,
 so the tubes inside the veins remain hidden.
 
 [Tolleter et al. (2024)](https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/)
@@ -82,7 +85,7 @@ use five chloroplasts per guard cell, roughly 4 µm in diameter (§4.4.4).
 They model a guard cell with radii of 7.5 and 3 µm (§5.5) and report a
 mean wall thickness of 150 nm for pavement cells.
 The drawing shows all five chloroplasts in each guard cell at once. Positions,
-orientations, colours, the number of stacks and the cut through each organelle
+orientations, colours, the number of stacks and the projection of each organelle
 are illustrative. The two sides of each shared wall have their own 150 nm
 layer. I gave the [middle lamella](https://pmc.ncbi.nlm.nih.gov/articles/PMC10095952/)
 a width of 34 nm. Pectin paths, sugar spacing and microfibril orientations
@@ -133,20 +136,39 @@ Regenerate the small coordinate file with
 `python3 extract_nucleosome.py /path/to/9K42.pdb` using
 [9K42.pdb](https://files.rcsb.org/download/9K42.pdb).
 
+### Atomic detail
+
+The finest level of a nucleosome and the LHCII protein uses projections
+of the deposited non-hydrogen atoms. Glucose, ATP and the sugar rings in
+pectin use idealised coordinates from the PDB Chemical Component Dictionary.
+The head groups in most membranes and the heads and tails in thylakoids
+are schematic. They illustrate two views of a membrane with different
+lipids. Neither represents the composition of a specific membrane.
+
+Several structures use **repeating samples** of atomic positions. Each
+sample projects a 2 × 2 × 1.5 nm box from a deposited structure.
+The source is [3J8A](https://www.rcsb.org/structure/3J8A) for actin,
+[9H3G](https://www.rcsb.org/structure/9H3G) for ribosomal RNA,
+[8RUC](https://www.rcsb.org/structure/8RUC) for Rubisco and
+[1BMF](https://www.rcsb.org/structure/1BMF) for the ATP synthase head.
+The nuclear pore uses the actin sample to illustrate generic protein.
+A sample cannot tell you where a particular atom occurs in the whole object.
+
+To regenerate `sites.js`, put the [RCSB downloads](https://www.rcsb.org/docs/programmatic-access/file-download-services)
+`1rwt.pdb`, `9k42.pdb`, `1BMF.pdb.gz`, `8RUC.pdb.gz`, `3J8A.cif.gz`,
+`9H3G.cif.gz` and the component files `GLC.cif`, `ATP.cif`, `ADA.cif` in
+one directory. Run `python3 extract_sites.py /path/to/directory`.
+Only the compact projection belongs in the checkout.
+
 ### Missing detail
 
-The checkerboard marks regions where finer detail is missing. For example,
-the model includes chromatin but omits the molecules assembling in the
-nucleolus. The inspector explains each gap. **About** lists all unfinished
-regions for the specimen.
-
-A model can declare `modelCoverage({nucleolus:[2, 'Nucleolus', 'RNA is missing.']})`
-and return `todo: coverage.at('nucleolus', level)` from the relevant geometry
-test in `inspect`. The first value is the earliest local level at which the
-omission matters. The same record supplies the badge, inspector and
-specimen list. Call `markIncomplete('nucleolus', path)` after painting the region
-and before painting any resolved structures inside it. Remove the entry
-and its uses once the detail exists.
+A specimen can declare a gap with
+`modelCoverage({example:[3, 'Region name', 'What is missing.']})`.
+Return `todo: coverage.at('example', level)` from the geometry test in
+`inspect`. Call `coverage.mark(ctx,'example',level,viewport,dpr,path)`
+after drawing the region and before drawing resolved structures inside it.
+Pass a final width for a stroke. The badge and inspector describe the
+current point. The project checklist stays outside the viewer.
 
 ## Air in the gaps
 
@@ -158,8 +180,9 @@ p/(kᵦT) ≈ 0.025 particles/nm³. It repeats after 96 nm in either direction.
 Orientations are isotropic. The ideal gas has no excluded volume and
 particles can overlap in projection. The blue, red and violet spheres
 are symbols. The [dry mixture](https://www.noaa.gov/jetstream/atmosphere)
-is rounded to 78% nitrogen, 21% oxygen and 1% argon. Water vapour, CO₂
-and flow through the pore are omitted. The internuclear distances come
+is rounded to 78% nitrogen, 21% oxygen and 1% argon. The sample replaces
+about 1% of the particles with water vapour and two with CO₂ (about 430 ppm).
+There is no flow through the pore. The internuclear distances come
 from NIST for [N₂](https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0)
 and [O₂](https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0).
 
@@ -266,6 +289,10 @@ explain the change. The comparison measures consistency, not accuracy.
 - `camera.js` maps metres to CSS pixels. The leaf views fit the whole specimen
   at 1×. Paper and cloth fill the window and crop as needed. A 10× increase divides the width by ten.
   The camera centre stays within the specimen rectangle.
+  During motion the leaf draws a padded preview of about 420,000 pixels or
+  fewer. A small pan or zoom samples this original image while the field
+  fits and the scale ratio stays within 0.81–1.23. A settled view gets a
+  fresh full-resolution redraw after 75 ms.
 - `viewer.js` handles gestures, inspection and the ruler. One scene is
   active. A new route cancels unfinished image requests. After the new scene
   is ready the viewer drops the previous model, renderer and inspection
@@ -339,6 +366,8 @@ explain the change. The comparison measures consistency, not accuracy.
   can have different explanations in a pigment, water or a plastic fibre.
 - `leaf-cells.js` specifies the organelles and `epidermis.js` draws them. `water.js` and
   `cytoplasm.js` each share geometry between picking and rendering.
+  `chemistry.js` and `materials.js` share atomic projections, symbols and
+  hit testing between membranes, organelles and fluids.
 - `epidermis.js` uses the blade image for transmitted light while the
   surface relief appears. That illumination fades in the cutaway. At
   cell scale the cached and live views share the same organelle geometry.
@@ -356,6 +385,14 @@ with colour swatches. To register another model, see `specimens` in
 `viewer.js`. Each renderer cancels its pending redraws when the user
 switches away. Switching between scenes of equal dimensions preserves the
 world point and clamps the zoom to the available range.
+
+Run `node sizing/motion.cjs` on a desktop after building the bundle to
+compare moving previews with and without reuse. This uses a headed Chrome
+window and prints the GPU and Canvas 2D status. Set `HEADLESS=1` for a
+headless run. The two environments can use different rendering backends.
+Pass topic keys to limit the run, e.g. `node sizing/motion.cjs pore nucleus`.
+Each column pair reports fps and the 90th percentile frame interval across
+a 31-frame zoom and pan. The test excludes labels and input handling.
 
 Run `node --test atlas.test.cjs` to check the weave, crystal, air, chlorophyll, coverage and camera
 without a browser. No packages are required. After bundling, run

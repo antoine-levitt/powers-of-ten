@@ -44,16 +44,37 @@ function bladeModel(source) {
     return where===1 || (where===0 && g.isPointInPath(boundary,point.x/unit,point.y/unit));
   }
   // A hand trace in image pixels. Pick fine veins by local contrast.
-  const rib=new Path2D('M398 1526 C382 1360 321 1110 360 807 S525 127 494 9');
+  // Trace the epidermis over the main vein. Both the mask and point
+  // queries use the same tapered outline, extended across the stalk.
+  const sides=[[],[]],ridge=new Path2D();
+  for(const [a,b,c,d] of [[[494,9],[525,127],[399,504],[360,807]],
+      [[360,807],[321,1110],[382,1360],[398,1526]]]) {
+    for(let i=0;i<96;i++) {
+      const t=i/96,u=1-t;
+      const [x,y]=a.map((v,k)=>u**3*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*d[k]);
+      const radius=2+9*(y/h)**1.5+30*refinement(y,1440,1454);
+      sides[0].push([x-radius,y]);sides[1].push([x+radius,y]);
+    }
+  }
+  for(const [x,y] of [...sides[0],[352,h],[448,h],...sides[1].reverse()]) ridge.lineTo(x,y);
+  ridge.closePath();
+  const onRidge=p=>g.isPointInPath(ridge,p.x/unit,p.y/unit);
+  function ridgeRelation(min,w,h) {
+    const centre={x:min.x+w/2,y:min.y+h/2};
+    const radius=Math.hypot(w,h)/2;
+    if(Math.abs(centre.x/unit-420)>150+radius/unit) return -1;
+    g.lineWidth=2*radius/unit+.0001;
+    if(g.isPointInStroke(ridge,centre.x/unit,centre.y/unit)) return 0;
+    return onRidge(centre)?1:-1;
+  }
   function feature(p) {
     const x=p.x/unit,y=p.y/unit;
     if(y>1454) return 'Petiole';
-    g.lineWidth=4+18*(y/h)**1.5;
-    if(g.isPointInStroke(rib,x,y)) return 'Midrib';
+    if(onRidge(p)) return 'Midrib';
     if(veins[Math.floor(x)+w*Math.floor(y)]) return 'Vein';
     return 'Leaf blade';
   }
-  return {source,unit,width,height,relation,boundary,contains,feature};
+  return {source,unit,width,height,relation,boundary,contains,feature,ridge,onRidge,ridgeRelation};
 }
 
 // A low relief map of the uncut epidermis. The exact same cell edges,

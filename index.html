@@ -4,33 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Leaf · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=16">
-  <script defer src="camera.js?v=12"></script>
+  <link rel="stylesheet" href="style.css?v=18">
+  <script defer src="camera.js?v=18"></script>
   <script defer src="detail.js?v=7"></script>
   <script defer src="print.js?v=16"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=16"></script>
+  <script defer src="air.js?v=18"></script>
   <script defer src="water.js?v=16"></script>
-  <script defer src="cytoplasm.js?v=16"></script>
+  <script defer src="sites.js"></script>
+  <script defer src="chemistry.js?v=18"></script>
+  <script defer src="materials.js?v=18"></script>
+  <script defer src="cytoplasm.js?v=18"></script>
   <script defer src="polymer.js?v=16"></script>
   <script defer src="cutaway.js?v=12"></script>
   <script defer src="cloth.js?v=16"></script>
   <script defer src="weave.js?v=12"></script>
-  <script defer src="regions.js"></script>
+  <script defer src="regions.js?v=18"></script>
   <script defer src="lhcii-data.js"></script>
-  <script defer src="antenna.js?v=12"></script>
-  <script defer src="blade.js?v=8"></script>
-  <script defer src="pavement.js?v=8"></script>
+  <script defer src="antenna.js?v=18"></script>
+  <script defer src="blade.js?v=18"></script>
+  <script defer src="pavement.js?v=18"></script>
   <script defer src="nucleosome-data.js"></script>
-  <script defer src="chromatin.js?v=16"></script>
-  <script defer src="wall.js?v=17"></script>
-  <script defer src="leaf-cells.js?v=17"></script>
-  <script defer src="leaf.js?v=17"></script>
-  <script defer src="epidermis.js?v=17"></script>
-  <script defer src="labels.js?v=16"></script>
-  <script defer src="guide.js?v=17"></script>
-  <script defer src="search.js?v=17"></script>
-  <script defer src="viewer.js?v=16"></script>
+  <script defer src="chromatin.js?v=18"></script>
+  <script defer src="wall.js?v=18"></script>
+  <script defer src="leaf-cells.js?v=18"></script>
+  <script defer src="leaf.js?v=18"></script>
+  <script defer src="epidermis.js?v=18"></script>
+  <script defer src="labels.js?v=18"></script>
+  <script defer src="guide.js?v=18"></script>
+  <script defer src="search.js?v=18"></script>
+  <script defer src="viewer.js?v=18"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -133,15 +136,12 @@
       <p>The model combines data from several plants. Guard cell dimensions, chloroplast counts and wall thickness are based on an <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">atlas of Arabidopsis leaves</a>. Individual cell shapes and positions are invented.</p>
       <p>The spacing of the membranes that absorb light comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">measurements in spinach</a>. The positions of atoms in chlorophyll come from a <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach protein structure</a>.</p>
       <p>The cellulose chains use <a href="https://doi.org/10.1021/ja0257319.s001" target="_blank" rel="noopener">crystal measurements from tunicates</a>. Their arrangement in the cell wall and the paths of the pectin molecules are illustrative.</p>
+      <p>For larger structures, the atomic detail repeats small samples from <a href="https://www.rcsb.org/structure/3J8A" target="_blank" rel="noopener">actin</a>, <a href="https://www.rcsb.org/structure/9H3G" target="_blank" rel="noopener">ribosomal RNA</a>, <a href="https://www.rcsb.org/structure/8RUC" target="_blank" rel="noopener">Rubisco</a> and <a href="https://www.rcsb.org/structure/1BMF" target="_blank" rel="noopener">ATP synthase</a>. These examples illustrate the material. The arrangement of atoms across each whole structure is unknown in this model.</p>
       <p>The histones and the DNA wrapped around them come from an <a href="https://www.rcsb.org/structure/9K42" target="_blank" rel="noopener">Arabidopsis nucleosome</a>. Their arrangement within the nucleus is illustrative.</p>
     </section>
-    <details id="coverage" hidden>
-      <summary>Unfinished regions</summary>
-      <dl></dl>
-    </details>
     <section id="air-story">
       <h3>Air in the gaps</h3>
-      <p>The air model represents a layer 20 nm deep at 20 °C and normal atmospheric pressure. It includes the three most abundant gases in <a href="https://www.noaa.gov/jetstream/atmosphere" target="_blank" rel="noopener">dry air</a>, rounded to 78% nitrogen, 21% oxygen and 1% argon. It omits carbon dioxide, water vapour and air movement.</p>
+      <p>The air model represents a layer 20 nm deep at 20 °C and normal atmospheric pressure. It contains nitrogen, oxygen, argon, about 1% water vapour and a small amount of carbon dioxide. The mixture is the same in a pore as outside the leaf. The model omits air movement.</p>
     </section>
     <section id="detail">
       <h3>Inside a fibre</h3>
@@ -169,9 +169,8 @@
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
       <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
-      <p>Use the tag button or press L to show or hide labels. Select “Unfinished detail” above the ruler to toggle the checkerboard separately. Each label points to one visible example.</p>
+      <p>Use the tag button or press L to show or hide labels. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
-      <p>A checkerboard marks missing detail. When the same symbol appears beside the scene name, tap the name to see what’s missing at that point. You can keep zooming or pan into a neighbouring region.</p>
       <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
       <button id="check">Compare this patch</button>
