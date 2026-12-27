@@ -150,6 +150,7 @@ function makePrint(image) {
     if(title==='Paper' || (title==='Paper fibre' && pitch/pixel<100)) return;
     return title;
   }
-  return {labelAt,width:width*pitch, height:height*pitch, focus:.613*width*pitch, query, inspect,
+  const context=camera=>pitch/camera.pixel<6 ? 'Ink on paper' : 'Halftone print';
+  return {context,labelAt,width:width*pitch, height:height*pitch, focus:.613*width*pitch, query, inspect,
           tileSize:size, tileFibres: fibresIn(0,0,size,size), image, pitch, plates, contours, forEachDot, columns:width, rows:height};
 }

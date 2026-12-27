@@ -109,7 +109,7 @@ function labelOverlay(svg,button) {
       svg.replaceChildren();
     }
   }
-  function update(scene,camera,inspector,pin,animating=false) {
+  function update(scene,camera,inspector,pin,context,animating=false) {
     clearTimeout(timer);
     if(!scene.labelAt || button.getAttribute('aria-pressed')!=='true') return clear();
     if(last && (last.width!==camera.w || last.height!==camera.h)) last=null;
@@ -119,7 +119,7 @@ function labelOverlay(svg,button) {
     if(scale<.67 || scale>1.5 || distance>Math.min(camera.w,camera.h)*.4) last=null;
     // Keep gentle wheel and pinch adjustments visible. This preview
     // only projects a handful of points, with no geometry queries.
-    if(last && svg.childElementCount && distance+Math.abs(scale-1)*Math.max(camera.w,camera.h)/2<28 &&
+    if(last && last.context===context && svg.childElementCount && distance+Math.abs(scale-1)*Math.max(camera.w,camera.h)/2<28 &&
         last.inspectorHidden===inspector.hidden && last.pinHidden===pin.hidden) {
       for(const old of last.labels) {
         const {dx,dy}=followLabel(old,camera.screen(old.point));
@@ -166,7 +166,7 @@ function labelOverlay(svg,button) {
           if(a.x<10 || a.x>camera.w-10 || a.y<top+8 || a.y>bottom-8) continue;
           const point=a.previous?.point ?? camera.world(a);
           const name=scene.labelAt(point,camera.pixel);
-          if(name && (!a.previous || a.previous.name===name)) {
+          if(name && name!==context && (!a.previous || a.previous.name===name)) {
             if(!groups.has(name)) groups.set(name,[]);
             const group=groups.get(name);
             if(group.length<14) group.push(a);
@@ -183,7 +183,7 @@ function labelOverlay(svg,button) {
           return el;
         };
         svg.replaceChildren();
-        last={width:camera.w,height:camera.h,pixel:camera.pixel,centre:camera.centre,
+        last={context,width:camera.w,height:camera.h,pixel:camera.pixel,centre:camera.centre,
           inspectorHidden:inspector.hidden,pinHidden:pin.hidden,labels:[]};
         for(const {name,a,b,left,w,height} of labels) {
           const group=node('g',{});

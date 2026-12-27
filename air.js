@@ -50,12 +50,12 @@ function makeAir() {
     visit(point.x*1e9,point.y*1e9,0,0,(gas,u,v)=>{
       if(u*u+v*v<=gas.r**2) hit=gas;
     });
-    if(!hit) return {title:'Air between molecules',layers,
+    if(!hit) return {title:'Air between molecules',gas:location,layers,
       find:{label:'Find a molecule',target:scene=>nearest(point,q=>scene.inspect(q,0).title===location)},
       description:'This point falls between the particles in a thin slice of air. Look around for blue nitrogen pairs, red oxygen pairs and single violet argon atoms.'};
     const detail=hit.bond ? 'The nuclei are '+(10*hit.bond).toFixed(4)+' Å apart. A pair seen end-on looks like a single sphere.' :
       'Argon is a noble gas. It travels through the air as individual atoms.';
-    return {layers:[{name:location,color:hit.colors[1]}],title:hit.name,description:detail};
+    return {gas:location,layers:[{name:location,color:hit.colors[1]}],title:hit.name,description:detail};
   }
   // The gaps between gas molecules are much larger than the atoms.
   // Take a few anchors directly from the visible particles in one pass.

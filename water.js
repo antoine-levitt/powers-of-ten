@@ -40,7 +40,7 @@ function waterLayer() {
     const find=fluid.find ?? (nearest && {label:'Centre a water molecule',span:.65e-9,
       target:scene=>scene.inspect(nearest,3).title===fluid.title ? nearest : null});
     const title=level===5 && hit ? hit.name+' · '+hit.symbol : 'Water · H₂O';
-    return {title,layers,find,description:'Each red oxygen is bonded to two white hydrogens. The O–H distance is 0.958 Å and the angle is 104.5°. This is a schematic layer of water with all molecules turned face-on.'};
+    return {title,layers,find,fluid:fluid.title,description:'Each red oxygen is bonded to two white hydrogens. The O–H distance is 0.958 Å and the angle is 104.5°. This is a schematic layer of water with all molecules turned face-on.'};
   }
   return {size,molecules,visit,inspect};
 }

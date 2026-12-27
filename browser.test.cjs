@@ -49,7 +49,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   await ready();
   assert.equal((await page.innerText('#stage')).trim(),'Leaf blade');
   await page.evaluate(()=>{location.hash='leaf/stoma'});
-  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stomatal pore');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stoma');
   await page.keyboard.press('Escape');
   const labels=await page.evaluate(()=>{
     const s=specimens.leaf.scene;
@@ -225,14 +225,8 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await ready();
   assert.equal(await z(),.5);
   assert.ok(await page.isHidden('#inspect'));
-  // The label follows the centre while the gesture is anchored off-centre.
-  const expected=await page.evaluate(anchor=>{
-    const scene=specimens.leaf.scene, camera=new Camera(scene);
-    camera.resize(innerWidth,innerHeight);
-    camera.place(camera.world(anchor),anchor,.5);
-    return scene.inspect(camera.centre,scene.stage(camera.pixel)).title;
-  },anchor);
-  assert.equal(await page.textContent('#stage span'),expected);
+  // The enclosing scene stays the same when the centre moves off the vein.
+  assert.equal(await page.textContent('#stage span'),'Leaf blade');
   await tap();
   await ready();
   assert.ok(await page.isHidden('#pin'));
@@ -249,7 +243,7 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await page.tap('#home');
   await ready();
   await page.evaluate(()=>{location.hash='leaf/stoma'});
-  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stomatal pore');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stoma');
   const [x,y]=await page.evaluate(()=>{
     const s=specimens.leaf.scene, p=s.views.chloroplast().target;
     return [innerWidth/2+(p.x-s.centre.x)*innerWidth/45e-6,innerHeight/2+(p.y-s.centre.y)*innerWidth/45e-6];
@@ -261,14 +255,14 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await ready();
   assert.ok(await page.isHidden('#pin'));
   for(const name of ['Chloroplast','Chlorophyll a · 610','Magnesium · Mg']) {
-    assert.equal(await page.textContent('#stage span'),name);
+    assert.ok((await page.getAttribute('#stage','aria-label')).endsWith('Inspect '+name));
     assert.ok(await page.isHidden('#inspect'));
     if(name==='Magnesium · Mg') break;
     await page.tap('#stage');
     await page.tap('#find');
     await ready();
   }
-  for(const [key,name] of [['chlorophyll','Chlorophyll a · 610'],['magnesium','Magnesium · Mg'],['nucleus','Nucleus']]) {
+  for(const [key,name] of [['chlorophyll','LHCII protein'],['magnesium','Chlorophyll a'],['nucleus','Nucleus']]) {
     await page.evaluate(k=>{location.hash='leaf/'+k},key);
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,name);
     assert.ok(await page.isHidden('#inspect'));
@@ -384,10 +378,10 @@ test('whole leaf, vein and tissue landmarks are reachable by touch',
                       'Explore a chloroplast','Find chlorophyll','See magnesium']) {
     await follow(label);
   }
-  await title('Magnesium · Mg');
+  await title('Chlorophyll a');
   await page.tap('#about');
   await page.tap('a[href="#leaf/wall"]');
-  await title('Middle lamella');
+  await title('Cell wall');
   // Check that the actual rendered seam lies under the pin, independently
   // of Canvas stroke picking at this scale.
   const [red,green,blue]=await page.evaluate(()=>Array.from(
@@ -395,16 +389,16 @@ test('whole leaf, vein and tissue landmarks are reachable by touch',
   assert.ok(red>200 && green>120 && red>blue+75);
   await page.tap('#about');
   await page.tap('a[href="#slice"]');
-  await title('Xylem vessel');
+  await title('Leaf slice');
   await follow('See water molecules');
-  await title('Water · H₂O');
+  await title('Xylem vessel');
   await page.tap('#about');
   await page.tap('a[href="#slice/palisade"]');
   await title('Palisade mesophyll');
   await follow('Explore a chloroplast');
   await title('Chloroplast');
   await follow('Find chlorophyll');
-  await title('Chlorophyll a · 610');
+  await title('LHCII protein');
   await page.tap('#about');
   await page.tap('a[href="#leaf"]');
   await title('Leaf blade');
@@ -429,7 +423,8 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
   }
   await page.waitForTimeout(140);
   assert.equal(await readZoom(page),8.1);
-  assert.match(await page.textContent('#stage span'),/Water|Oxygen|Hydrogen/);
+  assert.equal(await page.textContent('#stage span'),'Mitochondrial matrix');
+  assert.match(await page.getAttribute('#stage','aria-label'),/Water|Oxygen|Hydrogen/);
   await page.tap('#stage');
   assert.equal(await page.textContent('#find'),'Show whole mitochondrion');
   await page.tap('#find');
@@ -626,6 +621,8 @@ test('phone labels point to distinct structures, avoid each other and remember t
       return {name:g.querySelector('text').textContent,left,right,top,bottom};
     }));
     assert.equal(new Set(labels.map(l=>l.name)).size,labels.length);
+    const context=await page.textContent('#stage span');
+    assert.ok(!labels.some(l=>l.name===context),context+' duplicates the footer');
     for(const a of labels) {
       assert.ok(a.left>=0 && a.right<=390 && a.top>50 && a.bottom<790,a.name);
       for(const b of labels) if(a!==b) {
@@ -635,7 +632,7 @@ test('phone labels point to distinct structures, avoid each other and remember t
     }
   };
   await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
-  await settled('Midrib','Leaf blade');
+  await settled('Midrib','Petiole');
   assert.equal(await page.locator('#labels').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   await page.tap('#label-toggle');
   await page.waitForSelector('#labels g',{state:'detached'});
@@ -658,6 +655,9 @@ test('phone labels point to distinct structures, avoid each other and remember t
     }).map(g=>g.textContent);
   });
   assert.deepEqual(mismatches,[]);
+  await page.evaluate(()=>location.hash='leaf/chloroplast');
+  await settled('Granum');
+  assert.equal(await page.textContent('#stage span'),'Chloroplast');
   await page.evaluate(()=>location.hash='leaf/water');
   await settled('Hydrogen','Oxygen');
   await page.evaluate(()=>location.hash='slice');
@@ -701,4 +701,44 @@ test('gentle off-centre zoom keeps the same labelled examples and nearby caption
       before=settled;
     }
   }
+});
+
+test('unfinished cytoplasm is hatched without marking the mitochondrion inside it',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href);
+  await page.waitForFunction(()=>specimens.leaf.draw);
+  const counts=await page.evaluate(()=>{
+    const {scene}=specimens.leaf, camera=new Camera(scene);
+    const canvas=document.createElement('canvas');
+    const side=canvas.width=canvas.height=390;
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    camera.resize(side,side);
+    const {target,span}=scene.views.mitochondrion();
+    camera.place(target,camera.middle,Math.log10(camera.base*side/span));
+    // Draw the same field twice. Only the coverage declaration changes.
+    const draw=coverage=>{
+      const render=leafRenderer(canvas,{...scene,coverage});
+      render.drawTo(c,camera.viewport,1);
+      render.cancel();
+      return c.getImageData(0,0,side,side).data;
+    };
+    const marked=draw(scene.coverage), clean=draw({at:()=>undefined});
+    const result={clear:0,leaks:0,hatched:0};
+    for(let y=10;y<side-10;y+=11) for(let x=10;x<side-10;x+=11) {
+      const p=camera.world({x:x+.5,y:y+.5});
+      const hit=scene.inspect(p,scene.stage(camera.pixel));
+      const i=4*(y*side+x);
+      const changed=Math.abs(marked[i]-clean[i])+Math.abs(marked[i+1]-clean[i+1])>5;
+      if(hit.organelle==='Mitochondrion' && !hit.todo) {
+        result.clear++;
+        if(changed) result.leaks++;
+      } else if(hit.todo?.id==='cytoplasm' && changed) result.hatched++;
+    }
+    return result;
+  });
+  assert.ok(counts.clear>20 && counts.hatched>20,JSON.stringify(counts));
+  assert.equal(counts.leaks,0);
 });

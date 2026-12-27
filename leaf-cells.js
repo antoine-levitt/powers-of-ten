@@ -66,8 +66,8 @@ function leafCells(transverse=false) {
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
   function inspectOrganelles(patch,x,y,inside,point,world,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
-    let find,pinRadius;
-    const info=(title,description,id)=>({title,description,layers,find,pinRadius,todo:coverage.at(id,level)});
+    let find,pinRadius,organelle,part,pigmentName;
+    const info=(title,description,id)=>({title,description,layers,find,pinRadius,organelle,part,pigmentName,todo:coverage.at(id,level)});
     for(const list of [mitochondria,nuclei,plastids]) for(const o of list) {
       if(!!o.side!==inside) continue;
       const {u,v}=o.local(x,y);
@@ -75,6 +75,7 @@ function leafCells(transverse=false) {
       if(list===mitochondria) {
         const {rim,folds}=mitochondrialShape(o);
         if(r>1 && (r>1+rim.width*.0005/o.b || !rim.contains(u,v))) continue;
+        organelle='Mitochondrion';
         if(level<3) return info('Mitochondrion','The folds of its inner membrane are called cristae. This is one place the cell makes ATP.');
         find={label:'Show whole mitochondrion',span:4*o.a*1e-6,target:()=>world(o.x,o.y)};
         if(folds.contains(u,v))
@@ -85,6 +86,7 @@ function leafCells(transverse=false) {
         return {...water.inspect(point,level,fluid),todo:fluid.todo};
       }
       if(r>1) continue;
+      organelle=list===nuclei ? 'Nucleus' : 'Chloroplast';
       if(list===nuclei) return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.','nucleus');
       prepare(o);
       // An explicit visit targets this particular plastid, never a global
@@ -102,15 +104,18 @@ function leafCells(transverse=false) {
         if(idx<0 || idx>=stack.n || Math.abs(u-stack.x)>stack.w/2) continue;
         const end=Math.max(0,Math.abs(u-stack.x)-(stack.w-sac)/2);
         const d=Math.hypot(end,dy-(idx-(stack.n-1)/2)*repeat);
+        part='Granum';
         const detail='This granum contains '+stack.n+' thylakoids. The model repeats every 15.7 nm.';
         if(level===2) return info('Granum',detail);
         const hit=antenna.hit(stack,u,v);
         if(hit) {
           const {pose,pigment,atom}=hit;
+          part='LHCII protein';
           layers.shift();
           layers.push({name:'LHCII',color:'#c07142'});
           if(!pigment) return info('Light-harvesting protein','This antenna holds chlorophylls that collect light for photosystem II. Each amber bead marks an amino acid.','protein');
-          const name='Chlorophyll '+pigment.kind+' · '+pigment.site;
+          pigmentName='Chlorophyll '+pigment.kind;
+          const name=pigmentName+' · '+pigment.site;
           const mg=pigment.mg;
           find={label:'See magnesium',span:1e-9,target:()=>destination(pose.world(mg.x,mg.y))};
           if(level>=5 && atom) {
@@ -164,5 +169,35 @@ function leafCells(transverse=false) {
     if(title.startsWith('Chlorophyll') && pixel>.18e-9) return;
     return title.split(' · ')[0];
   }
-  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel};
+  // The field of view chooses the enclosing structure. A detailed hit
+  // (e.g. a nitrogen atom) still belongs to the point inspector.
+  function context(camera,sample) {
+    const span=camera.pixel*Math.min(camera.w,camera.h);
+    const {title,layers,organelle,part,pigmentName,fluid,gas}=sample;
+    const tissue=layers[0]?.name;
+    if(transverse) {
+      if(span>80e-6) return 'Leaf slice';
+      if(span>16e-6 && ['Xylem vessel','Phloem','Bundle sheath','Leaf vein'].includes(tissue || title))
+        return 'Leaf vein';
+    } else {
+      if(span>4e-3) return 'Leaf blade';
+      if(span>650e-6) return 'Leaf surface';
+      if(span>60e-6) return 'Lower epidermis';
+      if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
+        return 'Stoma';
+      if(span>24e-6) return 'Lower epidermis';
+    }
+    if(gas || fluid) return gas || fluid;
+    if(span<=10e-6 && organelle) {
+      if(pigmentName && span<=3e-9) return pigmentName;
+      if(part==='LHCII protein' && span<=16e-9) return part;
+      if(part && span<=1.5e-6) return 'Granum';
+      return organelle;
+    }
+    if(span<3e-6 && ['Middle lamella','Primary cell wall','Plasma membrane','Two adjoining walls'].includes(title))
+      return 'Cell wall';
+    if(span<3e-6 && sample.todo) return title;
+    return tissue || title;
+  }
+  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
 }

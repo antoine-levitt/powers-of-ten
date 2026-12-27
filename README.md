@@ -4,7 +4,9 @@
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
-Pan to centre an object, then tap its name at the bottom for details.
+The bottom button names the scene. Tap it to inspect the point at the centre
+or the pin. Short diagonal strokes mark areas where detail is missing.
+The TODO badge tells you when the point falls in one of these areas.
 A single tap on the map only dismisses details.
 Flick, pinch or slide quickly and the view coasts when you let go.
 To stop precisely, pause before lifting or touch again to brake.
@@ -126,8 +128,10 @@ the section have their own descriptions. The camera never stops at a TODO.
 A model can declare `modelCoverage({nucleus:[2, 'Nucleus', 'Chromatin is missing.']})`
 and return `todo: coverage.at('nucleus', level)` from the relevant geometry
 test in `inspect`. The first value is the earliest local level at which the
-omission matters. The same record supplies the caption, inspector and
-specimen list. Remove the entry and its use once the detail exists.
+omission matters. The same record supplies the badge, inspector and
+specimen list. Call `hatch('nucleus', path)` after painting the region
+and before painting any resolved structures inside it. Remove the entry
+and its uses once the detail exists.
 
 ## Air in the gaps
 

@@ -81,6 +81,13 @@ function makeCloth() {
     if(title.startsWith('Microfibril')) return 'Microfibril';
     return title.split(' · ')[0];
   }
-  return {labelAt,labelPoints:air.labelPoints,maxZoom:8,polymer,stage,width:columns*pitch,height:rows*pitch,focus:columns*pitch/2,query,inspect,
+  function context(camera,sample) {
+    if(sample.gas) return sample.gas;
+    const level=polymer.stage(camera.pixel);
+    if(!level) return 'Woven cloth';
+    if(sample.title==='Gap in the weave') return sample.title;
+    return ['Woven cloth','Yarn','Polyethylene fibre','Fibril bundle','Microfibril','Polyethylene chain'][level];
+  }
+  return {context,labelAt,labelPoints:air.labelPoints,maxZoom:8,polymer,stage,width:columns*pitch,height:rows*pitch,focus:columns*pitch/2,query,inspect,
           columns,rows,origin,warp,weft,warpAbove,palette,radius,phase,winding,repeat:band.length};
 }

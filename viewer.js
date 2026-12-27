@@ -105,7 +105,7 @@ function start() {
         status.textContent='Could not load the specimen. Open via localhost or use the standalone file.';
         if(active) {
           status.classList.add('error');
-          labels.update(scene,camera,inspector,$('#pin'));
+          labels.update(scene,camera,inspector,$('#pin'),context);
           status.textContent='Could not load this specimen. Please try again.';
           setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
           picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
@@ -163,7 +163,7 @@ function start() {
       m>=1e-6 ? [1e-6,'µm'] : m>=1e-9 ? [1e-9,'nm'] : [1e-10,'Å'];
     return +(m/unit).toPrecision(3)+' '+label;
   }
-  let dpr, selected, frame, animation, lastCentre;
+  let dpr, selected, frame, animation, lastCentre, context;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(pointer:coarse), (max-width:635px)');
   const inspector=$('#inspect');
@@ -208,9 +208,12 @@ function start() {
     const focus=selected && !$('#pin').hidden ? selected : camera.centre;
     const level=scene.stage?.(camera.pixel,focus) ?? 0;
     const sample=scene.inspect(focus,level);
-    $('#stage span').textContent=sample.title;
+    const centre=camera.centre;
+    const centred=focus.x===centre.x && focus.y===centre.y;
+    context=scene.context(camera,centred ? sample : scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0));
+    $('#stage span').textContent=context;
     $('#stage b').hidden=!sample.todo;
-    stage.setAttribute('aria-label','Inspect '+sample.title);
+    stage.setAttribute('aria-label',context+' · Inspect '+sample.title);
     if(selected && level!==inspectedLevel) {
       const wasTracing=!!trace?.stop;
       describe(level);
@@ -235,7 +238,7 @@ function start() {
       }
     }
     if(trace || !$('#loading').hidden) labels.clear();
-    else labels.update(scene,camera,inspector,$('#pin'),!!animation);
+    else labels.update(scene,camera,inspector,$('#pin'),context,!!animation);
   }
 
   function setTrace(value) {
