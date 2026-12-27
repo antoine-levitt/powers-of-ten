@@ -208,3 +208,7 @@ dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100p
   header {gap:3px}
   select {width:70px}
 }
+
+#measure {position:fixed; inset:0; width:100%; height:100%; pointer-events:none;
+  fill:none; stroke:#1c2333; stroke-width:3; stroke-linecap:round}
+#measure use {stroke:#fff9de; stroke-width:1.5}

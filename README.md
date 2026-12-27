@@ -68,9 +68,8 @@ Away from Fontainebleau, a coarse Natural Earth map chooses one sample
 for the whole screen. Water resolves into H₂O. Desert sand and the
 aggregate in a concrete roof resolve into the same quartz lattice. The
 map estimates deserts from colour. Other land, including ice and farmland,
-uses the existing forest. At these scales the photographs repeat and are
-unrelated to the exact location. The same place can look different when
-approached from a different direction.
+uses the existing forest. The city, ocean and forest use repeating
+illustrations. The desert is generated from world coordinates.
 
 At ground level `earth.js` stores a geographic anchor and starts measuring
 distances in the local sample. The camera can keep a subnanometre offset
@@ -78,6 +77,33 @@ without adding it to the radius of the planet. `globe.js` draws an orthographic 
 WebGL 2 or a Canvas fallback. Near the forest it blends images on a local
 plane. Each image has a fixed footprint and a low-resolution preview.
 Higher resolution images load on demand from this site.
+
+## Procedural desert
+
+Start at the [sand sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert)
+and zoom on the crosshair. You can compare the [old image-based view](https://antoine-levitt.github.io/powers-of-ten/?desert=photos#leaf/locate-desert)
+at the same position. Click or long-press a feature in the procedural view.
+The line measures the local spacing between crests along the wind or the
+width of a grain along a horizontal line through its generating point.
+
+| Sample | Scale used to build the model | Reference |
+|---|---|---|
+| [Dune](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-dune) | 100 m between crests | [USGS study of the Nogahabara dunes in Alaska](https://www.usgs.gov/publications/remotely-sensing-morphometrics-and-dynamics-a-cold-region-dune-field-using-historical) |
+| [Ripples](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-ripple) | 10 cm between crests | [Wind ripples in Egypt](https://www.sciencedirect.com/science/article/abs/pii/S1875963711000073) |
+| [Sand](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-duneGrain) | About 0.25 mm per grain | [Western Desert of Egypt](https://repository.si.edu/bitstream/handle/10088/20559/NASM_197937.pdf?isAllowed=y&sequence=1#page=6) |
+| Quartz | 0.491 nm basal repeat | [Alpha-quartz cell and coordinates](https://som.web.cmu.edu/structures/S097-alpha-quartz.html) |
+
+These scales come from different places. The map chooses where to put the
+sand sea. All individual shapes and the direction of the wind are invented.
+The numbers in the inspector are measurements of those shapes.
+
+`desert.js` defines the ridges as curves of constant phase. Shading, picking
+and the distance between crests all use that function. The grains are Voronoi
+cells with a seed per 225 µm square. Each grain gets its own rotation of the
+same quartz section. Grain boundaries and orientations follow world position.
+The atomic pattern is anchored to the local sample, so approaching a grain by
+another route can shift the exact position of the atoms. The model omits the
+air between grains, and the surface relief gives way to a flat crystal section.
 
 ## Forest floor
 

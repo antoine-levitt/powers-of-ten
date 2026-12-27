@@ -286,9 +286,10 @@ function planetRenderer(scene,invalidate) {
   const photos={};
   for(const [topic,,lon,lat] of landscapeViews) photos[topic]=globe.position(lon,lat);
   photos.wood=photos.woodland;
-  function landscape(c,v,dpr,p,alpha,needed) {
+  function landscape(c,v,dpr,p,alpha,needed,moving) {
     const type=globe.kind(p),{index,color,sizes}=styles[type];
     const {width:w,height:h}=c.canvas;
+    if(type==='desert' && globe.procedural) return globe.dunes.paint(c,v,dpr,p,alpha,moving);
     const centre=globe.absolute(p),reference=photos[type];
     const factor=dpr/v.pixel;
     function repeat(tile,span,amount,x,y) {
@@ -343,7 +344,7 @@ function planetRenderer(scene,invalidate) {
     if(sea) drawWater(c,v,dpr);
     else scene.floor.detail.paint('silicaSteps',c,v,dpr);
   }
-  function draw(c,v,dpr) {
+  function draw(c,v,dpr,moving) {
     const {width:w,height:h}=c.canvas,px=v.pixel/dpr;
     const p={x:v.min.x+px*w/2,y:v.min.y+px*h/2,site:v.site};
     const mix=globe.blend(p,v.pixel);
@@ -384,7 +385,7 @@ function planetRenderer(scene,invalidate) {
       c.globalAlpha=alpha;
       c.drawImage(source,x-sw/2,y-sh/2,sw,sh);
     }
-    if(mix) landscape(c,v,dpr,p,mix,needed);
+    if(mix) landscape(c,v,dpr,p,mix,needed,moving);
     for(const id of active.keys()) if(!needed.has(id)) active.delete(id);
     c.restore();
   }

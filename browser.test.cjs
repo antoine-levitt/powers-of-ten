@@ -1412,3 +1412,77 @@ test('arbitrary world positions keep their material, atomic precision and return
   }
   assert.deepEqual(errors,[]);
 });
+
+test('procedural desert measurements survive zoom and the grain projection agrees with picking',
+  {skip:!chromium && 'requires playwright-core',timeout:24000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5200);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',req=>{if(req.url().includes('earth/desert.webp')) errors.push('Loaded photo sheet');});
+  await page.goto(atlasURL+'#leaf/locate-ripple');
+  const settled=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  for(const [key,title,unit] of [['ripple','Wind ripples','cm'],['dune','Sand dune','m'],['duneGrain','Quartz sand','µm']]) {
+    await page.evaluate(key=>location.hash='leaf/locate-'+key,key);
+    await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,title);
+    await inspectPoint(page);
+    await settled();
+    const text=await page.textContent('#position');
+    assert.ok(text.endsWith(' '+unit),text);
+    const width=async()=>page.locator('#span-line').evaluate(el=>el.getTotalLength()-24);
+    const before=await width();
+    assert.ok(before>15);
+    await page.keyboard.press(key==='dune'?'-':'+');
+    await settled();
+    const scale=key==='dune' ? .5 : 2;
+    assert.ok(Math.abs((await width())/before-scale)<.001);
+    assert.equal(await page.textContent('#position'),text);
+    await page.tap('#inspect .close');
+    await settled();
+    assert.equal(await page.getAttribute('#span-line','d'),null);
+  }
+  const status=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,camera=new Camera(scene);
+    const canvas=document.createElement('canvas'),n=canvas.width=canvas.height=192;
+    camera.resize(n,n);
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const origin=scene.globe.position(4,24);
+    const z=px=>Math.log10(camera.base/px);
+    const photos=[];
+    for(const px of [1.3,.001,.000009]) {
+      camera.place(origin,camera.middle,z(px));
+      draw.drawTo(ctx,camera.viewport,1);
+      const data=ctx.getImageData(0,0,n,n).data;
+      let min=255,max=0;
+      for(let i=1;i<data.length;i+=4) {min=Math.min(min,data[i]);max=Math.max(max,data[i]);}
+      photos.push(max-min);
+    }
+    const angles=[],atoms=new Set();
+    let hits=0,mismatches=0;
+    for(const x of [0,.00036,-.00084]) {
+      camera.place(origin,camera.middle,z(.000009));
+      const p={...camera.centre,x:camera.centre.x+x};
+      camera.place(p,camera.middle,camera.maxZoom);
+      const q=scene.globe.dunes.crystalPoint(p);
+      angles.push(q.sn);
+      draw.drawTo(ctx,camera.viewport,1);
+      const data=ctx.getImageData(0,0,n,n).data;
+      for(let y=5;y<n;y+=4) for(let x=5;x<n;x+=4) {
+        const point=camera.world({x:x+.5,y:y+.5});
+        const hit=scene.inspect(point,scene.stage(camera.pixel,point));
+        const i=(y*n+x)*4,red=data[i],blue=data[i+2];
+        if(Math.abs(red-blue)<48 || (hit.topic!=='atomSi' && hit.topic!=='atomO')) continue;
+        hits++;atoms.add(hit.topic);
+        if((red>blue)!==(hit.topic==='atomO')) mismatches++;
+      }
+    }
+    return {hits,mismatches,angles:new Set(angles).size,atoms:atoms.size,photos};
+  });
+  assert.equal(status.angles,3);
+  assert.equal(status.atoms,2);
+  assert.ok(status.hits>100 && status.mismatches/status.hits<.07,JSON.stringify(status));
+  assert.ok(status.photos.every(span=>span>32),JSON.stringify(status));
+  assert.deepEqual(errors,[]);
+});

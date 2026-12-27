@@ -623,7 +623,7 @@ function leafRenderer(canvas,scene,invalidate) {
     section(tile.getContext('2d'),{min:scene.centre,pixel:1e-6/12},2/12,true);
     return filteredImage(tile);
   }
-  function draw(ctx,viewport,dpr) {
+  function draw(ctx,viewport,dpr,trace,moving) {
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
     const k=1e-6/pixel, scale=k*dpr;
     const x=(min.x-scene.centre.x)*1e6,y=(min.y-scene.centre.y)*1e6;
@@ -634,7 +634,7 @@ function leafRenderer(canvas,scene,invalidate) {
     const light=surface*(1-refinement(k,.52,5.2));
     const material=viewport.site && viewport.site.kind!=='wood';
     if(planet && (material || pixel>.00048)) {
-      planet(ctx,viewport,dpr);
+      planet(ctx,viewport,dpr,moving);
       if(material || pixel>=.003) return;
     }
     const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
@@ -708,7 +708,12 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     ctx.restore();
   }
-  function budget({min,max,pixel}) {
+  function isSand({min,max,site,pixel}) {
+    if(!scene.globe?.procedural || pixel>400 || pixel<.034e-6) return false;
+    return scene.globe.kind({x:(min.x+max.x)/2,y:(min.y+max.y)/2,site})==='desert';
+  }
+  function budget({min,max,pixel,site}) {
+    if(isSand({min,max,pixel,site})) return 100000;
     // Spend the GPU savings on a sharper moving view. Avoid charging
     // unrelated subjects for an accelerated field elsewhere in the scene.
     if(scene.floor?.detail.accelerated(pixel)) {
@@ -717,7 +722,7 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     return 420000;
   }
-  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6,{reuse:true,budget});
+  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6 || isSand(v),{reuse:true,budget});
   const cancel=render.cancel;
   render.cancel=()=>{
     cancel();

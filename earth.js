@@ -89,13 +89,16 @@ function decodeCover(encoded) {
 let terrainAt;
 const landscapeViews=[
   ['sea','Open sea',-36,38,.11,'ocean waves Atlantic'],
-  ['desert','Desert',4,24,3,'Sahara dunes sand'],
+  ['desert','Desert',4,24,1.3,'Sahara'],
+  ['dune','Sand dune',4,24,.36,'dunes slip face windward'],
+  ['ripple','Wind ripples',4,24,.00095,'ripple crest trough'],
+  ['duneGrain','Quartz sand',4,24,.0000037,'grain sand grains'],
   ['city','City',2.35,48.86,1.1,'Paris urban buildings'],
   ['concrete','Concrete',2.35,48.86,.00012,'roof aggregate cement'],
   ['woodland','Forest',-60,-2,2,'woodland trees Amazon']
 ];
 
-function onEarth(leaf,sheet) {
+function onEarth(leaf,sheet,procedural=true) {
   const origin=leaf.views.magnesium().target;
   const globe=earthProjection(origin);
   const points=earthPlaces.map(([title,lon,lat,max,min])=>({
@@ -142,10 +145,10 @@ function onEarth(leaf,sheet) {
     const opacity=1-refinement(px,start/18,start);
     return kind(p)==='wood' ? opacity*refinement(r,680,950) : opacity;
   }
+  const dunes=sandSea(globe.position(4,24),absolute,leaf.floor?.detail);
   const local=(p,px)=>px<.00076 && kind(p)==='wood';
   const illustration=(topic,title,...trail)=>({topic,title,trail,layers:[],illustration:true});
   const sea=illustration('sea','Open sea','Earth');
-  const desert=illustration('desert','Desert','Earth');
   const city=illustration('city','City','Earth');
   const concrete=illustration('concrete','Concrete','Earth','City');
   const wood=illustration('woodland','Forest','Earth');
@@ -157,11 +160,16 @@ function onEarth(leaf,sheet) {
       if(px<.32) return illustration('canopy','Forest canopy','Earth','Forest');
       return wood;
     }
-    const parent=type==='city'?'Concrete':'Desert';
-    if(px<.14e-9) return illustration('silica','Silicon–oxygen network',parent,'Quartz');
-    if(px<.000002) return illustration('quartz','Quartz',type==='city'?'City':'Earth',parent);
-    if(type==='city') return px<.012 ? concrete : city;
-    return desert;
+    if(type==='desert') {
+      if(procedural) return dunes.context(px);
+      // The old photographs do not share the generated crest or grain geometry.
+      if(px<.14e-9) return illustration('silica','Silicon–oxygen network','Desert','Quartz');
+      if(px<.000002) return illustration('quartz','Quartz','Earth','Desert');
+      return illustration('desert','Desert','Earth');
+    }
+    if(px<.14e-9) return illustration('silica','Silicon–oxygen network','Concrete','Quartz');
+    if(px<.000002) return illustration('quartz','Quartz','City','Concrete');
+    return px<.012 ? concrete : city;
   }
   function region(p,span) {
     const r=distance(p);
@@ -184,6 +192,7 @@ function onEarth(leaf,sheet) {
     if(blend(p,px)<.5) return regions[region(absolute(p),px*640)];
     const parent=landscape(p,px);
     const type=kind(p);
+    if(type==='desert' && procedural) return dunes.inspect(p,px,leaf.stage(px));
     if(type==='wood' || px>1e-7) return parent;
     if(type==='sea') return {...water.inspect(p,px<.004e-9 ? 5 : px<.2e-9 ? 4 : 3,sea),illustration:true};
     return {...leaf.floor.detail.inspect('silicaSteps',p,leaf.stage(px),parent),illustration:true};
@@ -195,7 +204,10 @@ function onEarth(leaf,sheet) {
   }
   function* labelPoints(c) {
     if(local(c.centre,c.pixel)) return yield* leaf.labelPoints(c);
-    if(blend(c.centre,c.pixel)>=.5) return;
+    if(blend(c.centre,c.pixel)>=.5) {
+      if(procedural && kind(c.centre)==='desert') yield* dunes.labels(c);
+      return;
+    }
     for(const p of points) if(c.pixel<=p.max && c.pixel>=p.min) {
       // Avoid pointing at the nearly invisible sliver beyond the limb.
       const offset=globe.screen(c.centre,p);
@@ -213,9 +225,10 @@ function onEarth(leaf,sheet) {
     if(local(p,px)) return leaf.labelAt(p,px,gaps,anchor);
 
     if(blend(p,px)>=.5) {
-      if(px>1e-7 || kind(p)==='wood') return;
+      const type=kind(p);
+      if(type==='wood' || px>(procedural && type==='desert' ? 8 : 1e-7)) return;
       const hit=inspect(p,stage(px,p));
-      if(hit.topic===landscape(p,px).topic || hit.topic==='water' && px<.012e-9) return;
+      if(hit.title===landscape(p,px).title || hit.topic==='water' && px<.012e-9) return;
       if(anchor) anchor.detail=hit;
       return hit.title;
     }
@@ -227,7 +240,7 @@ function onEarth(leaf,sheet) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,globe:{...globe,sheet,kind,blend,place,absolute,relative,local,region,distance},extent,
+  return {...leaf,globe:{...globe,sheet,dunes,procedural,kind,blend,place,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 
@@ -279,9 +292,22 @@ function earthGuide(add) {
   add('sea','The ocean surface moves as winds transfer energy to the water.',
     'A wave can travel a long distance while individual water molecules move only a little with each passing crest. Salt dissolves in seawater as electrically charged particles called ions.',
     example+' The molecular view shows pure water. Bubbles and suspended specks give a sense of scale before the molecules appear. Their sizes and abundance are illustrative. Dissolved salt is omitted.');
-  add('desert','In a sandy desert, wind carries loose grains up the gentle side of a dune. They slide down the steeper side.',
-    'A dune can move as sand is transferred from one side to the other. The grains themselves may have travelled through rivers and beaches before reaching a desert.',
-    example+' Dry-looking land stands in for desert. We use quartz for every grain. Many real deserts are mostly bare rock or gravel.');
+  add('desert','A desert is a region that receives very little precipitation. Only some deserts have large expanses of sand.',
+    'The sand in a dune can come from far away. In the Namib, for example, the Orange River carried sediment to the Atlantic coast. Wind later blew quartz sand inland.',
+    'The map uses colour to estimate dry ground. Every desert opens into an invented sand sea. Its dimensions draw on measurements from several different places.',
+    ['Sandscapes of the Namib Desert · NASA','https://science.nasa.gov/earth/earth-observatory/sandscapes-of-the-namib-desert-146138/']);
+  add('dune','Wind carries sand up a dune. Some of it falls over the crest and slides down the steeper side.',
+    'Sand lost on the windward side accumulates on the sheltered side. A dune can move this way even though each grain travels only a short distance at a time.',
+    'Wind blows from the upper left. The line measures the distance between crests along the wind. We use about 100 m. Measurements along different lines in the Nogahabara dunes in Alaska gave averages of 66 to 132 m. The slopes and lighting are illustrative.',
+    ['Dune spacing in Alaska · USGS','https://www.usgs.gov/publications/remotely-sensing-morphometrics-and-dynamics-a-cold-region-dune-field-using-historical']);
+  add('ripple','Wind ripples are small ridges on the surface of the sand. A single dune can carry thousands of them.',
+    'Grains hopping in the wind knock other grains a short distance along the surface. The exposed side of a ripple receives more impacts than the sheltered side. This uneven transport helps the ripples grow and migrate.',
+    'The line measures the distance between crests along the wind. We use a typical spacing of 10 cm, as measured on a dune in Egypt. The curves are generated from a fixed pattern of variation. We do not simulate moving air or grains.',
+    ['Measurements of wind ripples in Egypt','https://www.sciencedirect.com/science/article/abs/pii/S1875963711000073']);
+  add('duneGrain','Sand is a size class. A sand grain can be a mineral crystal, a rock fragment or even a piece of shell.',
+    'Quartz is common in dune sand. It resists chemical weathering and can survive long journeys. Impacts during transport gradually wear down sharp corners.',
+    'The grains here are all quartz, with a typical width near 0.25 mm. We divide the surface into adjoining shapes and rotate the same quartz lattice within each one. The width is measured horizontally through the point used to generate each shape. The model omits gaps and buried grains.',
+    ['Grain sizes in dune sand · Smithsonian','https://repository.si.edu/bitstream/handle/10088/20559/NASM_197937.pdf?isAllowed=y&sequence=1#page=6']);
   add('city','Buildings and paved surfaces cover much of the ground in a city.',
     'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
     example+' The urban areas come from a coarse map. Every city uses the same block and flat concrete roof.');

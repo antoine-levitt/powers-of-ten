@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Earth · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
   <script defer src="camera.js?v=25"></script>
   <script defer src="detail.js?v=7"></script>
   <script defer src="print.js?v=23"></script>
@@ -35,21 +35,26 @@
   <script defer src="composite.js?v=23"></script>
   <script defer src="fields.js?v=25"></script>
   <script defer src="earth/cover.js?v=1"></script>
-  <script defer src="earth.js?v=25"></script>
-  <script defer src="globe.js?v=25"></script>
+  <script defer src="desert.js?v=1"></script>
+  <script defer src="earth.js?v=26"></script>
+  <script defer src="globe.js?v=26"></script>
   <script defer src="woodland.js?v=25"></script>
-  <script defer src="epidermis.js?v=25"></script>
+  <script defer src="epidermis.js?v=26"></script>
   <script defer src="labels.js?v=25"></script>
-  <script defer src="forest-guide.js?v=25"></script>
+  <script defer src="forest-guide.js?v=26"></script>
   <script defer src="guide.js?v=25"></script>
   <script defer src="search.js?v=25"></script>
-  <script defer src="viewer.js?v=25"></script>
+  <script defer src="viewer.js?v=26"></script>
   <script defer src="continuity.js?v=13"></script>
 </head>
 <body>
   <main id="atlas" inert>
   <canvas id="view" aria-label="Leaf underside, from the whole blade to atoms" tabindex="0"></canvas>
   <div id="shade"></div>
+  <svg id="measure" aria-hidden="true">
+    <path id="span-line"/>
+    <use href="#span-line"/>
+  </svg>
   <svg id="labels" role="img" aria-hidden="true"></svg>
   <header class="surface">
     <svg class="logo" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
@@ -146,6 +151,8 @@
       <p>The globe opens over Fontainebleau, south of Paris. Zoom anywhere to explore one of four samples. Open water leads to water molecules, dry ground to quartz sand and cities to quartz in concrete. The rest of the land uses the same forest and leaf.</p>
       <p>The globe uses NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener">Blue Marble</a> and a separate <a href="https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/" target="_blank" rel="noopener">cloud mosaic</a>. France uses NASA GIBS and <a href="https://www.data.gouv.fr/datasets/bd-ortho-r" target="_blank" rel="noopener">IGN aerial photography</a> (© IGN, BD ORTHO®, December 2026, Licence Ouverte 2.0).</p>
       <p>A coarse map from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> distinguishes land, lakes and cities. A colour estimate identifies dry ground. The camera chooses one sample for the whole view. Coastlines and small towns are approximate. Close views repeat invented landscapes, including a temperate woodland in places such as farmland and polar regions.</p>
+      <h2>Sand sea</h2>
+      <p>The dunes, ripples and individual sand grains are generated as you zoom. Their sizes draw on field measurements from different deserts. The shapes and positions are invented. The same quartz model represents the interior of each grain.</p>
       <h2>Forest floor</h2>
       <p>The leaf lies underside up among moss, fallen seeds and a pine cone. The ground is an AI-generated image about 25 cm wide. The outlines are approximate. At higher magnification the surfaces give way to illustrative models, with repeated tissue and mineral patterns. The shapes, positions and species are examples.</p>
       <p>The pebble is modelled as quartz sandstone with hematite. The twig has exposed wood, the needle is dry, and the lichen contains green algae. These are choices for the illustration. The air immediately around the leaf is modelled separately.</p>
@@ -192,7 +199,7 @@
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
       <p>The trail at the bottom shows where you are. Tap it to read about the current scene or inspect the point at the crosshair. On a phone, press and hold an object or its label to inspect it. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
       <p>Use the tag button or press L to show or hide labels. Each label points to one visible example.</p>
-      <p>On Earth, drag the globe to put a place under the crosshair, then zoom at the centre. Try searching for Open sea, Desert, City or Forest. The ruler measures distance near the centre. Use the reset arrow at the top right to return to the starting view.</p>
+      <p>On Earth, drag the globe to put a place under the crosshair, then zoom at the centre. Try searching for Open sea, Desert, City or Forest. Inspect a dune, ripple or sand grain to measure it. The ruler measures distance near the centre. Use the reset arrow at the top right to return to the starting view.</p>
       <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
       <button id="check">Compare this patch</button>

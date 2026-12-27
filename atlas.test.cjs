@@ -225,7 +225,7 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
 });
 
 test('globe projection keeps a drag anchored across the dateline and into a distant sample',()=>{
-  const onEarth=vm.runInNewContext(source+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+'\n;onEarth',
+  const onEarth=vm.runInNewContext(source+'\n'+fs.readFileSync(__dirname+'/desert.js','utf8')+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+'\n;onEarth',
     {atob,coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/earth/cover.js','utf8')+'\n;coverRuns')});
   const origin={x:.023,y:.031};
   const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
@@ -255,4 +255,27 @@ test('globe projection keeps a drag anchored across the dateline and into a dist
   camera.place(origin,camera.middle,camera.maxZoom);
   const projected=camera.screen(atom);
   assert.ok(Math.hypot(projected.x-pointer.x,projected.y-pointer.y)<.00001);
+});
+
+test('wind measurements end on two crests and a grain width spans its own cell',()=>{
+  const sea=vm.runInNewContext(fs.readFileSync(__dirname+'/desert.js','utf8')+
+    '\n;sandSea({x:0,y:0},p=>p)',{fieldGuide:new Map()});
+  for(const p of [{x:0,y:0},{x:8.29,y:-.04},{x:4827090.451,y:-1882924.004}]) {
+    for(const scale of [100,.1]) {
+      const m=sea.spacingAt(p,scale);
+      const phases=[m.start,m.end].map(d=>sea.coords({x:p.x+d*m.axis.x,y:p.y+d*m.axis.y},scale).t);
+      assert.ok(m.start<=0 && m.end>=0);
+      assert.ok(Math.abs(phases[0]-Math.round(phases[0]))<1e-5);
+      assert.ok(Math.abs(phases[1]-phases[0]-1)<1e-5);
+      assert.ok(m.value>.5*scale && m.value<2*scale);
+    }
+    const a=sea.inspect(p,7e-6).measure,b=sea.inspect(p,2e-6).measure;
+    assert.deepEqual(a,b);
+    const id=sea.grain(p.x,p.y,{}).id;
+    const at=d=>sea.grain(p.x+d,p.y+a.offset,{}).id;
+    assert.equal(at(a.start+1e-7),id);
+    assert.equal(at(a.end-1e-7),id);
+    assert.notEqual(at(a.start-1e-7),id);
+    assert.notEqual(at(a.end+1e-7),id);
+  }
 });

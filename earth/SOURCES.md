@@ -85,6 +85,9 @@ resolution. A rough colour test on the Blue Marble land pixels selects
 desert. Remaining land uses the forest, including farmland and polar ice.
 Small islands, cities and coasts can easily land in the wrong category.
 
+The [procedural desert](../README.md#procedural-desert) is the default.
+The older desert sheet is only requested with `?desert=photos`.
+
 The three texture sheets below were made with the built-in ImageGen tool
 and converted to WebP at quality 76. The four quadrants of each sheet
 repeat with reflected edges. The widths in the prompts are approximate.
