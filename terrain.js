@@ -57,6 +57,41 @@ const terrain=(()=>{
       paint(moving ? preview : full,later);
     };
   }
+  // A band is a horizontal interval at a given y, or absent. Join its
+  // two edges in opposite order. This handles both a half-plane and a
+  // closed pool, including several disjoint intervals on the same row.
+  // Return true for a covering material and false for an invisible one.
+  function mask(bands,min,step,w,h) {
+    const path=new Path2D();
+    let visible=false;
+    const screen=x=>Math.max(-1,Math.min(w+1,(x-min.x)/step));
+    for(const band of bands) {
+      let full=true,start=0;
+      const right=[];
+      function end() {
+        for(let i=right.length-1;i>=0;i--) path.lineTo(right[i],start+i);
+        if(right.length) path.closePath();
+        right.length=0;
+      }
+      for(let j=0;j<=h;j++) {
+        const span=band(min.y+j*step);
+        if(!span) {
+          full=false;
+          end();
+          continue;
+        }
+        const a=screen(span.left),b=screen(span.right);
+        if(a>0 || b<w) full=false;
+        if(b>0 && a<w) visible=true;
+        if(!right.length) {start=j;path.moveTo(a,j);}
+        else path.lineTo(a,j);
+        right.push(b);
+      }
+      if(full) return true;
+      end();
+    }
+    return visible && path;
+  }
   const scene=(topic,title,...trail)=>({topic,title,trail,layers:[],illustration:true});
-  return {fraction,clip,ease,hash,noise,raster,scene};
+  return {fraction,clip,ease,hash,noise,raster,mask,scene};
 })();

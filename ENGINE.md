@@ -60,7 +60,10 @@ only receives complete images. Transparent blends and exports are synchronous.
    invented shape. Record both in the guide. If the geometry cannot
    support a measurement, omit the line.
 
-The next useful test is a boundary that closes on itself, such as a
-puddle on a rock. The current shore has one crossing per horizontal row.
-A closed outline would need several. Keep the point test and clipping
-geometry together. A global coastline generator can wait until that works.
+The [tide pool](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pool)
+tests an enclosed material. On a horizontal line through the pool, the
+sequence is ocean, sand, water, sand. A material mask accepts several
+intervals per row and skips a layer that lies entirely outside the view.
+An irregular outline can be split into several such bands. The harder
+case still to test is a translucent third material that obscures part of
+a boundary. Which layer should the inspector select?

@@ -30,9 +30,13 @@ const atlasIndex=(()=>{
       return {target:scene.globe.origin,pixel:span ? span/Math.min(w,h) : scene.overview(w,h)};
     }
   });
-  for(const [topic,name,lon,lat,pixel,terms] of landscapeViews) entries.push({
+  for(const [topic,name,lon,lat,pixel,terms,east=0] of landscapeViews) entries.push({
     id:'leaf',topic,name,terms,enclosing:true,planet:true,
-    view:scene=>({target:scene.globe.position(lon,lat),pixel})
+    view(scene) {
+      const target=scene.globe.position(lon,lat);
+      target.x+=east;
+      return {target,pixel};
+    }
   });
   const terms={cone:'conifer pinecone',needle:'pine needles',pebble:'rock stone',twig:'wood branch',
     acorn:'oak seed',lichen:'fungus',soil:'earth humus dirt',moss:'bryophyte'};

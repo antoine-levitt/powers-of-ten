@@ -92,6 +92,7 @@ function decodeCover(encoded) {
 let terrainAt;
 const landscapeViews=[
   ['shore','Sandy shore',...namib,.083,'Namib coast Namibia beach waves surf sea foam'],
+  ['pool','Tide pool',...namib,.015,'beach pool tidepool tides salt evaporation',8.5],
   ['waterline','Waterline',...namib,.0000052,'wet sand swash water line grains'],
   ['contact','Water and quartz',...namib,.0038e-9,'interface liquid solid H2O SiO2 contact'],
   ['sea','Open sea',-36,38,.11,'ocean waves Atlantic'],
@@ -315,6 +316,10 @@ function earthGuide(add) {
     'Breaking waves stir air into the water. Substances released by organisms help the bubbles last longer, so foam can linger after a wave has passed.',
     'The location comes from a map of the Namibian coast. The waves and beach are invented. The line measures the horizontal distance between two model crests. It can differ from the shortest distance between them.',
     ['How sea foam forms · NOAA','https://oceanservice.noaa.gov/facts/seafoam.html']);
+  add('pool','When the tide goes out, a hollow on the beach can retain a small pool of seawater.',
+    'A shallow pool can warm quickly in sunlight. As water evaporates, the salt left behind becomes more concentrated. Rain has the opposite effect. The next high tide can mix the pool with the ocean again.',
+    'The outline is invented. The line measures the width of the water through the selected point. We omit seepage, changes in temperature, dissolved salts and living organisms.',
+    ['Tide pools · NOAA','https://oceanservice.noaa.gov/facts/tide-pool.html']);
   add('waterline','The waterline moves up and down the beach with each wave. A thin film of water can remain between the grains as the wave retreats.',
     'Water is attracted to many mineral surfaces. In the narrow gaps between grains, this attraction and the surface tension of water can draw liquid up against gravity.',
     'The model freezes one instant. The water extends farther between grains than over their centres. The bubbles fade to reveal the liquid underneath. All the grains here are quartz.');

@@ -96,11 +96,15 @@ Zoom in at the centre, or jump straight to the
 [waterline](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-waterline)
 and the [contact between water and quartz](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-contact).
 Pan across the edge. Both materials stay in view. Click or long-press
-to measure a feature.
+to measure a feature. A little farther inland, the
+[tide pool](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pool)
+has two banks. The water and quartz appear in opposite orders as you
+cross them.
 
 | Selection | What the line measures |
 |---|---|
 | Surf | Horizontal spacing of two invented crests, about 9 m |
+| Tide pool | Width through the pin, 3.72 m at the centre of the model |
 | Exposed sand grain | Width through its generating point |
 | Oxygen or hydrogen in water | O–H bond, [0.958 Å in an isolated molecule](https://cccbdb.nist.gov/exp2x.asp?casno=7732185) |
 | Silicon or oxygen in quartz | Distance to the equivalent site one unit cell away, [4.91 Å](https://som.web.cmu.edu/structures/S097-alpha-quartz.html) |

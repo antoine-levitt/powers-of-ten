@@ -224,6 +224,7 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
   }
 });
 
+const drawing=['camera.js','detail.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const landscapes=['terrain.js','desert.js','shore.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
@@ -328,6 +329,17 @@ test('one shore supports cross-boundary pans and reproducible zooms down to atom
     assert.ok(farther.value>surf.measure.value);
     assert.ok(Math.abs(farther.end-9-surf.measure.start)<1e-10);
     assert.ok(Math.abs(surf.measure.start+6)<1e-10 && Math.abs(surf.measure.end-3)<1e-10);
+    at({...centre,x:centre.x+8.5},.015);
+    assert.equal(scene.context(c,hit(c.centre)).topic,'pool');
+    const m=hit(c.centre).measure;
+    assert.ok(Math.abs(m.end-m.start-3.72)<1e-9);
+    for(const direction of [-1,1]) {
+      const bank=8.5+(direction>0?m.end:m.start);
+      at({...p,x:bank},.003e-9);
+      assert.equal(scene.context(c,hit(c.centre)).topic,'contact');
+      assert.equal(hit({...p,x:bank+direction*1e-11}).topic,'lattice');
+      assert.ok(hit({...p,x:bank-direction*1e-11}).topic.startsWith('water'));
+    }
     for(const y of [0,.00134,-.00038,2.38,-17.35]) {
       const x=shore.edge(y);
       at({...p,x,y},.003e-9);
@@ -356,7 +368,7 @@ test('a later gesture cancels pending terrain rows without publishing a partial 
     return target;
   }
   const output=canvas();
-  const {interactiveRenderer,raster}=vm.runInNewContext(source+'\n'+landscapes+'\n;({interactiveRenderer,raster:terrain.raster()})',{
+  const {interactiveRenderer,raster}=vm.runInNewContext(drawing+'\n'+landscapes+'\n;({interactiveRenderer,raster:terrain.raster()})',{
     document:{createElement:canvas},performance:{now:()=>time++},
     setTimeout(fn){timers.set(++tick,fn);return tick;},clearTimeout:id=>timers.delete(id)
   });
@@ -422,9 +434,9 @@ test('terrain previews resolve dunes and keep the waterline in the same position
     createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
     putImageData:image=>{frame=image;}
   };
-  const display={canvas:{width:96,height:72},save(){},restore(){},resetTransform(){},drawImage(){}};
-  const {sandSea,sandyShore}=vm.runInNewContext(source+'\n'+landscapes+'\n;({sandSea,sandyShore})',{
-    document:{createElement:()=>({getContext:()=>ctx})},fieldGuide:new Map()
+  const display={canvas:{width:48,height:36},save(){},restore(){},resetTransform(){},drawImage(){}};
+  const {sandSea,sandyShore}=vm.runInNewContext(drawing+'\n'+landscapes+'\n;({sandSea,sandyShore})',{
+    Math,document:{createElement:()=>({getContext:()=>ctx})},fieldGuide:new Map()
   });
   const site={focus:{x:0,y:0}},p={...site.focus,site};
   const sand=sandSea(site.focus,p=>p);
@@ -444,10 +456,10 @@ test('terrain previews resolve dunes and keep the waterline in the same position
     for(const delta of [-.35,.35]) {
       const centre={...p,x:delta*pixel*width};
       model.paint(display,{pixel},1,centre,1,false);
-      for(const row of [8,36,64]) {
+      for(const row of [4,18,32]) {
         const y=(row+.5-height/2)*pixel;
         for(const sign of [-1,1]) {
-          const i=Math.round((model.edge(y)-centre.x)/pixel+width/2+sign*20);
+          const i=Math.round((model.edge(y)-centre.x)/pixel+width/2+sign*10);
           if(i<0 || i>=width) continue;
           const x=centre.x+(i+.5-width/2)*pixel,k=(row*width+i)*4;
           assert.equal(model.inspect({x,y,site},pixel).topic==='duneGrain',sign>0);
@@ -456,4 +468,25 @@ test('terrain previews resolve dunes and keep the waterline in the same position
       }
     }
   }
+});
+
+test('the material mask skips empty and covering spans and closes disjoint outlines',()=>{
+  class Path2D {
+    shapes=[];
+    moveTo(x,y){this.shapes.push([[x,y]]);}
+    lineTo(x,y){this.shapes.at(-1).push([x,y]);}
+    closePath(){this.shapes.at(-1).push(this.shapes.at(-1)[0]);}
+  }
+  const {mask}=vm.runInNewContext(landscapes+'\n;terrain',{Path2D});
+  const ocean=y=>({left:-Infinity,right:y});
+  const pool=y=>y>=2 && y<=6 ? {left:15-y/2,right:16+y/2} : null;
+  const draw=x=>mask([ocean,pool],{x,y:0},1,20,8);
+  assert.equal(draw(-21),true);
+  assert.equal(draw(21),false);
+  const {shapes}=draw(0);
+  assert.equal(shapes.length,2);
+  assert.deepEqual(shapes[1][0],[14,2]);
+  assert.deepEqual(shapes[1][4],[12,6]);
+  assert.deepEqual(shapes[1][5],[19,6]);
+  for(const shape of shapes) assert.equal(shape.at(-1),shape[0]);
 });

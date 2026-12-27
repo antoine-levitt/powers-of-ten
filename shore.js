@@ -18,7 +18,7 @@ function sandyShore(site,relative,detail) {
   const centre=sand.grain(0,0,{}).r;
   const {pitch}=sand;
   const crossing={};
-  function onLand(x,y,base=coast(y)+swash(y)) {
+  function pastSurf(x,y,base) {
     if(Math.abs(x-base)>pitch) return x>base;
     return x-base>=.84*pitch*(sand.grain(x,y,crossing).r-centre);
   }
@@ -28,10 +28,27 @@ function sandyShore(site,relative,detail) {
     let a=base-pitch,b=base+pitch;
     for(let i=0;i<34;i++) {
       const m=(a+b)*.5;
-      if(onLand(m,y,base)) b=m;
+      if(pastSurf(m,y,base)) b=m;
       else a=m;
     }
     return (a+b)*.5;
+  }
+  // A second, closed body of water. Its centre and half-width depend
+  // on y. The same ellipse equation gives both banks and a smooth damp
+  // margin around the two ends of the pool.
+  function basin(y) {
+    if(Math.abs(y)>7) return;
+    const x=8.5+.39*y+.38*Math.sin(1.63*y)+.076*Math.sin(6*y)+.022*Math.sin(18*y);
+    const r=1.86+.25*Math.sin(2.4*y)+.11*Math.sin(4.2*y)+.04*Math.sin(13*y)
+      +.018*Math.sin(25*y)+.006*Math.sin(93*y)+.00003*Math.sin(9100*y);
+    const q=1-(y/3.6)**2,half=r*Math.sqrt(Math.max(0,q));
+    return {x,r,q,left:x-half,right:x+half};
+  }
+  const depth=(b,x)=>b ? .5*b.r*(b.q-((x-b.x)/b.r)**2) : -Infinity;
+  const poolBanks=y=>Math.abs(y)<3.6 ? basin(y) : null;
+  const bands=[y=>({left:-Infinity,right:edge(y)}),poolBanks];
+  function onLand(x,y) {
+    return pastSurf(x,y,coast(y)+swash(y)) && depth(basin(y),x)<=0;
   }
   function profile(y) {
     const base=coast(y),line=edge(y);
@@ -52,6 +69,7 @@ function sandyShore(site,relative,detail) {
     return {axis:{x:1,y:0},start,end,value:end-start};
   }
   const beach=scene('shore','Sandy shore','Earth');
+  const pool=scene('pool','Tide pool','Earth','Sandy shore');
   const line=scene('waterline','Waterline','Earth','Sandy shore');
   const contact=scene('contact','Water and quartz','Sandy shore','Waterline');
   const sea=scene('sea','Seawater','Earth','Sandy shore');
@@ -63,21 +81,29 @@ function sandyShore(site,relative,detail) {
     model:'The dark strip marks sand wetted by earlier waves. Its width and colour are invented. The drawing omits reflections of the sky on the surface.',
     activity:['Why some things are darker when wet · Applied Optics','https://pubmed.ncbi.nlm.nih.gov/20531554/']
   };
-  const moisture=(d,stripes)=>1-ease(clip((-d-.7-.65*stripes)/2.3));
+  // Less wash around the sheltered pool than on the open beach.
+  const moisture=(sea,pool,stripes)=>1-ease(clip((-Math.max(sea,5*pool)-.7-.65*stripes)/2.3));
   const liquid=scene('water','Water · H₂O','Sandy shore','Seawater');
   const solid=scene('quartz','Quartz','Sandy shore','Beach sand');
   function context(px,point,span) {
-    const p=local(point),d=edge(p.y)-p.x;
-    if(px>.00035) return beach;
+    const p=local(point),b=basin(p.y),inside=depth(b,p.x);
+    const d=Math.max(edge(p.y)-p.x,inside);
+    if(px>.00035) return inside>0 && px<.036 ? pool : beach;
     if(Math.abs(d)<.48*span) return px>1.3e-6 ? line : contact;
     if(d>0) return px>.2e-9 ? sea : liquid;
     return px>1.3e-6 ? beachSand : solid;
   }
   // Leave room for both hydrogens when the molecules are individually
   // resolved. This is a drawing convention, not a hydration model.
-  const fits=(x,y)=>!onLand(x+.14e-9,y) && !onLand(x+.14e-9,y+.14e-9) && !onLand(x+.14e-9,y-.14e-9);
+  function fits(x,y) {
+    for(const t of [y,y+.14e-9,y-.14e-9]) {
+      if(onLand(x+.14e-9,t) || onLand(x-.14e-9,t)) return false;
+    }
+    return true;
+  }
   function inspect(point,px,level) {
-    const p=local(point),d=edge(p.y)-p.x;
+    const p=local(point),b=basin(p.y),inside=depth(b,p.x);
+    const surf=edge(p.y)-p.x,d=Math.max(surf,inside);
     if(px>.9) return d>0 ? sea : beachSand;
     if(px>1.3e-6 && Math.abs(d)<px*1.6) return line;
     if(d>0) {
@@ -87,6 +113,10 @@ function sandyShore(site,relative,detail) {
         return {...hit,title,illustration:true};
       }
       if(px<.00035 || d>55) return sea;
+      if(inside>0) return {...pool,
+        measure:{axis:{x:1,y:0},start:b.left-p.x,end:b.right-p.x},
+        observation:'Pool width · '+(b.right-b.left).toFixed(2)+' m'};
+
       const measure=waves(p);
       if(!measure) return {...line,title:'Swash',article:{...fieldGuide.get('waterline'),
         short:'After a wave breaks, a shallow sheet of water runs up the beach. Some drains back down the slope and some soaks into the sand.'}};
@@ -98,13 +128,14 @@ function sandyShore(site,relative,detail) {
     }
     if(px>.000045) {
       const stripes=noise(p.x*.65-p.y*.22,p.y*.07);
-      return moisture(d,stripes)>.5 ? wet : beachSand;
+      return moisture(surf,inside,stripes)>.5 ? wet : beachSand;
     }
     const hit=sand.inspect(p,px,level,onLand);
     if(hit.topic==='atomO') return {...hit,title:'Oxygen in quartz'};
     if(hit.topic==='duneGrain' && hit.measure) {
       // Do not attribute a full width to a partly submerged grain.
-      if(p.x+hit.measure.start<edge(p.y+hit.measure.offset))
+      const {start,end,offset}=hit.measure;
+      if(!onLand(p.x+start,p.y+offset) || !onLand(p.x+end,p.y+offset))
         return {...beachSand,title:'Sand grain'};
     }
     return hit;
@@ -112,10 +143,13 @@ function sandyShore(site,relative,detail) {
   function* labels(c) {
     if(c.pixel>.9 || c.pixel<=1.3e-6) return;
     const p=local(c.centre);
+    if(c.pixel>.00035) yield {x:c.centre.x+(8.5-p.x),y:c.centre.y-p.y,site:c.centre.site};
     for(const delta of [-.22,.19,-.35,.32]) {
       const y=p.y+delta*c.h*c.pixel,{line,crest,spacing}=profile(y);
       const point=x=>({x:c.centre.x+(x-p.x),y:c.centre.y+(y-p.y),site:c.centre.site});
       yield point(line);
+      const b=poolBanks(y);
+      if(b) {yield point(b.left);yield point(b.right);}
       if(c.pixel>.003) {
         const n=Math.max(0,Math.round(phase((crest-p.x)/spacing)));
         yield point(crest-offshore(n+.015)*spacing);
@@ -133,16 +167,16 @@ function sandyShore(site,relative,detail) {
     const cell={},fine=refinement(1/pixel,200,2700);
     const scale=2**Math.ceil(Math.log2(dx)),mix=scale/dx-1;
     return (out,j,y)=>{
-      const {line,crest,spacing}=profile(y);
+      const {line,crest,spacing}=profile(y),bowl=basin(y);
       for(let i=0,k=4*j*w;i<w;i++,k+=4) {
-        const x=x0+(i+.5)*dx,d=line-x;
+        const x=x0+(i+.5)*dx,inside=depth(bowl,x),d=Math.max(line-x,inside);
         // The last thin film lets the grain pattern show through.
         // Reduce the tinted strip as the film itself resolves.
         const width=Math.min(.09,.000145+dx*2);
         if(d<=0 || (d<width && close && clear<1)) {
           ground(out,k,i,j,x,y);
           const stripes=noise(x*.65-y*.22,y*.07);
-          const damp=moisture(d,stripes);
+          const damp=moisture(line-x,inside,stripes);
           const tide=noise(x*3-y,.73*y)+.72*noise(x*32-y*10,y*12);
           const l=15*stripes-42*damp+19*noise(x*.037,y*.01)+tide*11;
           out[k]+=18+l;out[k+1]+=53+l;out[k+2]+=62+l;
@@ -154,7 +188,10 @@ function sandyShore(site,relative,detail) {
         const shallow=1/(1+d/18);
         let light=rough*12+16*noise(x*.04,y*.026)+12*noise(x*.17-y*.06,y*.085);
         let white=0;
-        if(breakers && close<1) {
+        if(inside>0 && close<1) {
+          const ripple=noise(x*6+y*3,y*19)+.45*noise(x*32+y*7,y*56);
+          light+=(1-close)*(22*ripple+11*noise(x*2,y*2.7));
+        } else if(breakers && close<1) {
           const u=phase((crest-x)/spacing);
           const warp=noise(x*1.9,y*1.8);
           const t=fraction(u+.5)-.5;
@@ -182,6 +219,13 @@ function sandyShore(site,relative,detail) {
         out[k+1]=68+94*wash+17*pearl+light+white*(181-94*wash-16*pearl)+44*close;
         out[k+2]=92+61*wash+5*pearl+light+white*(158-60*wash-5*pearl)+40*close;
         out[k+3]=255;
+        if(inside>0 && close<1) {
+          const rim=clip(1-d/.45),glint=clip(1-Math.abs(d-.038)*42);
+          const glow=light+glint*37;
+          out[k]=out[k]*close+(1-close)*(38+137*rim+glow);
+          out[k+1]=out[k+1]*close+(1-close)*(123+30*rim+glow);
+          out[k+2]=out[k+2]*close+(1-close)*(122-17*rim+glow);
+        }
         if(tint) {
           const sheen=clip(1-Math.abs(d/width-.18)*12);
           const a=tint*.62;
@@ -213,23 +257,15 @@ function sandyShore(site,relative,detail) {
     const {width:w,height:h}=c.canvas,step=px/dpr;
     const min={x:p.x-step*w/2,y:p.y-step*h/2};
     const v={...view,min,site,max:{x:min.x+w*step,y:min.y+h*step}};
-    let left=w,right=0;
-    const path=new Path2D();
-    path.moveTo(-1,0);
-    for(let i=0;i<=h;i++) {
-      const x=(edge(min.y+i*step)-min.x)/step;
-      left=Math.min(x,left);right=Math.max(x,right);
-      path.lineTo(Math.max(-1,Math.min(w+1,x)),i);
-    }
-    path.lineTo(-1,h);path.closePath();
-    if(left<w) sand.paintQuartz(c,v,dpr,p);
-    if(right<=0) return;
+    const mask=terrain.mask(bands,min,step,w,h);
+    if(mask!==true) sand.paintQuartz(c,v,dpr,p);
+    if(!mask) return;
     c.save();
-    if(left<w) c.clip(path);
+    if(mask!==true) c.clip(mask);
     if(px<=1e-9/160) v.acceptWater=fits;
     c.fillStyle='#146f83';c.fillRect(0,0,w,h);
     drawWater(c,v,dpr);
     c.restore();
   }
-  return {context,inspect,labels,paint,edge,waves,maxLabelPixel:14};
+  return {context,inspect,labels,paint,edge,waves,basin,maxLabelPixel:14};
 }
