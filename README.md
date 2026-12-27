@@ -50,10 +50,28 @@ opens on a patch of forest floor. Zoom in on the green leaf to follow it
 all the way to atoms. Zooming out from an existing leaf bookmark returns
 to the same forest floor without switching specimens.
 
-The acorn, pine cone, moss, twig, lichen, pebble, pine needle and soil have
-searchable examples and descriptions. Their outlines are approximate.
-A checkerboard appears at about 42 µm per screen pixel as the illustration
-runs out of detail. The inspector explains what is missing at each point.
+The objects around the leaf have their own microscopic models. Search
+opens one example of each named structure. A point in a living cell might
+lead to a chloroplast, a wall or a pocket of water, depending on where
+you zoom.
+
+| Object | Examples |
+| --- | --- |
+| Lichen | [Green algae among fungal threads](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-alga), chitin in the fungal walls |
+| Soil | Sand grains, air pockets, [bacteria in a water film](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-bacterium), ribosomes and DNA |
+| Moss | Shoots, midribs and [leaf cells with chloroplasts](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-mossCell) |
+| Acorn | Woody cup, shell, seed leaves and [starch granules](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-starch) |
+| Pebble | Quartz grains, trapped water, [etch pits](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-etchPit) and the crystal structures of quartz and hematite |
+| Twig | Cork, exposed wood, [bordered pits](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pit), cellulose and lignin |
+| Pine cone | Scales, fibres and [thick-walled stone cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sclereid) |
+| Pine needle | [Sunken stomata](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sunken) and surface wax |
+
+The illustrations use repeated samples. The model assumes a dry needle,
+a twig with patches of exposed wood and a sandstone pebble with hematite.
+The crystal views project an ideal quartz unit cell and a layer of
+hematite. The arrangements of the sugar units in starch and chitin are
+schematic. The bacterial DNA and ribosomes use small samples of DNA
+and RNA from plant structures to illustrate atomic detail.
 
 The two WebP ground images are AI-generated illustrations. The central
 image represents 24.6 × 16.4 cm. Soil continues beyond its edges to fill
@@ -174,7 +192,7 @@ A sample cannot tell you where a particular atom occurs in the whole object.
 
 To regenerate `sites.js`, put the [RCSB downloads](https://www.rcsb.org/docs/programmatic-access/file-download-services)
 `1rwt.pdb`, `9k42.pdb`, `1BMF.pdb.gz`, `8RUC.pdb.gz`, `3J8A.cif.gz`,
-`9H3G.cif.gz` and the component files `GLC.cif`, `ATP.cif`, `ADA.cif` in
+`9H3G.cif.gz` and the component files `GLC.cif`, `ATP.cif`, `ADA.cif` and `NAG.cif` in
 one directory. Run `python3 extract_sites.py /path/to/directory`.
 Only the compact projection belongs in the checkout.
 
@@ -314,6 +332,13 @@ explain the change. The comparison measures consistency, not accuracy.
   fewer. A small pan or zoom samples this original image while the field
   fits and the scale ratio stays within 0.81–1.23. A settled view gets a
   fresh full-resolution redraw after 75 ms.
+- `fields.js` draws a repeating sample at each scale. A path within the
+  sample selects the next level for both rendering and inspection.
+  Samples are built on demand. A fully opaque region can skip drawing
+  its ancestors when it fills the view. `forest-biology.js` and
+  `forest-geology.js` define the regions. `forest-chemistry.js` connects
+  them to molecular and crystal structures. The moss and lichen also
+  reuse the leaf's organelle renderer.
 - `viewer.js` handles gestures, inspection and the ruler. One scene is
   active. A new route cancels unfinished image requests. After the new scene
   is ready the viewer drops the previous model, renderer and inspection

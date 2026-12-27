@@ -1,7 +1,7 @@
 // Botanical section. Paths stay in micrometres down to the individual sacs.
 function leafRenderer(canvas,scene) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
-  const ground=scene.floor && forestRenderer(scene);
+  const ground=scene.floor && forestRenderer(scene,section);
   const tau=Math.PI*2;
   const foldColor='#b3511f',rimColor='#984c22';
   const cytoplasmField=cytoplasmRenderer();
@@ -97,12 +97,12 @@ function leafRenderer(canvas,scene) {
     if(width>margin && contains(width-margin)) return 1;
     return 0;
   }
-  function section(ctx,viewport,dpr,ridge=false) {
+  function section(ctx,viewport,dpr,ridge=false,custom) {
     const res=1e-6/viewport.pixel;
     const k=res*dpr;
     const w=ctx.canvas.width/k,h=ctx.canvas.height/k;
     const mid={x:viewport.min.x+w*.5e-6,y:viewport.min.y+h*.5e-6};
-    const region=scene.neighbourhood(mid,w,h,ridge);
+    const region=custom ?? scene.neighbourhood(mid,w,h,ridge);
     const {edges,stomata,cells,plastids,mitochondria,nuclei,locate,stroke:touches}=region.patch;
     const x=region.x-w/2,y=region.y-h/2;
     const visible=(u,v,r)=>u+r>=x && u-r<=x+w && v+r>=y && v-r<=y+h;
@@ -278,6 +278,15 @@ function leafRenderer(canvas,scene) {
         ctx.restore();
         return;
       }
+    }
+    if(custom) {
+      // The surrounding tissue has already painted the cell and clipped
+      // this layer to its organelles. Reuse the full molecular renderers.
+      ctx.save();
+      ctx.setTransform(k,0,0,k,-x*k,-y*k);
+      contents(false);
+      ctx.restore();
+      return;
     }
     const {inside,u,v,inPore}=locate(region.x,region.y);
     const diameter=Math.hypot(w,h);

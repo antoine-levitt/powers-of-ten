@@ -21,7 +21,7 @@ const fieldGuide=(()=>{
   add('acorn',
     'An acorn is the fruit of an oak. Its hard shell usually encloses one seed.',
     'Two thick seed leaves hold food reserves. As the seed germinates, these reserves support the young root and shoot until the first green leaves can supply enough sugar.',
-    ground+' The seed and shell are represented together.');
+    ground+' The shell becomes transparent to show the seed.');
   add('moss',
     'Mosses are small plants that absorb water over much of their surface. Their shoots often grow close together in cushions.',
     'Narrow spaces between shoots hold water by capillary action. Some mosses can survive long periods of drying and resume photosynthesis when water returns.',
@@ -41,11 +41,12 @@ const fieldGuide=(()=>{
   add('pebble',
     'A pebble is a small piece of rock. It may contain grains of several minerals.',
     'As rock fragments travel in moving water, they collide and scrape against each other. Sharp corners wear away relatively quickly, leaving a rounder shape.',
-    ground+' The illustration gives too little information to identify the minerals or the origin of the pebble.');
+    ground+' The model assumes sandstone made of quartz grains and hematite. The image alone cannot identify the rock.');
   add('soil',
     'Soil contains mineral grains and the remains of living things. Water and air fill the spaces between them.',
     'Fungi, bacteria and small animals break down dead leaves and wood. Some of the carbon returns to the air as carbon dioxide. Some stays in the soil as organic matter.',
-    'The model groups the soil, loose fragments of bark and smaller pieces of leaf litter into one surface.');
+    'The model represents a patch of moist soil with sand, fragments of plant material and a few types of organisms.');
+  forestGuide(add);
   // Leaf surface
   add('blade',
     'The blade is the broad part of a leaf. Its large surface lets it absorb sunlight and exchange gases with the air.',

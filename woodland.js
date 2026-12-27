@@ -2,30 +2,22 @@
 // origin fixed so that all existing molecular bookmarks stay exact.
 const woodlandObjects=[
   // Topic, title, label anchor in the background plate, approximate outline,
-  // then the missing level of detail. Front objects precede their hosts.
+  // in front-to-back order. The unbounded soil sits underneath.
   ['lichen','Lichen',253,808,
-    'M106 766L163 738L183 719L241 729L231 770L310 793L326 836L280 878L214 848L159 800L120 797Z M418 921L447 896L484 935L436 944Z',
-    'The fungal threads and the cells that live among them are missing.'],
+    'M106 766L163 738L183 719L241 729L231 770L310 793L326 836L280 878L214 848L159 800L120 797Z M418 921L447 896L484 935L436 944Z'],
   ['twig','Twig',378,909,
-    'M0 598 Q130 714 271 799 T584 994 L627 997 L685 1024 H440 Q347 943 194 844 L0 688Z',
-    'The bark and the layers of wood underneath are still a single image.'],
+    'M0 598 Q130 714 271 799 T584 994 L627 997 L685 1024 H440 Q347 943 194 844 L0 688Z'],
   ['cone','Pine cone',319,504,
-    'M184 569 Q170 490 230 449 L232 414 L274 421 L265 392 L303 391 Q318 321 346 399 Q365 352 401 387 L419 378 L410 424 Q472 412 442 464 Q477 502 429 504 L435 537 L410 542 Q436 569 396 584 Q392 633 371 623 Q322 664 262 648 Q197 664 184 569Z',
-    'The individual scales, the seeds they sheltered and the wood inside are missing.'],
+    'M184 569 Q170 490 230 449 L232 414 L274 421 L265 392 L303 391 Q318 321 346 399 Q365 352 401 387 L419 378 L410 424 Q472 412 442 464 Q477 502 429 504 L435 537 L410 542 Q436 569 396 584 Q392 633 371 623 Q322 664 262 648 Q197 664 184 569Z'],
   ['acorn','Acorn',1091,302,
-    'M1033 272 Q1038 210 1133 231 L1156 200 Q1173 198 1173 212 L1151 245 Q1207 297 1151 345 L1141 346 Q1093 409 1036 389 Q994 345 1033 272Z',
-    'The cup, shell and seed have no finer structure yet.'],
+    'M1033 272 Q1038 210 1133 231 L1156 200 Q1173 198 1173 212 L1151 245 Q1207 297 1151 345 L1141 346 Q1093 409 1036 389 Q994 345 1033 272Z'],
   ['pebble','Pebble',1101,711,
-    'M1003 710 C1016 631 1178 570 1211 662 C1242 751 1086 865 1018 786 Q992 752 1003 710Z',
-    'The mineral grains and the boundaries between them have yet to be modelled.'],
+    'M1003 710 C1016 631 1178 570 1211 662 C1242 751 1086 865 1018 786 Q992 752 1003 710Z'],
   ['moss','Moss',271,116,
-    'M0 0 H760 L745 155 L692 97 L465 161 L309 239 L246 317 L90 357 L0 410Z M810 1024 L932 882 L1043 897 L1286 705 L1373 524 L1536 461 V1024Z',
-    'The separate moss shoots, their leaves and cells are missing.'],
+    'M0 0 H760 L745 155 L692 97 L465 161 L309 239 L246 317 L90 357 L0 410Z M810 1024 L932 882 L1043 897 L1286 705 L1373 524 L1536 461 V1024Z'],
   ['needle','Pine needle',1247,427,
-    'M1192 505 Q1238 425 1319 306 L1327 311 L1233 451 L1392 339 L1398 346 L1199 512Z M996 0 L1008 0 Q1035 66 1052 178 L1043 168 Q1024 62 996 0Z M1026 0 L1042 0 Q1080 106 1157 189 L1147 182 Q1070 109 1026 0Z M423 768 L606 860 L406 845 L596 871 L601 859Z',
-    'The waxy surface and the tissues of the needle have yet to be modelled.'],
-  ['soil','Soil',567,377,null,
-    'The grains, pores and organisms in the soil have yet to be modelled.']
+    'M1192 505 Q1238 425 1319 306 L1327 311 L1233 451 L1392 339 L1398 346 L1199 512Z M996 0 L1008 0 Q1035 66 1052 178 L1043 168 Q1024 62 996 0Z M1026 0 L1042 0 Q1080 106 1157 189 L1147 182 Q1070 109 1026 0Z M423 768 L606 860 L406 845 L596 871 L601 859Z'],
+  ['soil','Soil',567,377,null]
 ];
 
 function forestFloor(leaf,image,earth) {
@@ -35,9 +27,13 @@ function forestFloor(leaf,image,earth) {
   const objects=woodlandObjects.map(([topic,title,x,y,d])=>({
     topic,title,point:world(x,y),path:d && new Path2D(d)
   }));
+  // The cup sits on top of the nut, in the coordinates of the photograph.
+  const nut=objects.find(o=>o.topic==='acorn');
+  objects.unshift({...nut,field:'cup',path:new Path2D(
+    'M1033 272 Q1038 210 1133 231 L1156 200 Q1173 198 1173 212 L1151 245 Q1207 297 1151 345 L1141 346 Q1093 287 1033 272Z')});
   const anchors=new Map(objects.map(o=>[o.topic,o.point]));
-  const coverage=modelCoverage(Object.fromEntries(woodlandObjects.map(([id,title,,,,note])=>
-    [id,[-3,title,note]])));
+  const coverage=modelCoverage({});
+  const detail=forestFields(leaf);
   const test=document.createElement('canvas').getContext('2d');
   // At close range the model follows the air immediately around the
   // specimen. Elsewhere the ground remains the visible surface.
@@ -50,13 +46,21 @@ function forestFloor(leaf,image,earth) {
   function outside(point,level) {
     const {x,y}=local(point);
     if(level>=-3 && inAir(x,y)) return leaf.inspect(point,level);
-    const {topic,title}=objects.find(o=>!o.path || test.isPointInPath(o.path,x,y));
-    return {topic,title,ground:true,layers:[],todo:coverage.at(topic,level)};
+    const {topic,title,field}=objects.find(o=>!o.path || test.isPointInPath(o.path,x,y));
+    const root={topic,title,ground:true,layers:[]};
+    return detail.inspect(field??topic,point,level,root);
   }
   const stage=pixel=>pixel>42e-6 ? -4 : leaf.stage(pixel);
   function context(camera,sample) {
     if(camera.z<-.16) return 'Forest floor';
-    if(sample.ground) return camera.pixel*Math.min(camera.w,camera.h)<.032 ? sample.title : 'Forest floor';
+    if(sample.ground) {
+      const span=camera.pixel*Math.min(camera.w,camera.h);
+      if(span>=.032) return 'Forest floor';
+      if(span<9e-6 && (sample.organelle || sample.fluid || sample.host || sample.wall))
+        return leaf.context(camera,sample);
+      if(span<.001 && sample.lineage.length) return sample.lineage.at(-1);
+      return sample.origin;
+    }
     return leaf.context(camera,sample);
   }
   function labelAt(point,pixel,gaps,anchor) {
@@ -71,24 +75,27 @@ function forestFloor(leaf,image,earth) {
     if(!hit.ground) return leaf.labelAt(point,pixel,gaps,anchor);
     if(hit.todo) gaps?.add(hit.todo);
     if(anchor) anchor.detail=hit;
-    if(hit.topic==='soil' && pixel<35e-6) return;
-    return hit.title;
+    if(hit.topic==='soil' && pixel<35e-6 || hit.topic==='betweenGas') return;
+    if(hit.topic==='water' && pixel<.012e-9) return;
+    if(hit.organelle && pixel>.4e-6) return;
+    return hit.title.split(' · ')[0];
   }
   function* labelPoints(camera) {
     if(camera.z<-.16) yield world(830,452);
-    for(const o of objects) yield o.point;
+    for(const p of anchors.values()) yield p;
     if(camera.z>=-.16 && Math.abs(camera.centre.x-centre.x)<leaf.width+camera.w*camera.pixel/2 &&
        Math.abs(camera.centre.y-centre.y)<leaf.height+camera.h*camera.pixel/2) yield* leaf.labelPoints(camera);
   }
   const extent={min:world(0,0),max:world(1536,1024)};
   const overview=(w,h)=>unit*Math.max(Math.min(1160/w,2520/h),Math.min(1536/w,1024/h));
   return {...leaf,extent,overview,stage,coverage,inspect,labelAt,labelPoints,context,
-    floor:{image,earth,local,unit,airPocket,coverage,anchors}};
+    floor:{image,earth,local,unit,airPocket,detail,objects,anchors}};
 }
 
-function forestRenderer(scene) {
-  const {image,earth,local,unit,airPocket,coverage}=scene.floor;
+function forestRenderer(scene,section) {
+  const {image,earth,local,unit,airPocket,detail,objects}=scene.floor;
   const {blade}=scene;
+  const probe=document.createElement('canvas').getContext('2d');
   // Continue the plate on tall screens and when the user pans past its
   // edges. Prepare the feathered margin once, never during a zoom.
   const plate=document.createElement('canvas');
@@ -140,20 +147,44 @@ function forestRenderer(scene) {
     ctx.drawImage(plate,dx,dy,1536*k,1024*k);
     if(near) ctx.drawImage(shadow,dx+(768-shadow.width/2)*k,dy+(512-shadow.height/2)*k,
       shadow.width*k,shadow.height*k);
-    const level=scene.stage(pixel);
-    if(level>=-3 && !viewport.hideCoverage) {
-      ctx.save();
-      const ground=new Path2D();
-      ground.rect(0,0,w,h);
-      if(near) {
-        const pocket=new Path2D();
-        pocket.addPath(airPocket,new DOMMatrix([k,0,0,k,dx,dy]));
-        ground.addPath(pocket);
-        ctx.clip(ground,'evenodd');
+    if(pixel<80e-6 && !inside) {
+      // Only a narrow strip at a boundary needs two or more fields.
+      // Keep mask coordinates local when a single object fills the view.
+      probe.lineWidth=2*r+.01;
+      const visible=[];
+      for(const o of objects) {
+        if(o.path && probe.isPointInStroke(o.path,u,v)) visible.push(o);
+        else if(!o.path || probe.isPointInPath(o.path,u,v)) {
+          visible.push({...o,path:null});
+          break;
+        }
       }
-      ctx.globalAlpha=refinement(unit/pixel,3.8,9);
-      coverage.mark(ctx,'soil',level,viewport,dpr,ground);
-      ctx.restore();
+      for(const [i,o] of visible.entries()) {
+        ctx.save();
+        ctx.setTransform(k,0,0,k,dx,dy);
+        if(o.path) ctx.clip(o.path);
+        if(near) {
+          const mask=new Path2D();
+          mask.rect(x-1,y-1,w/k+2,h/k+2);mask.addPath(airPocket);ctx.clip(mask,'evenodd');
+        }
+        for(let j=0;j<i;j++) {
+          const outside=new Path2D();
+          outside.rect(x-1,y-1,w/k+2,h/k+2);
+          outside.addPath(visible[j].path);ctx.clip(outside,'evenodd');
+        }
+        ctx.resetTransform();
+        detail.paint(o.field??o.topic,ctx,viewport,dpr,section);
+        ctx.restore();
+      }
+      // Preserve the lighting and large-scale landmarks of the plate
+      // until the microscopic drawings become clear.
+      if(pixel>1e-6) {
+        ctx.save();
+        ctx.globalCompositeOperation='soft-light';
+        ctx.globalAlpha=.78*refinement(unit/pixel,2,7)*(1-refinement(unit/pixel,15,160));
+        ctx.drawImage(plate,dx,dy,1536*k,1024*k);
+        ctx.restore();
+      }
     }
     if(air && near) {
       if(!inside) {

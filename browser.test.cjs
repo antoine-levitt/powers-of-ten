@@ -159,7 +159,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.deepEqual(errors,[]);
 });
 
-test('the forest floor zooms continuously into the leaf and marks unfinished neighbours',
+test('the forest floor zooms continuously into the leaf and the acorn shell',
   {skip:!chromium && 'requires playwright-core',timeout:18000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -172,6 +172,14 @@ test('the forest floor zooms continuously into the leaf and marks unfinished nei
   const title=name=>page.waitForFunction(n=>document.querySelector('#stage span').textContent===n,name);
   await title('Forest floor');
   const wide=await readZoom(page);
+  // The scene title returns a zoom step before the ruler reaches its
+  // original width. Wait for the final keypress to be painted.
+  const width=await page.locator('#ruler div').evaluate(el=>el.style.width);
+  const overview=async()=>{
+    await title('Forest floor');
+    await page.waitForFunction(w=>document.querySelector('#ruler div').style.width===w,width);
+    assert.equal(await readZoom(page),wide);
+  };
   assert.ok(wide<-.3);
   for(const name of ['Leaf','Acorn','Pine cone','Pebble'])
     await page.waitForSelector('#labels.visible text:text-is("'+name+'")');
@@ -181,8 +189,7 @@ test('the forest floor zooms continuously into the leaf and marks unfinished nei
   await title('Lower epidermis');
   assert.ok(await scene.evaluate(s=>s===specimens.leaf.scene));
   for(let i=0;i<9;i++) await page.keyboard.press('-');
-  await title('Forest floor');
-  assert.equal(await readZoom(page),wide);
+  await overview();
   await page.evaluate(()=>location.hash='leaf/locate-acorn');
   await page.waitForFunction(()=>document.querySelector('#material').textContent==='Acorn');
   assert.ok(await page.isVisible('#pin'));
@@ -190,18 +197,13 @@ test('the forest floor zooms continuously into the leaf and marks unfinished nei
   assert.ok(await page.isHidden('#todo'));
   await page.tap('#closer');
   await title('Acorn');
-  await page.waitForSelector('#coverage-key');
-  const pixels=()=>page.evaluate(()=>view.toDataURL());
-  const marked=await pixels();
-  await page.tap('#coverage-key');
-  await page.waitForTimeout(140);
-  assert.notEqual(marked,await pixels());
+  await page.waitForFunction(()=>document.querySelector('#material').textContent==='Acorn shell');
+  assert.ok(await page.isHidden('#coverage-key'));
   await page.tap('#stage');
-  assert.match(await page.innerText('#todo'),/shell/);
+  assert.ok(await page.isHidden('#todo'));
   await page.tap('#inspect .close');
   await page.tap('#home');
-  await title('Forest floor');
-  assert.equal(await readZoom(page),wide);
+  await overview();
   await page.setViewportSize({width:844,height:390});
   await page.waitForFunction(()=>view.width===844);
   await page.waitForSelector('#labels.visible text:text-is("Pine cone")');
@@ -789,6 +791,52 @@ test('the gesture cache reuses a padded image and restores a sharp settled view'
   assert.deepEqual(draws.at(-1),[true,.9,2]);
 });
 
+test('woodland landmarks stay connected to their hosts and soil pores only mask their interiors',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf/woodland');
+  await page.waitForFunction(()=>specimens.leaf.scene);
+  const result=await page.evaluate(()=>{
+    const s=specimens.leaf.scene,detail=s.floor.detail;
+    const paths={mossCell:'moss',chitinSugar:'lichen',starchUnit:'acorn',lumenWood:'cone',
+      pit:'twig',sunken:'needle',atomSi:'pebble',atomFe:'pebble',nucleoid:'soil'};
+    const errors=[];
+    for(const [name,root] of Object.entries(paths)) {
+      const {target}=atlasIndex.find(a=>a.topic===name).view(s);
+      for(let level=-4;level<=5;level++) {
+        const hit=s.inspect(target,level);
+        if(hit.origin!==s.floor.objects.find(o=>o.topic===root).title || hit.todo || !fieldGuide.has(hit.topic)) errors.push([name,level,hit.topic]);
+      }
+    }
+    // A thick stroke around a small air pocket can collapse. The pocket
+    // must not obscure the water or bacteria beyond its own outline.
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+    canvas.width=390;canvas.height=844;
+    const pixel=.055e-6,host={title:'Soil',topic:'soil'};
+    const at=(x,y)=>detail.inspect('pores',{x,y},0,host).topic;
+    let checked=0,missing=0;
+    for(let i=0;i<80;i++) {
+      const x=(i*.618034%1)*84e-6,y=(i*.414214%1)*84e-6;
+      if(at(x,y)!=='poreSpace') continue;
+      const min={x:x-pixel*195,y:y-pixel*422};
+      detail.paint('pores',g,{min,pixel},1,()=>{});
+      const data=g.getImageData(0,0,390,844).data;
+      for(let u=10;u<390;u+=13) for(let v=10;v<844;v+=13) {
+        if(at(min.x+(u+.5)*pixel,min.y+(v+.5)*pixel)!=='bacterium') continue;
+        const j=(v*390+u)*4;
+        if(data[j]<=data[j+2]) missing++;
+        checked++;
+      }
+    }
+    return {checked,missing,errors};
+  });
+  assert.deepEqual(result.errors,[]);
+  assert.ok(result.checked>=60);
+  assert.equal(result.missing,0);
+});
+
 test('leaf search anchors can reach atomic scale, including the two membrane bands',
   {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
@@ -806,7 +854,7 @@ test('leaf search anchors can reach atomic scale, including the two membrane ban
       const {target}=a.view(scene);
       camera.place(target,camera.middle,camera.maxZoom);
       const hit=scene.inspect(target,5);
-      if(!fieldGuide.has(hit.topic) || (hit.ground ? hit.todo?.id!==a.topic : hit.todo))
+      if(!fieldGuide.has(hit.topic) || hit.todo)
         errors.push([a.topic,hit.topic]);
       g.fillStyle='#000';g.fillRect(0,0,180,240);
       draw.drawTo(g,camera.viewport,1);

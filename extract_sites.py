@@ -1,4 +1,4 @@
-"""Rebuild sites.js from RCSB PDB 1RWT, 1BMF, 9K42, 3J8A, 8RUC, 9H3G and CCD GLC, ATP, ADA."""
+"""Rebuild sites.js from RCSB PDB 1RWT, 1BMF, 9K42, 3J8A, 8RUC, 9H3G and CCD GLC, ATP, ADA, NAG."""
 import base64
 import gzip
 from collections import defaultdict
@@ -38,7 +38,7 @@ def molecule(path, name):
         if len(row) == len(cols):
             fields = dict(zip(cols, row))
             el = fields["type_symbol"]
-            if el == 'H' or name == 'ADA' and row[1] == 'O1':
+            if el == 'H' or name in ('ADA', 'NAG') and row[1] == 'O1':
                 continue
             x, y, z = [float(fields['pdbx_model_Cartn_'+c+'_ideal']) for c in 'xyz']
             u, v = (z, .8*y+.6*x) if name == 'ATP' else (x, y)
@@ -50,14 +50,17 @@ def molecule(path, name):
     return dict(sites=sites, bonds=bonds)
 
 
-def sample(path, rna=False):
+def sample(path, rna=False, dna=False):
     """Project a representative dense 2 x 2 x 1.5 nm box, in pm."""
     boxes = defaultdict(list)
-    with gzip.open(path, 'rt') as stream:
+    opener = gzip.open if path.suffix=='.gz' else open
+    with opener(path, 'rt') as stream:
         for line in stream:
             if not line.startswith("ATOM "):
                 continue
             if '.pdb' in path.name:
+                if dna and line[17:20].strip() not in ('DA','DC','DT','DG'):
+                    continue
                 x, y, z = [float(line[i:i+8]) for i in (30, 38, 46)]
                 el = line[76:78].strip()
             else:
@@ -73,10 +76,11 @@ def sample(path, rna=False):
 
 if __name__ == '__main__':
     folder = Path(sys.argv[1])
-    data = {n: molecule(folder/(n+'.cif'), n) for n in ('GLC', 'ATP', 'ADA')}
+    data = {n: molecule(folder/(n+'.cif'), n) for n in ('GLC', 'ATP', 'ADA', 'NAG')}
     data['antenna'] = protein(folder/'1rwt.pdb', True)
     data['nucleosome'] = protein(folder/'9k42.pdb', False)
     data['synthase'] = sample(folder/'1BMF.pdb.gz')
+    data['dna'] = sample(folder/'9k42.pdb', dna=True)
     data['actin'] = sample(folder/'3J8A.cif.gz')
     data['rubisco'] = sample(folder/'8RUC.pdb.gz')
     data['rna'] = sample(folder/'9H3G.cif.gz', rna=True)

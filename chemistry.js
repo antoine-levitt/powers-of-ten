@@ -5,6 +5,7 @@ const chemistry=(()=>{
     C:['Carbon','#748d99','#142639'],N:['Nitrogen','#5298eb','#1e3171'],
     O:['Oxygen','#f15b42','#821728'],P:['Phosphorus','#ff933d','#922c00'],
     S:['Sulfur','#ffdb52','#956b13'],K:['Potassium ion','#c492f9','#65349c'],
+    Si:['Silicon','#6ea8e4','#223765'],Fe:['Iron','#efaa49','#873e27'],
     Cl:['Chloride ion','#a0e869','#256549']
   };
   const sprites=new Map();

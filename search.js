@@ -18,6 +18,65 @@ const atlasIndex=(()=>{
       return {target:scene.floor.anchors.get(topic),pixel:topic==='lichen'?53e-6:115e-6};
     }});
   }
+  // Woodland offsets are in µm from each object's anchor. Choose an
+  // instance away from boundaries so rounding cannot change the result.
+  const woodlandSpots=[
+    ['moss','mossLeaf',10,401.3156,-291.6724],
+    ['moss','costa',9,316.9404,1307.0484,'costa'],
+    ['moss','mossCell',0.23,-65.5728,-68.6288],
+    ['acorn','shell',11,-633.4368,788.2272],
+    ['acorn','cup',13,2101.0052,-1526.9908,'cupule'],
+    ['acorn','cotyledon',2.4,96.78788,-70.34452,'cotyledon oak'],
+    ['acorn','reserveCell',0.36,-144.2276,186.5204],
+    ['acorn','starch',0.092,-5.85144,32.93976,'acorn starch'],
+    ['acorn','amylopectin',0.00032,-5.379304,32.596616],
+    ['acorn','starchUnit',1.2e-05,-5.36986128,32.58975312,'alpha glucose'],
+    ['cone','coneScale',13,519.3496,-377.4584],
+    ['cone','woodFibre',2,339.93792,-247.06368],
+    ['cone','sclereid',0.45,136.91944,-99.51176,'sclereid'],
+    ['cone','lumenWood',0.084,160.81896,-108.18184],
+    ['twig','wood',12,1601.4636,2442.4356],
+    ['twig','cork',12,731.8108,-531.8732],
+    ['twig','corkCell',0.64,823.42056,-538.34824],
+    ['twig','suberin',0.00027,795.54916,-578.19764],
+    ['twig','tracheid',0.63,1885.79768,2323.21128],
+    ['twig','pit',0.12,1739.59668,2687.24028],
+    ['twig','woodWall',0.034,1517.00536,2547.53256],
+    ['twig','lignin',0.00018,1516.477496,2548.189416],
+    ['needle','needleCell',3,-104.2572,239.6988],
+    ['needle','sunken',2.4,435.38656,-182.56224,'stomata needle'],
+    ['needle','wax',0.047,450.73098,-193.71442],
+    ['lichen','lobe',9,103.86992,-75.49168,'lichen thallus'],
+    ['lichen','alga',0.109,33.04952,-24.02008,'algae photobiont'],
+    ['lichen','hypha',0.062,137.7236,78.8956,'hyphae mycelium fungi'],
+    ['lichen','fungalWall',0.018,-56.24684,-52.91364],
+    ['lichen','chitin',0.00027,-56.010772,-53.085212],
+    ['lichen','chitinSugar',1.2e-05,-56.0048703,-53.0895013,'chitin NAG'],
+    ['pebble','quartz',2,167.60828,-121.81612],
+    ['pebble','hematite',1.8,-92.97552,-588.92592],
+    ['pebble','rockCrack',0.016,140.784392,-136.153768],
+    ['pebble','inclusion',0.15,98.55292,-105.89868],
+    ['pebble','steps',0.009,181.300224,-131.767296,'terrace'],
+    ['pebble','etchPit',0.004,149.879088,-104.103152],
+    ['pebble','silica',9e-06,182.716632,-132.796728,'silica SiO2'],
+    ['pebble','ironOxide',9e-06,-88.962364,-591.842644,'Fe2O3 hematite'],
+    ['pebble','atomSi',2e-06,182.71504841,-132.79475743,'silicon Si'],
+    ['pebble','atomFe',2e-06,-88.96512719,-591.84414503,'iron Fe'],
+    ['soil','aggregate',11,1040.54556,-1199.97324],
+    ['soil','sand',9,1177.63644,488.29524],
+    ['soil','poreSpace',10,-825.08932,824.33428],
+    ['soil','film',0.5,-740.91856,777.39024],
+    ['soil','bacterium',0.013,-730.68574,777.19446,'bacteria'],
+    ['soil','bacterialWall',0.01,-713.06706,759.39674],
+    ['soil','bacterialRNA',0.00136,-731.24302,776.33158],
+    ['soil','nucleoid',0.00136,-728.908652,776.449308,'bacterial DNA'],
+  ];
+  for(const [root,topic,pixel,x,y,terms=''] of woodlandSpots) {
+    entries.push({id:'leaf',topic,name:forestNames[topic],terms,overview:true,view(scene){
+      const p=scene.floor.anchors.get(root);
+      return {target:{x:p.x+x*1e-6,y:p.y+y*1e-6},pixel:pixel*1e-6};
+    }});
+  }
   group('leaf','stoma',[
     ['glucose','Glucose',.008,-8315.7524,-9294.1004,'sugar'],
     ['potassium','Potassium ion · K⁺',.007,-8306.2705,-9307.0555],

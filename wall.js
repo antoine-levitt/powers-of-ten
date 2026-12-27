@@ -141,7 +141,7 @@ function wallRenderer(model) {
     tiles.set(f,sample);
     return sample;
   }
-  return (ctx,viewport,dpr,middle)=>{
+  return (ctx,viewport,dpr,middle,wood)=>{
     const {width:w,height:h}=ctx.canvas;
     if(sheet.width!==w || sheet.height!==h) {sheet.width=w;sheet.height=h;}
     const res=1e-9/viewport.pixel,k=res*dpr;
@@ -149,12 +149,15 @@ function wallRenderer(model) {
     g.resetTransform();
     g.fillStyle=middle?'#f0c56c':'#d7e899';
     g.fillRect(0,0,w,h);
-    drawWater(g,viewport,dpr);
+    if(wood) {
+      g.fillStyle='#ae7040';g.fillRect(0,0,w,h);
+      g.save();wood(g);g.restore();
+    } else drawWater(g,viewport,dpr);
     const atoms=refinement(res,12,39);
     const pectin=refinement(res,.5,2);
     function cached(f) {
       if(res>(f.pectin?10:4)) return false;
-      if(f.pectin && !pectin) return true;
+      if(f.pectin && (wood || !pectin)) return true;
       const {cs,sn,period,spacing}=f;
       const u=(x*cs+y*sn)%period,v=(y*cs-x*sn+spacing/2)%(8*spacing);
       const tile=tileFor(f)(period*k);
@@ -167,7 +170,7 @@ function wallRenderer(model) {
       return true;
     }
     visit(middle,x,y,w/k,h/k,(f,i,u,v,a,b)=>{
-      if(f.pectin && !pectin) return;
+      if(f.pectin && (wood || !pectin)) return;
       const Y=t=>curve(f,i,u+t)-v;
       if(Math.abs(Y(0))>b+(f.pectin ? .31+.51*a : fibre/2+.14*a)) return;
       g.save();

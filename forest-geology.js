@@ -1,0 +1,186 @@
+function forestGeology({tile,polygon,oval,tau,random,threads}) {
+  // A periodic Voronoi tessellation with one jittered seed per grid box.
+  // Clip each grain by the perpendicular bisectors to nearby seeds.
+  function grains(size,count,fn) {
+    const rand=random(442);
+    const seeds=Array.from({length:count**2},()=>[rand()*.84+.08,rand()*.84+.08,rand()]);
+    const at=i=>(i%count+count)%count;
+    const site=(i,j)=>{
+      const [x,y,t]=seeds[at(i)+at(j)*count];
+      return [(x+i)*size/count,(y+j)*size/count,t];
+    };
+    for(let i=-1;i<=count;i++) for(let j=-1;j<=count;j++) {
+      const [x,y,t]=site(i,j),r=size/count*1.6;
+      let pts=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
+      for(let u=i-2;u<=i+2;u++) for(let v=j-2;v<=j+2;v++) {
+        if(i===u && j===v) continue;
+        const [a,b]=site(u,v);
+        const side=([p,q])=>(p-(x+a)/2)*(a-x)+(q-(y+b)/2)*(b-y);
+        const next=[];
+        for(let l=0;l<pts.length;l++) {
+          const A=pts[l],B=pts[(l+1)%pts.length],m=side(A),n=side(B);
+          if(m<=0) next.push(A);
+          if((m>0)!==(n>0)) next.push(A.map((p,k)=>p+(B[k]-p)*m/(m-n)));
+        }
+        pts=next;
+      }
+      fn({x,y,t,r,path:f=>polygon(pts.map(([p,q])=>[x+f*(p-x),y+f*(q-y)]))});
+    }
+  }
+
+  tile('pebble',-3,16,3200,({c,size,zone,fill,stroke,radial})=>{
+    c.fillStyle='#653a32';c.fillRect(0,0,size,size);
+    zone('hematite','ferric');
+    const quartz=[],dark=[];
+    grains(size,11,({x,y,t,r,path})=>{
+      const p=path(.964);
+      const iron=t<.115;
+      fill(p,iron?radial(x,y,r,'#b67750','#6c3e36','#301e2a'):
+        radial(x,y,r,t<.4?'#fff5ce':'#f6eddc',t<.67?'#c2986b':'#9db4b7','#5c5658'));
+      stroke(p,'#ffecb388',4);
+      const facet=path(.79);
+      stroke(facet,iron?'#ffe1ac44':'#fff4cd99',4);
+      (iron?dark:quartz).push(p);
+    });
+    for(const p of quartz) zone('quartz','siliceous',p);
+    for(const p of dark) zone('hematite','ferric',p);
+  });
+
+  // Colour changes within a crystal represent lighting. Dark fissures
+  // have a separate, air-filled interior.
+  for(const iron of [false,true]) tile(iron?'ferric':'siliceous',-1,2.1,185,({size,c,zone,stroke,fill,radial})=>{
+    const tint=iron?'#9e563f':'#729597',highlight=iron?'#e79a58':'#c6ebdb';
+    c.fillStyle=tint;c.fillRect(0,0,size,size);
+    zone(iron?'hematite':'quartz',iron?'ironSteps':'silicaSteps');
+    const rand=random(725);
+    for(let i=0;i<38;i++) {
+      const x=rand()*size,y=rand()*size,a=rand()*37,b=rand()*6;
+      for(const u of [x-size,x,x+size]) for(const v of [y-size,y,y+size])
+        fill(oval(u,v,a,b,-.49),highlight+'35');
+    }
+    if(!iron) for(let i=0;i<22;i++) {
+      const x=11+rand()*(size-22),y=11+rand()*(size-22),r=rand()*5+1;
+      const p=oval(x,y,r,r*.75,.34);
+      fill(p,radial(x,y,r,'#c7ebed','#60b0c1','#1d4b68'));stroke(p,'#c6eadc',.21);
+      zone('inclusion','water',p);
+    }
+    for(let i=0;i<11;i++) {
+      const x=10+rand()*(size-50),y=27+rand()*(size-50),points=[[x,y]];
+      let u=x,v=y;
+      for(let j=0;j<7;j++) {
+        u+=rand()*7;v+=rand()*5-4;points.push([u,v]);
+      }
+      const p=polygon([...points,...points.reverse().map(([a,b],n)=>[a,b+.18*Math.min(n,7-n)])]);
+      stroke(p,'#f3f5e797',.43);fill(p,'#273042');zone('rockCrack','air',p);
+    }
+  });
+
+  // Nested surface steps and dissolution pits on a representative
+  // crystal face. Shading describes relief, not different minerals.
+  for(const iron of [false,true]) tile(iron?'ironSteps':'silicaSteps',1,.065,7,({size,c,zone,fill,stroke})=>{
+    const tint=iron?'#854933':'#3e6e82',light=iron?'#ed9a65':'#91c5c7';
+    c.fillStyle=tint;c.fillRect(0,0,size,size);
+    zone('steps',iron?'iron':'silicon');
+    for(let i=0;i<45;i++) {
+      const p=new Path2D();
+      for(let j=0;j<=32;j++) {
+        const a=tau*j/32;
+        p.lineTo(j*size/32,(i+.5)*size/45+.16*Math.sin(a+i*.14)+.035*Math.cos(3*a));
+      }
+      stroke(p,'#19304155',.035);stroke(p,light+'95',.016);
+    }
+    if(!iron) {
+      const rand=random(720);
+      for(let j=0;j<20;j++) {
+        const x=.6+rand()*5.8,y=.6+rand()*5.8,r=.09+rand()*.45;
+        for(let i=0;i<5;i++) {
+          const p=polygon([0,1,2].map(n=>[x+r*(1-i*.17)*Math.sin(tau*n/3),y+r*(1-i*.17)*Math.cos(tau*n/3)]));
+          fill(p,'#193a5340');stroke(p,'#acd9d985',.016);
+          if(!i) zone('etchPit','silicon',p);
+        }
+      }
+    }
+  });
+
+  tile('soil',-3,14,4000,({c,size,zone,fill,stroke,radial})=>{
+    c.fillStyle='#261d29';c.fillRect(0,0,size,size);
+    zone('poreSpace','pores');
+    const grainsOfSand=[],clumps=[];
+    grains(size,9,({x,y,t,r,path})=>{
+      const sand=t<.23,p=path(.64+t*.34);
+      fill(p,sand?radial(x,y,r,'#efd5a2','#bb9d79','#473639'):
+        radial(x,y,r,'#a76c47','#724531','#39262b'));
+      stroke(p,sand?'#c6bb98':'#d2844c88',7);
+      (sand?grainsOfSand:clumps).push(p);
+    });
+    for(const p of grainsOfSand) zone('sand','siliceous',p);
+    for(const p of clumps) zone('aggregate','clod',p);
+  });
+  tile('clod',-2,5,280,({c,size,zone,fill,stroke,radial})=>{
+    c.fillStyle='#1f5256';c.fillRect(0,0,size,size);
+    zone('film','pores');
+    const grainsOfSand=[],litter=[];
+    grains(size,12,({x,y,t,r,path})=>{
+      const p=path(.92);
+      fill(p,radial(x,y,r,t<.4?'#abccbc':'#eb9b43',t<.4?'#657d83':'#8c4a26','#3e2e2e'));
+      (t<.4?grainsOfSand:litter).push(p);
+    });
+    for(const p of grainsOfSand) zone('sand','siliceous',p);
+    for(const p of litter) zone('woodWall','woodWall',p);
+  });
+  tile('pores',-1,3.8,84,api=>{
+    const {size,c,zone,fill,stroke,radial}=api;
+    c.fillStyle='#1c6067';c.fillRect(0,0,size,size);
+    zone('film','microbes');
+    const rand=random(938);
+    for(let i=0;i<9;i++) {
+      const position=()=>11+rand()*(size-22);
+      const x=position(),y=position(),r=rand()*7+4;
+      const p=oval(x,y,r,r*.75,rand()*tau);
+      fill(p,radial(x,y,r,'#2b4252','#183541','#438689'));stroke(p,'#8ebab7',.18);
+      zone('poreSpace','air',p);
+    }
+    threads(api,4);
+  });
+  tile('microbes',0,.35,18,({c,size,zone,fill,stroke,radial})=>{
+    c.fillStyle='#145564';c.fillRect(0,0,size,size);zone('film','water');
+    const rand=random(712),list=[];
+    for(let i=0;i<80;i++) {
+      const x=1.2+rand()*(size-2.4),y=1.2+rand()*(size-2.4),a=rand()*tau;
+      if(list.some(p=>Math.hypot(p.x-x,p.y-y)<2.25)) continue;
+      list.push({x,y,a});
+      const p=oval(x,y,1.08,.41,a);
+      fill(p,radial(x,y,1.15,'#ffe7a7','#e48144','#862a30'));stroke(p,'#ffe7ab',.05);
+      zone('bacterialWall','bacterialWall',p);
+    }
+    for(const {x,y,a} of list) {
+      const p=oval(x,y,1.036,.368,a);
+      zone('bacterium','bacterialInterior',p);
+    }
+  });
+  tile('bacterialInterior',2,.008,.94,({c,size,zone,fill,stroke,radial})=>{
+    c.fillStyle='#c98545';c.fillRect(0,0,size,size);zone('bacterium','water');
+    const rand=random(706);
+    // A folded ribbon represents DNA bundles in projection. Keep the
+    // drawing and the hit region on the same curved path.
+    for(let i=0;i<24;i++) {
+      const centre=.47+.011*i,phase=rand()*tau;
+      const pts=[];
+      for(let j=0;j<=96;j++) {
+        const a=tau*j/96;
+        const x=.47+(.21+.025*Math.cos(5*a+phase))*Math.cos(a);
+        const y=centre-.125+.13*Math.sin(a)+.045*Math.sin(6*a+phase);
+        pts.push([x,y]);
+      }
+      const p=polygon([...pts.map(([x,y])=>[x,y-.005]),...pts.reverse().map(([x,y])=>[x,y+.005])]);
+      fill(p,i%2?'#235582':'#377c9a');stroke(p,'#9bdef0',.0014);
+      zone('nucleoid','nucleoid',p);
+    }
+    for(let i=0;i<460;i++) {
+      const x=rand()*size,y=rand()*size;
+      if(Math.hypot(x-.48,y-.46)<.28) continue;
+      const p=oval(x,y,.011,.009);
+      fill(p,radial(x,y,.011,'#fcefa8','#b24652'));zone('bacterialRNA','bacterialRNA',p);
+    }
+  });
+}
