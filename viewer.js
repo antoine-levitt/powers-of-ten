@@ -229,11 +229,14 @@ function start() {
         $('#pin').classList.toggle('ring',!!pinRadius);
         $('#pin').style.left = x+'px';
         $('#pin').style.top = y+'px';
-        inspector.classList.toggle('right',x<camera.w/2);
+        // A tiny off-centre zoom can move the pin across the midline.
+        // Keep the panel (and its exclusion area for labels) on its side.
+        const slack=Math.min(48,Math.max(0,camera.w/2-320));
+        if(Math.abs(x-camera.w/2)>slack) inspector.classList.toggle('right',x<camera.w/2);
       }
     }
-    if(animation || trace || !$('#loading').hidden) labels.clear();
-    else labels.update(scene,camera,inspector,$('#pin'));
+    if(trace || !$('#loading').hidden) labels.clear();
+    else labels.update(scene,camera,inspector,$('#pin'),!!animation);
   }
 
   function setTrace(value) {
@@ -259,6 +262,7 @@ function start() {
   }
   function inspect(point,open=!compact.matches) {
     selected = camera.world(point);
+    inspector.classList.toggle('right',point.x<camera.w/2);
     inspector.hidden=!open;
     $('#pin').hidden=false;
     describe(scene.stage?.(camera.pixel,selected) ?? 0);

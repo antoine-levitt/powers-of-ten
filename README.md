@@ -11,7 +11,9 @@ To stop precisely, pause before lifting or touch again to brake.
 The device’s reduced motion setting disables inertia.
 On a computer, scroll over the point you want to explore.
 
-When you stop moving, labels point to one example of each visible structure.
+Labels point to one example of each visible structure. As you zoom or pan
+slightly, they follow the same examples while there’s still room.
+They disappear during larger movements and return when you stop.
 Small or crowded features may be omitted. Tap the tag button or press **L**
 to hide or restore the labels. The browser remembers your choice.
 

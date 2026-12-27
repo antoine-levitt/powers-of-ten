@@ -663,3 +663,42 @@ test('phone labels point to distinct structures, avoid each other and remember t
   await page.evaluate(()=>location.hash='slice');
   await settled('Xylem vessel','Phloem','Upper epidermis');
 });
+
+test('gentle off-centre zoom keeps the same labelled examples and nearby captions',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  for(const [width,height] of [[390,844],[1100,740]]) {
+    const page=await browser.newPage({viewport:{width,height},isMobile:width===390,hasTouch:width===390});
+    await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href);
+    await page.evaluate(()=>location.hash='leaf/stoma');
+    await page.waitForSelector('#labels.visible text:text-is("Chloroplast")',{timeout:4000});
+    const snapshot=()=>page.evaluate(()=>Object.fromEntries(
+      [...document.querySelectorAll('#labels.visible g')].map(g=>{
+        const dot=g.querySelector('circle').getBoundingClientRect();
+        const {x,y}=g.querySelector('rect').getBoundingClientRect();
+        return [g.textContent,{x,y,cx:dot.x+dot.width/2,cy:dot.y+dot.height/2}];
+      })));
+    let before=await snapshot();
+    assert.ok(Object.keys(before).length>=6);
+    const x=width*.38,y=height*.6;
+    for(const deltaY of [6,6,-6,-6]) {
+      await page.evaluate(async ({x,y,deltaY})=>{
+        document.querySelector('#view').dispatchEvent(new WheelEvent('wheel',{clientX:x,clientY:y,deltaY}));
+        await new Promise(requestAnimationFrame);
+      },{x,y,deltaY});
+      const preview=await snapshot();
+      await page.waitForSelector('#labels.visible g:not([transform])',{timeout:2000});
+      const settled=await snapshot();
+      const scale=10**(-deltaY*.00145);
+      for(const [name,a] of Object.entries(before)) {
+        for(const b of [preview[name],settled[name]]) {
+          assert.ok(b,name+' disappeared');
+          assert.ok(Math.hypot(b.cx-x-(a.cx-x)*scale,b.cy-y-(a.cy-y)*scale)<.1,name+' changed target');
+          assert.ok(Math.hypot(b.x-a.x,b.y-a.y)<12,name+' jumped');
+        }
+      }
+      before=settled;
+    }
+  }
+});
