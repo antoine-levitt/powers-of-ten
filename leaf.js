@@ -45,16 +45,17 @@ function makeLeaf(source) {
     const {u,v,inside,inPore}=patch.locate(x,y);
     const layers=[inside?{name:'Guard cell',color:'#69a638'}:{name:'Pavement cell',color:'#59b89b'}];
     const info=(title,topic,id)=>({title,topic,layers,todo:coverage.at(id,level)});
+    const wall=(title,topic)=>organism.wall.inspect(point,level,info(title,topic),coverage);
     if(stroke(pore,u,v,.75)) {
       layers.length=0;
-      return info('Pore wall','poreWall','wall');
+      return wall('Pore wall','poreWall');
     }
     if(inPore) return air.inspect(point,level,'Stomatal pore','pore');
-    if(stroke(guard,Math.abs(u),v,.63)) return info('Guard cell wall','guardWall','wall');
+    if(stroke(guard,Math.abs(u),v,.63)) return wall('Guard cell wall','guardWall');
     if(!inside && onWall(x,y,.35)) {
-      if(level>1 && onWall(x,y,.034)) return info('Middle lamella','middle','seam');
+      if(level>1 && onWall(x,y,.034)) return wall('Middle lamella','middle');
       if(level>1 && !onWall(x,y,.334)) return info('Plasma membrane','membrane','membrane');
-      return level>1 ? info('Primary cell wall','primaryWall','wall') : info('Two adjoining walls','adjoining','wall');
+      return level>1 ? wall('Primary cell wall','primaryWall') : info('Two adjoining walls','adjoining');
     }
     const result=organism.inspectOrganelles(patch,x,y,inside,point,level,layers);
     if(result) return result;

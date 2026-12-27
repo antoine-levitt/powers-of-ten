@@ -24,32 +24,7 @@ function leafRenderer(canvas,scene) {
     colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
     return grad;
   };
-  // Schematic cellulose in the primary wall. No decorative particles
-  // are drawn over the cell interior, air or resolved molecules.
-  function wallFibres() {
-    const tile=document.createElement('canvas');
-    tile.width=tile.height=384;
-    const c=tile.getContext('2d');
-    let seed=896;
-    const rand=()=>(seed=(1664525*seed+1013904223)>>>0)/4294967296;
-    for(let i=0;i<180;i++) {
-      const x=384*rand(), y=384*rand(), slope=(rand()-.5)*.8+(i%2?.28:-.85);
-      c.strokeStyle=i%3?'#4793848a':'#246457a3';
-      c.lineWidth=2+2*rand();
-      for(const u of [x-384,x,x+384]) for(const v of [y-384,y,y+384]) {
-        c.beginPath();c.moveTo(u,v);
-        c.bezierCurveTo(u+45,v+slope*45+5,u+90,v+slope*90-7,u+139,v+slope*139);
-        c.stroke();
-      }
-    }
-    return tile;
-  }
-  const fibrils=wallFibres();
-  function texture(ctx,image,period,dx=0,dy=0) {
-    const pattern=ctx.createPattern(image,'repeat');
-    pattern.setTransform(new DOMMatrix().translate(-dx%period,-dy%period).scale(period/image.width));
-    return pattern;
-  }
+  const wallField=wallRenderer(scene.wall);
   // A symbolic bilayer with two opposed rows of polar heads. A tile spans
   // one full stack repeat so the rows remain registered with the lumen.
   function lipidTile() {
@@ -138,7 +113,6 @@ function leafRenderer(canvas,scene) {
     const region=scene.neighbourhood(mid,w,h);
     const {edges,stomata,cells,plastids,mitochondria,nuclei,locate,stroke:touches}=region.patch;
     const x=region.x-w/2,y=region.y-h/2;
-    const dx=mid.x*1e6-region.x,dy=mid.y*1e6-region.y;
     const visible=(u,v,r)=>u+r>=x && u-r<=x+w && v+r>=y && v-r<=y+h;
     const fade=(a,b)=>refinement(res,a,b);
     function fill(path,color) {
@@ -178,6 +152,20 @@ function leafRenderer(canvas,scene) {
       ctx.globalAlpha=fade(110,290);
       if(width) stroke(path,width,pattern);
       else fill(path,pattern);
+      ctx.restore();
+    }
+    // Resolve the wall only if this stroke reaches the viewport. In a
+    // molecular view the enclosing cell is millions of pixels across.
+    const wallPatterns=[];
+    function paintWall(path,width,middle=false) {
+      const alpha=middle ? fade(520,1150) : fade(150,720);
+      if(!alpha || strokeRegion(ctx,path,width,Math.hypot(w,h))<0) return;
+      const pattern=wallPatterns[+middle] ??=wallField(ctx,viewport,dpr,middle,
+        !viewport.hideCoverage && scene.coverage.at('pectin',level) && unfinished);
+      pattern.setTransform(ctx.getTransform().inverse());
+      ctx.save();
+      ctx.globalAlpha=alpha;
+      stroke(path,width,pattern);
       ctx.restore();
     }
     let pattern;
@@ -330,15 +318,11 @@ function leafRenderer(canvas,scene) {
       paintCytoplasm(walls,2.9);
       stroke(walls,.35,'#0c5244');
       stroke(walls,.334,'#d7e899');
-      if(res>45) {
-        ctx.globalAlpha=fade(45,150);
-        stroke(walls,.327,texture(ctx,fibrils,.43,dx,dy));
-        ctx.globalAlpha=1;
-      }
-      stroke(walls,.044,'#74562d');
+      paintWall(walls,.334);
+      if(res<1150) stroke(walls,.034+.010*(1-fade(520,1150)),'#74562d');
       stroke(walls,.034,'#e7aa42');
       stroke(walls,.012,'#fff093');
-      markIncomplete('wall',walls,.35);
+      paintWall(walls,.034,true);
     }
     function stacks(p) {
       scene.prepare(p);
@@ -476,6 +460,7 @@ function leafRenderer(canvas,scene) {
       for(const side of [-1,1]) {
         ctx.save();
         ctx.scale(side,1);
+        if(level>=3) paintWall(guard,.63);
         fill(guard,linear(1,-8,8,9,'#d9ed55','#98cc33','#7abe35','#438934'));
         ctx.clip(guard);
         stroke(guard,3.8,'#cef6454f');
@@ -486,7 +471,7 @@ function leafRenderer(canvas,scene) {
         stroke(guard,.63,'#f3fa9a');
         stroke(guard,.37,'#89b44c');
         stroke(guard,.16,'#376f3b');
-        markIncomplete('wall',guard,.63);
+        paintWall(guard,.63);
         ctx.restore();
       }
       fill(pore,wash(0,0,5,'#193d40','#08232b'));
@@ -500,7 +485,7 @@ function leafRenderer(canvas,scene) {
       stroke(pore,.54,'#e7f078');
       stroke(pore,.32,'#a5bf54');
       stroke(pore,.18,'#467438');
-      markIncomplete('wall',pore,.75);
+      paintWall(pore,.75);
       ctx.restore();
     }
     contents(true);

@@ -85,7 +85,15 @@ The drawing shows all five chloroplasts in each guard cell at once. Positions,
 orientations, colours, the number of stacks and the cut through each organelle
 are illustrative. The two sides of each shared wall have their own 150 nm
 layer. I gave the [middle lamella](https://pmc.ncbi.nlm.nih.gov/articles/PMC10095952/)
-a width of 34 nm and used a texture to suggest cellulose.
+a width of 34 nm. Pectin paths, sugar spacing and microfibril orientations
+are illustrative. Each cellulose microfibril represents one sheet of four
+chains. A real fibre contains [more than one sheet](https://pmc.ncbi.nlm.nih.gov/articles/PMC11480985/).
+
+`wall.js` projects the carbon and oxygen positions of the origin chain
+in [Nishiyama, Langan and Chanzy (2002), supporting crystal data](https://doi.org/10.1021/ja0257319.s001)
+onto the b,c plane, then bends the sheet along the illustrated fibre.
+The sample is cellulose Iβ from tunicates. Adjacent units differ by
+a half turn and a displacement of 0.519 nm. Hydrogens are omitted.
 
 The grana borrow their 15.7 nm repeat and approximate widths from
 [Daum et al. (2010), Fig. 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/)

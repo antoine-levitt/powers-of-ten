@@ -6,8 +6,7 @@ function leafCells() {
     mitochondrion:[3,'Mitochondrion','The folds are simplified. Most proteins and dissolved substances are omitted.'],
     cytoplasm:[4,'Ribosomes and actin','The model stops at the shape of each ribosome or actin protein.'],
     vacuole:[2,'Vacuole','The model omits dissolved substances and their transport across the membrane.'],
-    wall:[3,'Cell wall','The fibres and other molecules in the wall are unresolved.'],
-    seam:[3,'Middle lamella','The pectin network is missing.'],
+    pectin:[5,'Pectin','The model resolves individual sugar units in pectin but omits their atoms.'],
     membrane:[3,'Cell membranes','The molecules that form this membrane are missing.'],
     stroma:[3,'Stroma','The model omits dissolved proteins and other substances.'],
     lipid:[5,'Thylakoid lipids','The model omits individual atoms in the lipid heads and tails.'],
@@ -62,6 +61,7 @@ function leafCells() {
     return shape;
   }
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
+  const wall=celluloseModel();
   const chromatin=chromatinLayer(nucleosomeSites);
   const nuclearOrigin=-.26;
   const nucleolus=({a,b})=>({x:a*.26,y:b*.18,rx:b*.39,ry:b*.36});
@@ -167,6 +167,8 @@ function leafCells() {
     let {title}=sample;
     if(title==='Chromatin' && pixel>4e-9) return;
     if(title==='Base pair' && pixel>.06e-9) return;
+    if(sample.topic==='pectin' && pixel>.43e-9) return;
+    if(sample.topic==='glucan' && pixel>.087e-9) return 'Cellulose microfibril';
     if(sample.ribosome && level>2 && pixel>.55e-9) title=resolve(2);
     if(title==='Mitochondrion' && pixel<10e-9) title=resolve(3);
     if(title==='Chloroplast' && pixel<25e-9) {
@@ -205,6 +207,11 @@ function leafCells() {
     if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
       return 'Stoma';
     if(span>24e-6) return 'Lower epidermis';
+    if(sample.wall) {
+      if(span<3e-9 && sample.topic!=='pectin') return 'Cellulose chain';
+      if(span<24e-9 && sample.topic!=='pectin') return 'Cellulose microfibril';
+      return sample.wall;
+    }
     if(sample.cytoplasm || fluid==='Cytosol') {
       if(sample.ribosome && span<110e-9) return 'Ribosome';
       return fluid || 'Cytoplasm';
@@ -224,5 +231,5 @@ function leafCells() {
     if(span<3e-6 && sample.todo) return title;
     return tissue || title;
   }
-  return {coverage,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
+  return {coverage,wall,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
 }

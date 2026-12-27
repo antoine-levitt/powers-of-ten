@@ -63,7 +63,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
       nuclei:central(patch.nuclei).map(o=>at(o.x,o.y)),
       mitochondria:central(patch.mitochondria).map(o=>at(o.x,o.y)),
       detail:[stack(.004),stack(.007),stack(.0157)],
-      paths:[at(0,0),s.inspect(s.views.wall().target,3).title,at(0,13,3),s.inspect({x:1e-6,y:1e-6},0).title],
+      paths:[at(0,0),s.inspect(s.views.wall().target,2).title,at(0,13,2),s.inspect({x:1e-6,y:1e-6},0).title],
       point:[p.x,p.y]
     };
   });

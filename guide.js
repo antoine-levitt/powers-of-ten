@@ -52,7 +52,7 @@ const fieldGuide=(()=>{
   add('guardWall',
     'The guard cell wall resists the pressure of water inside the cell. Its structure allows the cell to bend as the pore opens.',
     'Cellulose fibres reinforce the wall in particular directions. In a kidney-shaped guard cell, this arrangement limits expansion across the cell while allowing it to lengthen.',
-    'The shape represents an open stoma. Individual cellulose fibres are omitted.',stomata);
+    'The shape represents an open stoma. The model uses the same fibre arrangement as in pavement cells, so it omits the reinforcement specific to guard cells.',stomata);
 
   // Cell boundaries and contents
   add('adjoining',
@@ -62,11 +62,33 @@ const fieldGuide=(()=>{
   add('primaryWall',
     'The primary wall is a layer of cellulose fibres and other materials outside the cell membrane. It supports the cell while allowing it to grow.',
     'Water entering a cell increases the pressure against its wall. During growth, proteins loosen connections in the wall so that it can expand under this pressure. The cell adds new material as it grows.',
-    'The wall has a uniform thickness of 150 nm. The molecular arrangement of cellulose and other components is omitted.',leafAtlas);
+    'The wall is 150 nm thick. It contains two layers of cellulose fibres in a mixture of pectin and water. Other wall components are omitted.',leafAtlas);
   add('middle',
     'The middle lamella binds neighbouring plant cells together. It contains pectins, long molecules made of linked sugars.',
     'Calcium ions can join adjacent pectin molecules. Changes in these connections affect how firmly cells adhere to each other. The softening of ripening fruit partly reflects changes in pectin.',
-    'The middle lamella is assigned a uniform thickness of 34 nm. Its internal network is omitted.',['Cell adhesion and the middle lamella','https://pmc.ncbi.nlm.nih.gov/articles/PMC10095952/']);
+    'The layer is 34 nm thick. The positions of the pectin chains are illustrative. Calcium ions are omitted.',['Cell adhesion and the middle lamella','https://pmc.ncbi.nlm.nih.gov/articles/PMC10095952/']);
+  const celluloseData=['Cellulose Iβ crystal data · Nishiyama et al.','https://doi.org/10.1021/ja0257319.s001'];
+  add('cellulose',
+    'A cellulose microfibril is a bundle of long molecules that reinforce a plant cell wall. It resists stretching along its length.',
+    'The direction of these fibres affects how a cell grows. When most fibres run across a cell, the wall can expand more easily along its length. Successive layers can reinforce the wall in different directions.',
+    'Each bundle is about 3 nm wide. The model includes one row of four chains from a larger bundle. The paths of the fibres are illustrative.',['Cellulose microfibrils in plant walls','https://pmc.ncbi.nlm.nih.gov/articles/PMC11480985/']);
+  add('glucan',
+    'A cellulose chain consists of glucose units joined end to end. Each successive unit is turned through half a turn relative to its neighbour.',
+    'Starch also consists of glucose, but the bonds join the units at a different angle. Human digestive enzymes can break the bonds in starch. Cellulose passes through the small intestine largely intact and contributes to dietary fibre.',
+    'The structure repeats every 1.038 nm along a straight chain. The model bends the chains together along an illustrative fibre path and omits hydrogen atoms.',celluloseData);
+  const celluloseSites='The positions of carbon and oxygen come from a crystal of cellulose Iβ isolated from tunicates, marine animals that also produce cellulose. The model projects one sheet of the crystal onto a plane and omits hydrogen atoms.';
+  add('celluloseC',
+    'Each glucose unit in cellulose contains six carbon atoms. Five form a ring with one oxygen atom, and the sixth lies outside the ring.',
+    'Much of the carbon in wood, cotton and paper is part of cellulose. Plants obtain this carbon from carbon dioxide in the air and use energy from sunlight to incorporate it into sugars.',
+    celluloseSites,celluloseData);
+  add('celluloseO',
+    'Oxygen atoms form part of the glucose rings in cellulose and connect adjacent rings. Others carry hydrogen atoms in groups called hydroxyl groups.',
+    'Hydroxyl groups can form hydrogen bonds with groups on neighbouring chains. Many of these interactions together help hold cellulose chains in a microfibril.',
+    celluloseSites,celluloseData);
+  add('pectin',
+    'Pectins are long molecules made of linked sugars. They retain water in cell walls and help bind neighbouring plant cells together.',
+    'One common type of pectin contains a chain of galacturonic acid, a sugar with an acidic group. These groups can carry a negative charge. Positively charged calcium ions can link two chains together.',
+    'The model represents each sugar as one unit. Chains are more closely spaced in the middle lamella. Their paths, spacing and lengths are illustrative. Branches and calcium ions are omitted.',['Pectin in plant cell walls','https://pmc.ncbi.nlm.nih.gov/articles/PMC8185244/']);
   add('membrane',
     'The plasma membrane separates the contents of the cell from its surroundings and controls which substances cross the boundary.',
     'The membrane consists mainly of two layers of fat-like molecules called lipids. Charged particles cross this barrier through proteins. Some of these proteins use energy to maintain different concentrations on either side.',

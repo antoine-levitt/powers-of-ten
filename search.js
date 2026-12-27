@@ -32,9 +32,14 @@ const atlasIndex=(()=>{
     ['betweenGas','Air between molecules',.007,0,0]
   ]);
   group('leaf','wall',[
-    ['primaryWall','Primary cell wall',5,-245.9,-257.4],
+    ['cellulose','Cellulose microfibril',.31,-82.74,0,'cellulose fibre fiber'],
+    ['glucan','Cellulose chain',.023,-82.74,0,'glucose glucan'],
+    ['celluloseC','Carbon in cellulose',.0023,-82.74,0],
+    ['celluloseO','Oxygen in cellulose',.0023,-88.07,0],
+    ['pectin','Pectin',.046,-5.9,0,'galacturonic acid'],
+    ['primaryWall','Primary cell wall',2.4,-245.9,-257.4],
     ['membrane','Plasma membrane',1.6,287.2,119.1,'cell membrane'],
-    ['middle','Middle lamella',1.6,0,0,'pectin']
+    ['middle','Middle lamella',1.6,0,0]
   ]);
   group('leaf','cytoplasm',[
     ['cytosol','Cytosol',1.6,-60.7,75.54],
