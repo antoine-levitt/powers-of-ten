@@ -410,3 +410,76 @@ test('whole leaf, vein and tissue landmarks are reachable by touch',
   await title('Leaf blade');
   assert.deepEqual(errors,[]);
 });
+
+test('mitochondrial zoom stays local through the matrix, a fold and the envelope',
+  {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
+    deviceScaleFactor:2,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
+  await page.goto(url.split('#')[0]+'#leaf/mitochondrion');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Mitochondrion');
+  for(let i=0;i<4;i++) {
+    await page.tap('#stage');
+    await page.tap('#closer');
+  }
+  await page.waitForTimeout(140);
+  assert.equal(await readZoom(page),8.1);
+  assert.match(await page.textContent('#stage span'),/Water|Oxygen|Hydrogen/);
+  await page.tap('#stage');
+  assert.equal(await page.textContent('#find'),'Show whole mitochondrion');
+  await page.tap('#find');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Mitochondrion');
+  assert.ok(await readZoom(page)<5);
+
+  // Count submitted geometry instead of timing a particular machine.
+  // At maximum zoom even one guard-cell stroke spans millions of pixels.
+  for(const id of ['leaf','slice']) {
+    await page.selectOption('#specimen',id);
+    await page.waitForFunction(id=>!!specimens[id].draw,id);
+    const results=await page.evaluate(id=>{
+      const {scene,draw}=specimens[id],camera=new Camera(scene);
+      camera.resize(innerWidth,innerHeight);
+      const {patch,world}=scene.neighbourhood(camera.home);
+      const c=document.createElement('canvas');
+      c.width=390;c.height=844;
+      const ctx=c.getContext('2d',{alpha:false,willReadFrequently:true});
+      const stroke=ctx.stroke;
+      let largest=0;
+      ctx.stroke=function(...args) {
+        const {a,b}=this.getTransform();
+        largest=Math.max(largest,this.lineWidth*Math.hypot(a,b));
+        stroke.apply(this,args);
+      };
+      const cases=id==='slice' ? [patch.mitochondria[0]] :
+        [patch.mitochondria.find(o=>o.side),patch.mitochondria.find(o=>!o.side)];
+      return cases.map(o=>{
+        const at=(u,v)=>{
+          const p=o.world(u,v),target=world(p.x,p.y);
+          camera.place(target,camera.middle,camera.maxZoom);
+          largest=0;
+          draw.drawTo(ctx,camera.viewport,1);
+          const rgb=Array.from(ctx.getImageData(195,422,1,1).data).slice(0,3);
+          return {name:scene.inspect(target,5).title,rgb,largest};
+        };
+        // Midpoint of the central quadratic fold, followed by the rim.
+        return [at(0,0),at(-.03575,.035*o.b),at(0,.99*o.b)];
+      });
+    },id);
+    for(const [fluid,fold,rim] of results) {
+      assert.match(fluid.name,/Water|Oxygen|Hydrogen/);
+      assert.ok(fluid.largest<100);
+      assert.equal(fold.name,'Crista');
+      assert.deepEqual(fold.rgb,[179,81,31]);
+      assert.equal(rim.name,'Mitochondrial envelope');
+      assert.deepEqual(rim.rgb,[152,76,34]);
+      assert.equal(fold.largest,0);
+      assert.equal(rim.largest,0);
+    }
+  }
+  assert.deepEqual(errors,[]);
+});

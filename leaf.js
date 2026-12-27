@@ -85,7 +85,7 @@ function makeLeaf(source) {
   }
   // Named views refer to the model, so links survive changes in layout.
   const central=neighbourhood(centre);
-  const {plastids,nuclei}=central.patch;
+  const {plastids,nuclei,mitochondria}=central.patch;
   const organelles=list=>list.filter(o=>o.side && Math.hypot(o.x,o.y)<11);
   const centreOf=o=>central.world(o.x,o.y);
   const chloroplast=()=>centreOf(organelles(plastids)[2]);
@@ -100,6 +100,7 @@ function makeLeaf(source) {
     water:()=>({target:chloroplast(),span:2.4e-9}),
     chlorophyll:()=>({target:featured(),span:8e-9}),
     magnesium:()=>({target:featured(),span:1e-9}),
+    mitochondrion:()=>({target:centreOf(organelles(mitochondria)[1]),span:2.4e-6}),
     nucleus:()=>({target:centreOf(organelles(nuclei)[0]),span:.8e-6})
   };
   return {...organism,views,blade,width,height,fit:true,focus:centre.x,maxZoom:8.1,inspect,

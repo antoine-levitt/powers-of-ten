@@ -59,7 +59,8 @@ down to [individual molecules](https://antoine-levitt.github.io/powers-of-ten/#s
 This arrangement follows [OpenStax, Biology §30.4](https://openstax.org/books/biology/pages/30-4-leaves).
 The shapes, dimensions, positions and number of cells are illustrative.
 
-The same water model appears in vacuoles and
+The same water model appears in vacuoles, in the matrix of a
+[mitochondrion](https://antoine-levitt.github.io/powers-of-ten/#leaf/mitochondrion) and
 [inside thylakoids](https://antoine-levitt.github.io/powers-of-ten/#leaf/water).
 It uses a 4.8 nm square of randomly placed, face-on molecules with a minimum
 O–O separation of 0.266 nm. The O–H length and H–O–H angle come from the

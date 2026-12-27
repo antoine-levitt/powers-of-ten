@@ -238,7 +238,11 @@ function start() {
     const time=performance.now();
     function move(t) {
       const f=t*t*(3-2*t);
-      camera.place(target,{x:start.x+(end.x-start.x)*f,y:start.y+(end.y-start.y)*f},from+(goal-from)*f);
+      const z=from+(goal-from)*f;
+      // When backing out to a parent, let its screen offset shrink with
+      // the zoom. A fixed pixel offset would fly far outside the organelle.
+      const offset=from>goal+.01 ? (10**(z-goal)-1)/(10**(from-goal)-1) : 1-f;
+      camera.place(target,{x:end.x+(start.x-end.x)*offset,y:end.y+(start.y-end.y)*offset},z);
       if(t===1) {
         animation=null;
         inspect(end);

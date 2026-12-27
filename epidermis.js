@@ -2,6 +2,7 @@
 function leafRenderer(canvas,scene) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
   const tau=Math.PI*2;
+  const foldColor='#b3511f',rimColor='#984c22';
   const drawAntenna=antennaRenderer(scene.antenna);
   const ellipse=(x,y,a,b=a,angle=0)=>{
     const shape=new Path2D();
@@ -145,10 +146,40 @@ function leafRenderer(canvas,scene) {
       ctx.restore();
       drawAntenna(ctx,p,stack,{x,y,w,h},fade,preview);
     }
-    // A detail view inside a plastid never needs to draw the rest
-    // of the section. In particular avoid very large offscreen strokes.
+    // At molecular scales the surrounding cell can span tens of millions
+    // of pixels. Skip it when an opaque organelle covers the entire view.
     if(w+h<4) {
       const r=Math.hypot(w,h)/2;
+      for(const o of mitochondria) {
+        if(!visible(o.x,o.y,o.a+.2)) continue;
+        const {u,v}=o.local(region.x,region.y);
+        // Bound the viewport in unit-ellipse coordinates. Include the
+        // opaque half-stroke outside the rim, but never the soft shadow.
+        const extent=Math.hypot(u/o.a,v/o.b)+r/o.b;
+        const {rim,folds}=scene.mitochondrialShape(o);
+        const margin=rim.width*.0005, radius=r*1000;
+        const allRim=rim.contains(u,v,-radius);
+        if(!allRim && extent>1+margin/o.a) continue;
+        ctx.save();
+        const interior=extent<1-margin/o.b;
+        // Avoid even the organelle's own strokes when they are far
+        // outside a molecular view, or one band covers every pixel.
+        const allFold=folds.contains(u,v,-radius);
+        if(allFold || (allRim && !folds.contains(u,v,radius))) {
+          ctx.resetTransform();
+          ctx.fillStyle=allFold ? foldColor : rimColor;
+          ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+        } else if(interior && viewport.pixel<=1e-9/16 && !folds.contains(u,v,radius)) {
+          drawWater(ctx,viewport,dpr);
+        } else {
+          ctx.setTransform(k,0,0,k,-x*k,-y*k);
+          o.apply(ctx);
+          drawMitochondrion(o,interior);
+        }
+        ctx.restore();
+        grain();
+        return;
+      }
       for(const p of plastids) {
         if(!visible(p.x,p.y,p.a)) continue;
         const q=p.local(x+w/2,y+h/2);
@@ -260,19 +291,22 @@ function leafRenderer(canvas,scene) {
         if(Math.hypot(u-.26,v-.18)>.4) fill(ellipse(a*u,b*v,.035+.021*Math.sin(i)),i%2?'#37608063':'#fffdd0a8');
       }
     }
-    function mitochondrion(o,path) {
-      const {a,b}=o;
-      fill(path,linear(0,-b,0,b,'#f2ae3d','#ffe99c','#dc743a'));
-      stroke(path,.036,'#984c22');
-      const folds=new Path2D();
-      for(let i=-3;i<=3;i++) {
-        const x=a*i/4, v=b*Math.sqrt(1-(i/4)**2)*(i%2?1:-1);
-        folds.moveTo(x,v);folds.quadraticCurveTo(x-.08,-v*.3,x+.017,-v*.54);
+    function drawMitochondrion(o,interior=false) {
+      const {rim,folds}=scene.mitochondrialShape(o);
+      ctx.scale(.001,.001);
+      ctx.lineCap='round';
+      fill(rim.path,linear(0,-1000*o.b,0,1000*o.b,'#f2ae3d','#ffe99c','#dc743a'));
+      if(viewport.pixel<=1e-9) {
+        ctx.save();
+        if(!interior) ctx.clip(rim.path);
+        drawWater(ctx,viewport,dpr);
+        ctx.restore();
       }
-      stroke(folds,.026,'#b3511f');
+      if(!interior) stroke(rim.path,rim.width,rimColor);
+      stroke(folds.path,folds.width,foldColor);
     }
     function contents(inside) {
-      for(const [list,paint] of [[plastids,chloroplast],[nuclei,nucleus],[mitochondria,mitochondrion]]) {
+      for(const [list,paint] of [[plastids,chloroplast],[nuclei,nucleus],[mitochondria,o=>drawMitochondrion(o)]]) {
         for(const o of list) {
           if(!!o.side!==inside || !visible(o.x,o.y,o.a+.2)) continue;
           ctx.save();

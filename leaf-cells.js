@@ -3,7 +3,7 @@
 function leafCells(transverse=false) {
   const coverage=modelCoverage({
     nucleus:[2,'Nucleus','Chromatin and nuclear pores are still missing.'],
-    mitochondrion:[3,'Mitochondrion','The folds are sketched. Their membrane proteins are still missing.'],
+    mitochondrion:[3,'Mitochondrion','The folds are sketched. Membrane proteins and dissolved substances are still missing.'],
     cytoplasm:[2,'Cytoplasm','The cytoskeleton and smaller organelles are still missing.'],
     vacuole:[2,'Vacuole','Dissolved substances and membrane transport are still missing.'],
     wall:[3,'Cell wall','Individual cellulose chains and the surrounding matrix are still missing.'],
@@ -36,6 +36,33 @@ function leafCells(transverse=false) {
     }
   }
   const antenna=antennaField({repeat,sac,membrane});
+  // Use nm for both drawing and stroke picking so the same folds mask
+  // the matrix water in both views. Share geometry between equal sizes.
+  const shapes=new Map();
+  const hit=document.createElement('canvas').getContext('2d');
+  hit.lineCap='round';
+  function mitochondrialShape({a,b}) {
+    const key=a+','+b;
+    if(shapes.has(key)) return shapes.get(key);
+    const rim=new Path2D(),folds=new Path2D();
+    rim.ellipse(0,0,a*1000,b*1000,0,0,2*Math.PI);
+    for(let i=-3;i<=3;i++) {
+      const x=1000*a*i/4, v=1000*b*Math.sqrt(1-(i/4)**2)*(i%2?1:-1);
+      folds.moveTo(x,v);
+      folds.quadraticCurveTo(x-80,-v*.3,x+17,-v*.54);
+    }
+    function band(path,width) {
+      return {path,width,contains(u,v,padding=0) {
+        const thickness=width+2*padding;
+        if(thickness<=0) return false;
+        hit.lineWidth=thickness;
+        return hit.isPointInStroke(path,u*1000,v*1000);
+      }};
+    }
+    const shape={rim:band(rim,36),folds:band(folds,26)};
+    shapes.set(key,shape);
+    return shape;
+  }
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
   function inspectOrganelles(patch,x,y,inside,point,world,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
@@ -45,8 +72,19 @@ function leafCells(transverse=false) {
       if(!!o.side!==inside) continue;
       const {u,v}=o.local(x,y);
       const r=Math.hypot(u/o.a,v/o.b);
+      if(list===mitochondria) {
+        const {rim,folds}=mitochondrialShape(o);
+        if(r>1 && (r>1+rim.width*.0005/o.b || !rim.contains(u,v))) continue;
+        if(level<3) return info('Mitochondrion','The folds of its inner membrane are called cristae. This is one place the cell makes ATP.');
+        find={label:'Show whole mitochondrion',span:4*o.a*1e-6,target:()=>world(o.x,o.y)};
+        if(folds.contains(u,v))
+          return info('Crista','This fold of the inner mitochondrial membrane is drawn as a solid band.','mitochondrion');
+        if(rim.contains(u,v))
+          return info('Mitochondrial envelope','This outline represents the two membranes surrounding the mitochondrion.','mitochondrion');
+        const fluid=info('Mitochondrial matrix','The fluid inside the inner membrane contains water and many enzymes. Only water is drawn here.','mitochondrion');
+        return {...water.inspect(point,level,fluid),todo:fluid.todo};
+      }
       if(r>1) continue;
-      if(list===mitochondria) return info('Mitochondrion','The folds of its inner membrane are called cristae. This is one place the cell makes ATP.','mitochondrion');
       if(list===nuclei) return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.','nucleus');
       prepare(o);
       // An explicit visit targets this particular plastid, never a global
@@ -103,5 +141,5 @@ function leafCells(transverse=false) {
       return info('Stroma','Fluid surrounds the stacks of thylakoids. The thin green bridges are unstacked membranes. Zoom out slightly to find a stack.','stroma');
     }
   }
-  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles};
+  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape};
 }
