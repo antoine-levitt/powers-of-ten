@@ -3,6 +3,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
+// The site opens on the forest. Each test chooses its own initial view.
+const atlasURL=(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0];
 let chromium;
 try { ({chromium}=require('playwright-core')); }
 catch(error) { if(error.code!=='MODULE_NOT_FOUND') throw error; }
@@ -45,7 +47,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
       document.querySelector('#specimen').selectedOptions[0].text),id);
     await ready();
   };
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await ready();
   assert.equal((await page.innerText('#stage')).trim(),'Leaf blade');
   await page.evaluate(()=>{location.hash='leaf/stoma'});
@@ -167,13 +169,12 @@ test('the forest floor zooms continuously into the leaf and the acorn shell',
   page.setDefaultTimeout(4000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
-  await page.goto(url.split('#')[0]);
+  await page.goto(atlasURL);
   const title=name=>page.waitForFunction(n=>document.querySelector('#stage span').textContent===n,name);
   await title('Leaf blade');
   const wide=await readZoom(page);
-  // The scene title returns a zoom step before the ruler reaches its
-  // original width. Wait for the final keypress to be painted.
+  // The leaf stays under the crosshair for multiple zoom steps. Wait
+  // for the final keypress to be painted before comparing the ruler.
   const width=await page.locator('#ruler div').evaluate(el=>el.style.width);
   const overview=async()=>{
     await title('Leaf blade');
@@ -229,7 +230,7 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   const z=()=>readZoom(page);
   const anchor={x:156,y:428,id:1};
   const tap=()=>page.touchscreen.tap(anchor.x,anchor.y);
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   await ready();
   assert.equal(await page.textContent('#stage span'),'Leaf blade');
@@ -333,7 +334,7 @@ test('phone pans and zooms coast, while a pause or a new touch stops motion',
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:360,height:600},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(4000);
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   await page.evaluate(()=>{location.hash='leaf/surface'});
   await page.waitForFunction(()=>document.querySelector('#ruler span').textContent==='200 µm');
@@ -421,7 +422,7 @@ test('local touch zoom and bookmarked views work without a destination menu',
     assert.ok(await page.isHidden('#inspect'));
     assert.ok(await page.isHidden('dialog'));
   };
-  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href)+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await title('Leaf blade');
   for(let i=1;i<=3;i++) {
     await page.tap('#stage');
@@ -456,8 +457,7 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
   page.setDefaultTimeout(5000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
-  await page.goto(url.split('#')[0]+'#leaf/mitochondrion');
+  await page.goto(atlasURL+'#leaf/mitochondrion');
   await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Mitochondrion');
   for(let i=0;i<4;i++) {
     await page.tap('#stage');
@@ -530,7 +530,7 @@ test('superseded loads cannot replace the active scene, even after revisiting th
   page.setDefaultTimeout(4000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForFunction(()=>specimens.leaf.scene);
   const result=await page.evaluate(async()=>{
     const active=()=>Object.keys(specimens).filter(key=>specimens[key].scene || specimens[key].draw);
@@ -583,7 +583,7 @@ test('local wall queries agree with full paths and deep views skip huge strokes'
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}});
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForFunction(()=>specimens.leaf.scene);
   const stats=await page.evaluate(()=>{
     const {scene,draw}=specimens.leaf;
@@ -621,7 +621,7 @@ test('a gesture settling at the same physical scale preserves the leaf represent
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForFunction(()=>specimens.leaf.scene);
   const samples=await page.evaluate(async()=>{
     const scene=specimens.leaf.scene, snapshots=[];
@@ -677,7 +677,7 @@ test('phone labels point to distinct structures, avoid each other and remember t
       }
     }
   };
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await settled('Midrib','Petiole');
   const label=await page.locator('#labels text:text-is("Midrib")').boundingBox();
   await page.touchscreen.tap(label.x+4,label.y+5);
@@ -729,7 +729,7 @@ test('gentle off-centre zoom keeps the same labelled examples and nearby caption
   t.after(()=>browser.close());
   for(const [width,height] of [[390,844],[1100,740]]) {
     const page=await browser.newPage({viewport:{width,height},isMobile:width===390,hasTouch:width===390});
-    await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href);
+    await page.goto(atlasURL);
     await page.evaluate(()=>location.hash='leaf/stoma');
     await page.waitForSelector('#labels.visible text:text-is("Chloroplast")',{timeout:4000});
     const snapshot=()=>page.evaluate(()=>Object.fromEntries(
@@ -774,7 +774,7 @@ test('the gesture cache reuses a padded image and restores a sharp settled view'
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage();
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href);
+  await page.goto(atlasURL);
   const draws=await page.evaluate(async ()=>{
     const c=document.createElement('canvas'),calls=[];
     c.width=640;c.height=480;
@@ -802,7 +802,7 @@ test('dense woodland views bound the number of submitted paths and patterns',
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage();
-  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf/woodland');
+  await page.goto(atlasURL+'#leaf/woodland');
   await page.waitForFunction(()=>specimens.leaf.draw);
   const costs=await page.evaluate(()=>{
     const {draw,scene}=specimens.leaf,camera=new Camera(scene);
@@ -839,7 +839,7 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage();
-  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf/woodland');
+  await page.goto(atlasURL+'#leaf/woodland');
   await page.waitForFunction(()=>specimens.leaf.scene);
   const result=await page.evaluate(()=>{
     const s=specimens.leaf.scene,detail=s.floor.detail;
@@ -885,7 +885,7 @@ test('leaf search anchors can reach atomic scale, including the two membrane ban
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage();
-  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href);
+  await page.goto(atlasURL);
   await page.waitForFunction(()=>specimens.leaf.draw);
   const errors=await page.evaluate(()=>{
     const {draw,scene}=specimens.leaf,camera=new Camera(scene);
@@ -931,8 +931,7 @@ test('the first specimen can be retried after a failed image decode',
       return Promise.reject(new Error('simulated decode failure'));
     };
   });
-  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
-  await page.goto(url.split('#')[0]+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#retry');
   assert.equal(await page.locator('#atlas').evaluate(el=>el.inert),true);
   await page.click('#retry');
@@ -948,8 +947,7 @@ test('annotation toggle, phone rotation and reset work together',
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
     reducedMotion:'reduce'});
   page.setDefaultTimeout(4500);
-  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
-  await page.goto(url.split('#')[0]+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   await page.tap('#help');
   await page.tap('dialog .close');
@@ -1000,7 +998,7 @@ test('mouse clicks on captions and dots inspect the labelled point, including th
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1200,height:800},reducedMotion:'reduce'});
   page.setDefaultTimeout(4000);
-  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   async function pick(name,part) {
     const group=page.locator('#labels.visible g').filter({has:page.locator('text:text-is("'+name+'")')});
     const box=await group.locator(part).boundingBox();
@@ -1033,8 +1031,7 @@ test('reading and closing a description leaves the selection and zoom unchanged'
   page.setDefaultTimeout(4000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  const url=(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0];
-  await page.goto(url+'#leaf/torn');
+  await page.goto(atlasURL+'#leaf/torn');
   await page.waitForSelector('#stage span:text-is("Leaf blade")');
   assert.equal(new URL(page.url()).hash,'#leaf');
   for(const [key,name,source] of [['chlorophyll','Chlorophyll a · 610','https://www.rcsb.org/structure/1RWT'],
@@ -1064,7 +1061,7 @@ test('the field guide covers all specimen landmarks and sampled points at every 
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage();
-  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForFunction(()=>specimens.leaf.scene);
   const missing=await page.evaluate(async()=>{
     const missing=new Set();
@@ -1102,8 +1099,7 @@ test('each search result selects its own guide topic on small and large screens'
   page.setDefaultTimeout(4500);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
-  await page.goto(url.split('#')[0]+'#leaf');
+  await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   const mismatches=await page.evaluate(async()=>{
     const missing=new Set(fieldGuide.keys()),errors=[];
