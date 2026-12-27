@@ -69,8 +69,7 @@ function placeLabels(groups,width,top,bottom,obstacles,measure,bounds) {
           tryLabel(a,left,y,score);
         }
       }
-      // A thin transverse section leaves room for captions on both sides
-      // of the drawing, even when it fills the entire width of the phone.
+      // Use the margins above or below a specimen that fills the width.
       if(bounds) for(const dir of [-1,1]) {
         const edge=dir<0?bounds.top:bounds.bottom;
         if(Math.abs(edge-a.y)>175) continue;
@@ -141,7 +140,7 @@ function labelOverlay(svg,button,key) {
                          document.querySelector('aside').getBoundingClientRect().bottom)+8;
       const footer=document.querySelector('footer');
       const bottom=footer.offsetHeight ? footer.getBoundingClientRect().top-10 : camera.h-12;
-      const obstacles=[inspector,pin].filter(el=>!el.hidden).map(el=>{
+      const obstacles=[inspector,pin,document.querySelector('#edge-comparison')].filter(el=>!el.hidden).map(el=>{
         const {left,right,top,bottom}=el.getBoundingClientRect();
         return {left:left-7,right:right+7,top:top-7,bottom:bottom+7};
       });

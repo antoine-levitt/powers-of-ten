@@ -1,5 +1,5 @@
-// An illustrative plane of cytoplasm in nm. The small repeat is shared by
-// both sections. Register it to the specimen, even across a tissue repeat.
+// An illustrative plane of cytoplasm in nm. The small repeat is anchored
+// to the specimen, even across a tissue repeat.
 function cytoplasmLayer() {
   const size=800, tau=Math.PI*2;
   const beads=[], pairs=[];
@@ -58,20 +58,16 @@ function cytoplasmLayer() {
         ((p.cs*u+p.sn*v)/p.a)**2+((p.cs*v-p.sn*u)/p.b)**2<=1) hit=p;
     });
     if(!hit) {
-      const fluid={title:'Cytosol',layers,cytoplasm:true,
-        description:'This fluid surrounds the ribosomes and actin filaments. Zoom in to see the water. Dissolved ions and other proteins are omitted.'};
+      const fluid={title:'Cytosol',topic:'cytosol',layers,cytoplasm:true};
       if(level<4) fluid.find={label:'Find a ribosome',span:85e-9,target:scene=>nearest(point,scene.inspect)};
       return water.inspect(point,level,fluid);
     }
     const todo=coverage.at('cytoplasm',level);
-    if(hit.angle===undefined) return {title:'Actin filament',layers,todo,cytoplasm:true,
-      description:'Each blue bead represents one actin protein. They twist together to form a filament about 7 nm wide. Motor proteins travel along these filaments carrying cargo through the cell.'};
+    if(hit.angle===undefined) return {title:'Actin filament',topic:'actin',layers,todo,cytoplasm:true};
     const title=level===2?'Ribosome':hit.small?'Small subunit · 40S':'Large subunit · 60S';
-    const description=level===2?'A ribosome reads messenger RNA and builds a protein. Zoom in to see its two subunits.' :
-      hit.small?'The purple small subunit of the ribosome reads messenger RNA.' :
-        'The gold large subunit of the ribosome joins amino acids into a growing protein.';
+    const topic=level===2?'ribosome':hit.small?'smallSubunit':'largeSubunit';
     const find=level===2 ? {label:'See the subunits',span:85e-9,target:()=>point} : undefined;
-    return {title,description,layers,todo,find,cytoplasm:true,ribosome:true};
+    return {title,topic,layers,todo,find,cytoplasm:true,ribosome:true};
   }
   return {size,visit,inspect,nearest};
 }

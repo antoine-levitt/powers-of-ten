@@ -52,11 +52,6 @@ const specimens = {
       return {...makeLeaf(image),maps:{relief,tissue}};
     },
     renderer:leafRenderer
-  },
-  slice: {
-    label:'Leaf cross-section from upper skin to lower pores',
-    make:makeSlice,
-    renderer:leafRenderer
   }
 };
 
@@ -78,6 +73,21 @@ function start() {
       if(camera) redraw();
     };
   }
+  const comparison=$('#edge-comparison');
+  function setEdge(version) {
+    comparison.hidden=!version;
+    if(scene?.margin) scene.margin.enabled=version==='torn';
+    for(const button of comparison.children)
+      button.setAttribute('aria-pressed',String(button.dataset.edge===version));
+    labels.clear();
+    lastCentre=null;
+  }
+  for(const button of comparison.children) button.onclick=()=>{
+    interrupt();
+    clearPoint();
+    setEdge(button.dataset.edge);
+    history.replaceState(null,'','#leaf/'+button.dataset.edge);
+  };
   let active, loading;
   async function switchTo(id,landmark) {
     labels.clear();
@@ -167,7 +177,14 @@ function start() {
       list.append(dt,dd);
     }
     $('#coverage').open=false;
-    if(scene.views && Object.hasOwn(scene.views,landmark)) {
+    const comparing=scene.margin && ['intact','torn'].includes(landmark);
+    setEdge(comparing ? landmark : null);
+    if(comparing) {
+      const {target,span}=scene.margin;
+      clearPoint();
+      camera.place(target,camera.middle,Math.log10(camera.base*Math.min(camera.w,camera.h)/span));
+      redraw();
+    } else if(scene.views && Object.hasOwn(scene.views,landmark)) {
       const {target,span}=scene.views[landmark]();
       visit(target,span,false);
     }
@@ -276,7 +293,7 @@ function start() {
 
   function clearPoint() {
     availableTrace = null;
-    $('#find').onclick = null;
+    $('#find').onclick = $('#read-more').onclick = null;
     setTrace(null);
     selected = null;
     $('#inspect').hidden = $('#pin').hidden = true;
@@ -293,12 +310,20 @@ function start() {
   function describe(level,detail) {
     inspectedLevel = level;
     const result = detail ?? scene.inspect(selected,level);
-    const related=$('#related');
-    related.hidden=!result.related;
-    if(result.related) {
-      related.href=result.related.href;
-      related.textContent=result.related.label;
-    }
+    const entry=fieldGuide.get(result.topic);
+    $('#description').textContent=entry.short;
+    $('#read-more').onclick=()=>{
+      $('#reading h2').textContent=result.title;
+      $('#intro').textContent=entry.short;
+      $('#explanation').textContent=entry.more;
+      $('#simplification').textContent=entry.model;
+      $('#observation').textContent=result.observation ?? '';
+      const activity=$('#activity');
+      activity.hidden=!entry.activity;
+      if(entry.activity) [activity.textContent,activity.href]=entry.activity;
+      else activity.removeAttribute('href');
+      openGuide('reading');
+    };
     pinRadius=result.pinRadius;
     const find=$('#find');
     find.hidden=!result.find;
@@ -317,7 +342,6 @@ function start() {
     const places=Math.max(2,Math.ceil(Math.log10(unit/camera.pixel)));
     $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
     $('#material').textContent = result.title;
-    $('#description').textContent = result.description;
     $('#todo').hidden=!result.todo;
     $('#todo span').textContent=result.todo?.note ?? '';
     $('#inspect').scrollTop=0;
@@ -381,6 +405,7 @@ function start() {
     redraw();
   }
   function reset() {
+    setEdge(null);
     // Resetting a named view should survive a reload.
     if(location.hash.includes('/')) history.pushState(null,'','#'+picker.value);
     previousTap=null;
@@ -568,15 +593,16 @@ function start() {
     redraw();
   }, {passive:false});
   const dialog = $('dialog');
-  function openGuide(about,details=false,compare=false) {
-    for (const id of Object.keys(specimens))
-      $('#'+id+'-story').hidden = !about || picker.value!==id;
-    $('#cell-story').hidden=!about || !scene.inspectOrganelles;
-    $('#coverage').hidden=!about || !scene.coverage;
-    $('#air-story').hidden = !(about || details) || picker.value==='print';
-    $('#guide').hidden = about || details || compare;
-    $('#compare').hidden = !compare;
-    $('#detail').hidden = !details;
+  function openGuide(mode) {
+    const about=mode==='about', id=picker.value;
+    for(const key of Object.keys(specimens))
+      $('#'+key+'-story').hidden = !about || key!==id;
+    $('#cell-story').hidden=$('#coverage').hidden=!about || id!=='leaf';
+    $('#air-story').hidden=!about || id==='print';
+    $('#detail').hidden=!about || id!=='cloth';
+    for(const name of ['guide','compare','reading']) $('#'+name).hidden=mode!==name;
+    if(mode==='reading') dialog.setAttribute('aria-labelledby','reading-title');
+    else dialog.removeAttribute('aria-labelledby');
     if(!dialog.open) dialog.showModal();
     dialog.scrollTop=0;
   }
@@ -590,7 +616,7 @@ function start() {
     $('#patch').textContent=picker.selectedOptions[0].text+' · '+lengthLabel(pixel*side)+' across';
     $('#metrics').textContent='Rendering…';
     $('.pair').hidden=true;
-    openGuide(false,false,true);
+    openGuide('compare');
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const [sample]=await checkContinuity({id,x,y,pixel,side,steps:0,keepImages:true});
     left.getContext('2d').putImageData(sample.coarse,0,0);
@@ -599,7 +625,7 @@ function start() {
     $('#metrics').textContent='Mean absolute RGB difference '+sample.error.toFixed(1)+' / 255';
   }
   $('#check').onclick=comparePatch;
-  $('#about').onclick = () => openGuide(true,picker.value==='cloth');
+  $('#about').onclick = () => openGuide('about');
   stage.onclick=()=>{
     interrupt();
     previousTap=null;
@@ -608,9 +634,9 @@ function start() {
   };
   $('#help').onclick = () => {
     $('#shortcuts').hidden=!scene.views;
-    openGuide(false);
+    openGuide('guide');
   };
-  $('#shortcuts').onclick=()=>openGuide(true);
+  $('#shortcuts').onclick=()=>openGuide('about');
   for(const a of dialog.querySelectorAll('.landmarks a')) a.onclick=e=>{
     if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     dialog.close();
@@ -649,7 +675,11 @@ function start() {
   };
   function route() {
     const [id,landmark]=location.hash.slice(1).split('/');
-    switchTo(Object.hasOwn(specimens,id) ? id : 'leaf',landmark);
+    if(!Object.hasOwn(specimens,id)) {
+      if(id) history.replaceState(null,'','#leaf');
+      return switchTo('leaf');
+    }
+    switchTo(id,landmark);
   }
   window.addEventListener('resize',() => { if (camera) resize(); });
   $('#retry').onclick=route;

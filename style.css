@@ -71,7 +71,19 @@ p {margin:12px 0 0}
 #layers {display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:10px}
 #layers span {display:flex; gap:5px; align-items:center; font-size:13px}
 #layers span:before {content:''; width:11px; height:11px; border-radius:50%; background:var(--color)}
-#closer {font-weight:600; gap:6px; margin-top:12px}
+.inspect-actions {display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px}
+.inspect-actions button {min-height:40px; font-weight:600; gap:5px}
+#read-more {color:#116881; text-decoration:underline; text-underline-offset:3px}
+#reading {line-height:1.55; font-size:15px}
+#reading h2 {padding-right:22px; line-height:1.1; margin:0}
+#intro {font-weight:550}
+#reading .model-note {margin:18px 0 0; background:#e9f1dd; color:#154c40; padding:14px 16px; border-radius:12px; font-size:14px}
+#reading h3 {margin:0; font-size:15px}
+#reading .model-note p {margin:6px 0 0}
+#observation:empty {display:none}
+#activity {display:inline-block; margin-top:16px; text-underline-offset:3px}
+#activity:after {content:' ↗'}
+dialog:has(#reading:not([hidden])) {width:min(475px,92vw)}
 #closer svg {width:17px}
 @media(max-width:620px),(max-height:520px) {
   :root {--edge:12px}
@@ -100,7 +112,6 @@ p {margin:12px 0 0}
   header {padding:0 6px}
 }
 
-#related {display:block; margin-top:12px; color:inherit}
 #find,#trace {font-weight:550; margin-top:12px; padding:7px 12px; border:1px solid; border-radius:8px; width:100%}
 #trace[aria-pressed=true] {background:var(--ink); color:var(--paper)}
 
@@ -176,4 +187,16 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
   #full {display:none}
   aside {gap:3px}
   select {width:82px}
+}
+
+#edge-comparison {position:fixed; top:calc(var(--top) + 70px); left:50%; transform:translateX(-50%);
+  display:flex; padding:3px; border-radius:24px; box-shadow:0 2px 6px #091a2b38}
+#edge-comparison button {font-size:13px; font-weight:600; border-radius:20px; padding:9px 16px}
+#edge-comparison button[aria-pressed=true] {background:var(--ink); color:var(--paper)}
+@media(max-width:620px),(max-height:520px) {
+  #edge-comparison {top:calc(var(--top) + 55px)}
+  #edge-comparison button {padding:9px 13px}
+}
+@media(min-width:1000px) {
+  #edge-comparison {top:var(--top); left:auto; right:calc(var(--edge) + 232px); transform:none}
 }

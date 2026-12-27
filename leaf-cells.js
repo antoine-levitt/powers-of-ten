@@ -1,19 +1,16 @@
-// Both views use the same subcellular model and the same picking order.
-// The parent supplies its own projection and the surrounding tissue.
-function leafCells(transverse=false) {
+function leafCells() {
   const coverage=modelCoverage({
-    nucleus:[2,'Nucleus','Chromatin and nuclear pores are still missing.'],
-    mitochondrion:[3,'Mitochondrion','The folds are sketched. Membrane proteins and dissolved substances are still missing.'],
-    cytoplasm:[4,'Ribosomes and actin','The subunits are schematic. Atomic structure is still missing.'],
-    vacuole:[2,'Vacuole','Dissolved substances and membrane transport are still missing.'],
-    wall:[3,'Cell wall','Individual cellulose chains and the surrounding matrix are still missing.'],
-    ...(transverse ? {transport:[2,'Cuticle and vascular tissue','Wax, sap and the smaller structures in this tissue are still missing.']} :
-      {seam:[3,'Middle lamella','The pectin network is still missing.']}),
+    nucleus:[2,'Nucleus','The strands of DNA and the tiny openings in the nucleus are missing.'],
+    mitochondrion:[3,'Mitochondrion','The folds are sketched. Many proteins and dissolved substances are missing.'],
+    cytoplasm:[4,'Ribosomes and actin','We haven’t drawn the individual atoms here.'],
+    vacuole:[2,'Vacuole','We leave out dissolved substances and how they enter and leave.'],
+    wall:[3,'Cell wall','We haven’t drawn the molecules that make up the wall.'],
+    seam:[3,'Middle lamella','The pectin network is still missing.'],
     membrane:[3,'Cell membranes','The molecular structure of this membrane is still missing.'],
-    stroma:[3,'Stroma','Soluble proteins and metabolites are still missing.'],
+    stroma:[3,'Stroma','We leave out the proteins and other molecules dissolved here.'],
 
     lipid:[5,'Thylakoid lipids','Individual atoms in the lipid heads and tails are still missing.'],
-    protein:[5,'LHCII protein','Each bead represents one residue. Its individual atoms are still missing.']
+    protein:[5,'LHCII protein','Each bead stands for one amino acid. Its individual atoms are missing.']
   });
   // An oblong central granum always crosses the plastid centre. Stagger
   // its neighbours and taper the stacks towards the envelope.
@@ -37,7 +34,7 @@ function leafCells(transverse=false) {
   }
   const antenna=antennaField({repeat,sac,membrane});
   // Use nm for both drawing and stroke picking so the same folds mask
-  // the matrix water in both views. Share geometry between equal sizes.
+  // the matrix water. Share geometry between equal sizes.
   const shapes=new Map();
   const hit=document.createElement('canvas').getContext('2d');
   hit.lineCap='round';
@@ -68,7 +65,7 @@ function leafCells(transverse=false) {
   function inspectOrganelles(patch,x,y,inside,point,world,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
     let find,pinRadius,organelle,part,pigmentName;
-    const info=(title,description,id)=>({title,description,layers,find,pinRadius,organelle,part,pigmentName,todo:coverage.at(id,level)});
+    const info=(title,topic,id)=>({title,topic,layers,find,pinRadius,organelle,part,pigmentName,todo:coverage.at(id,level)});
     for(const list of [mitochondria,nuclei,plastids]) for(const o of list) {
       if(!!o.side!==inside) continue;
       const {u,v}=o.local(x,y);
@@ -77,13 +74,13 @@ function leafCells(transverse=false) {
         const {rim,folds}=mitochondrialShape(o);
         if(r>1 && (r>1+rim.width*.0005/o.b || !rim.contains(u,v))) continue;
         organelle='Mitochondrion';
-        if(level<3) return info('Mitochondrion','The folds of its inner membrane are called cristae. This is one place the cell makes ATP.');
+        if(level<3) return info('Mitochondrion','mitochondrion');
         find={label:'Show whole mitochondrion',span:4*o.a*1e-6,target:()=>world(o.x,o.y)};
         if(folds.contains(u,v))
-          return info('Crista','This fold of the inner mitochondrial membrane is drawn as a solid band.','mitochondrion');
+          return info('Crista','crista','mitochondrion');
         if(rim.contains(u,v))
-          return info('Mitochondrial envelope','This outline represents the two membranes surrounding the mitochondrion.','mitochondrion');
-        const fluid=info('Mitochondrial matrix','The fluid inside the inner membrane contains water and many enzymes. Only water is drawn here.','mitochondrion');
+          return info('Mitochondrial envelope','mitoEnvelope','mitochondrion');
+        const fluid=info('Mitochondrial matrix','matrix','mitochondrion');
         return {...water.inspect(point,level,fluid),todo:fluid.todo};
       }
       if(r>1) continue;
@@ -91,8 +88,8 @@ function leafCells(transverse=false) {
       if(list===nuclei) {
         const {x,y,rx,ry}=nucleolus(o);
         if(level>=1 && Math.hypot((u-x)/rx,(v-y)/ry)<=1)
-          return info('Nucleolus','The darker region inside the nucleus is where the cell assembles ribosomal subunits.','nucleus');
-        return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.','nucleus');
+          return info('Nucleolus','nucleolus','nucleus');
+        return info('Nucleus','nucleus','nucleus');
       }
       prepare(o);
       // An explicit visit targets this particular plastid, never a global
@@ -102,24 +99,24 @@ function leafCells(transverse=false) {
         return world(pos.x,pos.y);
       }
       find={label:'Find chlorophyll',span:8e-9,target:()=>destination(antenna.nearest(o,u,v))};
-      if(level<2) return info('Chloroplast','Each dark green band contains a stack of flattened sacs. Pick a band and zoom in to separate the membranes.');
+      if(level<2) return info('Chloroplast','chloroplast');
       layers.push({name:'Chloroplast',color:'#18794e'});
-      if((1-r)*o.b<.026) return info('Double envelope','Two membranes surround this chloroplast. The thylakoids form a separate membrane system inside.','membrane');
+      if((1-r)*o.b<.026) return info('Double envelope','plastidEnvelope','membrane');
       for(const row of o.rows) for(const stack of row) {
         const dy=v-stack.y, idx=Math.round(dy/repeat+(stack.n-1)/2);
         if(idx<0 || idx>=stack.n || Math.abs(u-stack.x)>stack.w/2) continue;
         const end=Math.max(0,Math.abs(u-stack.x)-(stack.w-sac)/2);
         const d=Math.hypot(end,dy-(idx-(stack.n-1)/2)*repeat);
         part='Granum';
-        const detail='This granum contains '+stack.n+' thylakoids. The model repeats every 15.7 nm.';
-        if(level===2) return info('Granum',detail);
+        const observation='This stack has '+stack.n+' sacs, spaced 15.7 nm apart from centre to centre.';
+        if(level===2) return {...info('Granum','granum'),observation};
         const hit=antenna.hit(stack,u,v);
         if(hit) {
           const {pose,pigment,atom}=hit;
           part='LHCII protein';
           layers.shift();
           layers.push({name:'LHCII',color:'#c07142'});
-          if(!pigment) return info('Light-harvesting protein','This antenna holds chlorophylls that collect light for photosystem II. Each amber bead marks an amino acid.','protein');
+          if(!pigment) return info('Light-harvesting protein','antenna','protein');
           pigmentName='Chlorophyll '+pigment.kind;
           const name=pigmentName+' · '+pigment.site;
           const mg=pigment.mg;
@@ -128,28 +125,23 @@ function leafCells(transverse=false) {
             const q=pose.local(u,v);
             if(Math.hypot(q.u-atom.x,q.v-atom.y)<atom.r*.05) pinRadius=atom.r*1e-9;
             layers.splice(0,1,{name,color:'#268654'});
-            if(atom.el==='Mg') {
-              find=null;
-              return info('Magnesium · Mg','Four nitrogen atoms surround this magnesium ion in the light-absorbing ring. The blue spheres are nitrogen.');
-            }
-            return info(atom.name+' · '+atom.el,atom.el==='N' ?
-              'This nitrogen is one of four that coordinate the magnesium ion.' :
-              'This atom belongs to the pigment. The drawing shows the heavy atoms in the crystal structure. Hydrogens are omitted.');
+            if(atom.el==='Mg') find=null;
+            return info(atom.name+' · '+atom.el,'pigment'+atom.el);
           }
-          return info(name,'One of the pigments that collect light in a leaf. The gold sphere at the centre of its ring is magnesium. This view uses a spinach structure.');
+          return info(name,'chlorophyll'+pigment.kind);
         }
-        if(d>sac/2) return info('Stromal gap','A narrow gap separates adjacent sacs in this stack. '+detail,'stroma');
-        if(d<sac/2-membrane) return water.inspect(point,level,info('Thylakoid lumen','The gold slit lies inside a thylakoid. Protons accumulate here in the light. Zoom in to see water.'));
-        return info('Thylakoid membrane','The twin rows show lipids. Amber clusters hold green light-collecting pigments. '+detail,'lipid');
+        if(d>sac/2) return {...info('Stromal gap','stromalGap','stroma'),observation};
+        if(d<sac/2-membrane) return water.inspect(point,level,info('Thylakoid lumen','lumen'));
+        return {...info('Thylakoid membrane','thylakoid','lipid'),observation};
       }
       for(const row of o.rows) for(let j=1;j<row.length;j++) {
         const a=row[j-1],b=row[j];
         if(u<a.x || u>b.x) continue;
         const t=(u-a.x)/(b.x-a.x);
         if(Math.abs(v-(a.y+t*(b.y-a.y)))<.008)
-          return info('Stroma lamella','This unstacked stretch of thylakoid membrane joins two grana.','membrane');
+          return info('Stroma lamella','bridge','membrane');
       }
-      return info('Stroma','Fluid surrounds the stacks of thylakoids. The thin green bridges are unstacked membranes. Zoom out slightly to find a stack.','stroma');
+      return info('Stroma','stroma','stroma');
     }
   }
   // The inspector can identify features too small to label. Only name
@@ -178,11 +170,10 @@ function leafCells(transverse=false) {
       title=resolve(5);
       if(title==='Water · H₂O') return;
     }
-    if(title==='Air between molecules' || title==='Outside air' || title==='Air around the leaf') return;
-    if(title==='Vessel wall' && pixel>250e-9) return;
+    if(title==='Air between molecules' || title==='Air around the leaf') return;
     if(title==='Mitochondrion' && pixel>155e-9) return;
     if((title==='Chloroplast' || title==='Nucleus') && pixel>350e-9) return;
-    if((title==='Guard cell wall' || title==='Pore wall' || title==='Cell wall' ||
+    if((title==='Guard cell wall' || title==='Pore wall' ||
         title==='Two adjoining walls') && pixel>170e-9) return;
     if(title==='Cytoplasm' && pixel>220e-9 || title==='Actin filament' && pixel>2.5e-9 ||
        title==='Ribosome' && pixel>5e-9) return;
@@ -197,18 +188,12 @@ function leafCells(transverse=false) {
     const span=camera.pixel*Math.min(camera.w,camera.h);
     const {title,layers,organelle,part,pigmentName,fluid,gas}=sample;
     const tissue=layers[0]?.name;
-    if(transverse) {
-      if(span>80e-6) return 'Leaf slice';
-      if(span>16e-6 && ['Xylem vessel','Phloem','Bundle sheath','Leaf vein'].includes(tissue || title))
-        return 'Leaf vein';
-    } else {
-      if(span>4e-3) return 'Leaf blade';
-      if(span>650e-6) return 'Leaf surface';
-      if(span>60e-6) return 'Lower epidermis';
-      if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
-        return 'Stoma';
-      if(span>24e-6) return 'Lower epidermis';
-    }
+    if(span>4e-3) return 'Leaf blade';
+    if(span>650e-6) return 'Leaf surface';
+    if(span>60e-6) return 'Lower epidermis';
+    if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
+      return 'Stoma';
+    if(span>24e-6) return 'Lower epidermis';
     if(sample.cytoplasm || fluid==='Cytosol') {
       if(sample.ribosome && span<110e-9) return 'Ribosome';
       return fluid || 'Cytoplasm';

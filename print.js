@@ -136,7 +136,8 @@ function makePrint(image) {
     const title = layers.length>1 ? 'Overlapping inks' : layers.length ? layers[0].name+' ink' : fibre ? 'Paper fibre' : 'Paper';
     const ink = layers.length ? layers.map(l=>l.name+' dot ≈ '+l.diameter+' µm across.').join(' ') : 'No ink covers this point.';
     const paper = fibre ? 'Fibre width ≈ '+Math.round(fibre.f.thickness*pitch*1e6)+' µm.' : 'No individual fibre is drawn here.';
-    return {title,layers,description:ink+' '+paper};
+    const topic=layers.length>1 ? 'overlap' : layers.length ? 'ink'+layers[0].name : fibre ? 'paperFibre' : 'paper';
+    return {title,topic,layers,observation:ink+' '+paper};
   }
   function query({min,max,pixel}) {
     const box = [min.x/pitch,min.y/pitch,max.x/pitch,max.y/pitch];

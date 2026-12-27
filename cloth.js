@@ -52,16 +52,16 @@ function makeCloth() {
     }
     if (!layers.length) {
       const outside = x<0 || y<0 || x>=columns*pitch || y>=rows*pitch;
-      if(outside) return {layers,title:'Beyond the cloth',description:'The swatch ends here.'};
-      return air.inspect({x,y},level,'Gap in the weave',
-        'This opening is 44 µm across. The air here resolves into individual molecules near 1M×. Pick a blue or red pair to see what it is.');
+      if(outside) return {layers,title:'Beyond the cloth',topic:'clothEdge'};
+      return air.inspect({x,y},level,'Gap in the weave','weaveGap');
     }
     const [top,below] = layers;
     if (level) return polymer.inspect({x,y},top,level);
     const crossing = below ? ' passes over '+below.name.toLowerCase() : ' is visible between crossings';
     const trace = {label:'Trace '+top.name.toLowerCase(),vertical:top.vertical,index:top.index};
     return {layers,trace,title:below?'Thread crossing':top.name,
-            description:'The '+top.direction+' thread'+crossing+'. You picked fibre '+top.fibre+' of '+count+' on the '+top.dye+' thread.'};
+            topic:below?'crossing':top.vertical?'warp':'weft',
+            observation:'The '+top.direction+' thread'+crossing+'. You picked fibre '+top.fibre+' of '+count+' on the '+top.dye+' thread.'};
   }
 
   function query({min,max,pixel}) {
@@ -77,7 +77,7 @@ function makeCloth() {
     const sample=inspect(point,level), {title,layers}=sample;
     if(['Beyond the cloth','Between atoms','Air between molecules'].includes(title)) return;
     if(!level && layers.length) {
-      if(anchor) anchor.detail={...sample,title:layers[0].name};
+      if(anchor) anchor.detail={...sample,title:layers[0].name,topic:layers[0].vertical?'warp':'weft'};
       return layers[0].vertical ? 'Warp' : 'Weft';
     }
     if(title==='Gap in the weave' && pixel>8e-6) return;

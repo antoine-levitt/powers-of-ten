@@ -50,17 +50,17 @@ async function memoryTour(browser,url,stress) {
     .flatMap(type=>performance.getEntriesByType(type)).reduce((n,e)=>n+e.decodedBodySize,0)));
   for(const name of ['leaf/surface','leaf/epidermis','leaf/stoma','leaf/mitochondrion',
     'leaf/chloroplast','leaf/granum','leaf/water','leaf/chlorophyll','leaf/magnesium',
-    'slice','cloth','print','leaf']) {
+    'cloth','print','leaf']) {
     await page.evaluate(k=>{location.hash=k},name);
     await page.waitForTimeout(60);
     await page.waitForSelector('#loading',{state:'hidden'});
-    if(['leaf/magnesium','leaf','print','slice','cloth'].includes(name)) await measure(name);
+    if(['leaf/magnesium','leaf','print','cloth'].includes(name)) await measure(name);
   }
   // A repeated tour distinguishes allocator high water marks from live
   // models retained on every visit. Leave this off for the short run.
   if(stress) {
     for(let i=1;i<=5;i++) {
-      for(const id of ['slice','cloth','print','leaf']) {
+      for(const id of ['cloth','print','leaf']) {
         await page.evaluate(id=>{location.hash=id},id);
         await page.waitForFunction(id=>specimens[id].scene && document.querySelector('#loading').hidden,id);
         const live=await page.evaluate(()=>Object.keys(specimens).filter(k=>specimens[k].scene || specimens[k].draw));
@@ -106,9 +106,8 @@ function survey() {
     } finally { water.inspect = original; }
     return counts;
   }
-  const a = specimens.leaf.scene, b = makeSlice();
-  return {skin:sample(a,a.centre.x,a.centre.y,a.pavement.width*1e-6,a.pavement.height*1e-6),
-    section:sample(b,b.width/2,b.height/2,b.width,b.height)};
+  const a = specimens.leaf.scene;
+  return {skin:sample(a,a.centre.x,a.centre.y,a.pavement.width*1e-6,a.pavement.height*1e-6)};
 }
 
 async function motion(browser,url) {

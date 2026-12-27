@@ -6,6 +6,7 @@ function makeLeaf(source) {
   const blade=bladeModel(source);
   const {width,height}=blade;
   const centre={x:width/2,y:height/2};
+  const margin=leafMargin(centre,organism);
   const pore=new Path2D('M0 -6.4 C -2.95 -3.2 -2.8 3.6 0 6.4 C 2.8 3.6 2.95 -3.2 0 -6.4 Z');
   const guard=new Path2D('M0 -10.6 C 4.7 -11 8.8 -6.3 8.95 -.2 C 9.1 6.1 5 11 0 10.6 L0 6.4 C 2.8 3.6 2.95 -3.2 0 -6.4 Z');
   const pavement=pavementField(guard,pore);
@@ -33,15 +34,13 @@ function makeLeaf(source) {
     }
     return {patch,...frame};
   }
-  const surfaceInfo={
-    'Leaf blade':'Sunlight passes through the thin blade. The bright branching lines are veins. Zoom in to resolve the cells of the lower skin.',
-    Midrib:'The largest vein connects the blade to the stalk. Xylem carries water into the leaf and phloem transports sugars. Zooming here exposes the skin above the vein.',
-    Petiole:'The stalk attaches the blade to the stem. Vascular bundles run along it into the midrib.',
-    Vein:'A branch of the leaf’s transport network seen through the lower skin. The cutaway shows the epidermis covering it.',
-    'Lower epidermis':'The leaf’s outer skin is a sheet of interlocking cells. Look for pairs of guard cells around a dark opening.'
-  };
+  const surfaceTopics={'Leaf blade':'blade',Midrib:'midrib',Petiole:'petiole',Vein:'vein','Lower epidermis':'lower'};
   function inspect(point,level=0) {
-    if(!blade.contains(point)) return air.inspect(point,level,'Air around the leaf','Beyond the edge of the leaf. At molecular scales the model shows a thin slice of dry air.');
+    if(!blade.contains(point)) return air.inspect(point,level,'Air around the leaf','outside');
+    if(margin.enabled && level>=-1) {
+      const place=margin.locate(point,level);
+      if(place) return margin.inspect(point,level,place);
+    }
     if(level<0) {
       const title=level===-1?'Lower epidermis':blade.feature(point);
       const span=level===-3?2.3e-3:level===-2?280e-6:42e-6;
@@ -53,22 +52,19 @@ function makeLeaf(source) {
         const p=candidates.sort((a,b)=>d(a)-d(b))[0];
         return p ? world(p.x,p.y) : centre;
       }};
-      const related=title==='Vein' || title==='Midrib' ?
-        {href:'#slice/xylem',label:'See inside a vein in the leaf slice'} : null;
-      return {title,description:surfaceInfo[title],layers:[],find,related};
+      return {title,topic:surfaceTopics[title],layers:[],find};
     }
     const {x,y,patch,world}=neighbourhood(point);
     const {onWall,stroke}=patch;
     const {u,v,inside,inPore}=patch.locate(x,y);
     const layers=[inside?{name:'Guard cell',color:'#69a638'}:{name:'Pavement cell',color:'#59b89b'}];
-    const info=(title,description,id)=>({title,description,layers,todo:coverage.at(id,level)});
+    const info=(title,topic,id)=>({title,topic,layers,todo:coverage.at(id,level)});
     if(stroke(pore,u,v,.75)) {
       layers.length=0;
-      return info('Pore wall','The thick inner wall of each guard cell faces the air. When the cells take up water, the opening widens.','wall');
+      return info('Pore wall','poreWall','wall');
     }
     if(inPore) {
-      const result=air.inspect(point,level,'Stomatal pore',
-        'Air occupies the slit between two guard cells. Carbon dioxide enters the leaf here and water vapour escapes. Keep zooming to see a thin slice of air.');
+      const result=air.inspect(point,level,'Stomatal pore','pore');
       if(level<=1) {
         const d=o=>Math.hypot(x-o.x,y-o.y);
         const p=patch.plastids.filter(o=>o.side).sort((a,b)=>d(a)-d(b))[0];
@@ -76,19 +72,19 @@ function makeLeaf(source) {
       }
       return result;
     }
-    if(stroke(guard,Math.abs(u),v,.63)) return info('Guard cell wall','This wall encloses one of the two guard cells. Follow it round to the thicker wall at the pore.','wall');
+    if(stroke(guard,Math.abs(u),v,.63)) return info('Guard cell wall','guardWall','wall');
     if(!inside && onWall(x,y,.35)) {
-      if(level>1 && onWall(x,y,.034)) return info('Middle lamella','This pectin-rich layer holds the walls of two neighbours together. Its width here is illustrative.','seam');
-      if(level>1 && !onWall(x,y,.334)) return info('Plasma membrane','This thin membrane separates the cell contents from the wall.','membrane');
-      return info(level>1?'Primary cell wall':'Two adjoining walls','Each neighbour contributes about 150 nm of wall. The gold seam between them is the middle lamella. Fine lines suggest cellulose fibres.','wall');
+      if(level>1 && onWall(x,y,.034)) return info('Middle lamella','middle','seam');
+      if(level>1 && !onWall(x,y,.334)) return info('Plasma membrane','membrane','membrane');
+      return level>1 ? info('Primary cell wall','primaryWall','wall') : info('Two adjoining walls','adjoining','wall');
     }
     const result=organism.inspectOrganelles(patch,x,y,inside,point,world,level,layers);
     if(result) return result;
     if(level>=2 && (inside || onWall(x,y,2.9))) return cytoplasm.inspect(point,level,layers,coverage);
-    if(inside) return info('Guard cell','This curved cell and its partner control the opening of the pore. Explore a dark green chloroplast or the blue nucleus.');
-    if(onWall(x,y,2.9)) return info('Cytoplasm','A thin layer of cytoplasm lines the wall around the central vacuole.');
-    return level<2 ? info('Pavement cell','These cells interlock across the leaf. The pale centre is a large fluid-filled vacuole.') :
-      water.inspect(point,level,info('Vacuole','This compartment holds water and dissolved substances. Zoom in to see a layer of water molecules.','vacuole'));
+    if(inside) return info('Guard cell','guard');
+    if(onWall(x,y,2.9)) return info('Cytoplasm','cytoplasm');
+    return level<2 ? info('Pavement cell','pavement') :
+      water.inspect(point,level,info('Vacuole','vacuole','vacuole'));
   }
   // Named views refer to the model, so links survive changes in layout.
   const central=neighbourhood(centre);
@@ -120,15 +116,13 @@ function makeLeaf(source) {
     const level=organism.stage(pixel);
     if(level<0 && !blade.contains(point)) return;
     if(level<-1) return blade.feature(point);
-    if(level===-1) {
+    if(level===-1 && !(margin.enabled && margin.locate(point))) {
       // The relief already shows pores. Check only the surface geometry.
       const {x,y}=localFrame(point);
       const {inside,inPore}=pavement.surface.locate(x,y);
       const title=inPore ? 'Stomatal pore' : inside ? 'Guard cell' : 'Pavement cell';
-      const description=inPore ? 'Air passes through the opening between two guard cells.' :
-        inside ? 'This curved cell and its partner control the opening of the pore.' :
-        'These cells interlock across the leaf surface.';
-      if(anchor) anchor.detail={...inspect(point,level),title,description};
+      const topic=inPore ? 'pore' : inside ? 'guard' : 'pavement';
+      if(anchor) anchor.detail={...inspect(point,level),title,topic};
       return title;
     }
     return organism.cellLabel(inspect,point,pixel,level,coverage,anchor);
@@ -141,6 +135,13 @@ function makeLeaf(source) {
       for(const [x,y] of [[360,807],[396,1490],[733,1035],[670,650],[264,638],[552,842]])
         yield {x:x*blade.unit,y:y*blade.unit};
     } else {
+      if(margin.enabled) {
+        const {x,y}=margin.local(camera.centre);
+        if(margin.nearby(x,y,camera.w*pixel*5e5,camera.h*pixel*5e5)) {
+          for(const cell of margin.patch.cells) yield margin.world(cell.x+3,cell.y);
+          if(pixel<=220e-9) for(const p of margin.patch.plastids) yield margin.world(p.x,p.y);
+        }
+      }
       const {world}=localFrame(camera.centre);
       const patch=organism.stage(pixel)===-1 ? pavement.surface : neighbourhood(camera.centre).patch;
       for(const o of patch.stomata) {
@@ -155,5 +156,13 @@ function makeLeaf(source) {
     }
   }
   return {...organism,labelAt,labelPoints,views,blade,width,height,fit:true,focus:centre.x,maxZoom:8.1,inspect,
-    centre,pore,guard,pavement,neighbourhood};
+    centre,pore,guard,pavement,neighbourhood,margin,
+    context(camera,sample) {
+      const span=camera.pixel*Math.min(camera.w,camera.h);
+      if(margin.enabled && span<400e-6) {
+        const place=margin.locate(camera.centre);
+        if(place && !place.outside && span>22e-6) return 'Spongy mesophyll';
+      }
+      return organism.context(camera,sample);
+    }};
 }

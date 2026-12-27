@@ -118,7 +118,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.ok(hits.length>=30 && hits.every(([name,near])=>name==='Magnesium · Mg' && near));
   await page.click('#about');
   await page.click('#coverage summary');
-  assert.match(await page.textContent('#coverage dl'),/Chromatin/);
+  assert.match(await page.textContent('#coverage dl'),/DNA/);
   await page.keyboard.press('Escape');
   await page.click('#home');
   await page.mouse.click(600,400);
@@ -130,15 +130,6 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.ok(await page.isVisible('#find'));
   await page.click('#find');
   assert.match(await pick(),/N₂|O₂|Ar$/);
-  await select('slice');
-  await page.mouse.click(600,400);
-  assert.equal(await pick(),'Xylem vessel');
-  await page.click('#find');
-  await ready();
-  assert.match(await pick(),/Water|Oxygen|Hydrogen/);
-  await page.click('#about');
-  assert.ok(await page.isVisible('#slice-story'));
-  await page.keyboard.press('Escape');
   await select('cloth');
   assert.equal(await readZoom(page),0);
   assert.ok(await page.isHidden('#inspect'));
@@ -152,7 +143,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.match(await pick(),/N₂|O₂|Ar$/);
   await ready();
   assert.equal(await page.locator('#overview,#zoom,#decades').count(),0);
-  assert.ok(await page.evaluate(()=>!specimens.cloth.scene.image && !specimens.leaf.scene && !specimens.slice.draw));
+  assert.ok(await page.evaluate(()=>!specimens.cloth.scene.image && !specimens.leaf.scene));
   const rgb=await page.evaluate(()=>Array.from(view.getContext('2d').getImageData(600,400,1,1).data));
   assert.notDeepEqual(rgb,[16,37,54,255]);
   await select('print');
@@ -270,7 +261,7 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
     assert.equal(await page.isVisible('#stage b'),key==='nucleus');
   }
   await page.tap('#stage');
-  assert.match(await page.textContent('#todo'),/Chromatin/);
+  assert.match(await page.textContent('#todo'),/DNA/);
   assert.deepEqual(errors,[]);
 });
 
@@ -389,13 +380,8 @@ test('whole leaf, vein and tissue landmarks are reachable by touch',
     view.getContext('2d').getImageData(view.width/2,view.height/2,1,1).data));
   assert.ok(red>200 && green>120 && red>blue+75);
   await page.tap('#about');
-  await page.tap('a[href="#slice"]');
-  await title('Leaf slice');
-  await follow('See water molecules');
-  await title('Xylem vessel');
-  await page.tap('#about');
-  await page.tap('a[href="#slice/palisade"]');
-  await title('Palisade mesophyll');
+  await page.tap('a[href="#leaf/stoma"]');
+  await title('Stoma');
   await follow('Explore a chloroplast');
   await title('Chloroplast');
   await follow('Find chlorophyll');
@@ -434,49 +420,44 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
 
   // Count submitted geometry instead of timing a particular machine.
   // At maximum zoom even one guard-cell stroke spans millions of pixels.
-  for(const id of ['leaf','slice']) {
-    await page.selectOption('#specimen',id);
-    await page.waitForFunction(id=>!!specimens[id].draw,id);
-    const results=await page.evaluate(id=>{
-      const {scene,draw}=specimens[id],camera=new Camera(scene);
-      camera.resize(innerWidth,innerHeight);
-      const {patch,world}=scene.neighbourhood(camera.home);
-      const c=document.createElement('canvas');
-      c.width=390;c.height=844;
-      const ctx=c.getContext('2d',{alpha:false,willReadFrequently:true});
-      const stroke=ctx.stroke;
-      let largest=0;
-      ctx.stroke=function(...args) {
-        const {a,b}=this.getTransform();
-        largest=Math.max(largest,this.lineWidth*Math.hypot(a,b));
-        stroke.apply(this,args);
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,camera=new Camera(scene);
+    camera.resize(innerWidth,innerHeight);
+    const {patch,world}=scene.neighbourhood(camera.home);
+    const c=document.createElement('canvas');
+    c.width=390;c.height=844;
+    const ctx=c.getContext('2d',{alpha:false,willReadFrequently:true});
+    const stroke=ctx.stroke;
+    let largest=0;
+    ctx.stroke=function(...args) {
+      const {a,b}=this.getTransform();
+      largest=Math.max(largest,this.lineWidth*Math.hypot(a,b));
+      stroke.apply(this,args);
+    };
+    const cases=[patch.mitochondria.find(o=>o.side),patch.mitochondria.find(o=>!o.side)];
+    return cases.map(o=>{
+      const at=(u,v)=>{
+        const p=o.world(u,v),target=world(p.x,p.y);
+        camera.place(target,camera.middle,camera.maxZoom);
+        largest=0;
+        // Check the intrinsic colours of the two bands without the coverage key.
+        draw.drawTo(ctx,{...camera.viewport,hideCoverage:true},1);
+        const rgb=Array.from(ctx.getImageData(195,422,1,1).data).slice(0,3);
+        return {name:scene.inspect(target,5).title,rgb,largest};
       };
-      const cases=id==='slice' ? [patch.mitochondria[0]] :
-        [patch.mitochondria.find(o=>o.side),patch.mitochondria.find(o=>!o.side)];
-      return cases.map(o=>{
-        const at=(u,v)=>{
-          const p=o.world(u,v),target=world(p.x,p.y);
-          camera.place(target,camera.middle,camera.maxZoom);
-          largest=0;
-          // Check the intrinsic colours of the two bands without the coverage key.
-          draw.drawTo(ctx,{...camera.viewport,hideCoverage:true},1);
-          const rgb=Array.from(ctx.getImageData(195,422,1,1).data).slice(0,3);
-          return {name:scene.inspect(target,5).title,rgb,largest};
-        };
-        // Midpoint of the central quadratic fold, followed by the rim.
-        return [at(0,0),at(-.03575,.035*o.b),at(0,.99*o.b)];
-      });
-    },id);
-    for(const [fluid,fold,rim] of results) {
-      assert.match(fluid.name,/Water|Oxygen|Hydrogen/);
-      assert.ok(fluid.largest<100);
-      assert.equal(fold.name,'Crista');
-      assert.deepEqual(fold.rgb,[179,81,31]);
-      assert.equal(rim.name,'Mitochondrial envelope');
-      assert.deepEqual(rim.rgb,[152,76,34]);
-      assert.equal(fold.largest,0);
-      assert.equal(rim.largest,0);
-    }
+      // Midpoint of the central quadratic fold, followed by the rim.
+      return [at(0,0),at(-.03575,.035*o.b),at(0,.99*o.b)];
+    });
+  });
+  for(const [fluid,fold,rim] of results) {
+    assert.match(fluid.name,/Water|Oxygen|Hydrogen/);
+    assert.ok(fluid.largest<100);
+    assert.equal(fold.name,'Crista');
+    assert.deepEqual(fold.rgb,[179,81,31]);
+    assert.equal(rim.name,'Mitochondrial envelope');
+    assert.deepEqual(rim.rgb,[152,76,34]);
+    assert.equal(fold.largest,0);
+    assert.equal(rim.largest,0);
   }
   assert.deepEqual(errors,[]);
 });
@@ -505,30 +486,33 @@ test('superseded loads cannot replace the active scene, even after revisiting th
       return ['stoma','wall','magnesium','nucleus'].map(name=>s.inspect(s.views[name]().target,5).title);
     };
     const original=sample();
-    const make=specimens.slice.make;
+    const make=specimens.cloth.make;
     let resume,signal;
-    specimens.slice.make=s=>new Promise(resolve=>{signal=s;resume=()=>resolve(make());});
-    await go('slice');
+    specimens.cloth.make=s=>new Promise(resolve=>{signal=s;resume=()=>resolve(make());});
+    await go('cloth');
+    for(let i=0;i<120 && !signal;i++) await frame();
     await go('leaf');
     const afterCancel=active();
-    specimens.slice.make=make;
-    await go('slice/pore');
-    const current=specimens.slice.scene;
+    specimens.cloth.make=make;
+    await go('cloth');
+    for(let i=0;i<120 && !specimens.cloth.scene;i++) await frame();
+    const current=specimens.cloth.scene;
     resume();
     await frame();
-    const stable=specimens.slice.scene===current;
-    const inSlice=active();
+    const stable=specimens.cloth.scene===current;
+    const inCloth=active();
     await go('leaf/magnesium');
     for(let i=0;i<120 && !specimens.leaf.scene;i++) await frame();
     const again=sample();
-    specimens.slice.make=async()=>{throw new Error('test load failure')};
-    await go('slice');
+    specimens.cloth.make=async()=>{throw new Error('test load failure')};
+    await go('cloth');
+    for(let i=0;i<120 && location.hash!=='#leaf';i++) await frame();
     const recovered=location.hash==='#leaf' && document.querySelector('#specimen').value==='leaf';
-    return {aborted:signal.aborted,stable,afterCancel,inSlice,final:active(),original,again,recovered};
+    return {aborted:signal.aborted,stable,afterCancel,inCloth,final:active(),original,again,recovered};
   });
   assert.ok(result.aborted && result.stable && result.recovered);
   assert.deepEqual(result.afterCancel,['leaf']);
-  assert.deepEqual(result.inSlice,['slice']);
+  assert.deepEqual(result.inCloth,['cloth']);
   assert.deepEqual(result.final,['leaf']);
   assert.deepEqual(result.original,result.again);
   assert.deepEqual(errors,[]);
@@ -666,24 +650,18 @@ test('phone labels point to distinct structures, avoid each other and remember t
   assert.equal(await page.textContent('#stage span'),'Chloroplast');
   await page.evaluate(()=>location.hash='leaf/water');
   await settled('Hydrogen','Oxygen');
-  for(const id of ['leaf','slice']) {
-    await page.evaluate(id=>location.hash=id+'/cytoplasm',id);
-    await page.waitForFunction(id=>specimens[id].scene && document.querySelector('#stage span').textContent==='Cytoplasm' &&
-      document.querySelector('#loading').hidden,id);
-    await settled('Cytosol','Ribosome');
-    const targets=await page.evaluate(id=>{
-      const s=specimens[id].scene,{target}=s.views.cytoplasm();
-      return [2,3,4].map(level=>{
-        const hit=s.inspect(target,level);
-        return [hit.title,!!hit.todo];
-      });
-    },id);
-    assert.deepEqual(targets[0],['Ribosome',false]);
-    assert.match(targets[1][0],/subunit/);
-    assert.deepEqual(targets[2],[targets[1][0],true]);
-  }
-  await page.evaluate(()=>location.hash='slice');
-  await settled('Xylem vessel','Phloem','Upper epidermis');
+  await page.evaluate(()=>location.hash='leaf/cytoplasm');
+  await settled('Cytosol','Ribosome');
+  const targets=await page.evaluate(()=>{
+    const s=specimens.leaf.scene,{target}=s.views.cytoplasm();
+    return [2,3,4].map(level=>{
+      const hit=s.inspect(target,level);
+      return [hit.title,!!hit.todo];
+    });
+  });
+  assert.deepEqual(targets[0],['Ribosome',false]);
+  assert.match(targets[1][0],/subunit/);
+  assert.deepEqual(targets[2],[targets[1][0],true]);
 });
 
 test('gentle off-centre zoom keeps the same labelled examples and nearby captions',
@@ -873,11 +851,94 @@ test('mouse clicks on captions and dots inspect the labelled point, including th
   await pick('Vein','text');
   await page.keyboard.press('Escape');
   await pick('Vein','circle');
-  await page.click('#related');
-  await page.waitForURL(url=>url.hash==='#slice/xylem');
-  await page.waitForFunction(()=>specimens.slice.scene && document.querySelector('#loading').hidden);
-  await page.evaluate(()=>location.hash='slice');
-  await pick('Phloem','text');
+  await page.click('#read-more');
+  assert.match(await page.textContent('#simplification'),/skin/);
+  await page.keyboard.press('Escape');
   await page.evaluate(()=>location.hash='leaf/chloroplast');
   await pick('Granum','text');
+});
+
+test('the intact and torn views register to one pore and can reach a pigment in the exposed layer',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
+    deviceScaleFactor:2,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const url=(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0];
+  await page.goto(url+'#leaf/intact');
+  await page.waitForSelector('#edge-comparison [data-edge=intact][aria-pressed=true]');
+  const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+    const c=view.getContext('2d');
+    const strip=x=>Array.from(c.getImageData(x,800,40,80).data);
+    resolve({pore:strip(205),skin:strip(441)});
+  })));
+  const before=await frame(),z=await readZoom(page);
+  await page.tap('[data-edge=torn]');
+  await page.waitForSelector('#labels.visible text:text-is("Mesophyll cell")');
+  const after=await frame();
+  assert.deepEqual(before.pore,after.pore);
+  assert.notDeepEqual(before.skin,after.skin);
+  assert.equal(await readZoom(page),z);
+  for(const name of ['Mesophyll cell','Chloroplast','Chlorophyll a · 610','Magnesium · Mg']) {
+    await page.tap('#stage');
+    assert.equal(await page.textContent('#material'),name);
+    const short=await page.textContent('#description');
+    assert.ok(short.length>25);
+    await page.tap('#read-more');
+    assert.equal(await page.textContent('#reading-title'),name);
+    assert.equal(await page.textContent('#intro'),short);
+    assert.ok((await page.textContent('#simplification')).length>30);
+    assert.equal(await page.isVisible('#activity'),name.startsWith('Chlorophyll') || name.startsWith('Magnesium'));
+    await page.tap('dialog .close');
+    assert.ok(await page.isVisible('#inspect'));
+    if(name!=='Magnesium · Mg') await page.tap('#find');
+  }
+  await page.tap('#inspect .close');
+  await page.tap('[data-edge=intact]');
+  await page.tap('[data-edge=torn]');
+  await page.waitForFunction(()=>document.querySelector('#stage').ariaLabel.includes('Magnesium'));
+  await page.tap('#home');
+  assert.ok(await page.isHidden('#edge-comparison'));
+  await page.goto(url+'#slice/xylem');
+  await page.waitForURL(u=>u.hash==='#leaf');
+  assert.ok(await page.isHidden('#edge-comparison'));
+  assert.deepEqual(errors,[]);
+});
+
+test('the field guide covers all specimen landmarks and sampled points at every level',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf');
+  await page.waitForFunction(()=>specimens.leaf.scene);
+  const missing=await page.evaluate(async()=>{
+    const missing=new Set();
+    for(const [id,entry] of fieldGuide) {
+      if(!entry.short || !entry.more || !entry.model || entry.short===entry.more) missing.add(id);
+    }
+    for(const [id,entry] of Object.entries(specimens)) {
+      const scene=entry.scene ?? await entry.make();
+      const sites=[];
+      for(let i=0;i<120;i++) {
+        const u=(i*.618034)%1,v=(i*.414214)%1;
+        sites.push({x:scene.width*u,y:scene.height*v});
+        if(scene.margin) sites.push(scene.margin.world(72*u,120*v-60));
+      }
+      if(scene.margin) {
+        scene.margin.enabled=true;
+        for(const view of Object.values(scene.views)) sites.push(view().target);
+        for(const p of scene.margin.patch.plastids) sites.push(scene.margin.world(p.x,p.y));
+      }
+      for(const p of sites) for(let level=scene.margin?-3:0;level<=5;level++) {
+        const hit=scene.inspect(p,level);
+        if(!fieldGuide.has(hit.topic)) missing.add(id+' '+hit.title+' / '+hit.topic);
+      }
+    }
+    return [...missing];
+  });
+  assert.deepEqual(missing,[]);
 });

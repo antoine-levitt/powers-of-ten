@@ -63,21 +63,17 @@ function polyethylene({origin,pitch,radius,twist,count}) {
     const layer = {name:thread.name+' · fibre '+thread.fibre,color:thread.color};
     const trace = level>=4 ? {kind:'chain',label:'Show chain repeat',stop:'Hide repeat',chain:Math.floor(u/b),
       repeat:Math.floor(v/c),vertical:thread.vertical,index:thread.index} : null;
-    const result = (title,description) => ({title,description,trace,layers:[layer]});
-    if (level===1) return result('Polyethylene fibre','This synthetic filament follows the twist of the yarn. Zoom in to see bundles of smaller strands running along it.');
-    if (level===2) return result('Fibril bundle','In this cutaway we group 24 microfibrils into a band about 356 nm wide. The grouping and colours are illustrative.');
-    if (level===3) return result('Microfibril '+number,'This 14.8 nm band contains aligned polymer chains. Real fibres also have disordered regions. Here we show the ordered structure.');
+    const result = (title,topic,observation) => ({title,topic,observation,trace,layers:[layer]});
+    if (level===1) return result('Polyethylene fibre','polyFibre');
+    if (level===2) return result('Fibril bundle','bundle');
+    if (level===3) return result('Microfibril '+number,'microfibril');
     const {atom,bond,length,chain} = pick(u,v);
-    const row = 'Chain '+(1+((chain%30)+30)%30)+' of 30 in this row. ';
-    if (level===4) return result('Polyethylene chain',row+'A carbon backbone carries two hydrogens per carbon. The pattern repeats every 2.534 Å along the chain.');
-    if (atom) {
-      const carbon = atom.element==='C';
-      return result(carbon?'Carbon · C':'Hydrogen · H',row+(carbon?
-        'This carbon bonds to two neighbouring carbons and two hydrogens. The dark spheres form the backbone.':
-        'This hydrogen bonds to one carbon. Its position comes from a measurement on deuterated polyethylene.'));
-    }
-    if (bond) return result(bond+' bond','The 3D distance between nuclei is about '+(length*10).toFixed(2)+' Å. Projection changes the apparent length on screen.');
-    return result('Between atoms','The spheres mark atomic sites in a single row of chains. Their outlines are a drawing convention. Electron density is not shown.');
+    const row = 'You picked chain '+(1+((chain%30)+30)%30)+' of 30 in this row.';
+    if (level===4) return result('Polyethylene chain','chain',row);
+    if (atom) return result(atom.element==='C'?'Carbon · C':'Hydrogen · H','chain'+atom.element,row);
+    if (bond) return result(bond+' bond',bond==='C–C'?'bondCC':'bondCH',
+      'The centres of these atoms are about '+Math.round(length*1000)+' picometres apart in 3D.');
+    return result('Between atoms','betweenAtoms');
   }
   return {a,b,c,sites,groups,group,distance,bonds,frame,pick,stage,inspect,fibril,bundle};
 }

@@ -4,29 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Leaf · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <script defer src="camera.js?v=12"></script>
   <script defer src="detail.js?v=7"></script>
-  <script defer src="print.js?v=11"></script>
+  <script defer src="print.js?v=14"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=13"></script>
-  <script defer src="water.js?v=11"></script>
-  <script defer src="cytoplasm.js?v=13"></script>
-  <script defer src="polymer.js"></script>
+  <script defer src="air.js?v=14"></script>
+  <script defer src="water.js?v=14"></script>
+  <script defer src="cytoplasm.js?v=14"></script>
+  <script defer src="polymer.js?v=14"></script>
   <script defer src="cutaway.js?v=12"></script>
-  <script defer src="cloth.js?v=13"></script>
+  <script defer src="cloth.js?v=14"></script>
   <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js?v=12"></script>
   <script defer src="blade.js?v=8"></script>
   <script defer src="pavement.js?v=8"></script>
-  <script defer src="leaf-cells.js?v=13"></script>
-  <script defer src="slice.js?v=13"></script>
-  <script defer src="leaf.js?v=13"></script>
-  <script defer src="epidermis.js?v=13"></script>
-  <script defer src="labels.js?v=13"></script>
-  <script defer src="viewer.js?v=13"></script>
+  <script defer src="leaf-cells.js?v=14"></script>
+  <script defer src="margin.js?v=14"></script>
+  <script defer src="leaf.js?v=14"></script>
+  <script defer src="epidermis.js?v=14"></script>
+  <script defer src="labels.js?v=14"></script>
+  <script defer src="guide.js?v=14"></script>
+  <script defer src="viewer.js?v=14"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -44,7 +45,6 @@
     <label class="picker">
       <select id="specimen" aria-label="Specimen">
         <option value="leaf">Leaf</option>
-        <option value="slice">Leaf slice</option>
         <option value="cloth">Woven cloth</option>
         <option value="print">Ink on paper</option>
       </select>
@@ -64,6 +64,10 @@
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
   </aside>
+  <nav id="edge-comparison" class="surface" aria-label="Compare the leaf edge" hidden>
+    <button data-edge="intact">Intact</button>
+    <button data-edge="torn">Torn edge</button>
+  </nav>
   <div id="pin" hidden></div>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>
@@ -73,9 +77,11 @@
     <p id="description"></p>
     <div id="todo" hidden><strong>Unfinished detail</strong> <span></span></div>
     <button id="find" hidden></button>
-    <a id="related" hidden></a>
     <button id="trace" aria-pressed="false" hidden></button>
-    <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+    <div class="inspect-actions">
+      <button id="read-more" aria-haspopup="dialog">Read more</button>
+      <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+    </div>
   </article>
   <footer>
     <div id="ruler"><span></span><div></div></div>
@@ -86,6 +92,17 @@
   </footer>
   <dialog class="surface">
     <button class="close" aria-label="Close">×</button>
+    <section id="reading" hidden>
+      <h2 id="reading-title"></h2>
+      <p id="intro"></p>
+      <p id="explanation"></p>
+      <div class="model-note">
+        <h3>In this model</h3>
+        <p id="simplification"></p>
+        <p id="observation"></p>
+      </div>
+      <a id="activity" hidden target="_blank" rel="noopener"></a>
+    </section>
     <section id="print-story">
       <small>Powers of Ten</small>
       <h2>Ink on paper</h2>
@@ -104,29 +121,21 @@
       <p>Each thread has 48 fibres wound around its surface in this model. Pick one and zoom in. Use Trace to follow the thread. Dashes mark where it passes underneath. The fibre numbers follow the twist, even where another thread hides it.</p>
       <p>This invented swatch has the same dimensions as the print. The distance between two warp threads is 400 µm, the same as the spacing of the ink dots. Switch specimens to compare them at the same scale.</p>
     </section>
-    <section id="slice-story">
-      <small>Transverse section · 264 µm wide</small>
-      <h2>Inside a leaf</h2>
-      <p>Light enters from above. The tall cells catch it. Air enters through the opening at the bottom and spreads between the loosely packed cells. In the vein, blue xylem vessels carry water and pink phloem transports sugars.</p>
-      <div class="landmarks">
-        <a href="#slice/palisade">Palisade</a><a href="#slice/cytoplasm">Cytoplasm</a><a href="#slice/pore">Air passage</a>
-        <a href="#slice/xylem">Vein</a><a href="#slice/water">Water</a>
-        <a href="#leaf">Whole leaf</a>
-      </div>
-      <p>This drawing follows the <a href="https://openstax.org/books/biology/pages/30-4-leaves" target="_blank" rel="noopener">anatomy of a typical leaf</a>. It illustrates a separate cut through the tissues. Positions and dimensions are illustrative.</p>
-    </section>
     <section id="leaf-story">
       <small>Lower surface · About 6 cm long</small>
       <h2>From leaf to atom</h2>
-      <p>Look for a dark slit between two green guard cells. Zoom into the slit to see air, or into a green oval to see a chloroplast. The bright veins lie underneath the skin. Choose Leaf slice to look inside a vein.</p>
+      <p>Look for a dark slit between two green guard cells. Zoom into the slit to see air, or into a green oval to see a chloroplast. The bright veins lie underneath the skin. Zooming in over a vein shows the skin above it.</p>
       <div class="landmarks">
         <a href="#leaf/surface">Veins</a><a href="#leaf/epidermis">Skin</a>
         <a href="#leaf/stoma">Stoma</a><a href="#leaf/chloroplast">Chloroplast</a>
         <a href="#leaf/granum">Granum</a><a href="#leaf/chlorophyll">Chlorophyll</a>
         <a href="#leaf/magnesium">Magnesium</a><a href="#leaf/wall">Cell wall</a>
         <a href="#leaf/mitochondrion">Mitochondrion</a><a href="#leaf/nucleus">Nucleus</a>
-        <a href="#leaf/cytoplasm">Cytoplasm</a><a href="#leaf/water">Water</a><a href="#slice">Leaf slice</a>
+        <a href="#leaf/cytoplasm">Cytoplasm</a><a href="#leaf/water">Water</a><a href="#leaf">Whole leaf</a>
       </div>
+      <h3>Compare the same edge</h3>
+      <p>Find the pore near the middle. In the torn version, look just to its right for cells normally hidden beneath the skin.</p>
+      <div class="landmarks"><a href="#leaf/intact">Intact</a><a href="#leaf/torn">Torn edge</a></div>
       <h3>Where the model changes</h3>
       <p>The backlit leaf is AI-generated. The outline follows that image. Vein labels are approximate. At higher magnification a repeating 624 × 528 µm model of the lower epidermis comes into view. The surface becomes transparent to show cell interiors. The arrangement is invented and repeats even over veins and the stalk.</p>
     </section>
@@ -175,7 +184,7 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose a specimen at the top left. Choose Explore for shortcuts and model notes.</p>
+      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. Choose Explore for shortcuts and model notes.</p>
       <button id="shortcuts">Browse views of this leaf</button>
       <p>Use the tag button or press L to show or hide labels. Select “Unfinished detail” above the ruler to toggle the checkerboard separately. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>

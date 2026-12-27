@@ -1,6 +1,6 @@
 # Powers of Ten · Paper, cloth and a leaf
 
-**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Leaf slice](https://antoine-levitt.github.io/powers-of-ten/#slice) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
+**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
@@ -12,7 +12,10 @@ Flick, pinch or slide quickly and the view coasts when you let go.
 To stop precisely, pause before lifting or touch again to brake.
 The device’s reduced motion setting disables inertia.
 On a computer, scroll over the point you want to explore. Click a caption
-or its dot to inspect the labelled example.
+or its dot to inspect the labelled example. Choose **Read more** for an
+explanation and a note on what the model simplifies. Close it to return to
+the same point. All explanations are available offline. Optional links open
+microscope images, 3D structures or a simulation in a new tab.
 
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
@@ -28,6 +31,22 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` here and open
 `python3 bundle.py` and open the resulting `atlas.html` in a browser.
 GitHub Pages serves the source files from the root of `main`.
 The generated bundle and reference PDFs stay outside Git.
+
+## One viewpoint
+
+Keep the viewpoint fixed as you pan and zoom. Different instances can face
+different directions. A natural opening, a frayed end or a tear can reveal
+what lies underneath. If a feature stays hidden, explain it in the guide.
+The drawing can still fade a surface to show the inside of a cell.
+
+Compare the same spot on the [intact](https://antoine-levitt.github.io/powers-of-ten/#leaf/intact)
+and [torn](https://antoine-levitt.github.io/powers-of-ten/#leaf/torn) leaf.
+The buttons switch versions without changing position or scale. Find the
+pore just left of centre. On its right, the skin has peeled back farther
+than the tissue below. A strip of spongy mesophyll is visible between the
+two torn edges. This is a local illustration. The overlapping layers and
+ragged outlines are invented. The [leaf anatomy reference](https://openstax.org/books/biology/pages/30-4-leaves)
+describes the tissues. Reset returns to the intact leaf.
 
 ## A leaf
 The atlas opens on a backlit leaf about 6 cm long. Zoom in anywhere
@@ -49,8 +68,7 @@ interiors. Choose **Explore** for shortcuts to individual views.
   directly.
 - In the [cytoplasm](https://antoine-levitt.github.io/powers-of-ten/#leaf/cytoplasm),
   follow a blue actin filament or zoom into a ribosome to see its two
-  subunits. The [slice](https://antoine-levitt.github.io/powers-of-ten/#slice/cytoplasm)
-  uses the same illustrative 800 nm repeat.
+  subunits. This illustration repeats every 800 nm.
   The [actin helix](https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/)
   and [plant ribosomes](https://pmc.ncbi.nlm.nih.gov/articles/PMC3585428/)
   are simplified. Spacing and abundance are invented.
@@ -61,20 +79,7 @@ interiors. Choose **Explore** for shortcuts to individual views.
 
 ![Four fields centred on the same point in one chloroplast](leaf-preview.jpg)
 
-### Across the leaf
-
-[Leaf slice](https://antoine-levitt.github.io/powers-of-ten/#slice) is a
-separate drawing of a transverse section, 264 µm wide. Look for the
-[air passage](https://antoine-levitt.github.io/powers-of-ten/#slice/pore)
-on the lower surface. Air spreads among the loosely packed cells.
-The [tall cells](https://antoine-levitt.github.io/powers-of-ten/#slice/palisade)
-near the top have chloroplasts that you can follow down to chlorophyll.
-
-The [vein](https://antoine-levitt.github.io/powers-of-ten/#slice/xylem)
-has blue xylem vessels above pink phloem. Follow the water in a vessel
-down to [individual molecules](https://antoine-levitt.github.io/powers-of-ten/#slice/water).
-This arrangement follows [OpenStax, Biology §30.4](https://openstax.org/books/biology/pages/30-4-leaves).
-The shapes, dimensions, positions and number of cells are illustrative.
+### Water in the leaf
 
 The same water model appears in vacuoles, in the matrix of a
 [mitochondrion](https://antoine-levitt.github.io/powers-of-ten/#leaf/mitochondrion) and
@@ -91,8 +96,8 @@ The blade is an AI-generated image. Its assigned scale is illustrative.
 We trace its outline, approximate the midrib and use colour to estimate
 where the smaller veins are. The microscopic model represents a typical
 lower epidermis. A 624 × 528 µm field repeats across the blade, including
-over the veins and petiole. The transverse section is independent of
-this image. Switching between cutting planes resets the camera.
+over the veins and petiole. The view stays on the underside as you zoom,
+so the tubes inside the veins remain hidden.
 
 [Tolleter et al. (2024)](https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/)
 use five chloroplasts per guard cell, roughly 4 µm in diameter (§4.4.4).
@@ -326,8 +331,14 @@ explain the change. The comparison measures consistency, not accuracy.
 - `blade.js` traces the outline and draws the uncut surface. `pavement.js`
   generates the shared walls and organelles. `leaf.js` shifts each view
   to a nearby frame in µm and maps inspection targets back into metres.
-- `slice.js` defines the transverse section. Both cuts use `leaf-cells.js`
-  to specify the organelles and `epidermis.js` to draw them. `water.js` and
+- `guide.js` holds a short description, a longer explanation and a model
+  note for each topic. An inspection returns the topic key, optionally
+  with an observation about that particular instance. The same element
+  can have different explanations in a pigment, water or a plastic fibre.
+- `margin.js` shares the paths of the tear and the exposed cells between
+  rendering and inspection. The chloroplasts use the same model as those
+  in guard cells.
+- `leaf-cells.js` specifies the organelles and `epidermis.js` draws them. `water.js` and
   `cytoplasm.js` each share geometry between picking and rendering.
 - `epidermis.js` uses the blade image for transmitted light while the
   surface relief appears. That illumination fades in the cutaway. At
