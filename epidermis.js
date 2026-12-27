@@ -332,7 +332,6 @@ function leafRenderer(canvas,scene) {
   }
   const whole=sample(0,0,90,60,24);
   const stoma=sample(29,17,32,26,64);
-  scene.image=whole.image;
   function draw(ctx,viewport,dpr,trace,preview) {
     const k=1e-6*dpr/viewport.pixel;
     const x=viewport.min.x*1e6,y=viewport.min.y*1e6;

@@ -119,6 +119,8 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   if(await page.isVisible('#find')) await page.click('#find');
   assert.match(await pick(),/N₂|O₂|Ar$/);
   await ready();
+  assert.equal(await page.locator('#overview').count(),0);
+  assert.ok(await page.evaluate(()=>!specimens.cloth.scene.image && !specimens.leaf.scene.image));
   const rgb=await page.evaluate(()=>Array.from(view.getContext('2d').getImageData(600,400,1,1).data));
   assert.notDeepEqual(rgb,[16,37,54,255]);
   await select('print');
@@ -150,14 +152,35 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await tap();
   await ready();
   assert.ok(await page.isHidden('#inspect'));
-  assert.ok(await page.isVisible('#pin'));
-  const name=await page.textContent('#stage span');
+  assert.ok(await page.isHidden('#pin'));
+  assert.equal(await z(),0);
+  assert.equal(await page.textContent('#stage span'),'Stomatal pore');
   await page.tap('#stage');
-  assert.equal(await page.textContent('#material'),name);
+  assert.equal(await page.textContent('#material'),'Stomatal pore');
   assert.ok(await page.isVisible('#inspect'));
   assert.ok(await page.isHidden('dialog'));
+  await tap();
+  await ready();
+  assert.ok(await page.isHidden('#inspect'));
+  assert.ok(await page.isHidden('#pin'));
   await page.tap('#home');
   await ready();
+
+  // Two imperfect taps. The first drifts 8 px, the second lands 30 px
+  // away after a pause and drifts slightly upward before release.
+  await send('touchStart',anchor);
+  await send('touchMove',{...anchor,x:164,y:431});
+  await send('touchEnd');
+  await page.waitForTimeout(360);
+  await send('touchStart',{...anchor,x:185,y:437});
+  await send('touchMove',{...anchor,x:189,y:428});
+  await send('touchEnd');
+  await ready();
+  assert.ok(Math.abs(await z()-Math.log10(3))<.001);
+  assert.ok(await page.isHidden('#pin'));
+  await page.tap('#home');
+  await ready();
+
   await tap();
   await send('touchStart',anchor);
   await page.waitForTimeout(360);
@@ -171,9 +194,17 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await ready();
   assert.equal(await z(),.5);
   assert.ok(await page.isHidden('#inspect'));
+  // The label follows the centre while the gesture is anchored off-centre.
+  const expected=await page.evaluate(anchor=>{
+    const scene=specimens.leaf.scene, camera=new Camera(scene);
+    camera.resize(innerWidth,innerHeight);
+    camera.place(camera.world(anchor),anchor,.5);
+    return scene.inspect(camera.centre,scene.stage(camera.pixel)).title;
+  },anchor);
+  assert.equal(await page.textContent('#stage span'),expected);
   await tap();
   await ready();
-  assert.equal(await page.textContent('#stage span'),name);
+  assert.ok(await page.isHidden('#pin'));
   await tap();
   await ready();
   assert.ok(Math.abs(await z()-(.5+Math.log10(3)))<.001);
@@ -190,8 +221,12 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
     const p=specimens.leaf.scene.plastids[2];
     return [innerWidth/2+(p.x-45)*innerHeight/60,innerHeight/2+(p.y-30)*innerHeight/60];
   });
-  await page.touchscreen.tap(x,y);
+  // Pan the selected chloroplast to the centre without opening details.
+  await send('touchStart',{x,y,id:1});
+  await send('touchMove',{x:195,y:422,id:1});
+  await send('touchEnd');
   await ready();
+  assert.ok(await page.isHidden('#pin'));
   for(const name of ['Chloroplast','Chlorophyll a · 610','Magnesium · Mg']) {
     assert.equal(await page.textContent('#stage span'),name);
     assert.ok(await page.isHidden('#inspect'));

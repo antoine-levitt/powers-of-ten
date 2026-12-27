@@ -12,13 +12,13 @@
   <script defer src="polymer.js"></script>
   <script defer src="cutaway.js"></script>
   <script defer src="cloth.js"></script>
-  <script defer src="weave.js"></script>
+  <script defer src="weave.js?v=2"></script>
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js"></script>
   <script defer src="leaf.js"></script>
-  <script defer src="epidermis.js"></script>
-  <script defer src="viewer.js"></script>
+  <script defer src="epidermis.js?v=2"></script>
+  <script defer src="viewer.js?v=2"></script>
   <script defer src="continuity.js"></script>
 </head>
 <body>
@@ -64,7 +64,6 @@
     <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
   </article>
   <div id="ruler"><span></span><div></div></div>
-  <div id="overview" hidden><canvas width="336" height="224" aria-label="Overview. Click to move."></canvas></div>
   <footer>
     <button id="stage" hidden aria-label="About this scale"><b hidden>TODO</b><span></span><i></i><output></output>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
@@ -115,7 +114,7 @@
     </details>
     <section id="air-story">
       <h3>Air in the gaps</h3>
-      <p>Zoom into the leaf pore or a dark square between yarns. Blue pairs are nitrogen, red pairs oxygen and violet singles argon. You can land between molecules. Tap empty air at high magnification and choose “Find a molecule” to centre a nearby particle.</p>
+      <p>Zoom into the leaf pore or a dark square between yarns. Blue pairs are nitrogen, red pairs oxygen and violet singles argon. You can land between molecules. Open the details for empty air at high magnification and choose “Find a molecule” to centre a nearby particle.</p>
       <p>This frozen view projects a 20 nm slice of dry air at 20 °C and 1 atm. The mixture is rounded to 78% N₂, 21% O₂ and 1% Ar. A real pore also carries water vapour and carbon dioxide. Particle sizes are symbolic.</p>
     </section>
     <section id="detail">
@@ -127,7 +126,7 @@
       <p>We show an ordered region throughout. Real fibres also contain disordered material and voids. The illustration leaves those and the dyes out of the molecular view.</p>
       <p>At first each chain looks like a continuous ridge. The bumps come from shading the projected atom positions. This is a drawing aid, not a computed electron density.</p>
       <p>In the ball-and-stick model dark spheres are carbon and pale ones hydrogen. The oblique view shows one row of chains in the <i>bc</i> plane. The pattern repeats every 2.534 Å along a chain and 4.939 Å across. Sphere sizes are symbolic.</p>
-      <p>We used the 300 K fractional coordinates for deuterated polyethylene, with hydrogen in place of deuterium, and the room-temperature chain repeat. Tap an atom or bond to inspect it. “Show chain repeat” highlights one chain and frames two successive CH₂ groups in gold. The frame is one repeat wide and one repeat long. The second chain of the full unit cell lies outside this row.</p>
+      <p>We used the 300 K fractional coordinates for deuterated polyethylene, with hydrogen in place of deuterium, and the room-temperature chain repeat. You can inspect individual atoms and bonds. “Show chain repeat” highlights one chain and frames two successive CH₂ groups in gold. The frame is one repeat wide and one repeat long. The second chain of the full unit cell lies outside this row.</p>
       <h3>Sources</h3>
       <p><a href="https://doi.org/10.3390/polym14214771" target="_blank" rel="noopener">Ivan’kova et al. (2022), §3.3</a> · microfibrils<br>
       <a href="https://doi.org/10.1021/acsomega.8b00506" target="_blank" rel="noopener">Kurita et al. (2018), table 2</a> · crystal structure</p>
@@ -146,7 +145,7 @@
     <section id="guide">
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
-      <p>Scroll or pinch over a point to magnify it. Drag to move around. Tap a point to select it. On a phone, tap the name above the slider to open its details. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
+      <p>Scroll or pinch over a point to magnify it. Drag to move around. On a phone, move the object to the centre and tap its name above the slider for details. With a mouse, click a point to inspect it. Choose a specimen at the top left. The print and cloth share a scale. The leaf opens on a single pore.</p>
       <p>Use the scale below to zoom around the centre or a selected point. Each step makes the field of view ten times narrower. The ruler measures distance on the specimen. On the slider, k means thousand and M means million. Open the ⓘ beside the specimen name for model notes.</p>
       <p>TODO marks a region where more detail still needs to be drawn. Open its details to see what’s missing. You can keep zooming or pan into a neighbouring region.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>

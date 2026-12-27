@@ -3,8 +3,9 @@
 **[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
-Slide down to zoom in and up to zoom out. Tap a point to select it,
-then tap the name above the slider to open its details.
+Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
+Pan to centre an object, then tap its name above the slider for details.
+A single tap on the map only dismisses details.
 On a computer, scroll over the point you want to explore.
 
 ## Running locally
@@ -30,7 +31,7 @@ The three paths start a few micrometres apart.
 - Stay in the slit between the two cells. At 10,000× the air resolves
   into particles. Pan to the edge of the opening at any intermediate scale.
 - Pick a line between two interlocking pavement cells. At 100×, look for
-  two pale walls with a gold seam. Tap each region to identify it.
+  two pale walls with a gold seam. Inspect each region to identify it.
 
 ![Four fields centred on the same point in one chloroplast](leaf-preview.jpg)
 
@@ -87,7 +88,7 @@ specimen list. Remove the entry and its use once the detail exists.
 ## Air in the gaps
 
 Air fills the pore and the 44 µm openings in the weave. At 100M× on cloth
-you can easily land between molecules. Tap there and choose **Find a molecule**
+you can easily land between molecules. Open the details and choose **Find a molecule**
 to centre a nearby particle at the current magnification. This is optional.
 The camera stays put during ordinary inspection.
 
@@ -107,14 +108,14 @@ Try picking the edge of the sun and pressing 10×, 100×, 1000×. At 100×, move
 sideways to a gap in the ink. Pick it, zoom out, then zoom back in.
 The ring marks a fixed point on the paper. Scrolling and pinching zoom
 around the pointer or fingers. The slider follows the ring, or the centre
-if nothing is selected. The overview is draggable.
+if nothing is selected. Home returns to the starting view.
 
 Choose **Woven cloth** in the top left, or open the [cloth directly](https://antoine-levitt.github.io/powers-of-ten/#cloth).
-At 10×, tap a crossing and trace the top thread. Dashes connect the visible
+At 10×, inspect a crossing and trace the top thread. Dashes connect the visible
 sections where another thread passes over it. Drag along the thread to follow
 it beyond the original point. Stop tracing or press Escape to return.
 
-Keep zooming on the cloth. At 100M×, tap a carbon, a hydrogen or a bond.
+Keep zooming on the cloth. At 100M×, inspect a carbon, a hydrogen or a bond.
 **Show chain repeat** follows one chain and frames two successive CH₂ groups.
 Tap the ⓘ beside the specimen name for model notes.
 
@@ -191,7 +192,7 @@ explain the change. The comparison measures consistency, not accuracy.
 - `camera.js` maps metres to CSS pixels. A zoom of 1× fills the window,
   cropping the specimen as needed. A 10× increase divides the width by ten.
   The camera centre stays within the specimen rectangle.
-- `viewer.js` handles gestures, inspection, the ruler and the overview.
+- `viewer.js` handles gestures, inspection and the ruler.
 - `print.js` constructs four screens and a repeating 3.2 mm square of fibres
   from fixed seeds. An inspection queries the full geometry, even at 1×.
   Dimensions and colours are illustrative. The image supplies colours,
@@ -240,7 +241,7 @@ explain the change. The comparison measures consistency, not accuracy.
   organelles and stacks from the same geometry. The interactive canvas and
   the continuity check share these caches and the cloth textures.
 
-The viewer still assumes a rectangular extent, a thumbnail and an inspector
+The viewer still assumes a rectangular extent and an inspector
 with colour swatches. To register another model, see `specimens` in
 `viewer.js`. Each renderer cancels its pending redraws when the user
 switches away. Switching between scenes of equal dimensions preserves the

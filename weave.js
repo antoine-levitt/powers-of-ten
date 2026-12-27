@@ -121,10 +121,6 @@ function clothRenderer(canvas,scene) {
     ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
     ctx.globalAlpha=1;
   }
-  scene.image=document.createElement('canvas');
-  scene.image.width=columns*2;
-  scene.image.height=rows*2;
-  repeatSwatch(scene.image.getContext('2d'),0,0,2,1);
   const close=crossings(1024,6);
 
   const cutaway = cutawayRenderer(output,scene);

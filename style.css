@@ -20,9 +20,9 @@ button:hover {color:#c63d0a}
 button:focus-visible,input:focus-visible {outline:3px solid var(--orange); outline-offset:2px}
 button:disabled {opacity:.4; cursor:default}
 button svg {width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
-.surface,nav,#overview {box-shadow:0 3px 14px #081e2f26,0 1px 3px #081e2f1f; border-radius:14px}
+.surface,nav {box-shadow:0 3px 14px #081e2f26,0 1px 3px #081e2f1f; border-radius:14px}
 .surface {background:var(--paper); color:var(--ink)}
-header,aside,article,footer,#overview,#ruler,#pin {position:fixed}
+header,aside,article,footer,#ruler,#pin {position:fixed}
 header,aside {top:var(--top); display:flex; align-items:center}
 header {left:var(--edge); padding:0 17px; height:60px; gap:12px}
 h1,h2 {font:normal 28px Georgia,'Times New Roman',serif; letter-spacing:-1px; margin:0}
@@ -37,7 +37,7 @@ select:hover {background:#eddfc9}
 #about svg {width:18px}
 aside {right:var(--edge); gap:10px}
 aside button {width:46px; height:46px; border-radius:50%!important}
-#ruler {left:var(--edge); bottom:calc(var(--bottom) + 10px); text-align:center;
+#ruler {pointer-events:none; left:var(--edge); bottom:calc(var(--bottom) + 10px); text-align:center;
   color:white; text-shadow:0 1px 4px #001c29; font:600 14px system-ui}
 #ruler div {margin-top:5px; height:9px; border:solid 2px; border-top:none; filter:drop-shadow(0 1px 2px #001c29)}
 #ruler div:after {content:''; display:block; height:6px; border-right:2px solid; width:calc(50% - 1px); padding-top:2px}
@@ -57,8 +57,6 @@ nav>button {height:48px; width:48px}
 #decades button {position:absolute; transform:translateX(-50%); top:32px; height:26px; min-width:40px; font:13px ui-monospace,monospace; color:#e4e6df}
 #decades button.active {color:var(--orange)}
 #hint {position:absolute; bottom:calc(100% + 14px); color:white; width:100%; text-align:center; font-weight:500; font-size:14px; text-shadow:0 1px 5px #001724,0 1px 3px #001724; pointer-events:none; transition:opacity .35s}
-#overview {right:var(--edge); bottom:var(--bottom); padding:4px; background:var(--paper); border-radius:10px}
-#overview canvas {width:144px; display:block; border-radius:7px; cursor:crosshair; touch-action:none}
 #pin {pointer-events:none; width:var(--diameter,26px); height:var(--diameter,26px); border-radius:50%; border:2px solid white; box-shadow:0 0 0 1px #0f202d, inset 0 0 0 1px #0f202d; transform:translate(-50%,-50%); display:grid; place-items:center}
 #pin.ring:before {display:none}
 #pin:before {content:''; background:white; border:1px solid var(--ink); width:4px; height:4px; border-radius:50%}
@@ -77,8 +75,6 @@ p {margin:12px 0 0}
 #closer {font-weight:600; gap:6px; margin-top:12px}
 #closer svg {width:17px}
 @media(max-width:900px),(max-height:520px) {
-  #overview {bottom:calc(var(--bottom) + 86px)}
-  #overview canvas {width:99px}
   #ruler {bottom:calc(var(--bottom) + 90px)}
 }
 @media(max-width:620px),(max-height:520px) {
@@ -104,7 +100,7 @@ p {margin:12px 0 0}
   article h2 {font-size:22px}
 }
 @media(max-height:520px) {
-  #overview,#hint {display:none}
+  #hint {display:none}
   article {max-height:calc(100% - 145px)}
   #ruler {bottom:calc(var(--bottom) + 72px)}
 }
@@ -135,8 +131,6 @@ dialog a {color:#116881}
 #cloth-story:not([hidden]) + #detail {margin-top:22px; border-top:1px solid #142f3a33; padding-top:16px}
 #position {display:block; padding-right:19px; font-size:11px; letter-spacing:0; overflow-wrap:anywhere}
 @media(max-width:1090px) {
-  body:has(.deep) #overview {bottom:calc(var(--bottom) + 86px)}
-  body:has(.deep) #overview canvas {width:99px}
   body:has(.deep) #ruler {bottom:calc(var(--bottom) + 90px)}
 }
 @media(max-width:635px) {
@@ -144,7 +138,6 @@ dialog a {color:#116881}
   .deep #decades button {font-size:10px}
   .deep #scale {margin-right:22px}
   #stage {font-size:11px; padding:6px 10px; gap:6px}
-  body:has(#stage:not([hidden])) #overview {bottom:calc(var(--bottom) + 120px)}
   body:has(#stage:not([hidden])) #ruler {bottom:calc(var(--bottom) + 120px)}
   article {max-width:245px}
 }
@@ -181,8 +174,7 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
     padding:16px; overscroll-behavior:contain;
   }
   #inspect .close {width:44px; height:44px}
-  body:has(#inspect:not([hidden])) :is(#stage,#ruler,#overview) {display:none}
-  body:has(#stage:not([hidden])) #overview {bottom:calc(var(--bottom) + 132px)}
+  body:has(#inspect:not([hidden])) :is(#stage,#ruler) {display:none}
   body:has(#stage:not([hidden])) #ruler {bottom:calc(var(--bottom) + 132px)}
 }
 @media(min-width:636px) and (max-height:500px) and (pointer:fine) {

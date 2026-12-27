@@ -79,8 +79,6 @@ function start() {
     }
     $('#loading').hidden = true;
   }
-  const map = $('#overview canvas');
-  const overview = map.getContext('2d');
   const slider = $('#zoom');
   const footer = $('footer');
   let decades, inspectedLevel, pinRadius;
@@ -131,27 +129,6 @@ function start() {
     $('#ruler span').textContent = lengthLabel(length);
     $('#ruler div').style.width = length/camera.pixel+'px';
   }
-  function locator() {
-    $('#overview').hidden = camera.z < .06 && Math.abs(camera.centre.x-camera.home.x)<1e-8 && Math.abs(camera.centre.y-camera.home.y)<1e-8;
-    if ($('#overview').hidden) return;
-    const {width:w, height:h} = map;
-    overview.drawImage(scene.image,0,0,w,h);
-    const scale = w/scene.width;
-    const dx = Math.max(5, camera.pixel*camera.w*scale);
-    const dy = Math.max(5, camera.pixel*camera.h*scale);
-    const x = camera.centre.x*scale-dx/2, y = camera.centre.y*scale-dy/2;
-    overview.beginPath();
-    overview.rect(0,0,w,h);
-    overview.rect(x,y,dx,dy);
-    overview.fillStyle = '#06142160';
-    overview.fill('evenodd');
-    overview.strokeStyle = '#102633';
-    overview.lineWidth = 7;
-    overview.strokeRect(x,y,dx,dy);
-    overview.lineWidth = 4;
-    overview.strokeStyle = '#fffbef';
-    overview.strokeRect(x,y,dx,dy);
-  }
   function redraw() {
     if (!frame) frame = requestAnimationFrame(paint);
   }
@@ -192,7 +169,6 @@ function start() {
       if (wasTracing && availableTrace?.stop) setTrace(availableTrace);
     }
     ruler();
-    locator();
     if (selected) {
       const {x,y} = camera.screen(selected);
       const outside = x<0 || y<0 || x>camera.w || y>camera.h;
@@ -349,29 +325,43 @@ function start() {
     const {point,span} = fingers();
     gesture = {anchor:camera.world(point),point,span,z:camera.z,doubleTap};
   }
+  // Distances are CSS pixels. A thumb can land a little differently on
+  // each tap. Only deliberate vertical motion should start drag zoom.
+  const touchTap={interval:430,radius:42,slop:14};
+  const mouseTap={interval:330,radius:24,slop:4};
   view.onpointerdown = e => {
     if(e.button!==0) return;
     interrupt();
-    foldInspector();
+    const touch=e.pointerType==='touch';
+    if(touch || compact.matches) {
+      // A canvas tap only dismisses details. Keep an explicit trace alive
+      // while panning along a thread.
+      if(selected && !trace) clearPoint();
+      else inspector.hidden=true;
+    }
     view.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,pos(e));
     tap=pointers.size===1 ? pos(e) : null;
-    // Decide on the second down so a held second tap can become a drag.
+    const limits=touch ? touchTap : mouseTap;
     const twice=tap && previousTap && previousTap.type===e.pointerType &&
-      e.timeStamp-previousTap.time<330 && distance(previousTap,tap)<28;
+      e.timeStamp-previousTap.time<=limits.interval && distance(previousTap,tap)<=limits.radius;
     previousTap=null;
     begin(!!twice);
-    if(twice) clearPoint();
+    if(twice && selected) clearPoint();
   };
   view.onpointermove = e => {
     if(!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId,pos(e));
-    if(tap && distance(tap,pos(e))<(e.pointerType==='touch'?7:4)) return;
-    tap=null;
     const {point,span}=fingers();
-    if(gesture.doubleTap && e.pointerType==='touch') {
-      // One thumb. Keep the point under the second tap stationary, even
-      // if the finger drifts sideways. A new finger starts a normal pinch.
+    const touch=e.pointerType==='touch';
+    const dragZoom=gesture.doubleTap && touch;
+    if(tap) {
+      const travel=dragZoom ? Math.abs(point.y-tap.y) : distance(tap,point);
+      if(travel<(touch ? touchTap : mouseTap).slop) return;
+      tap=null;
+    }
+    if(dragZoom) {
+      // Anchor to the second touch, even when the thumb drifts sideways.
       const dy=point.y-gesture.point.y;
       camera.place(gesture.anchor,gesture.point,gesture.z+dy/230);
     } else {
@@ -382,16 +372,22 @@ function start() {
   view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => {
     if(!pointers.delete(e.pointerId)) return;
     if(tap && e.type==='pointerup') {
-      if(gesture.doubleTap) zoom(camera.z+Math.log10(3),tap);
+      if(gesture.doubleTap) zoom(camera.z+Math.log10(3),tap,240);
       else {
-        inspect(tap);
+        if(e.pointerType!=='touch' && !compact.matches) inspect(tap);
         previousTap={...tap,time:e.timeStamp,type:e.pointerType};
       }
     }
     tap=null;
     if(pointers.size) begin();
   };
+  // Leave native controls alone, but suppress browser tap emulation on
+  // the map. A tap on a control cannot start a canvas double-tap.
+  view.addEventListener('touchstart',e=>{ if(e.cancelable) e.preventDefault(); },{passive:false});
   view.oncontextmenu=e=>{ if(compact.matches) e.preventDefault(); };
+  document.addEventListener('pointerdown',e=>{
+    if(e.target!==view) previousTap=null;
+  },true);
 
   view.addEventListener('wheel',e => {
     e.preventDefault();
@@ -428,15 +424,6 @@ function start() {
     animation.last=last;
     redraw();
   }, {passive:false});
-  function locate(e) {
-    interrupt();
-    clearPoint();
-    const r = map.getBoundingClientRect();
-    camera.place({x:(e.clientX-r.left)/r.width*scene.width, y:(e.clientY-r.top)/r.height*scene.height},camera.middle,camera.z);
-    redraw();
-  }
-  map.onpointerdown = e => { map.setPointerCapture(e.pointerId); locate(e); };
-  map.onpointermove = e => { if (map.hasPointerCapture(e.pointerId)) locate(e); };
   const dialog = $('dialog');
   function openGuide(about,details=false,compare=false) {
     for (const id of Object.keys(specimens))
