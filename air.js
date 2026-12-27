@@ -92,7 +92,7 @@ function airRenderer() {
       }
     });
   }
-  let pattern;
+  let sample;
   return (ctx,{min,pixel},dpr)=>{
     const res=1e-9/pixel;
     if(res<.002) return;
@@ -105,13 +105,16 @@ function airRenderer() {
     ctx.fillRect(0,0,w,h);
     if(res>1) {
       if(k<20) {
-        if(!pattern) {
+        if(!sample) {
           const tile=document.createElement('canvas');
           tile.width=tile.height=air.size*16;
           particles(tile.getContext('2d'),0,0,air.size,air.size,16,0);
-          pattern=ctx.createPattern(tile,'repeat');
+          sample=filteredImage(tile);
         }
-        pattern.setTransform(new DOMMatrix([k/16,0,0,k/16,-(x%air.size)*k,-(y%air.size)*k]));
+        const img=sample(air.size*k);
+        const pattern=ctx.createPattern(img,'repeat');
+        const ratio=air.size*k/img.width;
+        pattern.setTransform(new DOMMatrix([ratio,0,0,ratio,-(x%air.size)*k,-(y%air.size)*k]));
         ctx.globalAlpha=Math.min(1,(res-1)/5);
         ctx.fillStyle=pattern;
         ctx.fillRect(0,0,w,h);

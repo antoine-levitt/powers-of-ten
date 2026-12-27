@@ -1,7 +1,7 @@
 // Dev check. Compare one field with a mosaic of four subfields at twice
 // the sampling rate. Coordinates and pixel size are in metres.
 async function checkContinuity({id='cloth',x,y,side=192,
-    pixel,steps=32,keepImages=false}={}) {
+    pixel,steps=32,keepImages=false,sameField=false}={}) {
   const entry=specimens[id];
   const scene=entry.scene ? {...entry.scene} : await entry.make();
   x ??= scene.width/2;
@@ -13,22 +13,24 @@ async function checkContinuity({id='cloth',x,y,side=192,
     return canvas.getContext('2d',{alpha:false,willReadFrequently:true});
   };
   const ctx=surface(side), mosaic=surface(2*side), half=surface(side);
-  const fallback=entry.draw?.drawTo ? null : entry.renderer(ctx.canvas,scene);
-  const draw=entry.draw?.drawTo;
-  const render=(left,top,pixel)=>{
+  const fallback=entry.draw ? null : entry.renderer(ctx.canvas,scene);
+  const draw=(fallback ?? entry.draw).drawTo;
+  function render(context,left,top,pixel,dpr=1,moving=false) {
     const min={x:left,y:top}, max={x:left+side*pixel,y:top+side*pixel};
-    if(draw) draw(ctx,{min,max,pixel},1);
-    else fallback({min,max,pixel},1,false);
-  };
+    draw(context,{min,max,pixel},dpr,null,moving);
+  }
   const samples=[];
   for(let n=0;n<=steps;n++){
     const z=steps ? (scene.maxZoom ?? 3)*n/steps : 0;
     const px=pixel*10**-z, span=side*px;
     const left=x-span/2, top=y-span/2;
-    render(left,top,px);
+    render(ctx,left,top,px,1,sameField);
     const coarse=ctx.getImageData(0,0,side,side);
-    for(let i=0;i<2;i++) for(let j=0;j<2;j++) {
-      render(left+i*span/2,top+j*span/2,px/2);
+    // Hold physical scale fixed to isolate a motion preview becoming
+    // sharp. The default mosaic instead crosses a full octave of zoom.
+    if(sameField) render(mosaic,left,top,px,2);
+    else for(let i=0;i<2;i++) for(let j=0;j<2;j++) {
+      render(ctx,left+i*span/2,top+j*span/2,px/2);
       mosaic.drawImage(ctx.canvas,i*side,j*side);
     }
     half.drawImage(mosaic.canvas,0,0,side,side);

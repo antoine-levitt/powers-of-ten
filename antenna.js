@@ -125,8 +125,11 @@ function antennaRenderer({model,visit}) {
     paint(c,atoms);
     return tile;
   }
-  const coarse=sprite(160,false), fine=sprite(1024,true);
-  function labels(c,alpha) {
+  // The subpixel pigments and the final atomic view use the same
+  // projected sites. Filter both so a tiny antenna keeps its average tint.
+  const coarse=filteredImage(sprite(160,false));
+  let fine;
+  function labels(c,alpha,dpr) {
     const m=c.getTransform(),scale=Math.hypot(m.a,m.b);
     c.save();
     c.resetTransform();
@@ -139,7 +142,7 @@ function antennaRenderer({model,visit}) {
       const x=m.a*a.x+m.c*a.y+m.e, y=m.b*a.x+m.d*a.y+m.f;
       const r=scale*a.r;
       if(x<-r||y<-r||x>c.canvas.width+r||y>c.canvas.height+r) continue;
-      if(a.el==='C' && r<18) continue;
+      if(a.el==='C' && r/dpr<12) continue;
       if(occupied.some(o=>(x-o.x)**2+(y-o.y)**2<(.64*(r+o.r))**2)) continue;
       if(model.pick(a.x,a.y)?.atom!==a) continue;
       occupied.push({x,y,r});
@@ -149,14 +152,20 @@ function antennaRenderer({model,visit}) {
     }
     c.restore();
   }
-  return (ctx,p,stack,viewport,fade,preview)=>{
-    const alpha=fade(400,2200);
+  return (ctx,p,stack,viewport,res,dpr)=>{
+    const alpha=refinement(res,550,2000);
     if(!alpha) return;
     const {x,y,w,h}=viewport;
     const {u,v}=p.local(x+w/2,y+h/2);
     const du=(Math.abs(p.cs*w)+Math.abs(p.sn*h))/2;
     const dv=(Math.abs(p.sn*w)+Math.abs(p.cs*h))/2;
-    const detail=fade(18000,84000);
+    const detail=refinement(res,13000,72000);
+    const labelAlpha=refinement(res,155000,345000);
+    const width=extent*.001*res*dpr;
+    const pigment=detail<1 && coarse(width);
+    const vectors=detail===1 && width>1650;
+    if(detail>0 && !vectors && !fine) fine=filteredImage(sprite(1024,true));
+    const atoms=detail>0 && !vectors && fine(width);
     visit(stack,u,v,du,dv,pose=>{
       ctx.save();
       pose.apply(ctx);
@@ -164,11 +173,11 @@ function antennaRenderer({model,visit}) {
         ctx.globalAlpha=opacity;
         ctx.drawImage(image,-extent/2,-extent/2,extent,extent);
       }
-      if(detail<1) stamp(coarse,alpha);
+      if(pigment) stamp(pigment,alpha);
       if(detail>0) {
-        if(!preview && fade(180000,210000)===1) paint(ctx,true,true);
-        else stamp(fine,detail);
-        if(fade(210000,480000)>0) labels(ctx,fade(210000,480000));
+        if(vectors) paint(ctx,true,true);
+        else stamp(atoms,detail);
+        if(labelAlpha) labels(ctx,labelAlpha,dpr);
       }
       ctx.restore();
     });

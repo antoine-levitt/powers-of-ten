@@ -14,7 +14,7 @@ const {pathToFileURL}=require('node:url');
       await img.decode();
       const model=makeLeaf(img);
       const {relief,tissue}=leafRenderer(document.createElement('canvas'),model).plates();
-      return {relief:relief.toDataURL('image/webp',.7),tissue:tissue.toDataURL('image/webp',.68)};
+      return {relief:relief.toDataURL('image/webp',.7),tissue:tissue.toDataURL('image/webp',.48)};
     },'data:image/webp;base64,'+readFileSync(__dirname+'/blade.webp','base64'));
     for(const [name,url] of Object.entries(data))
       writeFileSync(__dirname+'/'+name+'.webp',Buffer.from(url.split(',')[1],'base64'));

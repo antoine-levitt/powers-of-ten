@@ -219,6 +219,19 @@ for (const [x,y] of [[.0768,.0512],[.061283,.043329]]) {
   numbers. The final sample also evaluates the renderer one octave past
   the zoom limit.
 
+To isolate a change in sampling rate, add `sameField:true`. The two
+renders then use the same camera and physical magnification. One is a
+moving preview at pixel ratio 1 and the other a settled view at ratio 2,
+reduced to the same size. This catches structures that appear or disappear
+when the user lifts a finger. For instance, with the leaf open, try
+
+```js
+const {target} = specimens.leaf.scene.views.magnesium()
+console.table(await checkContinuity({
+  id:'leaf', ...target, pixel:2.5e-10, steps:0, sameField:true
+}))
+```
+
 For each new specimen, decide which fine features contribute to the
 coarse view. Reduce their geometry or average their appearance before
 inventing a coarse symbol. Keep lighting, colour and annotations separate.
@@ -230,7 +243,26 @@ explain the change. The comparison measures consistency, not accuracy.
 - `camera.js` maps metres to CSS pixels. The leaf views fit the whole specimen
   at 1×. Paper and cloth fill the window and crop as needed. A 10× increase divides the width by ten.
   The camera centre stays within the specimen rectangle.
-- `viewer.js` handles gestures, inspection and the ruler.
+- `viewer.js` handles gestures, inspection and the ruler. One scene is
+  active. A new route cancels unfinished image requests. After the new scene
+  is ready the viewer drops the previous model, renderer and inspection
+  callbacks. A 48 MiB least-recently-used cache shares decoded source images
+  across visits. This budget counts RGBA pixels. It excludes the active
+  model, frame buffers, temporary images and browser caches.
+- `detail.js` keeps two choices separate. Use `refinement` for the
+  continuous change of representation with log magnification. Pass CSS
+  pixels per physical unit, regardless of device pixel ratio. Use
+  `filteredImage` for the raster resolution, passing the actual number of
+  device pixels across a stamp or texture period. The renderer generates
+  smaller images by successive 2× reductions and keeps the model's original
+  origin and period. Water, air, chlorophyll and the polymer cutaway all
+  use this filter.
+- `camera.js` also provides `interactiveRenderer`. Supply a drawing function
+  that accepts a target context, viewport, pixel ratio, optional trace and
+  preview flag. Any coarser preview must preserve the camera and model.
+  The viewer caps motion previews at 420,000 pixels by default. It draws
+  at full resolution after 75 ms of inactivity or at the end of an
+  animation. Optional warm-up tasks run in idle time where supported.
 - `print.js` constructs four screens and a repeating 3.2 mm square of fibres
   from fixed seeds. An inspection queries the full geometry, even at 1×.
   Dimensions and colours are illustrative. The image supplies colours,
@@ -240,10 +272,8 @@ explain the change. The comparison measures consistency, not accuracy.
   the model. The same fibre ribbons are drawn into a repeating texture
   and redrawn as paths at high magnification. At low magnification, a
   point near a dot boundary may look different from its inspection result.
-  While moving at high magnification, the renderer uses a 320,000 pixel
-  preview and keeps the cached textures visible longer. It redraws at full
-  resolution after 75 ms without movement or at the end of a zoom animation.
-  Camera coordinates and point queries are independent of this preview.
+  Paper uses a 320,000 pixel motion budget. Packed bins hold the four
+  halftone screens. Only the visible dots become JavaScript objects.
 
 - `cloth.js` defines a plain weave, a repeating colour sequence and
   48 idealised surface fibres per cylindrical thread. The thread and fibre
@@ -280,6 +310,13 @@ explain the change. The comparison measures consistency, not accuracy.
 - `slice.js` defines the transverse section. Both cuts use `leaf-cells.js`
   to specify the organelles and `epidermis.js` to draw them. `water.js`
   shares a single geometry between picking and rendering.
+- `epidermis.js` uses the blade image for transmitted light while the
+  surface relief appears. That illumination fades in the cutaway. At
+  cell scale the cached and live views share the same organelle geometry.
+  Membrane lanes resolve according to the screen spacing between sacs.
+  At very high magnification a stroke covering the whole field can be
+  replaced by a local fill. Atoms and labels use the same positions at
+  every sampling rate.
 - After changing the cell geometry or colours, run `node bake-leaf.cjs`
   to rebuild `relief.webp` and `tissue.webp` from the same paths used at
   high zoom. This needs the browser test dependencies below. Run
@@ -296,6 +333,13 @@ without a browser. No packages are required. After bundling, run
 `node --test browser.test.cjs` for the optional integration checks. These
 use `playwright-core` and Chrome. Set `CHROME` to the browser executable if
 it lives elsewhere than `/usr/bin/google-chrome`.
+
+On Linux, `node sizing/measure.cjs` serves the viewer on loopback and
+samples Chrome process memory above a blank page, the JS heap, frame
+intervals and model coverage. Run `STRESS=1 node sizing/measure.cjs` for
+20 extra scene switches and an assertion that only the active scene is
+retained. Both runs use desktop Chrome with a phone viewport. Measure
+on the target device before drawing conclusions about phone performance.
 
 ## Artwork
 

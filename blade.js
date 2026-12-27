@@ -1,7 +1,7 @@
 // The photograph-like surface supplies the outline, lighting and visible
 // traces of veins. It is not a measurement of the cells underneath.
 function bladeModel(source) {
-  const w=source.naturalWidth,h=source.naturalHeight;
+  const w=source.naturalWidth || source.width,h=source.naturalHeight || source.height;
   const buffer=document.createElement('canvas');
   buffer.width=w; buffer.height=h;
   const g=buffer.getContext('2d',{willReadFrequently:true});
@@ -17,6 +17,12 @@ function bladeModel(source) {
     while(b>=a && rgba[(y*w+b)*4+3]<160) b--;
     if(a<=b) { west.push([a,y+.5]); east.push([b+1,y+.5]); }
   }
+  // The only remaining image query is a binary contrast test.
+  const veins=new Uint8Array(w*h);
+  for(let i=0;i<veins.length;i++) {
+    veins[i]=rgba[4*i+2]>62 && rgba[4*i]>174 && rgba[4*i+1]>189;
+  }
+  buffer.width=buffer.height=1;
   function relation(min,spanX,spanY) {
     const x=min.x/unit, end=x+spanX/unit, y=min.y/unit, bottom=y+spanY/unit;
     let inside=y>=west[0][1] && bottom<=west.at(-1)[1],outside=true;
@@ -39,8 +45,7 @@ function bladeModel(source) {
     if(y>1454) return 'Petiole';
     g.lineWidth=4+18*(y/h)**1.5;
     if(g.isPointInStroke(rib,x,y)) return 'Midrib';
-    const i=4*(Math.floor(x)+w*Math.floor(y));
-    if(rgba[i+2]>62 && rgba[i]>174 && rgba[i+1]>189) return 'Vein';
+    if(veins[Math.floor(x)+w*Math.floor(y)]) return 'Vein';
     return 'Leaf blade';
   }
   return {source,unit,width,height,relation,boundary,contains,feature};

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = ['camera.js','air.js','water.js','polymer.js','cloth.js','regions.js','lhcii-data.js','antenna.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const source = ['camera.js','detail.js','air.js','water.js','polymer.js','cloth.js','regions.js','lhcii-data.js','antenna.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const {Camera,cloth,air,water,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,water,cloth:makeCloth(),placement,modelCoverage,antennaField})');
 const at = (u,v) => cloth.inspect({
   x:(cloth.origin.x+u)*cloth.width/cloth.columns,
@@ -190,5 +190,33 @@ test('the whole leaf fits both phone and laptop before a point is magnified',()=
       const q=c.screen(point);
       assert.ok(Math.hypot(q.x-finger.x,q.y-finger.y)<.0001);
     }
+  }
+});
+
+test('decoded pixels use a byte budget and eviction follows last use',()=>{
+  const cache=vm.runInNewContext(source+'\n;pixelCache(64)');
+  const a={naturalWidth:2,naturalHeight:3}, b={width:3,height:3};
+  cache.put('a',a);
+  cache.put('b',b);
+  assert.equal(cache.bytes,60);
+  assert.equal(cache.get('a'),a);
+  cache.put('c',b);
+  assert.equal(cache.get('b'),undefined);
+  assert.equal(cache.get('a'),a);
+  cache.put('d',{width:10,height:10});
+  assert.equal(cache.get('d'),undefined);
+  cache.put('a',{width:1,height:1});
+  assert.equal(cache.bytes,40);
+});
+
+test('refinement is continuous in log magnification with fixed endpoints',()=>{
+  const fade=vm.runInNewContext(source+'\n;refinement');
+  assert.equal(fade(.9,1,100),0);
+  assert.equal(fade(10,1,100),.5);
+  assert.equal(fade(110,1,100),1);
+  for(const s of [.01,1,10,250,1e9]) {
+    const t=fade(2*s,s,10*s);
+    assert.ok(Math.abs(t+fade(5*s,s,10*s)-1)<1e-12);
+    assert.ok(t>0 && t<.5);
   }
 });

@@ -151,7 +151,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.match(await pick(),/N₂|O₂|Ar$/);
   await ready();
   assert.equal(await page.locator('#overview,#zoom,#decades').count(),0);
-  assert.ok(await page.evaluate(()=>!specimens.cloth.scene.image && !specimens.leaf.scene.image));
+  assert.ok(await page.evaluate(()=>!specimens.cloth.scene.image && !specimens.leaf.scene && !specimens.slice.draw));
   const rgb=await page.evaluate(()=>Array.from(view.getContext('2d').getImageData(600,400,1,1).data));
   assert.notDeepEqual(rgb,[16,37,54,255]);
   await select('print');
@@ -482,4 +482,130 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
     }
   }
   assert.deepEqual(errors,[]);
+});
+
+test('superseded loads cannot replace the active scene, even after revisiting the same route',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  page.setDefaultTimeout(4000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.waitForFunction(()=>specimens.leaf.scene);
+  const result=await page.evaluate(async()=>{
+    const active=()=>Object.keys(specimens).filter(key=>specimens[key].scene || specimens[key].draw);
+    const frame=()=>new Promise(requestAnimationFrame);
+    const go=async name=>{
+      const routed=new Promise(resolve=>window.addEventListener('hashchange',resolve,{once:true}));
+      location.hash=name;
+      await routed;
+      await frame();
+    };
+    const sample=()=>{
+      const s=specimens.leaf.scene;
+      return ['stoma','wall','magnesium','nucleus'].map(name=>s.inspect(s.views[name]().target,5).title);
+    };
+    const original=sample();
+    const make=specimens.slice.make;
+    let resume,signal;
+    specimens.slice.make=s=>new Promise(resolve=>{signal=s;resume=()=>resolve(make());});
+    await go('slice');
+    await go('leaf');
+    const afterCancel=active();
+    specimens.slice.make=make;
+    await go('slice/pore');
+    const current=specimens.slice.scene;
+    resume();
+    await frame();
+    const stable=specimens.slice.scene===current;
+    const inSlice=active();
+    await go('leaf/magnesium');
+    for(let i=0;i<120 && !specimens.leaf.scene;i++) await frame();
+    const again=sample();
+    specimens.slice.make=async()=>{throw new Error('test load failure')};
+    await go('slice');
+    const recovered=location.hash==='#leaf' && document.querySelector('#specimen').value==='leaf';
+    return {aborted:signal.aborted,stable,afterCancel,inSlice,final:active(),original,again,recovered};
+  });
+  assert.ok(result.aborted && result.stable && result.recovered);
+  assert.deepEqual(result.afterCancel,['leaf']);
+  assert.deepEqual(result.inSlice,['slice']);
+  assert.deepEqual(result.final,['leaf']);
+  assert.deepEqual(result.original,result.again);
+  assert.deepEqual(errors,[]);
+});
+
+test('local wall queries agree with full paths and deep views skip huge strokes',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.waitForFunction(()=>specimens.leaf.scene);
+  const stats=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf;
+    const {patch}=scene.neighbourhood(scene.centre);
+    const matches=[];
+    for(const width of [.034,.334,.35,2.9]) for(let i=0;i<36;i++) {
+      const x=i*.035-.55,y=13;
+      if(patch.onWall(x,y,width)!==patch.stroke(patch.walls,x,y,width)) matches.push({width,x,y});
+    }
+    const camera=new Camera(scene);
+    camera.resize(390,844);
+    const canvas=document.createElement('canvas');
+    canvas.width=390;canvas.height=844;
+    const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const stroke=g.stroke;
+    let max=0;
+    g.stroke=function(...args){
+      const {a,b}=this.getTransform();
+      max=Math.max(max,this.lineWidth*Math.hypot(a,b));
+      stroke.apply(this,args);
+    };
+    for(const id of ['nucleus','wall']) {
+      camera.place(scene.views[id]().target,camera.middle,camera.maxZoom);
+      draw.drawTo(g,camera.viewport,1);
+      g.getImageData(195,422,1,1);
+    }
+    return {matches,max};
+  });
+  assert.deepEqual(stats.matches,[]);
+  assert.ok(stats.max<100000,'Unexpected stroke width '+stats.max);
+});
+
+test('a gesture settling at the same physical scale preserves the leaf representation',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
+  await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href+'#leaf');
+  await page.waitForFunction(()=>specimens.leaf.scene);
+  const samples=await page.evaluate(async()=>{
+    const scene=specimens.leaf.scene, snapshots=[];
+    for(const [name,scales] of [
+      ['stoma',[.2,1,6,9,13]],['chloroplast',[30,50,80,120]],
+      ['magnesium',[620,1400,2400,4000,6000,10000,22000,50000,205000,300000]]
+    ]) for(const res of scales) {
+      const [row]=await checkContinuity({id:'leaf',...scene.views[name]().target,
+        steps:0,pixel:1e-6/res,side:192,sameField:true});
+      snapshots.push({name,res,...row});
+    }
+    // At a repeat corner Canvas used to lose a wide cytoplasmic band
+    // at DPR 1 while the geometric coverage test retained it at DPR 2.
+    const {world}=scene.neighbourhood(scene.centre);
+    for(const res of [5000,10000,15000]) {
+      const [row]=await checkContinuity({id:'leaf',...world(312,264),
+        steps:0,pixel:1e-6/res,side:96,sameField:true});
+      snapshots.push({name:'repeat corner',res,...row});
+    }
+    return snapshots;
+  });
+  // Some difference is expected from antialiasing thin paths and text.
+  // A wholesale switch of membrane colour or detail used to reach 14.
+  for(const row of samples) {
+    assert.ok(row.error<6,JSON.stringify(row));
+    assert.ok(row.drift<4,JSON.stringify(row));
+  }
 });

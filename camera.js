@@ -45,15 +45,23 @@ class Camera {
 
 // Share the expensive specimen caches with the comparison canvases. Only
 // the interactive canvas gets a lower-resolution preview during a gesture.
-function interactiveRenderer(canvas,draw,previewWhen) {
+function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,warm=[]}={}) {
   const output=canvas.getContext('2d',{alpha:false});
   const preview=document.createElement('canvas');
   const draft=preview.getContext('2d',{alpha:false});
-  let pending;
+  let pending,idle;
+  function prefetch() {
+    if(!warm.length || !window.requestIdleCallback) return;
+    idle=requestIdleCallback(()=>{
+      warm.shift()();
+      prefetch();
+    });
+  }
+  prefetch();
   function render(viewport,dpr,moving,trace) {
     clearTimeout(pending);
     const factor=moving && previewWhen(viewport)
-      ? Math.min(1,Math.sqrt(420000/(canvas.width*canvas.height))) : 1;
+      ? Math.min(1,Math.sqrt(budget/(canvas.width*canvas.height))) : 1;
     if(factor===1) return draw(output,viewport,dpr,trace);
     const w=Math.ceil(canvas.width*factor), h=Math.ceil(canvas.height*factor);
     if(preview.width!==w || preview.height!==h) {
@@ -66,6 +74,10 @@ function interactiveRenderer(canvas,draw,previewWhen) {
     pending=setTimeout(()=>draw(output,viewport,dpr,trace),75);
   }
   render.drawTo=draw;
-  render.cancel=()=>clearTimeout(pending);
+  render.cancel=()=>{
+    clearTimeout(pending);
+    if(idle!==undefined) cancelIdleCallback(idle);
+    preview.width=preview.height=0;
+  };
   return render;
 }

@@ -52,7 +52,7 @@ function makeLeaf(source) {
       return {title,description:surfaceInfo[title],layers:[],find};
     }
     const {x,y,patch,world}=neighbourhood(point);
-    const {walls,stroke}=patch;
+    const {onWall,stroke}=patch;
     const {u,v,inside,inPore}=patch.locate(x,y);
     const layers=[inside?{name:'Guard cell',color:'#69a638'}:{name:'Pavement cell',color:'#59b89b'}];
     const info=(title,description,id)=>({title,description,layers,todo:coverage.at(id,level)});
@@ -71,15 +71,15 @@ function makeLeaf(source) {
       return result;
     }
     if(stroke(guard,Math.abs(u),v,.63)) return info('Guard cell wall','This wall encloses one of the two guard cells. Follow it round to the thicker wall at the pore.','wall');
-    if(!inside && stroke(walls,x,y,.35)) {
-      if(level>1 && stroke(walls,x,y,.034)) return info('Middle lamella','This pectin-rich layer holds the walls of two neighbours together. Its width here is illustrative.','seam');
-      if(level>1 && !stroke(walls,x,y,.334)) return info('Plasma membrane','This thin membrane separates the cell contents from the wall.','membrane');
+    if(!inside && onWall(x,y,.35)) {
+      if(level>1 && onWall(x,y,.034)) return info('Middle lamella','This pectin-rich layer holds the walls of two neighbours together. Its width here is illustrative.','seam');
+      if(level>1 && !onWall(x,y,.334)) return info('Plasma membrane','This thin membrane separates the cell contents from the wall.','membrane');
       return info(level>1?'Primary cell wall':'Two adjoining walls','Each neighbour contributes about 150 nm of wall. The gold seam between them is the middle lamella. Fine lines suggest cellulose fibres.','wall');
     }
     const result=organism.inspectOrganelles(patch,x,y,inside,point,world,level,layers);
     if(result) return result;
     if(inside) return info('Guard cell','This curved cell and its partner control the opening of the pore. Explore a dark green chloroplast or the blue nucleus.','cytoplasm');
-    if(stroke(walls,x,y,2.9)) return info('Cytoplasm','A thin layer of cytoplasm lines the wall around the central vacuole.','cytoplasm');
+    if(onWall(x,y,2.9)) return info('Cytoplasm','A thin layer of cytoplasm lines the wall around the central vacuole.','cytoplasm');
     return level<2 ? info('Pavement cell','These cells interlock across the leaf. The pale centre is a large fluid-filled vacuole.') :
       water.inspect(point,level,info('Vacuole','This compartment holds water and dissolved substances. Zoom in to see a layer of water molecules.','vacuole'));
   }

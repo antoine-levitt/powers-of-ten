@@ -47,8 +47,8 @@ function waterLayer() {
 const water=waterLayer();
 
 function waterRenderer() {
-  let tile;
-  function paint(ctx,x,y,w,h,k,labels) {
+  let sample;
+  function paint(ctx,x,y,w,h,k,res) {
     water.visit(x,y,w,h,(m,u,v)=>{
       ctx.beginPath();
       for(const a of m.atoms.slice(0,2)) {
@@ -60,11 +60,14 @@ function waterRenderer() {
         const shade=ctx.createRadialGradient(x-.32*r,y-.38*r,.02*r,x,y,r);
         shade.addColorStop(0,a.colors[0]);shade.addColorStop(.52,a.colors[1]);shade.addColorStop(1,a.colors[2]);
         ctx.fillStyle=shade;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
-        if(labels && r>15) {
+        const labels=refinement(res*a.r,12,20);
+        if(labels) {
+          ctx.globalAlpha=labels;
           ctx.fillStyle=a.symbol==='H'?'#16495d':'#fff9dd';
           ctx.font='600 '+Math.round(r*.8)+'px system-ui';
           ctx.textAlign='center';ctx.textBaseline='middle';
           ctx.fillText(a.symbol,x,y);
+          ctx.globalAlpha=1;
         }
       }
     });
@@ -74,19 +77,21 @@ function waterRenderer() {
     if(res<1) return;
     const k=res*dpr,x=viewport.min.x*1e9,y=viewport.min.y*1e9;
     const w=ctx.canvas.width,h=ctx.canvas.height;
-    const opacity=Math.min(1,Math.log(res)/Math.log(16));
+    const opacity=refinement(res,1,16);
     ctx.save();ctx.resetTransform();
     ctx.fillStyle='#135469';ctx.globalAlpha=opacity;ctx.fillRect(0,0,w,h);
-    if(k<320) {
-      if(!tile) {
-        tile=document.createElement('canvas');
+    if(k<320 && res<160) {
+      if(!sample) {
+        const tile=document.createElement('canvas');
         tile.width=tile.height=1152;
-        paint(tile.getContext('2d'),0,0,water.size,water.size,tile.width/water.size,false);
+        paint(tile.getContext('2d'),0,0,water.size,water.size,tile.width/water.size,0);
+        sample=filteredImage(tile);
       }
+      const tile=sample(water.size*k);
       const pattern=ctx.createPattern(tile,'repeat'),s=water.size*k/tile.width;
       pattern.setTransform(new DOMMatrix([s,0,0,s,-(x%water.size)*k,-(y%water.size)*k]));
       ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
-    } else paint(ctx,x,y,w/k,h/k,k,true);
+    } else paint(ctx,x,y,w/k,h/k,k,res);
     ctx.restore();
   };
 }

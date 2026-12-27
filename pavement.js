@@ -56,10 +56,13 @@ function pavementField(guard,pore) {
       c.lineJoin=c.lineCap='round';
       c.strokeStyle='#808080';c.lineWidth=7;c.stroke(wall);
       c.strokeStyle='#ffffff';c.lineWidth=4;c.stroke(wall);
-      distances=c.getImageData(0,0,map.width,map.height).data;
+      const rgba=c.getImageData(0,0,map.width,map.height).data;
+      distances=new Uint8Array(map.width*map.height);
+      for(let i=0;i<distances.length;i++) distances[i]=rgba[4*i];
+      map.width=map.height=0;
     }
     const i=Math.floor(2*((x%width+width)%width)),j=Math.floor(2*((y%height+height)%height));
-    return distances[4*(i+2*width*j)]<(r>2 ? 80 : 155);
+    return distances[i+2*width*j]<(r>2 ? 80 : 155);
   }
   function patch(left,top,w,h,surface=false) {
     const walls=new Path2D(),edges=[],stomata=[],cells=[],plastids=[],nuclei=[],mitochondria=[];
@@ -132,7 +135,13 @@ function pavementField(guard,pore) {
       }
       return {u:20,v:20,inside:false,inPore:false};
     }
-    return {walls,edges,stomata,cells,plastids,nuclei,mitochondria,locate,stroke};
+    // Testing a sub-nanometre stroke on the entire patch makes Canvas
+    // flatten hundreds of unrelated curves. Test nearby edges only.
+    function onWall(x,y,width) {
+      return edges.some(e=>Math.abs(x-e.x)<=e.r+width/2 &&
+        Math.abs(y-e.y)<=e.r+width/2 && stroke(e.edge,x,y,width));
+    }
+    return {onWall,walls,edges,stomata,cells,plastids,nuclei,mitochondria,locate,stroke};
   }
   return {patch,width,height};
 }

@@ -75,27 +75,59 @@ function leafRenderer(canvas,scene) {
     }
     return tile;
   }
-  const bilayer=lipidTile();
-  // Batch all sacs in a granum. Their outlines are independent of zoom.
-  const outlines=new WeakMap();
-  function paths(stack) {
-    if(outlines.has(stack)) return outlines.get(stack);
+  const bilayer=filteredImage(lipidTile());
+  // The unresolved silhouette is the envelope of the actual sacs.
+  // Cache it separately so a cell viewed from afar never builds thousands
+  // of subpixel membrane paths. Bridges also stay in the plastid frame.
+  const outlines=new WeakMap(), bridges=new WeakMap();
+  function paths(stack,detailed) {
     const {x,y,w,n}=stack;
-    const block=new Path2D(), lipid=new Path2D(), core=new Path2D(), lumen=new Path2D();
-    const height=repeat*(n-1)+sac;
-    block.roundRect(x-w/2,y-height/2,w,height,.016);
+    let result=outlines.get(stack);
+    if(!result) {
+      const block=new Path2D(),height=repeat*(n-1)+sac;
+      block.roundRect(x-w/2,y-height/2,w,height,.016);
+      result={block};
+      outlines.set(stack,result);
+    }
+    if(!detailed || result.lipid) return result;
+    const lipid=new Path2D(),core=new Path2D(),lumen=new Path2D();
     for(let i=0;i<n;i++) {
       const top=y+(i-(n-1)/2)*repeat-sac/2;
       for(const [path,inset] of [[lipid,0],[core,.0009],[lumen,membrane]]) {
         path.roundRect(x-w/2+inset,top+inset,w-2*inset,sac-2*inset,sac/2-inset);
       }
     }
-    const result={block,lipid,core,lumen};
-    outlines.set(stack,result);
-    return result;
+    return Object.assign(result,{lipid,core,lumen});
   }
-  function section(ctx,viewport,dpr,preview=false) {
-    const k=1e-6*dpr/viewport.pixel;
+  // A stroke on a wall or a guard cell can become millions of pixels
+  // wide. Only submit the stroke if one of its boundaries can actually
+  // cross the viewport. Work in nm for accurate Canvas hit testing.
+  const test=document.createElement('canvas').getContext('2d');
+  const enlarged=new WeakMap();
+  function strokeRegion(ctx,path,width,diameter) {
+    const inv=ctx.getTransform().inverse();
+    const {x,y}=inv.transformPoint({x:ctx.canvas.width/2,y:ctx.canvas.height/2});
+    let nm=enlarged.get(path);
+    if(!nm) {
+      nm=new Path2D();
+      nm.addPath(path,new DOMMatrix().scale(1000));
+      enlarged.set(path,nm);
+    }
+    test.lineCap=ctx.lineCap;
+    test.lineJoin=ctx.lineJoin;
+    const contains=d=>{
+      test.lineWidth=d*1000;
+      return test.isPointInStroke(nm,x*1000,y*1000);
+    };
+    // Allow a pixel of antialiasing and the tolerance of the curve test.
+    const margin=diameter*1.01+.001;
+    if(!contains(width+margin)) return -1;
+    if(width>margin && contains(width-margin)) return 1;
+    return 0;
+  }
+  function section(ctx,viewport,dpr) {
+    const res=1e-6/viewport.pixel;
+    const k=res*dpr;
     const w=ctx.canvas.width/k,h=ctx.canvas.height/k;
     const mid={x:viewport.min.x+w*.5e-6,y:viewport.min.y+h*.5e-6};
     const region=scene.neighbourhood(mid,w,h);
@@ -103,12 +135,25 @@ function leafRenderer(canvas,scene) {
     const x=region.x-w/2,y=region.y-h/2;
     const dx=mid.x*1e6-region.x,dy=mid.y*1e6-region.y;
     const visible=(u,v,r)=>u+r>=x && u-r<=x+w && v+r>=y && v-r<=y+h;
-    const fade=(a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a)));
+    const fade=(a,b)=>refinement(res,a,b);
     function fill(path,color) {
       ctx.fillStyle=color;
       ctx.fill(path);
     }
     function stroke(path,width,color) {
+      if(res>1600 && width*res>300) {
+        const extent=strokeRegion(ctx,path,width,Math.hypot(w,h));
+        if(extent<0) return;
+        if(extent>0) {
+          ctx.fillStyle=color;
+          // Preserve the local transform for patterns and gradients.
+          const inv=ctx.getTransform().inverse();
+          const centre=inv.transformPoint({x:ctx.canvas.width/2,y:ctx.canvas.height/2});
+          const r=w+h;
+          ctx.fillRect(centre.x-r,centre.y-r,2*r,2*r);
+          return;
+        }
+      }
       ctx.strokeStyle=color;
       ctx.lineWidth=width;
       ctx.stroke(path);
@@ -117,23 +162,29 @@ function leafRenderer(canvas,scene) {
     const linear=(x,y,u,v,...colors)=>stops(ctx.createLinearGradient(x,y,u,v),colors);
     function granum(p,stack) {
       const {x:u,y:v,n}=stack;
-      const {block,lipid,core,lumen}=paths(stack);
-      fill(block,'#135435');
-      const detail=fade(40,160);
+      // A sac repeats every 15.7 nm. Resolve the individual lanes as
+      // their separation grows from about half a pixel to three pixels.
+      const detail=refinement(res*repeat,.55,3);
+      const {block,lipid,core,lumen}=paths(stack,detail>0);
+      if(detail<1) {
+        const half=(n-1)*repeat/2+sac/2;
+        fill(block,linear(u,v-half,u,v+half,'#4e923f','#145839','#0b4834'));
+      }
       if(!detail) return;
       ctx.save();
       ctx.globalAlpha=detail;
       fill(block,'#98be48');
       fill(lipid,'#063b39');
-      const alpha=fade(1450,8200);
-      if(k>150) {
-        ctx.globalAlpha=fade(150,480)*(1-alpha*.85);
+      const alpha=fade(1050,6700);
+      if(res>120) {
+        ctx.globalAlpha=fade(120,390)*(1-alpha*.85);
         stroke(lipid,.00065,'#064137');
         stroke(core,.0019,'#2b8a65');
       }
       if(alpha>0) {
-        const pattern=ctx.createPattern(bilayer,'repeat');
-        pattern.setTransform(new DOMMatrix().translate(u,v-n*repeat/2).scale(repeat/512));
+        const image=bilayer(k*repeat);
+        const pattern=ctx.createPattern(image,'repeat');
+        pattern.setTransform(new DOMMatrix().translate(u,v-n*repeat/2).scale(repeat/image.width));
         ctx.globalAlpha=alpha;
         fill(lipid,pattern);
       }
@@ -144,7 +195,7 @@ function leafRenderer(canvas,scene) {
         drawWater(ctx,viewport,dpr);
       }
       ctx.restore();
-      drawAntenna(ctx,p,stack,{x,y,w,h},fade,preview);
+      drawAntenna(ctx,p,stack,{x,y,w,h},res,dpr);
     }
     // At molecular scales the surrounding cell can span tens of millions
     // of pixels. Skip it when an opaque organelle covers the entire view.
@@ -176,6 +227,18 @@ function leafRenderer(canvas,scene) {
           o.apply(ctx);
           drawMitochondrion(o,interior);
         }
+        ctx.restore();
+        grain();
+        return;
+      }
+      for(const o of nuclei) {
+        if(!visible(o.x,o.y,o.a)) continue;
+        const {u,v}=o.local(region.x,region.y);
+        if(Math.hypot(u/o.a,v/o.b)+(r+.07)/o.b>=1) continue;
+        ctx.save();
+        ctx.setTransform(k,0,0,k,-x*k,-y*k);
+        o.apply(ctx);
+        nucleus(o,null);
         ctx.restore();
         grain();
         return;
@@ -233,8 +296,8 @@ function leafRenderer(canvas,scene) {
           [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
           [.84,'#246f56'],[.59,'#125049'],[.35,'#0c5244'],[.334,'#d7e899']])
         stroke(walls,width,col);
-      if(k>55) {
-        ctx.globalAlpha=fade(55,180);
+      if(res>45) {
+        ctx.globalAlpha=fade(45,150);
         stroke(walls,.327,texture(ctx,fibrils,.43,dx,dy));
         ctx.globalAlpha=1;
       }
@@ -245,9 +308,16 @@ function leafRenderer(canvas,scene) {
     function stacks(p) {
       scene.prepare(p);
       // Thin bridges join successive stacks in each row.
+      const centre=p.local(region.x,region.y);
+      const halfHeight=(Math.abs(p.sn)*w+Math.abs(p.cs)*h)/2;
       for(const row of p.rows) {
-        const arc=new Path2D();
-        row.forEach(({x,y},i)=>i?arc.lineTo(x,y):arc.moveTo(x,y));
+        if(Math.abs(row[0].y-centre.v)>halfHeight+.14) continue;
+        let arc=bridges.get(row);
+        if(!arc) {
+          arc=new Path2D();
+          row.forEach(({x,y},i)=>i?arc.lineTo(x,y):arc.moveTo(x,y));
+          bridges.set(row,arc);
+        }
         stroke(arc,.016,'#165733');
         stroke(arc,.006,'#9bb748');
         for(const stack of row) {
@@ -270,7 +340,12 @@ function leafRenderer(canvas,scene) {
       stroke(path,.052,'#0e382d');
       stroke(path,.042,'#dbed86');
       stroke(path,.012,'#285844');
-      stacks(p);
+      const reveal=fade(4,17);
+      if(reveal) {
+        ctx.globalAlpha=reveal;
+        stacks(p);
+        ctx.globalAlpha=1;
+      }
       stroke(path,.034,'#ceec8c');
       stroke(path,.022,'#13553c');
       stroke(path,.013,'#d6ee8f');
@@ -279,17 +354,29 @@ function leafRenderer(canvas,scene) {
     }
     function nucleus(o,path) {
       const {a,b}=o;
-      fill(path,wash(-a*.32,-b*.4,a*1.35,'#daefe8','#93bbb8','#548997','#355769'));
-      stroke(path,.13,'#295b6480');
-      stroke(path,.063,'#deffc9');
-      stroke(path,.02,'#1b6064');
+      const color=wash(-a*.32,-b*.4,a*1.35,'#daefe8','#93bbb8','#548997','#355769');
+      if(path) {
+        fill(path,color);
+        stroke(path,.13,'#295b6480');
+        stroke(path,.063,'#deffc9');
+        stroke(path,.02,'#1b6064');
+      } else {
+        const {u,v}=o.local(region.x,region.y);
+        const r=w+h;
+        ctx.fillStyle=color;
+        ctx.fillRect(u-r,v-r,2*r,2*r);
+      }
       const spot=ellipse(a*.26,b*.18,b*.39,b*.36);
       fill(spot,wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a'));
       stroke(spot,.026,'#e3ffde90');
+      const speckles=fade(7,23);
+      if(!speckles) return;
+      ctx.globalAlpha=speckles;
       for(let i=1;i<63;i++) {
         const r=.87*Math.sqrt(i/64),u=r*Math.cos(i*2.39),v=r*Math.sin(i*2.39);
         if(Math.hypot(u-.26,v-.18)>.4) fill(ellipse(a*u,b*v,.035+.021*Math.sin(i)),i%2?'#37608063':'#fffdd0a8');
       }
+      ctx.globalAlpha=1;
     }
     function drawMitochondrion(o,interior=false) {
       const {rim,folds}=scene.mitochondrialShape(o);
@@ -303,7 +390,9 @@ function leafRenderer(canvas,scene) {
         ctx.restore();
       }
       if(!interior) stroke(rim.path,rim.width,rimColor);
-      stroke(folds.path,folds.width,foldColor);
+      ctx.globalAlpha=fade(4,14);
+      if(ctx.globalAlpha) stroke(folds.path,folds.width,foldColor);
+      ctx.globalAlpha=1;
     }
     function contents(inside) {
       for(const [list,paint] of [[plastids,chloroplast],[nuclei,nucleus],[mitochondria,o=>drawMitochondrion(o)]]) {
@@ -314,11 +403,7 @@ function leafRenderer(canvas,scene) {
           const path=ellipse(0,0,o.a,o.b);
           stroke(path,.33,'#0a534520');
           stroke(path,.17,'#00443339');
-          if(k<5 || (preview && k<12)) {
-            fill(path,list===plastids?wash(-.45,-.4,o.a*1.35,'#9bce3f','#307e3d','#085039'):
-              list===nuclei?wash(-.7,-.6,o.a*1.34,'#c7e6cb','#69999c','#305675'):'#ed9841');
-            stroke(path,.16,list===plastids?'#8fbd50':'#c4e7a3');
-          } else paint(o,path);
+          paint(o,path);
           ctx.restore();
         }
       }
@@ -371,7 +456,7 @@ function leafRenderer(canvas,scene) {
 
       // Lose each wash gradually as its grains grow, then reveal a finer one.
       for(const period of [14,1.4,.14,.014]) {
-        const scale=k*period;
+        const scale=res*period;
         if(scale<32 || scale>1450) continue;
         ctx.globalAlpha=.78*Math.min(1,(scale-32)/120,(1450-scale)/850);
         ctx.fillStyle=texture(ctx,granules,period,dx,dy);
@@ -388,21 +473,23 @@ function leafRenderer(canvas,scene) {
   function plates() {
     const tissue=document.createElement('canvas');
     tissue.width=pavement.width*4; tissue.height=pavement.height*4;
-    section(tissue.getContext('2d'),{min:scene.centre,pixel:.25e-6},1);
+    // Show the same structures as the live view at the handoff, even
+    // though the baked raster uses only four samples per micrometre.
+    section(tissue.getContext('2d'),{min:scene.centre,pixel:1e-6/12},4/12);
     return {tissue,relief:surfaceRelief(scene)};
   }
-  const {relief,tissue}=scene.maps ?? {};
-  const mix=(k,a,b)=>{
-    const t=Math.max(0,Math.min(1,Math.log(k/a)/Math.log(b/a)));
-    return t*t*(3-2*t);
-  };
-  function draw(ctx,viewport,dpr,trace,preview) {
-    if(scene.paintTissue) return section(ctx,viewport,dpr,preview);
+  const relief=scene.maps && filteredImage(scene.maps.relief);
+  const tissue=scene.maps && filteredImage(scene.maps.tissue);
+  function draw(ctx,viewport,dpr) {
+    if(scene.paintTissue) return section(ctx,viewport,dpr);
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
     const k=1e-6/pixel, scale=k*dpr;
     const x=(min.x-scene.centre.x)*1e6,y=(min.y-scene.centre.y)*1e6;
     const left=-min.x*scale*1e6,top=-min.y*scale*1e6;
-    const surface=mix(k,.053,1.5), interior=mix(k,.94,7.3);
+    const surface=refinement(k,.041,.86), interior=refinement(k,.82,7);
+    // Keep the large veins visible as variations in transmitted light
+    // through the relief. The cutaway progressively removes that lighting.
+    const light=surface*(1-refinement(k,.52,5.2));
     const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
     ctx.save();ctx.resetTransform();
     if(relation!==1) {
@@ -420,28 +507,37 @@ function leafRenderer(canvas,scene) {
     }
     if(surface<1) {
       ctx.fillStyle='#153629';ctx.fillRect(0,0,w,h);
-      ctx.imageSmoothingQuality='medium';
+      ctx.imageSmoothingQuality=scale<.025 ? 'medium' : 'low';
       ctx.drawImage(blade.source,left,top,scene.width*1e6*scale,scene.height*1e6*scale);
     }
-    function plate(image,alpha) {
+    function plate(sample,alpha) {
+      const image=sample(scale*pavement.width);
       const pattern=ctx.createPattern(image,'repeat');
-      const s=scale*pavement.width/image.width;
-      pattern.setTransform(new DOMMatrix([s,0,0,s,-(x%pavement.width)*scale,-(y%pavement.height)*scale]));
+      const sx=scale*pavement.width/image.width,sy=scale*pavement.height/image.height;
+      pattern.setTransform(new DOMMatrix([sx,0,0,sy,-(x%pavement.width)*scale,-(y%pavement.height)*scale]));
       ctx.globalAlpha=alpha;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
       ctx.globalAlpha=1;
     }
-    const detail=mix(k,6,13);
+    const detail=refinement(k,8,17);
     if(detail) {
-      section(ctx,viewport,dpr,preview);
+      section(ctx,viewport,dpr);
       if(detail<1) plate(tissue,1-detail);
       if(interior<1) plate(relief,1-interior);
     } else {
       if(surface) plate(relief,surface);
       if(interior) plate(tissue,interior);
     }
+    if(light) {
+      ctx.globalCompositeOperation='soft-light';
+      ctx.globalAlpha=.83*light;
+      ctx.drawImage(blade.source,left,top,scene.width*1e6*scale,scene.height*1e6*scale);
+    }
     ctx.restore();
   }
-  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6);
+  // The first use of a large image can require a decode and a full
+  // reduction chain. Pre-filter one plate at a time outside the gesture.
+  const warm=scene.maps ? [()=>relief(128),()=>tissue(512)] : [];
+  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6,{warm});
   render.plates=plates;
   return render;
 }

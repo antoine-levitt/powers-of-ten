@@ -1,10 +1,7 @@
 function printRenderer(canvas, scene) {
   const output = canvas.getContext('2d', {alpha:false});
-  const preview = document.createElement('canvas');
-  const draft = preview.getContext('2d', {alpha:false});
   const {image, columns, rows, plates, contours} = scene;
   const paper = '#fff1d2';
-  const fade = (x,lo,hi) => Math.min(1,Math.max(0,(x-lo)/(hi-lo)));
   const polygon = points => {
     const path = new Path2D();
     for (const [x,y] of points) path.lineTo(x,y);
@@ -43,18 +40,18 @@ function printRenderer(canvas, scene) {
     }
     // Rasterise small circular footprints, approximating edge coverage
     // over a one-pixel ring. Same-ink overlaps share one coverage mask.
-    scene.dots.forEach((dots,p) => {
+    plates.forEach((plate,p) => {
       mask.fill(0);
-      for (const dot of dots) {
-        const x=dot.x*k-.5, y=dot.y*k-.5, r=dot.r*k+.5;
+      scene.forEachDot(p,(u,v,radius)=>{
+        const x=u*k-.5, y=v*k-.5, r=radius*k+.5;
         const x0=Math.max(0,Math.ceil(x-r)), x1=Math.min(w-1,Math.floor(x+r));
         const y0=Math.max(0,Math.ceil(y-r)), y1=Math.min(h-1,Math.floor(y+r));
         for (let j=y0; j<=y1; j++) for (let i=x0; i<=x1; i++) {
           const a = r-Math.sqrt((x-i)**2+(y-j)**2);
           if (a>0) mask[j*w+i]=Math.max(mask[j*w+i],Math.min(255,255*a));
         }
-      }
-      const [red,green,blue] = plates[p].color.slice(1).match(/../g).map(s=>(255-parseInt(s,16))/(255*255));
+      });
+      const [red,green,blue] = plate.color.slice(1).match(/../g).map(s=>(255-parseInt(s,16))/(255*255));
       for (let i=0; i<mask.length; i++) {
         const a = mask[i];
         if (!a) continue;
@@ -155,7 +152,7 @@ function printRenderer(canvas, scene) {
   // Build both fixed rasters before input starts, including on narrow screens.
   const proof = makeProof();
   const tile = paperTile();
-  function draw(ctx,viewport,dpr,fast) {
+  function draw(ctx,viewport,dpr,trace,fast=false) {
     const canvas = ctx.canvas;
     const {box:[x,y],scale,dots,fibres} = scene.query(viewport);
     const k = scale*dpr;
@@ -164,50 +161,30 @@ function printRenderer(canvas, scene) {
     ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.setTransform(k,0,0,k,-x*k,-y*k);
     ctx.save();
-    const fibreStart = fast ? 900 : 450;
+    const fibreStart = 450;
     if (scale>fibreStart) drawPaper(ctx,fibres,fast);
     if (scale>42 && scale<fibreStart+200) {
       ctx.fillStyle = tile;
-      ctx.globalAlpha = fade(scale,42,180)*(1-fade(scale,fibreStart,fibreStart+200));
+      ctx.globalAlpha = refinement(scale,42,180)*(1-refinement(scale,fibreStart,fibreStart+200));
       ctx.fillRect(x-1,y-1,canvas.width/k+2,canvas.height/k+2);
       ctx.globalAlpha = 1;
     }
     ctx.beginPath();
     ctx.rect(0,0,columns,rows);
     ctx.clip();
-    const inkStart = fast ? 42 : 22;
+    const inkStart = 22;
     if (scale>inkStart) drawInk(ctx,dots,scale);
     if (scale<inkStart+14 && scale>2.8) {
-      ctx.globalAlpha = 1-fade(scale,inkStart,inkStart+14);
+      ctx.globalAlpha = 1-refinement(scale,inkStart,inkStart+14);
       ctx.imageSmoothingQuality = 'low';
       ctx.drawImage(proof,0,0,columns,rows);
     }
     if (scale<7) {
-      ctx.globalAlpha = 1-fade(scale,2.8,7);
+      ctx.globalAlpha = 1-refinement(scale,2.8,7);
       ctx.drawImage(image,0,0,columns,rows);
     }
     ctx.restore();
   }
 
-  // Keep the camera and hit testing at full precision. Only the moving
-  // image has a smaller pixel budget. Use a single scale for both axes
-  // so rounding the buffer size never moves the point under the cursor.
-  let settle;
-  function render(viewport,dpr,moving) {
-    clearTimeout(settle);
-    const scale = scene.pitch/viewport.pixel;
-    if (!moving || scale<=22) return draw(output,viewport,dpr,false);
-    const factor = Math.min(1, Math.sqrt(320000/(canvas.width*canvas.height)));
-    const w = Math.ceil(canvas.width*factor), h = Math.ceil(canvas.height*factor);
-    if (preview.width!==w || preview.height!==h) {
-      preview.width=w;
-      preview.height=h;
-    }
-    draw(draft,viewport,dpr*factor,true);
-    output.resetTransform();
-    output.drawImage(preview,0,0,w/factor,h/factor);
-    settle = setTimeout(() => draw(output,viewport,dpr,false), 75);
-  }
-  render.cancel = () => clearTimeout(settle);
-  return render;
+  return interactiveRenderer(canvas,draw,v=>scene.pitch/v.pixel>22,{budget:320000});
 }

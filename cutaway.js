@@ -12,18 +12,13 @@ function cutawayRenderer(output,scene) {
     image.width=width;
     image.height=height;
     paint(image.getContext('2d'),width,height);
-    // Prefilter sub-pixel ridges to avoid aliasing while zooming.
-    const levels=[];
-    for (let source=image;;) {
-      levels.push({pattern:output.createPattern(source,'repeat'),width:source.width,height:source.height});
-      if (source.width<=4 || source.height<=2) break;
-      const half=document.createElement('canvas');
-      half.width=source.width/2;
-      half.height=source.height/2;
-      half.getContext('2d').drawImage(source,0,0,half.width,half.height);
-      source=half;
-    }
-    return {levels,w,h};
+    const sample=filteredImage(image);
+    const patterns=new WeakMap();
+    return {w,h,at(width) {
+      const level=sample(width);
+      if(!patterns.has(level)) patterns.set(level,output.createPattern(level,'repeat'));
+      return {pattern:patterns.get(level),width:level.width,height:level.height};
+    }};
   }
 
   // Shading is translucent. The colour and large-scale relief underneath
@@ -159,8 +154,8 @@ function cutawayRenderer(output,scene) {
   // constant when zooming, panning or approaching from another direction.
   function cover(ctx,texture,alpha,frame,k) {
     if(alpha<=0) return;
-    const {levels,w,h} = texture;
-    const {pattern,width,height}=levels.find(l=>l.width<=1.5*w*k) ?? levels.at(-1);
+    const {w,h}=texture;
+    const {pattern,width,height}=texture.at(w*k);
     const {u,v,cs,sn} = frame;
     const sx=w*k/width, sy=h*k/height;
     const x=(u%w)*k,y=(v%h)*k;

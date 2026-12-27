@@ -1,13 +1,41 @@
 const $ = selector => document.querySelector(selector);
 const view = $('#view');
+// A navigation owns its pending image decodes. A later selection can
+// supersede it even when both requests name the same specimen.
+const images=pixelCache(48*1024*1024);
+async function loadImage(src,signal) {
+  const cached=images.get(src);
+  if(cached) return cached;
+  let image;
+  if(typeof createImageBitmap==='function' && location.protocol!=='file:') {
+    // Decode directly into the drawable bitmap. Going through an <img>
+    // first can retain a second decoded copy in the browser's image cache.
+    const response=await fetch(src,{signal});
+    if(!response.ok) throw new Error('Image request failed ('+response.status+')');
+    image=await createImageBitmap(await response.blob());
+  } else {
+    image=new Image();
+    const stop=()=>image.removeAttribute('src');
+    signal?.addEventListener('abort',stop,{once:true});
+    try {
+      image.src=src;
+      await image.decode();
+    } finally {
+      signal?.removeEventListener('abort',stop);
+    }
+  }
+  if(signal?.aborted) {
+    image.close?.();
+    throw signal.reason;
+  }
+  images.put(src,image);
+  return image;
+}
 const specimens = {
   print: {
     label:'Zoomable print of a lighthouse at sunset',
-    async make() {
-      const image = new Image();
-      image.src = 'coast.png';
-      await image.decode();
-      return makePrint(image);
+    async make(signal) {
+      return makePrint(await loadImage('coast.png',signal));
     },
     renderer:printRenderer
   },
@@ -18,13 +46,9 @@ const specimens = {
   },
   leaf: {
     label:'Leaf underside, from the whole blade to atoms',
-    async make() {
-      const [image,relief,tissue]=await Promise.all(['blade.webp','relief.webp','tissue.webp'].map(async src=>{
-        const img=new Image();
-        img.src=src;
-        await img.decode();
-        return img;
-      }));
+    async make(signal) {
+      const [image,relief,tissue]=await Promise.all(
+        ['blade.webp','relief.webp','tissue.webp?v=7'].map(src=>loadImage(src,signal)));
       return {...makeLeaf(image),maps:{relief,tissue}};
     },
     renderer:leafRenderer
@@ -39,27 +63,55 @@ const specimens = {
 function start() {
   let scene, render, camera, trace, availableTrace;
   const picker = $('#specimen');
+  let active, loading;
   async function switchTo(id,landmark) {
+    loading?.abort();
+    const request = loading = new AbortController();
     const entry = specimens[id];
     previousTap=null;
     picker.value = id;
-    $('#loading').hidden = false;
-    try {
-      if (!entry.scene) {
-        const model = await entry.make();
-        entry.draw = entry.renderer(view,model);
-        entry.scene = model;
-      }
-    } catch (error) {
-      console.error(error);
-      $('#loading').textContent = 'Could not load the specimen. Open via localhost or use the standalone file.';
-      return;
+    const status=$('#loading');
+    status.classList.remove('error');
+    status.textContent='Preparing the atlas…';
+    status.hidden=false;
+    if(active===entry && !landmark) {
+      status.hidden=true;
+      return reset();
     }
-    if (picker.value!==id) return;
+    if(active!==entry) {
+      // Keep the previous scene usable on failure. Only commit the new
+      // resources after decoding succeeds and the route is still current.
+      let model,draw;
+      try {
+        model=await entry.make(request.signal);
+        if(request.signal.aborted) return;
+        draw=entry.renderer(view,model);
+      } catch(error) {
+        if(request.signal.aborted) return;
+        request.abort();
+        console.error(error);
+        status.textContent='Could not load the specimen. Open via localhost or use the standalone file.';
+        if(active) {
+          status.classList.add('error');
+          status.textContent='Could not load this specimen. Please try again.';
+          setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
+          picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
+          history.replaceState(null,'','#'+picker.value);
+        }
+        return;
+      }
+      if(active) {
+        render.cancel();
+        delete active.draw;
+        delete active.scene;
+      }
+      active=entry;
+      scene=entry.scene=model;
+      render=entry.draw=draw;
+    }
     animation = null;
-    render?.cancel();
-    scene = entry.scene;
-    render = entry.draw;
+    pointers.clear();
+    gesture=tap=null;
     view.setAttribute('aria-label',entry.label);
     document.title = picker.selectedOptions[0].text+' · Powers of Ten';
     if (!camera || camera.scene.width!==scene.width || camera.scene.height!==scene.height) {
@@ -183,6 +235,8 @@ function start() {
   $('#trace').onclick = () => setTrace(trace ? null : availableTrace);
 
   function clearPoint() {
+    availableTrace = null;
+    $('#find').onclick = null;
     setTrace(null);
     selected = null;
     $('#inspect').hidden = $('#pin').hidden = true;
@@ -202,7 +256,7 @@ function start() {
     const find=$('#find');
     find.hidden=!result.find;
     find.textContent=result.find?.label;
-    find.onclick=()=>{
+    find.onclick=!result.find ? null : ()=>{
       const target=result.find.target(scene);
       if(!target) {
         find.textContent='No particle within reach';
@@ -536,7 +590,6 @@ function start() {
   };
   function route() {
     const [id,landmark]=location.hash.slice(1).split('/');
-    if(!landmark && scene && scene===specimens[id]?.scene) return reset();
     switchTo(Object.hasOwn(specimens,id) ? id : 'leaf',landmark);
   }
   window.addEventListener('resize',() => { if (camera) resize(); });
