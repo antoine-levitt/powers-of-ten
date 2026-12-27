@@ -60,6 +60,11 @@ function forestFields(leaf) {
       parts[list].push({...placement(x,y,t),a,b});
       fill(p,radial(x,y,a,...colors));
       stroke(p,colors[2],.1);
+      if(list==='nuclei') {
+        const {x:u,y:v,rx,ry}=leaf.nucleolus({a,b});
+        const point=parts.nuclei.at(-1).world(u,v);
+        fill(oval(point.x,point.y,rx,ry,t),'#35436da9');
+      }
       if(list==='plastids') {
         c.save();c.clip(p);c.translate(x,y);c.rotate(t);
         for(let i=-2;i<=2;i++) for(let j=-1;j<=1;j++)
@@ -70,7 +75,17 @@ function forestFields(leaf) {
     }
     build({c,size,zone,fill,stroke,radial,organelle});
     const sample=filteredImage(canvas);
-    return {size,zones,parts,sample};
+    // Inspection distinguishes each organelle, but section() already
+    // draws all of them in depth order. Clip it once to their union.
+    const layers=[];
+    for(const z of zones) {
+      if(z.next!=='organelle') layers.push(z);
+      else {
+        if(layers.at(-1)?.next!=='organelle') layers.push({next:z.next,path:new Path2D()});
+        layers.at(-1).path.addPath(z.path);
+      }
+    }
+    return {size,zones,layers,parts,sample};
   }
 
   // A leaf and its surroundings have a common world origin. Shift the
@@ -124,71 +139,71 @@ function forestFields(leaf) {
   function paint(key,c,viewport,dpr,section) {
     const v={...viewport,min:local(viewport.min)};
     const {width:w,height:h}=c.canvas;
-    const k=1e-6*dpr/v.pixel,r=Math.hypot(w,h)/(2*k);
+    const k=1e-6*dpr/v.pixel;
     // Some borrowed renderers have their own fade or only paint
     // individual molecules. Keep the parent visible under those layers.
     const opaque=field=>opacity(field,v.pixel)===1 && v.pixel<=(field.opaqueAt??Infinity);
-    function draw(key) {
+    // Bounds are in micrometres relative to the viewport centre. A
+    // nested repeat only visits the portion inside its parent tile.
+    function draw(key,x0=-w/(2*k),y0=-h/(2*k),x1=-x0,y1=-y0) {
       const field=fields[key],alpha=opacity(field,v.pixel);
       if(!alpha) return;
       if(field.paint) {
         c.save();field.paint(c,v,dpr,alpha);c.restore();
         return;
       }
-      const {size,zones,parts,sample}=field.get();
+      const {size,layers,parts,sample}=field.get();
       const x=mod(v.min.x*1e6+w/(2*k),size),y=mod(v.min.y*1e6+h/(2*k),size);
-      function base() {
+      function base(blend=alpha) {
         const image=sample(size*k),scale=size*k/image.width;
         const pattern=c.createPattern(image,'repeat');
         pattern.setTransform(new DOMMatrix([scale,0,0,scale,w/2-x*k,h/2-y*k]));
-        c.save();c.globalAlpha=alpha;c.fillStyle=pattern;c.fillRect(0,0,w,h);c.restore();
+        c.save();c.globalAlpha=blend;c.fillStyle=pattern;c.fillRect(0,0,w,h);c.restore();
       }
-      if(!zones.some(z=>opacity(fields[z.next],v.pixel))) return base();
-      const left=Math.floor((x-w/(2*k))/size),right=Math.floor((x+w/(2*k))/size);
-      const top=Math.floor((y-h/(2*k))/size),bottom=Math.floor((y+h/(2*k))/size);
-      if(left===right && top===bottom) {
-        // If a single opaque child covers the field, skip all its ancestors.
-        for(let i=zones.length-1;i>=0;i--) {
-          const z=zones[i],where=relation(z.path,x,y,r);
-          if(where<0) continue;
-          if(where===1 && opaque(fields[z.next])) {
-            if(z.next==='organelle') section(c,v,dpr,false,{x,y,patch:parts});
-            else draw(z.next);
-            return;
-          }
-          break;
-        }
-      }
-      base();
-      // Cull front to back, then paint in the same order as the original
-      // drawing. A partially resolved foreground needs its original colour
-      // back underneath it. This also handles overlapping subpaths without
-      // inverting their winding rule at crossings.
+      if(!layers.some(z=>opacity(fields[z.next],v.pixel))) return base();
+      const left=Math.floor((x+x0)/size),right=Math.floor((x+x1)/size);
+      const top=Math.floor((y+y0)/size),bottom=Math.floor((y+y1)/size);
+      const single=left===right && top===bottom;
+      if(!single) base();
       for(let i=left;i<=right;i++) for(let j=top;j<=bottom;j++) {
         const u=x-i*size,t=y-j*size;
-        const layers=[];
-        for(let m=zones.length-1;m>=0;m--) {
-          const {path,next}=zones[m];
-          const where=relation(path,u,t,r);
+        const l=Math.max(-u,x0),r=Math.min(size-u,x1);
+        const a=Math.max(-t,y0),b=Math.min(size-t,y1);
+        const cx=u+(l+r)/2,cy=t+(a+b)/2,radius=Math.hypot(r-l,b-a)/2;
+
+        // Cull front to back, then paint in the original depth order.
+        const visible=[];
+        for(let m=layers.length-1;m>=0;m--) {
+          const {path,next}=layers[m];
+          // For a large view, clipping is cheaper than stroking the
+          // entire contour to test for a possible intersection.
+          const where=path && radius>size*.15 ? 0 : relation(path,cx,cy,radius);
           if(where<0) continue;
-          layers.push({mask:where?null:path,next});
+          visible.push({mask:where?null:path,next});
           if(where===1) break;
         }
+        const back=visible.at(-1);
+        if(single && (!back || back.mask || !opaque(fields[back.next]))) base();
         let painted=false;
-        for(const {mask,next} of layers.reverse()) {
+        for(const {mask,next} of visible.reverse()) {
           const active=opacity(fields[next],v.pixel);
           if(!active && !painted) continue;
           c.save();
-          c.setTransform(k,0,0,k,w/2-u*k,h/2-t*k);
-          if(left!==right || top!==bottom) {
-            c.beginPath();c.rect(0,0,size,size);c.clip();
+          if(!single || mask) {
+            c.setTransform(k,0,0,k,w/2-u*k,h/2-t*k);
+            if(!single) {
+              c.beginPath();c.rect(0,0,size,size);c.clip();
+            }
+            if(mask) c.clip(mask);
+            c.resetTransform();
           }
-          if(mask) c.clip(mask);
-          c.resetTransform();
+          // Restore surface colour under a partially resolved foreground.
           if(painted && !opaque(fields[next])) base();
           if(active) {
-            if(next==='organelle') section(c,v,dpr,false,{x:u,y:t,patch:parts});
-            else draw(next);
+            if(next==='organelle') {
+              section(c,v,dpr,false,{x:u,y:t,patch:parts});
+              if(active<1) base(1-active);
+            } else draw(next,l,a,r,b);
             painted=true;
           }
           c.restore();
@@ -198,7 +213,9 @@ function forestFields(leaf) {
     draw(key);
   }
   const api={tile,fields,host,polygon,oval,tau,random,mod};
-  fields.organelle={pitch:.24};
+  // The tile already contains the bodies of the organelles. Reveal the
+  // detailed models when their membranes and folds begin to resolve.
+  fields.organelle={pitch:.031};
   api.threads=forestBiology(api);
   forestGeology(api);
   forestChemistry(api,leaf);

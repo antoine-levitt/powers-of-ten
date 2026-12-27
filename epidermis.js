@@ -51,7 +51,7 @@ function leafRenderer(canvas,scene) {
   // The unresolved silhouette is the envelope of the actual sacs.
   // Cache it separately so a cell viewed from afar never builds thousands
   // of subpixel membrane paths. Bridges also stay in the plastid frame.
-  const outlines=new WeakMap(), bridges=new WeakMap();
+  const outlines=new WeakMap(), bridges=new WeakMap(), silhouettes=new WeakMap();
   function paths(stack,detailed) {
     const {x,y,w,n}=stack;
     let result=outlines.get(stack);
@@ -113,18 +113,20 @@ function leafRenderer(canvas,scene) {
     }
     function stroke(path,width,color) {
       // Paths may be in µm or nm. Compare lengths in the path's own frame.
-      const m=ctx.getTransform(),scale=Math.hypot(m.a,m.b);
-      if(res>1600 && width*scale>300*dpr) {
-        const extent=strokeRegion(ctx,path,width,Math.hypot(ctx.canvas.width,ctx.canvas.height)/scale);
-        if(extent<0) return;
-        if(extent>0) {
-          ctx.fillStyle=color;
-          // Preserve the local transform for patterns and gradients.
-          const inv=ctx.getTransform().inverse();
-          const centre=inv.transformPoint({x:ctx.canvas.width/2,y:ctx.canvas.height/2});
-          const r=(ctx.canvas.width+ctx.canvas.height)/scale;
-          ctx.fillRect(centre.x-r,centre.y-r,2*r,2*r);
-          return;
+      if(res>1600) {
+        const m=ctx.getTransform(),scale=Math.hypot(m.a,m.b);
+        if(width*scale>300*dpr) {
+          const extent=strokeRegion(ctx,path,width,Math.hypot(ctx.canvas.width,ctx.canvas.height)/scale);
+          if(extent<0) return;
+          if(extent>0) {
+            ctx.fillStyle=color;
+            // Preserve the local transform for patterns and gradients.
+            const inv=ctx.getTransform().inverse();
+            const centre=inv.transformPoint({x:ctx.canvas.width/2,y:ctx.canvas.height/2});
+            const r=(ctx.canvas.width+ctx.canvas.height)/scale;
+            ctx.fillRect(centre.x-r,centre.y-r,2*r,2*r);
+            return;
+          }
         }
       }
       ctx.strokeStyle=color;
@@ -338,6 +340,18 @@ function leafRenderer(canvas,scene) {
     }
     function stacks(p) {
       scene.prepare(p);
+      // Below the resolution of individual membranes, batch all the
+      // silhouettes into a single path in the chloroplast's own frame.
+      if(res*repeat<.55) {
+        let shape=silhouettes.get(p);
+        if(!shape) {
+          shape=new Path2D();
+          for(const row of p.rows) for(const stack of row) shape.addPath(paths(stack,false).block);
+          silhouettes.set(p,shape);
+        }
+        fill(shape,'#195831');
+        return;
+      }
       // Thin bridges join successive stacks in each row.
       const centre=p.local(region.x,region.y);
       const halfHeight=(Math.abs(p.sn)*w+Math.abs(p.cs)*h)/2;

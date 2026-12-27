@@ -52,6 +52,10 @@ footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-event
   font-size:13px; background:var(--paper); border-radius:20px; box-shadow:0 2px 6px #091a2b38}
 #stage span {font-weight:600; overflow:hidden; text-overflow:ellipsis}
 #stage svg {width:17px; height:17px; flex-shrink:0}
+#aim {display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  pointer-events:none; width:24px; height:24px; opacity:.85; fill:none;
+  stroke:white; stroke-width:1.75; stroke-linecap:round; filter:drop-shadow(0 0 1px #081c27) drop-shadow(0 0 1px #081c27)}
+#pin[hidden] + #aim {display:block}
 #pin {pointer-events:none; width:var(--diameter,26px); height:var(--diameter,26px); border-radius:50%; border:2px solid white; box-shadow:0 0 0 1px #0f202d, inset 0 0 0 1px #0f202d; transform:translate(-50%,-50%); display:grid; place-items:center}
 #pin.ring:before {display:none}
 #pin:before {content:''; background:white; border:1px solid var(--ink); width:4px; height:4px; border-radius:50%}

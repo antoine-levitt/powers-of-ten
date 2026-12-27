@@ -61,6 +61,7 @@ function forestBiology({tile,polygon,oval,tau,random}) {
           const shade=c.createLinearGradient(0,-b,0,b);
           for(const [t,col] of [[0,'#1c4529'],[.46,n<8?'#598023':'#abc93a'],[.51,'#e1e963'],[.57,'#48802d'],[1,'#153f31']])
             shade.addColorStop(t,col);
+          c.globalAlpha=.84;
           fill(p,shade);stroke(p,'#cbe47788',10);fill(rib,'#deea7999');c.restore();
           veins.addPath(rib,mat);
         }
@@ -79,8 +80,9 @@ function forestBiology({tile,polygon,oval,tau,random}) {
       const list=[];
       cells(size,rib?12:8,rib?2:4,({x,y,inset,seed})=>{
         const outline=inset(.68);
-        fill(outline,radial(x,y,24,'#c5ed97','#7fcb6b','#388351'));
-        stroke(outline,'#e4f59a',.6);
+        fill(outline,radial(x,y,24,'#d7f0a3','#96ce70','#386f51'));
+        stroke(outline,'#ffffb953',1.8);
+        stroke(outline,'#eefaba',.42);
         zone('mossCell','sap',outline);
         list.push({x,y,seed});
       });
@@ -140,8 +142,8 @@ function forestBiology({tile,polygon,oval,tau,random}) {
         const band=[...pts.map(([u,v])=>[u,v-d]),...pts.reverse().map(([u,v])=>[u,v+d])];
         for(const offset of [0,-size,size]) {
           const p=polygon(band.map(([u,v])=>vertical?[v+offset,u]:[u,v+offset]));
-          if(d===2) {wall.addPath(p);fill(p,'#755449');}
-          else {inside.addPath(p);fill(p,'#ffd9a1');stroke(p,'#fff6d1',.33);}
+          if(d===2) {wall.addPath(p);fill(p,'#6a5246ba');}
+          else {inside.addPath(p);fill(p,'#ffe0a6c7');stroke(p,'#fff6d1e6',.3);}
         }
       }
       path(0,size,2);
@@ -164,17 +166,20 @@ function forestBiology({tile,polygon,oval,tau,random}) {
       if(rand()<.18) continue;
       const r=6+rand()*1.5;
       const p=oval(x,y,r);
-      fill(p,radial(x,y,r,'#c5fa74','#8cc634','#2a8146'));stroke(p,'#dafcaf',.39);
+      // Keep the thread behind the cell faintly visible through the
+      // cytoplasm. The cell wall and its organelles have distinct edges.
+      fill(p,radial(x,y,r,'#d5fa79df','#90d34fa6','#237c4bc9','#135643ef'));
+      stroke(p,'#c9ffb365',.68);stroke(p,'#edffd2',.21);
       zone('alga','cyto',p);algae.push({x,y});
     }
     for(const {x,y} of algae) organelle('chloroplast',x-1.6,y,3.8,2.58,1.55);
     for(const {x,y} of algae) organelle('nucleus',x+2.64,y+.4,1.45,1.35,.1);
   });
-  tile('fungus',0,.19,16,({size,c,fill,zone,organelle})=>{
+  tile('fungus',1,.054,16,({size,c,fill,zone,organelle})=>{
     c.fillStyle='#dfb57f';c.fillRect(0,0,size,size);
     zone('hypha','cyto');
     for(let i=0;i<4;i++) for(let j=0;j<4;j++) {
-      fill(oval(2+i*4,j*4+2,1.1,.81,.8),'#fbdb90');
+      fill(oval(2+i*4,j*4+2,1.1,.81,.8),'#ffedab9e');
       zone('vacuole','sap',oval(2+i*4,j*4+2,1.1,.81,.8));
     }
     for(let i=0;i<5;i++) organelle('mitochondrion',1.5+3*i,4+4*(i%3),.82,.31,.3*i);

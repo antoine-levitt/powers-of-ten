@@ -174,7 +174,7 @@ function start() {
     $('#loading').hidden = true;
     $('#atlas').inert=false;
   }
-  let inspectedLevel, pinRadius;
+  let inspectedLevel, inspectedDetail, pinRadius;
   function lengthLabel(m) {
     m=+m.toPrecision(3);
     const [unit,label] = m>=.01 ? [.01,'cm'] : m>=.001 ? [.001,'mm'] :
@@ -185,7 +185,7 @@ function start() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(pointer:coarse), (max-width:635px)');
   const inspector=$('#inspect');
-  const stage=$('#stage');
+  const stage=$('#stage'),title=$('#stage span');
   compact.onchange=()=>{
     inspector.hidden=compact.matches || !selected;
     redraw();
@@ -225,15 +225,7 @@ function start() {
     const remaining=camera.maxZoom-camera.z;
     $('#closer').hidden = remaining<=.001;
     $('#closer').firstChild.textContent = remaining<1 ? 'Zoom in ' : 'Zoom in 10× ';
-    const focus=selected && !$('#pin').hidden ? selected : camera.centre;
-    const level=scene.stage?.(camera.pixel,focus) ?? 0;
-    const sample=scene.inspect(focus,level);
-    const centre=camera.centre;
-    const centred=focus.x===centre.x && focus.y===centre.y;
-    context=scene.context(camera,centred ? sample : scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0));
-    $('#stage span').textContent=context;
-    $('#stage b').hidden=!sample.todo;
-    stage.setAttribute('aria-label',context+' · Inspect '+sample.title+(sample.todo?' (unfinished detail)':''));
+    const level=scene.stage?.(camera.pixel,selected ?? camera.centre) ?? 0;
     if(selected && level!==inspectedLevel) {
       const wasTracing=!!trace?.stop;
       describe(level);
@@ -257,6 +249,16 @@ function start() {
         if(Math.abs(x-camera.w/2)>slack) inspector.classList.toggle('right',x<camera.w/2);
       }
     }
+    // The button inspects a single point. Keep the enclosing scene
+    // separate: it only controls which diagram captions are redundant.
+    const centre=camera.centre;
+    const sample=selected && selected.x===centre.x && selected.y===centre.y
+      ? inspectedDetail : scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
+    context=scene.context(camera,sample);
+    const target=$('#pin').hidden ? sample : inspectedDetail;
+    if(title.textContent!==target.title) title.textContent=target.title;
+    $('#stage b').hidden=!target.todo;
+    stage.setAttribute('aria-label','Inspect '+target.title+(target.todo?' (unfinished detail)':''));
     if(trace || !$('#loading').hidden) labels.clear();
     else labels.update(scene,camera,inspector,$('#pin'),context,!!animation);
   }
@@ -278,7 +280,7 @@ function start() {
     availableTrace = null;
     $('#read-more').onclick = null;
     setTrace(null);
-    selected = null;
+    selected = inspectedDetail = null;
     $('#inspect').hidden = $('#pin').hidden = true;
     redraw();
   }
@@ -293,6 +295,7 @@ function start() {
   function describe(level,detail) {
     inspectedLevel = level;
     const result = detail ?? scene.inspect(selected,level);
+    inspectedDetail=result;
     const entry=fieldGuide.get(result.topic);
     $('#description').textContent=entry.short;
     $('#read-more').onclick=()=>{
@@ -576,7 +579,7 @@ function start() {
   stage.onclick=()=>{
     interrupt();
     previousTap=null;
-    if(selected) {inspector.hidden=false;redraw();}
+    if(selected && !$('#pin').hidden) {inspector.hidden=false;redraw();}
     else inspect(camera.middle,true);
   };
   setupSearch(()=>{interrupt();openGuide('lookup')},path=>{

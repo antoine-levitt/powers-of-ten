@@ -49,7 +49,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   await ready();
   assert.equal((await page.innerText('#stage')).trim(),'Leaf blade');
   await page.evaluate(()=>{location.hash='leaf/stoma'});
-  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stoma');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stomatal pore');
   await page.keyboard.press('Escape');
   const labels=await page.evaluate(()=>{
     const s=specimens.leaf.scene;
@@ -170,13 +170,13 @@ test('the forest floor zooms continuously into the leaf and the acorn shell',
   const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
   await page.goto(url.split('#')[0]);
   const title=name=>page.waitForFunction(n=>document.querySelector('#stage span').textContent===n,name);
-  await title('Forest floor');
+  await title('Leaf blade');
   const wide=await readZoom(page);
   // The scene title returns a zoom step before the ruler reaches its
   // original width. Wait for the final keypress to be painted.
   const width=await page.locator('#ruler div').evaluate(el=>el.style.width);
   const overview=async()=>{
-    await title('Forest floor');
+    await title('Leaf blade');
     await page.waitForFunction(w=>document.querySelector('#ruler div').style.width===w,width);
     assert.equal(await readZoom(page),wide);
   };
@@ -196,7 +196,7 @@ test('the forest floor zooms continuously into the leaf and the acorn shell',
   await page.tap('#stage');
   assert.ok(await page.isHidden('#todo'));
   await page.tap('#closer');
-  await title('Acorn');
+  await title('Acorn shell');
   await page.waitForFunction(()=>document.querySelector('#material').textContent==='Acorn shell');
   assert.ok(await page.isHidden('#coverage-key'));
   await page.tap('#stage');
@@ -278,7 +278,7 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await ready();
   assert.equal(await z(),.5);
   assert.ok(await page.isHidden('#inspect'));
-  // The enclosing scene stays the same when the centre moves off the vein.
+  // The centre marker tracks the material under it.
   assert.equal(await page.textContent('#stage span'),'Leaf blade');
   await tap();
   await ready();
@@ -296,7 +296,7 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await page.tap('#home');
   await ready();
   await page.evaluate(()=>{location.hash='leaf/stoma'});
-  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stoma');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Stomatal pore');
   const [x,y]=await page.evaluate(()=>{
     const s=specimens.leaf.scene, p=s.views.chloroplast().target;
     return [innerWidth/2+(p.x-s.centre.x)*innerWidth/45e-6,innerHeight/2+(p.y-s.centre.y)*innerWidth/45e-6];
@@ -307,13 +307,20 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await send('touchEnd');
   await ready();
   assert.ok(await page.isHidden('#pin'));
-  assert.match(await page.getAttribute('#stage','aria-label'),/Inspect Chloroplast$/);
+  assert.equal(await page.textContent('#stage span'),'Chloroplast');
+  assert.ok(await page.isVisible('#aim'));
   assert.ok(await page.isHidden('#inspect'));
-  for(const [key,name] of [['chlorophyll','LHCII protein'],['magnesium','Chlorophyll a'],['nucleus','Nucleus']]) {
+  for(const [key,name] of [['chlorophyll','Chlorophyll a · 610'],['magnesium','Magnesium · Mg'],['nucleus','Nucleus']]) {
     await page.evaluate(k=>{location.hash='leaf/'+k},key);
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,name);
     assert.ok(await page.isHidden('#inspect'));
     assert.ok(await page.isHidden('#stage b'));
+    assert.ok(await page.isHidden('#aim'));
+    await page.tap('#stage');
+    assert.equal(await page.textContent('#material'),name);
+    await page.tap('#inspect .close');
+    await page.waitForSelector('#aim');
+    assert.equal(await page.textContent('#stage span'),name);
   }
   await page.tap('#stage');
   assert.match(await page.textContent('#description'),/DNA/);
@@ -427,14 +434,14 @@ test('local touch zoom and bookmarked views work without a destination menu',
   assert.equal(await page.locator('dialog a[href^="#"],#find,#shortcuts,#edge-comparison').count(),0);
   await page.tap('dialog .close');
   await page.evaluate(()=>{ location.hash='leaf/wall' });
-  await title('Cell wall');
+  await title('Middle lamella');
   // Check that the actual rendered seam lies under the pin, independently
   // of Canvas stroke picking at this scale.
   const [red,green,blue]=await page.evaluate(()=>Array.from(
     view.getContext('2d').getImageData(view.width/2,view.height/2,1,1).data));
   assert.ok(red>200 && green>120 && red>blue+75);
   await page.evaluate(()=>{ location.hash='leaf/stoma' });
-  await title('Stoma');
+  await title('Stomatal pore');
   await page.tap('#home');
   await title('Leaf blade');
   assert.deepEqual(errors,[]);
@@ -458,9 +465,10 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
   }
   await page.waitForTimeout(140);
   assert.equal(await readZoom(page),8.1);
-  assert.equal(await page.textContent('#stage span'),'Mitochondrial matrix');
+  const atom=await page.textContent('#stage span');
   assert.match(await page.getAttribute('#stage','aria-label'),/Water|Oxygen|Hydrogen|ATP|Carbon|Phosphorus|Potassium|Chloride|Nitrogen/);
   await page.tap('#stage');
+  assert.equal(await page.textContent('#material'),atom);
   await page.tap('#home');
   await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Leaf blade');
   assert.equal(await readZoom(page),0);
@@ -661,8 +669,6 @@ test('phone labels point to distinct structures, avoid each other and remember t
       return {name:g.querySelector('text').textContent,left,right,top,bottom};
     }));
     assert.equal(new Set(labels.map(l=>l.name)).size,labels.length);
-    const context=await page.textContent('#stage span');
-    assert.ok(!labels.some(l=>l.name===context),context+' duplicates the footer');
     for(const a of labels) {
       assert.ok(a.left>=0 && a.right<=390 && a.top>50 && a.bottom<790,a.name);
       for(const b of labels) if(a!==b) {
@@ -791,6 +797,43 @@ test('the gesture cache reuses a padded image and restores a sharp settled view'
   assert.deepEqual(draws.at(-1),[true,.9,2]);
 });
 
+test('dense woodland views bound the number of submitted paths and patterns',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto((process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0]+'#leaf/woodland');
+  await page.waitForFunction(()=>specimens.leaf.draw);
+  const costs=await page.evaluate(()=>{
+    const {draw,scene}=specimens.leaf,camera=new Camera(scene);
+    const canvas=document.createElement('canvas'),costs=[];
+    canvas.width=1280;canvas.height=800;
+    camera.resize(canvas.width,canvas.height);
+    const g=canvas.getContext('2d',{alpha:false});
+    let paths,patterns;
+    for(const key of ['stroke','fill','createPattern']) {
+      const original=g[key];
+      g[key]=function(...args) {
+        if(key==='createPattern') patterns++;
+        else paths++;
+        return original.apply(this,args);
+      };
+    }
+    for(const name of ['mossCell','film','alga']) {
+      const {target,pixel}=atlasIndex.find(e=>e.topic===name).view(scene);
+      camera.place(target,camera.middle,Math.log10(camera.base/pixel));
+      paths=patterns=0;
+      draw.drawTo(g,camera.viewport,1);
+      costs.push({name,paths,patterns});
+    }
+    return costs;
+  });
+  // Compare geometry counts, independent of the browser's GPU backend.
+  for(const cost of costs) {
+    assert.ok(cost.paths<500 && cost.patterns<120,JSON.stringify(cost));
+  }
+});
+
 test('woodland landmarks stay connected to their hosts and soil pores only mask their interiors',
   {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
@@ -814,8 +857,8 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
     // must not obscure the water or bacteria beyond its own outline.
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
     canvas.width=390;canvas.height=844;
-    const pixel=.055e-6,host={title:'Soil',topic:'soil'};
-    const at=(x,y)=>detail.inspect('pores',{x,y},0,host).topic;
+    const pixel=.044e-6,host={title:'Soil',topic:'soil'};
+    const at=(x,y)=>detail.inspect('pores',{x,y},s.stage(pixel),host).topic;
     let checked=0,missing=0;
     for(let i=0;i<80;i++) {
       const x=(i*.618034%1)*84e-6,y=(i*.414214%1)*84e-6;
@@ -965,6 +1008,9 @@ test('mouse clicks on captions and dots inspect the labelled point, including th
     await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
     await page.waitForSelector('#inspect');
     assert.equal((await page.textContent('#material')).split(' · ')[0],name);
+    await page.waitForFunction(()=>document.querySelector('#stage span').textContent===
+      document.querySelector('#material').textContent);
+    assert.ok(await page.isHidden('#aim'));
     const pin=await page.locator('#pin').boundingBox();
     assert.ok(Math.hypot(pin.x+pin.width/2-dot.x-dot.width/2,pin.y+pin.height/2-dot.y-dot.height/2)<1);
   }

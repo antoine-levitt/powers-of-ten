@@ -6,7 +6,8 @@ const path=require('node:path');
 (async()=>{
   const browser=await chromium.launch({
     executablePath:process.env.CHROME || '/usr/bin/google-chrome',
-    headless:!!process.env.HEADLESS,args:['--window-position=-10000,-10000']
+    headless:!!process.env.HEADLESS,
+    args:process.env.GPU ? ['--enable-gpu','--use-gl=angle','--use-angle=gl'] : ['--window-position=-10000,-10000']
   });
   try {
     const session=await browser.newBrowserCDPSession();

@@ -112,7 +112,7 @@ function airRenderer() {
     });
   }
   let sample;
-  return (ctx,{min,pixel},dpr)=>{
+  return (ctx,{min,pixel},dpr,alpha=1)=>{
     const res=1e-9/pixel;
     if(res<.002) return;
     ctx.save();
@@ -120,7 +120,7 @@ function airRenderer() {
     const {width:w,height:h}=ctx.canvas;
     const x=min.x*1e9, y=min.y*1e9, k=res*dpr;
     ctx.fillStyle='#102536';
-    ctx.globalAlpha=Math.min(1,Math.log10(res/.002)/2);
+    ctx.globalAlpha=alpha*Math.min(1,Math.log10(res/.002)/2);
     ctx.fillRect(0,0,w,h);
     if(res>1) {
       if(k<20) {

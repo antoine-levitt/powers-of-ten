@@ -144,6 +144,10 @@ function labelOverlay(svg,button,key) {
         const {left,right,top,bottom}=el.getBoundingClientRect();
         return {left:left-7,right:right+7,top:top-7,bottom:bottom+7};
       });
+      if(pin.hidden) {
+        const {x,y}=camera.middle;
+        obstacles.push({left:x-13,right:x+13,top:y-13,bottom:y+13});
+      }
       const groups=new Map(), visibleGaps=new Set();
       function* probes() {
         for(const previous of last?.labels ?? []) yield {...camera.screen(previous.point),previous};

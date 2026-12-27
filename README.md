@@ -4,9 +4,10 @@
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
-The bottom button names the scene. Tap it to inspect the point at the centre
-or the pin. A checkerboard marks unfinished detail. The same symbol appears
-beside the scene name when the point falls in one of these areas.
+The bottom button names the item at the centre crosshair. When a pin is
+visible it takes the place of the crosshair. Tap the name to inspect that
+item. A checkerboard marks unfinished detail. The same symbol appears
+beside the name when the point falls in one of these areas.
 A single tap on the map only dismisses details.
 Flick, pinch or slide quickly and the view coasts when you let go.
 To stop precisely, pause before lifting or touch again to brake.
@@ -20,7 +21,7 @@ the relevant measurements or molecular structures in a new tab.
 The magnifying glass or **/** opens search across all three specimens.
 Select a result or press Enter to centre one example. The address identifies
 the example, so reloading or sharing it restores that location. On a phone,
-tap the scene name to read about the selected point.
+tap the name at the bottom to read about the selected point.
 
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
@@ -334,7 +335,11 @@ explain the change. The comparison measures consistency, not accuracy.
   fresh full-resolution redraw after 75 ms.
 - `fields.js` draws a repeating sample at each scale. A path within the
   sample selects the next level for both rendering and inspection.
-  Samples are built on demand. A fully opaque region can skip drawing
+  Samples are built on demand. Each repeat clips the next level to its
+  own bounds. The cell image includes small organelles, so their internal
+  paths can wait until the membranes resolve. Translucent moss leaves,
+  algal cells and water films are blended into the samples once. The
+  inspector follows the foreground. A fully opaque region can skip drawing
   its ancestors when it fills the view. `forest-biology.js` and
   `forest-geology.js` define the regions. `forest-chemistry.js` connects
   them to molecular and crystal structures. The moss and lichen also
@@ -435,7 +440,8 @@ world point and clamps the zoom to the available range.
 Run `node sizing/motion.cjs` on a desktop after building the bundle to
 compare moving previews with and without reuse. This uses a headed Chrome
 window and prints the GPU and Canvas 2D status. Set `HEADLESS=1` for a
-headless run. The two environments can use different rendering backends.
+headless run. On Linux, `HEADLESS=1 GPU=1` requests hardware acceleration
+through ANGLE and OpenGL. Check the renderer printed by the benchmark.
 Pass topic keys to limit the run, e.g. `node sizing/motion.cjs pore nucleus`.
 Each column pair reports fps and the 90th percentile frame interval across
 a 31-frame zoom and pan. The test excludes labels and input handling.

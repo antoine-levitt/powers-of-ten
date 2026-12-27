@@ -158,7 +158,7 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
         paintPattern(c,wall(c,v,dpr,false,wood),alpha);
       }};
   }
-  fields.air={pitch:.22,opaqueAt:5e-9,level:4,inspect:(p,l,h)=>air.inspect(p,l,h.title,h.topic),paint:drawAir};
+  fields.air={pitch:.052,opaqueAt:5e-9,level:4,inspect:(p,l,h)=>air.inspect(p,l,h.title,h.topic),paint:drawAir};
   fields.water={pitch:.0009,opaqueAt:1e-9/16,level:4,inspect:water.inspect,paint:drawWater};
   fields.sap={pitch:.003,opaqueAt:1e-9/16,level:2,
     inspect:(p,l,h)=>leaf.fluids.vacuole.inspect(p,l,host('vacuole',h.layers)),

@@ -23,7 +23,7 @@ function forestGuide(add) {
   add('alga',
     'A green alga is the photosynthetic partner in this lichen. It uses light to make sugars and shares some of the carbon with the fungus.',
     'The fungus can absorb water over a large area and slow its loss. When the lichen dries out, photosynthesis slows or stops until water becomes available again.',
-    'The model represents a single-celled green alga with a simplified chloroplast. The chloroplast detail uses a plant example.',lichen);
+    'The model uses a plant chloroplast as an example. The alga is partly transparent so that fungal threads behind it remain visible.',lichen);
   add('hypha',
     'A hypha is a thin thread of fungus. A branching network of hyphae is called a mycelium.',
     'Hyphae grow at their tips. Their large surface area relative to their volume helps them absorb dissolved nutrients from their surroundings.',
@@ -150,7 +150,7 @@ function forestGuide(add) {
   add('film',
     'Thin films of water coat many surfaces in moist soil. Dissolved nutrients can travel through these films.',
     'As soil dries, a continuous film can break into separate patches. Even microbes a small distance apart may then be separated by a gap of air.',
-    'The film contains a few representative cells. The model omits dissolved minerals and changes in water content.',soil);
+    'Some grains show through the water. Zooming follows the film and the organisms in it. The model omits dissolved minerals.',soil);
   add('bacterium',
     'A bacterium is a single cell. Many soil bacteria use organic matter as a source of carbon and energy.',
     'Bacteria vary in shape and size. Some are spherical, others form rods or spirals. Most are small enough that dissolved molecules can travel across the cell quickly by diffusion.',

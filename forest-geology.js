@@ -130,19 +130,26 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
   });
   tile('pores',-1,3.8,84,api=>{
     const {size,c,zone,fill,stroke,radial}=api;
-    c.fillStyle='#1c6067';c.fillRect(0,0,size,size);
+    // Bake the colour of the submerged grains through the water once.
+    // These are below the plane we inspect, so they receive no labels.
+    c.fillStyle='#352634';c.fillRect(0,0,size,size);
+    grains(size,4,({x,y,t,r,path})=>{
+      fill(path(.99),radial(x,y,r,t<.5?'#bea676':'#779892','#543e32','#2a252b'));
+    });
+    c.fillStyle='#0a5463ba';c.fillRect(0,0,size,size);
     zone('film','microbes');
     const rand=random(938);
     for(let i=0;i<9;i++) {
       const position=()=>11+rand()*(size-22);
       const x=position(),y=position(),r=rand()*7+4;
       const p=oval(x,y,r,r*.75,rand()*tau);
-      fill(p,radial(x,y,r,'#2b4252','#183541','#438689'));stroke(p,'#8ebab7',.18);
+      fill(p,radial(x,y,r,'#2b4252aa','#142a3ae6','#438689'));
+      stroke(p,'#b3e4da92',.16);
       zone('poreSpace','air',p);
     }
     threads(api,4);
   });
-  tile('microbes',0,.35,18,({c,size,zone,fill,stroke,radial})=>{
+  tile('microbes',1,.086,18,({c,size,zone,fill,stroke,radial})=>{
     c.fillStyle='#145564';c.fillRect(0,0,size,size);zone('film','water');
     const rand=random(712),list=[];
     for(let i=0;i<80;i++) {

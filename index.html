@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Forest · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=21">
   <script defer src="camera.js?v=19"></script>
   <script defer src="detail.js?v=7"></script>
   <script defer src="print.js?v=16"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=18"></script>
+  <script defer src="air.js?v=21"></script>
   <script defer src="water.js?v=16"></script>
   <script defer src="sites.js?v=20"></script>
   <script defer src="chemistry.js?v=20"></script>
@@ -29,17 +29,17 @@
   <script defer src="wall.js?v=20"></script>
   <script defer src="leaf-cells.js?v=18"></script>
   <script defer src="leaf.js?v=18"></script>
-  <script defer src="forest-biology.js?v=20"></script>
-  <script defer src="forest-geology.js?v=20"></script>
-  <script defer src="forest-chemistry.js?v=20"></script>
-  <script defer src="fields.js?v=20"></script>
+  <script defer src="forest-biology.js?v=21"></script>
+  <script defer src="forest-geology.js?v=21"></script>
+  <script defer src="forest-chemistry.js?v=21"></script>
+  <script defer src="fields.js?v=21"></script>
   <script defer src="woodland.js?v=20"></script>
-  <script defer src="epidermis.js?v=20"></script>
-  <script defer src="labels.js?v=19"></script>
-  <script defer src="forest-guide.js?v=20"></script>
+  <script defer src="epidermis.js?v=21"></script>
+  <script defer src="labels.js?v=21"></script>
+  <script defer src="forest-guide.js?v=21"></script>
   <script defer src="guide.js?v=20"></script>
   <script defer src="search.js?v=20"></script>
-  <script defer src="viewer.js?v=19"></script>
+  <script defer src="viewer.js?v=21"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -80,6 +80,9 @@
     </button>
   </aside>
   <div id="pin" hidden></div>
+  <svg id="aim" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>
+  </svg>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>
     <small id="position"></small>
@@ -96,7 +99,7 @@
   <footer>
     <div id="ruler"><span></span><div></div></div>
     <button id="coverage-key" hidden aria-pressed="true" title="Toggle checkerboard"><i class="swatch"></i>Unfinished detail</button>
-    <button id="stage" aria-label="About this scale"><b hidden class="swatch" title="Unfinished detail"></b><span></span>
+    <button id="stage" aria-label="Inspect centre"><b hidden class="swatch" title="Unfinished detail"></b><span></span>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
   </footer>
@@ -177,7 +180,7 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
+      <p>The bottom button names the item at the crosshair, or at the pin when one is visible. Tap the name to read about that item. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
       <p>Use the tag button or press L to show or hide labels. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
       <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
