@@ -66,9 +66,9 @@ function enclosingScene(camera,sample,previous) {
   const r=.055*pixel*Math.min(camera.w,camera.h);
   let retained=0;
   for(const [x,y] of [[r,0],[-r,0],[0,r],[0,-r]]) {
-    const p={x:centre.x+x,y:centre.y+y};
+    const p={x:centre.x+x,y:centre.y+y,site:centre.site};
     const hit=scene.inspect(p,scene.stage?.(pixel,p) ?? 0);
-    if(scene.context(camera,hit).topic===previous.topic && ++retained>=3) return previous;
+    if(scene.context(camera,hit,p).topic===previous.topic && ++retained>=3) return previous;
   }
   return next;
 }

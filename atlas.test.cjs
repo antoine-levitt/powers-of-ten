@@ -224,9 +224,13 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
   }
 });
 
+const landscapes=['terrain.js','desert.js','shore.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+
+  '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
+  coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/earth/cover.js','utf8')+'\n;coverRuns')});
+
 test('globe projection keeps a drag anchored across the dateline and into a distant sample',()=>{
-  const onEarth=vm.runInNewContext(source+'\n'+fs.readFileSync(__dirname+'/desert.js','utf8')+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+'\n;onEarth',
-    {atob,coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/earth/cover.js','utf8')+'\n;coverRuns')});
+  const {onEarth}=makeEarth;
   const origin={x:.023,y:.031};
   const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
     views:{magnesium:()=>({target:origin})}});
@@ -258,7 +262,7 @@ test('globe projection keeps a drag anchored across the dateline and into a dist
 });
 
 test('wind measurements end on two crests and a grain width spans its own cell',()=>{
-  const sea=vm.runInNewContext(fs.readFileSync(__dirname+'/desert.js','utf8')+
+  const sea=vm.runInNewContext(landscapes+
     '\n;sandSea({x:0,y:0},p=>p)',{fieldGuide:new Map()});
   for(const p of [{x:0,y:0},{x:8.29,y:-.04},{x:4827090.451,y:-1882924.004}]) {
     for(const scale of [100,.1]) {
@@ -278,4 +282,105 @@ test('wind measurements end on two crests and a grain width spans its own cell',
     assert.notEqual(at(a.start-1e-7),id);
     assert.notEqual(at(a.end+1e-7),id);
   }
+});
+
+
+test('one shore supports cross-boundary pans and reproducible zooms down to atoms',()=>{
+  const {onEarth,landscapeViews,water}=makeEarth;
+  const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
+    views:{magnesium:()=>({target:{x:.02,y:.03}})},stage:()=>5,
+    floor:{detail:{inspect:(key,p,level,parent)=>({...parent,topic:'lattice',p})}}});
+  const c=new Camera(scene),{globe}=scene,shore=globe.models.shore;
+  const [,,lon,lat]=landscapeViews.find(([topic])=>topic==='shore');
+  const centre=globe.position(lon,lat);
+  const hit=p=>scene.inspect(p,scene.stage(c.pixel,p));
+  for(const [w,h] of [[320,680],[1200,850]]) {
+    c.resize(w,h);
+    const at=(p,px)=>c.place(p,c.middle,Math.log10(c.base/px));
+    for(const [name,,,,px] of landscapeViews.filter(a=>['shore','waterline','contact'].includes(a[0]))) {
+      at(centre,px);
+      assert.equal(scene.context(c,hit(c.centre)).topic,name);
+      for(const p of scene.labelPoints(c)) assert.ok(Number.isFinite(c.screen(p).x));
+    }
+    const p=c.centre;
+    assert.equal(p.x,0);assert.equal(p.y,0);
+    const oxygen=water.molecules[0];
+    const left={...p,x:(oxygen.x-water.size)*1e-9,y:oxygen.y*1e-9};
+    const right={...p,x:.45e-9};
+    assert.equal(hit(left).topic,'waterO');
+    const before=hit(right);
+    assert.equal(before.topic,'lattice');
+    for(const side of [-1,1]) {
+      at({...centre,x:centre.x+side*.4},.02);
+      at({...centre,x:centre.x+side*.4},.0003);
+      assert.equal(c.centre.site,p.site);
+      at(centre,.003e-9);
+      assert.deepEqual(hit(right),before);
+      assert.equal(hit(left).topic,'waterO');
+      const pointer={x:w*.6,y:h*.37},q=c.world(pointer);
+      c.place(q,pointer,c.z-.45);
+      assert.ok(Math.hypot(c.screen(q).x-pointer.x,c.screen(q).y-pointer.y)<1e-7);
+    }
+    at(centre,.083);
+    const surf=hit({...centre,x:centre.x-6});
+    assert.equal(surf.measure.value,9);
+    assert.ok(Math.abs(surf.measure.start+6)<1e-10 && Math.abs(surf.measure.end-3)<1e-10);
+    for(const y of [0,.00134,-.00038,2.38,-17.35]) {
+      const x=shore.edge(y);
+      at({...p,x,y},.003e-9);
+      const land=hit({...p,x:x+1e-11,y}),sea=hit({...p,x:x-1e-11,y});
+      assert.equal(land.topic,'lattice');
+      assert.ok(sea.topic.startsWith('water'));
+    }
+  }
+});
+
+test('a later gesture cancels pending terrain rows without publishing a partial view',()=>{
+  const timers=new Map(),painted=[];
+  let time=0,tick=0;
+  function advance() {
+    const [id,fn]=timers.entries().next().value;
+    timers.delete(id);
+    fn();
+  }
+  function canvas() {
+    const target={width:240,height:200};
+    const c={canvas:target,resetTransform(){},save(){},restore(){},
+      createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+      putImageData(frame){target.frame=frame;},
+      drawImage(src){target.frame=src.frame;if(target===output) painted.push(src.frame);}};
+    target.getContext=()=>c;
+    return target;
+  }
+  const output=canvas();
+  const {interactiveRenderer,raster}=vm.runInNewContext(source+'\n'+landscapes+'\n;({interactiveRenderer,raster:terrain.raster()})',{
+    document:{createElement:canvas},performance:{now:()=>time++},
+    setTimeout(fn){timers.set(++tick,fn);return tick;},clearTimeout:id=>timers.delete(id)
+  });
+  const render=interactiveRenderer(output,(c,v,dpr,trace,moving)=>{
+    raster(c,v,dpr,v.min,1,moving,({w})=>(data,j)=>{
+      data.fill(v.min.x+j%2,4*j*w,4*(j+1)*w);
+    });
+  },()=>true,{reuse:true,budget:20000});
+  const view=x=>({min:{x,y:0},max:{x:x+2.4,y:2},pixel:.01});
+  render(view(10),1,false);
+  assert.equal(painted.length,1);
+  assert.ok(painted[0].width<output.width);
+  advance();
+  render(view(25),1,true);
+  advance();
+  advance();
+  assert.equal(painted.length,2);
+  // A diagnostic render must neither cancel nor overwrite the pending view.
+  const comparison=canvas();
+  render.drawTo(comparison.getContext(),view(150),1);
+  assert.equal(comparison.frame.data[0],150);
+  for(let n=0;timers.size && n<100;n++) advance();
+  assert.equal(painted.length,3);
+  assert.equal(output.frame.width,output.width);
+  assert.equal(output.frame.data[0],25);
+  assert.equal(output.frame.data.at(-1),26);
+  render(view(40),1,false);
+  render.cancel();
+  assert.equal(timers.size,0);
 });

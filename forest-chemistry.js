@@ -26,8 +26,13 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
       const target=topic?host(topic,[{name:parent.title,color:bg}]):parent;
       if(level===5) for(let i=sites.length-1;i>=0;i--) {
         const a=sites[i];
-        if(wrap(p.x*1e9-a.x,w)**2+wrap(p.y*1e9-a.y,h)**2<=radius(a)**2)
-          return chemistry.identify(a.el,target);
+        const x=wrap(a.x-p.x*1e9,w),y=wrap(a.y-p.y*1e9,h);
+        if(x*x+y*y>radius(a)**2) continue;
+        const hit=chemistry.identify(a.el,target);
+        // Translation to the matching site in the next basal repeat.
+        // Keep this in crystal coordinates until the grain is positioned.
+        if(key==='silicon') hit.repeat={x:x*1e-9,y:y*1e-9,length:w*1e-9};
+        return hit;
       }
       return target;
     },paint(c,v,dpr,alpha) {

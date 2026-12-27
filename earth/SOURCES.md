@@ -85,6 +85,17 @@ resolution. A rough colour test on the Blue Marble land pixels selects
 desert. Remaining land uses the forest, including farmland and polar ice.
 Small islands, cities and coasts can easily land in the wrong category.
 
+The [sandy shore](../README.md#sandy-shore) takes its origin from
+the intersection of the Natural Earth land polygon with latitude
+25° S on the Atlantic coast of Namibia, near 14.8294° E. A local
+window extends 13.5 km north and south and 7.2 km to either side
+of an approximate coastal trend in the atlas plane. These bounds
+serve to select the example. There is no survey of this beach behind
+the shading, foam or individual grains. Background on
+[breaking waves](https://www.noaa.gov/jetstream/ocean/waves/jetstream-max-anatomy-of-wave)
+and [sea foam](https://oceanservice.noaa.gov/facts/seafoam.html) comes
+from NOAA.
+
 The [procedural desert](../README.md#procedural-desert) is the default.
 The older desert sheet is only requested with `?desert=photos`.
 

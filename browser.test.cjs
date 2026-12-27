@@ -1486,3 +1486,53 @@ test('procedural desert measurements survive zoom and the grain projection agree
   assert.ok(status.photos.every(span=>span>32),JSON.stringify(status));
   assert.deepEqual(errors,[]);
 });
+
+test('a waterline keeps liquid and crystal on screen with measurements in both materials',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4500);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',req=>{
+    if(/earth\/(desert|sea)\.webp/.test(req.url())) errors.push('Loaded a photo sheet');
+  });
+  await page.goto(atlasURL+'#leaf/locate-shore');
+  for(const [key,title] of [['shore','Sandy shore'],['waterline','Waterline'],['contact','Water and quartz']]) {
+    await page.evaluate(key=>location.hash='leaf/locate-'+key,key);
+    await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,title);
+  }
+  const status=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const canvas=document.createElement('canvas');
+    canvas.width=320;canvas.height=390;c.resize(canvas.width,canvas.height);
+    const v=atlasIndex.find(e=>e.topic==='contact').view(scene,c);
+    c.place(v.target,c.middle,Math.log10(c.base/v.pixel));
+    const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const hit=p=>scene.inspect(p,scene.stage(c.pixel,p));
+    const errors=[],counts={waterO:0,waterH:0,atomO:0,atomSi:0};
+    for(const delta of [0,-65,65]) {
+      c.place(c.world({x:c.middle.x+delta,y:c.middle.y}),c.middle,c.z);
+      draw.drawTo(g,c.viewport,1);
+      const rgba=g.getImageData(0,0,c.w,c.h).data;
+      for(let y=6;y<c.h;y+=10) for(let x=6;x<c.w;x+=10) {
+        const p=c.world({x:x+.5,y:y+.5}),a=hit(p);
+        if(!a.measure) continue;
+        counts[a.topic]++;
+        const fluid=a.topic.startsWith('water');
+        const {axis,start,end,offset}=a.measure;
+        const at=t=>hit({...p,x:p.x+t*axis.x-offset*axis.y,y:p.y+t*axis.y+offset*axis.x}).topic;
+        if(at(start)!==(fluid?'waterO':a.topic) || at(end)!==(fluid?'waterH':a.topic)) errors.push(a.topic);
+        const length=(end-start)*1e10;
+        if(Math.abs(length-(fluid ? .9578 : 4.9137))>1e-6) errors.push(length);
+        const i=(y*c.w+x)*4;
+        if(!rgba[i] && !rgba[i+1] && !rgba[i+2]) errors.push('blank');
+      }
+    }
+    return {counts,errors};
+  });
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(status.errors,[]);
+  assert.ok(Object.values(status.counts).every(n=>n>20),JSON.stringify(status.counts));
+});

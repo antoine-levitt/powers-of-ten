@@ -708,12 +708,12 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     ctx.restore();
   }
-  function isSand({min,max,site,pixel}) {
-    if(!scene.globe?.procedural || pixel>400 || pixel<.034e-6) return false;
-    return scene.globe.kind({x:(min.x+max.x)/2,y:(min.y+max.y)/2,site})==='desert';
+  function usesRaster({min,max,site,pixel}) {
+    if(!scene.globe || pixel>400 || pixel<.034e-6) return false;
+    return !!scene.globe.models[scene.globe.kind({x:(min.x+max.x)/2,y:(min.y+max.y)/2,site})];
   }
   function budget({min,max,pixel,site}) {
-    if(isSand({min,max,pixel,site})) return 100000;
+    if(usesRaster({min,max,pixel,site})) return 100000;
     // Spend the GPU savings on a sharper moving view. Avoid charging
     // unrelated subjects for an accelerated field elsewhere in the scene.
     if(scene.floor?.detail.accelerated(pixel)) {
@@ -722,7 +722,7 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     return 420000;
   }
-  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6 || isSand(v),{reuse:true,budget});
+  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6 || usesRaster(v),{reuse:true,budget});
   const cancel=render.cancel;
   render.cancel=()=>{
     cancel();

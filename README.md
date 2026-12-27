@@ -5,7 +5,7 @@
 The atlas opens over Fontainebleau, south of Paris. Zoom on the crosshair
 or press **+** repeatedly to follow a single point from Earth to the
 magnesium atom in a chlorophyll molecule. Drag the globe to explore.
-Every location leads to one of four illustrative samples. Try the
+Try a [sandy shore](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore), the
 [open sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sea),
 [desert](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert),
 [city](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-city)
@@ -64,8 +64,9 @@ as the [forest canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/loca
 comes into focus. The trees and the clearing are invented. The [image
 credits and prompts](earth/SOURCES.md) give the bounds of each view.
 
-Away from Fontainebleau, a coarse Natural Earth map chooses one sample
-for the whole screen. Water resolves into H₂O. Desert sand and the
+A coarse Natural Earth map normally chooses one sample for the whole
+screen. The Fontainebleau woodland and a stretch of the Namib coast
+have their own models. Water resolves into H₂O. Desert sand and the
 aggregate in a concrete roof resolve into the same quartz lattice. The
 map estimates deserts from colour. Other land, including ice and farmland,
 uses the existing forest. The city, ocean and forest use repeating
@@ -77,6 +78,40 @@ without adding it to the radius of the planet. `globe.js` draws an orthographic 
 WebGL 2 or a Canvas fallback. Near the forest it blends images on a local
 plane. Each image has a fixed footprint and a low-resolution preview.
 Higher resolution images load on demand from this site.
+
+## Sandy shore
+
+Three bookmarks point at the **same spot** on the
+[coast of Namibia](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore).
+Zoom in at the centre, or jump straight to the
+[waterline](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-waterline)
+and the [contact between water and quartz](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-contact).
+Pan across the edge. Both materials stay in view. Click or long-press
+to measure a feature.
+
+| Selection | What the line measures |
+|---|---|
+| Surf | Horizontal spacing of two invented crests, about 9 m |
+| Exposed sand grain | Width through its generating point |
+| Oxygen or hydrogen in water | O–H bond, [0.958 Å in an isolated molecule](https://cccbdb.nist.gov/exp2x.asp?casno=7732185) |
+| Silicon or oxygen in quartz | Distance to the equivalent site one unit cell away, [4.91 Å](https://som.web.cmu.edu/structures/S097-alpha-quartz.html) |
+
+A crystal repeat is longer than a silicon–oxygen bond. Both atomic
+drawings use the same ruler. The liquid consists of separate molecules,
+whereas the solid has a repeating network of atoms.
+
+Only the location is mapped. The shape of the beach, surf and film of
+water are invented. The foam fades as we approach the liquid. The
+boundary at atomic scale simply clips a projection of quartz against a
+layer of pure water. We make room for whole water molecules. The model
+cannot predict the chemistry or structure of the interface. Outside
+the example patch the atlas reverts to its coarse map, sometimes abruptly.
+
+`shore.js` defines a line in local metres. Its bends at grain scale
+depend on the distance to the nearest sand seed. The same test drives
+the water colour, microscopic clip, labels and point inspection. The
+patch has a fixed origin so a nanometre pan never has to be added to
+a geographic coordinate.
 
 ## Procedural desert
 
@@ -96,6 +131,12 @@ width of a grain along a horizontal line through its generating point.
 These scales come from different places. The map chooses where to put the
 sand sea. All individual shapes and the direction of the wind are invented.
 The numbers in the inspector are measurements of those shapes.
+
+`terrain.js` supplies deterministic noise and a shared raster sampler.
+An opaque procedural view first draws a preview. The full image is
+assembled a few rows at a time and shown in one operation. Moving
+the camera cancels the previous job. Exports and comparisons remain
+synchronous. The dune mesh keeps just two rows per scale.
 
 `desert.js` defines the ridges as curves of constant phase. Shading, picking
 and the distance between crests all use that function. The grains are Voronoi

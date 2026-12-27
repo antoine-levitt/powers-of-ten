@@ -83,6 +83,19 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
   const preview=document.createElement('canvas');
   const draft=preview.getContext('2d',{alpha:false});
   let pending;
+  // A full-screen sampler can submit one short step at a time. A new
+  // camera move cancels the very next step, including the final blit.
+  // drawTo remains synchronous for exports and comparisons.
+  function defer(step) {
+    function resume() {
+      const stop=performance.now()+5;
+      do {
+        if(step()) return;
+      } while(performance.now()<stop);
+      pending=setTimeout(resume,0);
+    }
+    pending=setTimeout(resume,0);
+  }
   // During a gesture, translate and scale one overscanned image until
   // the viewport outgrows it. Always sample from the original render, so
   // a sequence of small adjustments never accumulates blur or drift.
@@ -92,7 +105,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
     const {width,height}=canvas;
     if(!moving || !previewWhen(viewport)) {
       cached=null;
-      return draw(output,viewport,dpr,trace);
+      return draw(output,{...viewport,defer},dpr,trace);
     }
     const {min,pixel,hideCoverage}=viewport;
     const margin=reuse ? .13 : 0;
@@ -127,7 +140,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
     output.drawImage(preview,...rect,0,0,width,height);
     pending=setTimeout(()=>{
       cached=null;
-      draw(output,viewport,dpr,trace);
+      draw(output,{...viewport,defer,hasPreview:true},dpr,trace);
     },75);
   }
   render.drawTo=draw;

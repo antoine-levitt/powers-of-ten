@@ -24,17 +24,29 @@ function waterLayer() {
         }
       }
   }
-  function inspect(point,level,fluid) {
+  function inspect(point,level,fluid,accept) {
     if(level<4) return fluid;
-    let hit;
+    let hit,bond;
     visit(point.x*1e9-.5,point.y*1e9-.5,1,1,(m,u,v)=>{
-      for(const a of m.atoms)
-        if((u-.5+a.x)**2+(v-.5+a.y)**2<=a.r*a.r) hit=a;
+      if(accept && !accept((u-.5)*1e-9+point.x,(v-.5)*1e-9+point.y)) return;
+      for(const a of m.atoms) {
+        if((u-.5+a.x)**2+(v-.5+a.y)**2>a.r*a.r) continue;
+        hit=a;
+        if(level!==5 || !fluid.illustration) continue;
+        // The pin can be anywhere on either atom. Resolve its offset
+        // along and perpendicular to the actual bond in this molecule.
+        const arm=a.symbol==='H' ? a : m.atoms[0];
+        const axis={x:arm.x/distance,y:arm.y/distance};
+        const x=(u-.5)*1e-9,y=(v-.5)*1e-9;
+        const start=x*axis.x+y*axis.y;
+        bond={measure:{axis,start,end:start+distance*1e-9,offset:y*axis.x-x*axis.y},
+          observation:'O–H bond · '+(distance*10).toFixed(3)+' Å'};
+      }
     });
     const layers=[...fluid.layers.slice(-1),{name:fluid.title,color:'#4899ac'}];
     const atom=level===5 && hit;
     return {title:atom ? atom.name+' · '+atom.symbol : 'Water · H₂O',
-      topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title,fluidTopic:fluid.topic};
+      topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title,fluidTopic:fluid.topic,...bond};
   }
   return {size,molecules,visit,inspect};
 }
@@ -42,8 +54,9 @@ const water=waterLayer();
 
 function waterRenderer() {
   let sample;
-  function paint(ctx,x,y,w,h,k,res) {
+  function paint(ctx,x,y,w,h,k,res,accept) {
     water.visit(x,y,w,h,(m,u,v)=>{
+      if(accept && !accept((u+x)*1e-9,(v+y)*1e-9)) return;
       ctx.beginPath();
       for(const a of m.atoms.slice(0,2)) {
         ctx.moveTo(u*k,v*k);ctx.lineTo((u+a.x)*k,(v+a.y)*k);
@@ -85,7 +98,7 @@ function waterRenderer() {
       const pattern=ctx.createPattern(tile,'repeat'),s=water.size*k/tile.width;
       pattern.setTransform(new DOMMatrix([s,0,0,s,-(x%water.size)*k,-(y%water.size)*k]));
       ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
-    } else paint(ctx,x,y,w/k,h/k,k,res);
+    } else paint(ctx,x,y,w/k,h/k,k,res,viewport.acceptWater);
     ctx.restore();
   };
 }

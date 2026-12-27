@@ -34,6 +34,8 @@ function earthProjection(origin) {
     overview:(w,h)=>2*R/Math.min(w*.88,h*.76)};
 }
 
+// Natural Earth land outline at 25° S. Only the location is mapped.
+const namib=[14.829387155831853,-25];
 const earthPlaces=[
   // Longitude, latitude, largest and smallest useful metres per CSS pixel.
   ['Europe',13,50,1e6,3100],['Africa',19,14,1e6,4200],['Asia',68,49,1e6,6400],
@@ -41,6 +43,7 @@ const earthPlaces=[
   ['Australia',134,-25,1e6,2800],['Antarctica',29,-80,1e6,3500],
   ['North Atlantic',-36,38,1e6,3500],['Pacific Ocean',-146,-9,1e6,3600],
   ['Indian Ocean',76,-14,1e6,4300],['Greenland',-43,72,1e6,2800],
+  ['Namib coast',...namib,3900,110],
   ['Sahara',4,24,20000,1300],['Mediterranean Sea',16,35,13500,890],
   ['Iberian Peninsula',-4,40,7100,1500],['British Isles',-4,55,7600,1700],
   ['France',2.2,46.6,5200,550],['Spain',-3,40,2600,420],['Italy',12.6,43,3600,650],
@@ -88,6 +91,9 @@ function decodeCover(encoded) {
 }
 let terrainAt;
 const landscapeViews=[
+  ['shore','Sandy shore',...namib,.083,'Namib coast Namibia beach waves surf sea foam'],
+  ['waterline','Waterline',...namib,.0000052,'wet sand swash water line grains'],
+  ['contact','Water and quartz',...namib,.0038e-9,'interface liquid solid H2O SiO2 contact'],
   ['sea','Open sea',-36,38,.11,'ocean waves Atlantic'],
   ['desert','Desert',4,24,1.3,'Sahara'],
   ['dune','Sand dune',4,24,.36,'dunes slip face windward'],
@@ -113,8 +119,14 @@ function onEarth(leaf,sheet,procedural=true) {
     const q=absolute(p);
     return site ? {x:site.focus.x+(q.x-site.x),y:site.focus.y+(q.y-site.y),site} : q;
   }
+  // A fixed sample has its own persistent coordinate origin. Returning
+  // from a different direction gives the same grains *and* atom positions.
+  const shore={...globe.position(...namib),kind:'shore',focus:{x:0,y:0}};
   function kind(p) {
-    return p.site?.kind ?? (distance(p)<1000 ? 'wood' : terrainAt(globe.angles(p)));
+    if(p.site) return p.site.kind;
+    const dy=p.y-shore.y;
+    if(Math.abs(dy)<13500 && Math.abs(p.x-shore.x-.35*dy)<7200) return shore.kind;
+    return distance(p)<1000 ? 'wood' : terrainAt(globe.angles(p));
   }
   // Rebase once at ground level. Deep pans, the pin, and all geometry
   // then use centimetre-sized coordinates independent of longitude.
@@ -128,6 +140,10 @@ function onEarth(leaf,sheet,procedural=true) {
     const p={x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
     if(p.site || distance(p)<.18) return p;
     const type=kind(p);
+    if(type===shore.kind) {
+      const q=relative(anchor,shore);
+      return {x:q.x-dx,y:q.y-dy,site:shore};
+    }
     let focus=origin;
     if(type==='sea') {
       const oxygen=water.molecules[0];
@@ -146,14 +162,17 @@ function onEarth(leaf,sheet,procedural=true) {
     return kind(p)==='wood' ? opacity*refinement(r,680,950) : opacity;
   }
   const dunes=sandSea(globe.position(4,24),absolute,leaf.floor?.detail);
+  const models={shore:sandyShore(shore,relative,leaf.floor?.detail)};
+  if(procedural) models.desert=dunes;
   const local=(p,px)=>px<.00076 && kind(p)==='wood';
-  const illustration=(topic,title,...trail)=>({topic,title,trail,layers:[],illustration:true});
+  const illustration=terrain.scene;
   const sea=illustration('sea','Open sea','Earth');
   const city=illustration('city','City','Earth');
   const concrete=illustration('concrete','Concrete','Earth','City');
   const wood=illustration('woodland','Forest','Earth');
-  function landscape(p,px) {
+  function landscape(p,px,span=640*px) {
     const type=kind(p);
+    if(models[type]) return models[type].context(px,p,span);
     if(type==='sea') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Open sea') : sea;
     if(type==='wood') {
       if(px<.02) return illustration('clearing','Woodland clearing','Forest','Forest canopy');
@@ -161,7 +180,6 @@ function onEarth(leaf,sheet,procedural=true) {
       return wood;
     }
     if(type==='desert') {
-      if(procedural) return dunes.context(px);
       // The old photographs do not share the generated crest or grain geometry.
       if(px<.14e-9) return illustration('silica','Silicon–oxygen network','Desert','Quartz');
       if(px<.000002) return illustration('quartz','Quartz','Earth','Desert');
@@ -190,22 +208,24 @@ function onEarth(leaf,sheet,procedural=true) {
     if(level>-5) return leaf.inspect(p,level);
     const px=-level-5;
     if(blend(p,px)<.5) return regions[region(absolute(p),px*640)];
-    const parent=landscape(p,px);
     const type=kind(p);
-    if(type==='desert' && procedural) return dunes.inspect(p,px,leaf.stage(px));
+    if(models[type]) return models[type].inspect(p,px,leaf.stage(px));
+    const parent=landscape(p,px);
     if(type==='wood' || px>1e-7) return parent;
     if(type==='sea') return {...water.inspect(p,px<.004e-9 ? 5 : px<.2e-9 ? 4 : 3,sea),illustration:true};
     return {...leaf.floor.detail.inspect('silicaSteps',p,leaf.stage(px),parent),illustration:true};
   }
-  function context(c,sample) {
-    if(local(c.centre,c.pixel)) return leaf.context(c,sample);
-    if(blend(c.centre,c.pixel)>=.5) return landscape(c.centre,c.pixel);
-    return regions[region(c.centre,c.pixel*Math.min(c.w,c.h))];
+  function context(c,sample,p=c.centre) {
+    if(local(p,c.pixel)) return leaf.context(c,sample);
+    const span=c.pixel*Math.min(c.w,c.h);
+    if(blend(p,c.pixel)>=.5) return landscape(p,c.pixel,span);
+    return regions[region(absolute(p),span)];
   }
   function* labelPoints(c) {
     if(local(c.centre,c.pixel)) return yield* leaf.labelPoints(c);
     if(blend(c.centre,c.pixel)>=.5) {
-      if(procedural && kind(c.centre)==='desert') yield* dunes.labels(c);
+      const model=models[kind(c.centre)];
+      if(model) yield* model.labels(c);
       return;
     }
     for(const p of points) if(c.pixel<=p.max && c.pixel>=p.min) {
@@ -226,9 +246,10 @@ function onEarth(leaf,sheet,procedural=true) {
 
     if(blend(p,px)>=.5) {
       const type=kind(p);
-      if(type==='wood' || px>(procedural && type==='desert' ? 8 : 1e-7)) return;
+      if(type==='wood' || px>(models[type]?.maxLabelPixel ?? 1e-7)) return;
       const hit=inspect(p,stage(px,p));
-      if(hit.title===landscape(p,px).title || hit.topic==='water' && px<.012e-9) return;
+      if(hit.title===(anchor?.context ?? landscape(p,px).title)) return;
+      if(type==='sea' && hit.topic==='water' && px<.012e-9) return;
       if(anchor) anchor.detail=hit;
       return hit.title;
     }
@@ -240,13 +261,14 @@ function onEarth(leaf,sheet,procedural=true) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,globe:{...globe,sheet,dunes,procedural,kind,blend,place,absolute,relative,local,region,distance},extent,
+  return {...leaf,globe:{...globe,sheet,dunes,models,kind,blend,place,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 
-const earthTopics={Europe:'europe',France:'france',Clearing:'clearing',Moss:'moss'};
+const earthTopics={'Namib coast':'shore',Europe:'europe',France:'france',Clearing:'clearing',Moss:'moss'};
 // Named points share the context and source notes of the relevant map.
 const earthNotes={
+  'Namib coast':'The Namib Desert reaches the Atlantic coast of southern Africa. Wind carries sand inland from the shore.',
   Africa:'The equator crosses Africa between the Sahara to the north and the Kalahari to the south.',
   Asia:'Asia stretches from the Arctic Ocean to the tropics and forms a continuous landmass with Europe.',
   'North America':'The Rocky Mountains run along western North America. Much of the interior drains into the Mississippi River.',
@@ -288,7 +310,17 @@ function earthGuide(add) {
   const map='The globe uses a spherical projection. The ruler measures distances near the centre. The edges of the globe appear compressed.';
   const mosaic='The aerial images come from IGN. They were taken at different times. Colours and seasons can change between images.';
   const model='The same illustrated woodland represents forests worldwide. Its individual trees, rocks and leaves are invented.';
-  const example='The map groups the world into four broad settings. Each uses one invented example. Its small features and materials are illustrative.';
+  const example='The map groups the world into four broad settings. Each uses an invented example. Its small features and materials are illustrative.';
+  add('shore','Waves slow down as they enter shallow water. Their crests can become so steep that they topple forward and break.',
+    'Breaking waves stir air into the water. Substances released by organisms help the bubbles last longer, so foam can linger after a wave has passed.',
+    'The location comes from a map of the Namibian coast. The waves and beach are invented. The line measures the horizontal distance between two model crests. It can differ from the shortest distance between them.',
+    ['How sea foam forms · NOAA','https://oceanservice.noaa.gov/facts/seafoam.html']);
+  add('waterline','The waterline moves up and down the beach with each wave. A thin film of water can remain between the grains as the wave retreats.',
+    'Water is attracted to many mineral surfaces. In the narrow gaps between grains, this attraction and the surface tension of water can draw liquid up against gravity.',
+    'The model freezes one instant. The water extends farther between grains than over their centres. The bubbles fade to reveal the liquid underneath. All the grains here are quartz.');
+  add('contact','Oxygen occurs on both sides of this boundary. In liquid water it belongs to separate H₂O molecules. In quartz it links silicon atoms into a crystal.',
+    'Each silicon atom inside quartz has four oxygen neighbours. Each oxygen is shared by two silicon atoms, giving the formula SiO₂. The formula describes a ratio in the crystal. There are no separate SiO₂ molecules in it.',
+    'The two models use the same length scale. The quartz is projected onto a plane and the water is a single layer. We omit salt, the chemistry of the surface and the way nearby water molecules rearrange. The boundary only separates the two drawings.');
   add('sea','The ocean surface moves as winds transfer energy to the water.',
     'A wave can travel a long distance while individual water molecules move only a little with each passing crest. Salt dissolves in seawater as electrically charged particles called ions.',
     example+' The molecular view shows pure water. Bubbles and suspended specks give a sense of scale before the molecules appear. Their sizes and abundance are illustrative. Dissolved salt is omitted.');

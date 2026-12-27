@@ -5,21 +5,7 @@ function sandSea(reference,absolute,detail) {
   const wind={x:.8,y:.6};
   const pitch=.000225; // One seed per square, equivalent circle about 254 µm.
   const dune=100,ripple=.10;
-  const fraction=x=>x-Math.floor(x);
-  const clip=x=>x<0?0:x>1?1:x;
-  const ease=x=>x*x*(3-2*x);
-  function hash(x,y) {
-    let n=Math.imul(x,0x1f123bb5)^Math.imul(y,0x5f356495)^0x69a1f34d;
-    n=Math.imul(n^(n>>>16),0x7feb352d);
-    n=Math.imul(n^(n>>>15),0x846ca68b);
-    return (n^(n>>>16))>>>0;
-  }
-  function noise(x,y) {
-    const i=Math.floor(x),j=Math.floor(y),u=ease(x-i),v=ease(y-j);
-    const a=hash(i,j)*(1-u)+hash(i+1,j)*u;
-    const b=hash(i,j+1)*(1-u)+hash(i+1,j+1)*u;
-    return (a+(b-a)*v)/4294967296-.5;
-  }
+  const {fraction,clip,ease,hash,noise,scene}=terrain;
   function location(p) {
     const q=absolute(p);
     return {x:q.x-reference.x,y:q.y-reference.y};
@@ -149,7 +135,6 @@ function sandSea(reference,absolute,detail) {
     });
   }
 
-  const scene=(topic,title,...trail)=>({topic,title,trail,layers:[],illustration:true});
   const sand=scene('desert','Desert','Earth');
   const hills=scene('dune','Sand dune','Earth','Desert');
   const ripples=scene('ripple','Wind ripples','Desert','Sand dune');
@@ -163,9 +148,26 @@ function sandSea(reference,absolute,detail) {
     if(px>1.3e-6) return grains;
     return px>.14e-9 ? quartz : silica;
   }
-  function inspect(p,px,level) {
+  function crystalHit(p,level,onLand) {
+    const {x,y}=location(p),id=grain(x,y,{}).id;
+    const q=frame(p,id),hit=detail.inspect('silicaSteps',q,level,quartz);
+    if(!hit.repeat) return {...hit,illustration:true};
+    const {cs,sn}=q,{length,x:u,y:v}=hit.repeat;
+    // The full line must lie inside one grain. Check the ends of the
+    // chord in the convex cell and avoid crossing the shore.
+    function inside(t) {
+      const a=x+t*cs-v*sn,b=y+t*sn+v*cs;
+      return (!onLand || onLand(a,b)) && grain(a,b,{}).id===id;
+    }
+    const sign=inside(u+length)?1:inside(u-length)?-1:0;
+    if(!sign || !inside(u)) return {...hit,illustration:true};
+    const start=sign*u,axis={x:sign*cs,y:sign*sn};
+    return {...hit,illustration:true,measure:{axis,start,end:start+length,offset:sign*v},
+      observation:'Crystal repeat · '+(length*1e10).toFixed(2)+' Å'};
+  }
+  function inspect(p,px,level,onLand) {
     if(px>14) return sand;
-    if(px<=1e-7 && p.site) return {...detail.inspect('silicaSteps',crystalPoint(p),level,quartz),illustration:true};
+    if(px<=1e-7 && p.site) return crystalHit(p,level,onLand);
     if(px<=1.3e-6) return quartz;
     if(px<=.000045) {
       const {x,y}=location(p),g=grain(x,y,{});
@@ -226,13 +228,19 @@ function sandSea(reference,absolute,detail) {
     // Interpolate phase before shading so a crest remains sharp at any
     // magnification. Subtract the integer part before storing floats.
     const base=Math.floor((x0*wind.x+y0*wind.y)/spacing);
-    const phases=new Float32Array(stride*(ny+1)),strength=new Float32Array(phases.length);
-    for(let j=0,k=0;j<=ny;j++) for(let i=0;i<=nx;i++,k++) {
-      const x=x0+i*dx*w/nx,y=y0+j*dy*h/ny;
-      const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
-      phases[k]=phase(u,v,spacing)-base;
-      strength[k]=.8+.79*noise(u/spacing*.26+3,v/spacing*.39-11)
-        +.36*noise(u/spacing*.64,v/spacing*1.1);
+    // Rows are sampled in order. Interpolation only needs the rows on
+    // either side of the current pixel, even for a screen-filling band.
+    const phases=new Float32Array(stride*2),strength=new Float32Array(phases.length);
+    let last=-2;
+    function fill(j,k) {
+      const y=y0+j*dy*h/ny;
+      for(let i=0;i<=nx;i++,k++) {
+        const x=x0+i*dx*w/nx;
+        const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
+        phases[k]=phase(u,v,spacing)-base;
+        strength[k]=.8+.79*noise(u/spacing*.26+3,v/spacing*.39-11)
+          +.36*noise(u/spacing*.64,v/spacing*1.1);
+      }
     }
     const sx=nx/w,sy=ny/h;
     function sample(data,k,f,g) {
@@ -240,7 +248,14 @@ function sandSea(reference,absolute,detail) {
     }
     const sharp=Math.min(25000,spacing/(dx*1.2));
     return (i,j)=>{
-      const x=i*sx,y=j*sy,a=Math.floor(x),b=Math.floor(y),k=a+b*stride;
+      const x=i*sx,y=j*sy,a=Math.floor(x),b=Math.floor(y),k=a;
+      if(last!==b) {
+        if(last===b-1) {
+          phases.copyWithin(0,stride);strength.copyWithin(0,stride);
+        } else fill(b,0);
+        fill(b+1,stride);
+        last=b;
+      }
       const t=fraction(sample(phases,k,x-a,y-b)),amp=sample(strength,k,x-a,y-b);
       if(small) {
         const rise=t<.35?1-t/.35:(t-.35)/.65;
@@ -255,38 +270,24 @@ function sandSea(reference,absolute,detail) {
       return amount*(filtered*amp+.27*(amp-.78));
     };
   }
-  let raster;
-  function paint(c,viewport,dpr,p,alpha,moving) {
-    const {pixel}=viewport;
-    if(pixel<.034e-6) {
-      paintQuartz(c,viewport,dpr,p);
-      return;
-    }
-    const width=c.canvas.width,height=c.canvas.height;
-    const scale=Math.min(1,Math.sqrt((moving?51000:465000)/(width*height)));
-    const w=Math.ceil(width*scale),h=Math.ceil(height*scale);
-    const dx=pixel*width/(w*dpr),dy=pixel*height/(h*dpr);
-    const centre=location(p),x0=centre.x-dx*w*.5,y0=centre.y-dy*h*.5;
+  // A beach can use these grains without also inheriting wind ripples.
+  function surface({pixel,w,h,x0,y0,dx,dy},beach=false) {
     const hills=refinement(dune/pixel,4,14);
     const waves=refinement(ripple/pixel,3,11);
     const stones=refinement(pitch/pixel,.7,4);
     const quartz=refinement(1/pixel,3e5,14e6);
-    const bands=[
+    const bands=beach ? [] : [
       [2350,1-hills*.75],[dune,hills*(1-waves*.72)],[ripple,waves*(1-stones*.5)]
     ].map(([s,a])=>relief(x0,y0,dx,dy,w,h,s,a)).filter(Boolean);
-    raster??=document.createElement('canvas');
-    if(raster.width!==w || raster.height!==h) {raster.width=w;raster.height=h;}
-    const g=raster.getContext('2d'),image=g.createImageData(w,h),data=image.data;
     const cell={};
     const step=2**Math.ceil(Math.log2(dx));
     const f=step/dx-1;
-    const streaks=refinement(1/pixel,1.2,12)*(1-refinement(1/pixel,200,1200));
-    for(let j=0,k=0;j<h;j++) for(let i=0;i<w;i++) {
-      const x=x0+(i+.5)*dx,y=y0+(j+.5)*dy;
+    const streaks=beach ? 0 : refinement(1/pixel,1.2,12)*(1-refinement(1/pixel,200,1200));
+    return (data,k,i,j,x,y)=>{
       let l=0;
       for(let n=0;n<bands.length;n++) l+=bands[n](i+.5,j+.5);
       const grit=noise(x/step,y/step)*(1-f)+noise(x*2/step,y*2/step)*f;
-      l+=grit*(.18+.16*waves*(1-stones));
+      l+=grit*(.18+(beach ? 0 : .16*waves*(1-stones)));
       if(streaks) {
         const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
         l+=streaks*(noise(u*.17,v*1.5)*.11+noise(u*.4,v*5)*.062);
@@ -310,10 +311,18 @@ function sandSea(reference,absolute,detail) {
       data[k++]=135+103*l+15*shine+57*pale+20*cool;
       data[k++]=72+60*l+45*shine+105*pale+77*cool;
       data[k++]=255;
-    }
-    g.putImageData(image,0,0);
-    c.globalAlpha=alpha;c.drawImage(raster,0,0,width,height);c.globalAlpha=1;
-    if(pixel<.13e-6) paintQuartz(c,viewport,dpr,p);
+    };
   }
-  return {context,inspect,labels,paint,grain,spacingAt,coords,crystalPoint};
+  const raster=terrain.raster();
+  function prepare(bounds) {
+    const sample=surface(bounds),{w,x0,dx}=bounds;
+    return (data,j,y)=>{
+      for(let i=0,k=4*j*w;i<w;i++,k+=4) sample(data,k,i,j,x0+(i+.5)*dx,y);
+    };
+  }
+  function paint(c,viewport,dpr,p,alpha,moving) {
+    if(viewport.pixel>=.034e-6) raster(c,viewport,dpr,location(p),alpha,moving,prepare);
+    if(viewport.pixel<.13e-6) paintQuartz(c,viewport,dpr,p);
+  }
+  return {context,inspect,labels,paint,surface,paintQuartz,grain,pitch,spacingAt,coords,crystalPoint,maxLabelPixel:8};
 }

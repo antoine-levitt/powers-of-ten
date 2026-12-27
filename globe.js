@@ -287,9 +287,10 @@ function planetRenderer(scene,invalidate) {
   for(const [topic,,lon,lat] of landscapeViews) photos[topic]=globe.position(lon,lat);
   photos.wood=photos.woodland;
   function landscape(c,v,dpr,p,alpha,needed,moving) {
-    const type=globe.kind(p),{index,color,sizes}=styles[type];
+    const type=globe.kind(p),model=globe.models[type];
+    if(model) return model.paint(c,v,dpr,p,alpha,moving);
+    const {index,color,sizes}=styles[type];
     const {width:w,height:h}=c.canvas;
-    if(type==='desert' && globe.procedural) return globe.dunes.paint(c,v,dpr,p,alpha,moving);
     const centre=globe.absolute(p),reference=photos[type];
     const factor=dpr/v.pixel;
     function repeat(tile,span,amount,x,y) {
