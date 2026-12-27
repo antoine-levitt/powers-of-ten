@@ -68,7 +68,7 @@ function polyethylene({origin,pitch,radius,twist,count}) {
     if (level===2) return result('Fibril bundle','bundle');
     if (level===3) return result('Microfibril '+number,'microfibril');
     const {atom,bond,length,chain} = pick(u,v);
-    const row = 'You picked chain '+(1+((chain%30)+30)%30)+' of 30 in this row.';
+    const row = 'Chain '+(1+((chain%30)+30)%30)+' of 30 in this row.';
     if (level===4) return result('Polyethylene chain','chain',row);
     if (atom) return result(atom.element==='C'?'Carbon · C':'Hydrogen · H','chain'+atom.element,row);
     if (bond) return result(bond+' bond',bond==='C–C'?'bondCC':'bondCH',

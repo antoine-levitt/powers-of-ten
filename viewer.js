@@ -73,21 +73,6 @@ function start() {
       if(camera) redraw();
     };
   }
-  const comparison=$('#edge-comparison');
-  function setEdge(version) {
-    comparison.hidden=!version;
-    if(scene?.margin) scene.margin.enabled=version==='torn';
-    for(const button of comparison.children)
-      button.setAttribute('aria-pressed',String(button.dataset.edge===version));
-    labels.clear();
-    lastCentre=null;
-  }
-  for(const button of comparison.children) button.onclick=()=>{
-    interrupt();
-    clearPoint();
-    setEdge(button.dataset.edge);
-    history.replaceState(null,'','#leaf/'+button.dataset.edge);
-  };
   let active, loading;
   async function switchTo(id,landmark) {
     labels.clear();
@@ -177,16 +162,15 @@ function start() {
       list.append(dt,dd);
     }
     $('#coverage').open=false;
-    const comparing=scene.margin && ['intact','torn'].includes(landmark);
-    setEdge(comparing ? landmark : null);
-    if(comparing) {
-      const {target,span}=scene.margin;
+    if(landmark && !Object.hasOwn(scene.views ?? {},landmark)) {
+      history.replaceState(null,'','#'+id);
+      reset();
+    } else if(landmark) {
+      const {target,span}=scene.views[landmark]();
+      interrupt();
       clearPoint();
       camera.place(target,camera.middle,Math.log10(camera.base*Math.min(camera.w,camera.h)/span));
-      redraw();
-    } else if(scene.views && Object.hasOwn(scene.views,landmark)) {
-      const {target,span}=scene.views[landmark]();
-      visit(target,span,false);
+      inspect(camera.middle);
     }
     $('#loading').hidden = true;
     $('#atlas').inert=false;
@@ -293,7 +277,7 @@ function start() {
 
   function clearPoint() {
     availableTrace = null;
-    $('#find').onclick = $('#read-more').onclick = null;
+    $('#read-more').onclick = null;
     setTrace(null);
     selected = null;
     $('#inspect').hidden = $('#pin').hidden = true;
@@ -325,17 +309,6 @@ function start() {
       openGuide('reading');
     };
     pinRadius=result.pinRadius;
-    const find=$('#find');
-    find.hidden=!result.find;
-    find.textContent=result.find?.label;
-    find.onclick=!result.find ? null : ()=>{
-      const target=result.find.target(scene);
-      if(!target) {
-        find.textContent='No particle within reach';
-        return;
-      }
-      visit(target,result.find.span);
-    };
     availableTrace = result.trace;
     setTrace(null);
     const [unit,label]=scene.width<.001 ? [1e-6,'µm'] : [1e-3,'mm'];
@@ -351,32 +324,6 @@ function start() {
       span.textContent = name;
       return span;
     }));
-  }
-  // Explicit specimen destinations use a physical field size on the short
-  // axis. Normal pan, pinch and zoom never consult a destination.
-  function visit(target,span,animate=true) {
-    interrupt();
-    clearPoint();
-    const from=camera.z, start=camera.screen(target), end=camera.middle;
-    const goal=span ? Math.min(camera.maxZoom,Math.log10(camera.base*Math.min(camera.w,camera.h)/span)) : from;
-    const duration=animate && span && !reduced.matches ? 320+Math.abs(goal-from)*385 : 0;
-    const time=performance.now();
-    function move(t) {
-      const f=t*t*(3-2*t);
-      const z=from+(goal-from)*f;
-      // When backing out to a parent, let its screen offset shrink with
-      // the zoom. A fixed pixel offset would fly far outside the organelle.
-      const offset=from>goal+.01 ? (10**(z-goal)-1)/(10**(from-goal)-1) : 1-f;
-      camera.place(target,{x:end.x+(start.x-end.x)*offset,y:end.y+(start.y-end.y)*offset},z);
-      if(t===1) {
-        animation=null;
-        inspect(end);
-      } else redraw();
-    }
-    if(!duration) return move(1);
-    animation=now=>move(Math.max(0,Math.min(1,(now-time)/duration)));
-    animation.goal=goal;
-    redraw();
   }
   function interrupt() {
     animation = null;
@@ -405,7 +352,6 @@ function start() {
     redraw();
   }
   function reset() {
-    setEdge(null);
     // Resetting a named view should survive a reload.
     if(location.hash.includes('/')) history.pushState(null,'','#'+picker.value);
     previousTap=null;
@@ -632,16 +578,7 @@ function start() {
     if(selected) {inspector.hidden=false;redraw();}
     else inspect(camera.middle,true);
   };
-  $('#help').onclick = () => {
-    $('#shortcuts').hidden=!scene.views;
-    openGuide('guide');
-  };
-  $('#shortcuts').onclick=()=>openGuide('about');
-  for(const a of dialog.querySelectorAll('.landmarks a')) a.onclick=e=>{
-    if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    dialog.close();
-    if(a.hash===location.hash) route();
-  };
+  $('#help').onclick=()=>openGuide('guide');
   $('dialog .close').onclick = () => dialog.close();
   dialog.onclick = e => { if (e.target===dialog) dialog.close(); };
   $('#full').hidden = !document.fullscreenEnabled;

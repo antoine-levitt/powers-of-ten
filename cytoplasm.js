@@ -59,15 +59,13 @@ function cytoplasmLayer() {
     });
     if(!hit) {
       const fluid={title:'Cytosol',topic:'cytosol',layers,cytoplasm:true};
-      if(level<4) fluid.find={label:'Find a ribosome',span:85e-9,target:scene=>nearest(point,scene.inspect)};
       return water.inspect(point,level,fluid);
     }
     const todo=coverage.at('cytoplasm',level);
     if(hit.angle===undefined) return {title:'Actin filament',topic:'actin',layers,todo,cytoplasm:true};
     const title=level===2?'Ribosome':hit.small?'Small subunit · 40S':'Large subunit · 60S';
     const topic=level===2?'ribosome':hit.small?'smallSubunit':'largeSubunit';
-    const find=level===2 ? {label:'See the subunits',span:85e-9,target:()=>point} : undefined;
-    return {title,topic,layers,todo,find,cytoplasm:true,ribosome:true};
+    return {title,topic,layers,todo,cytoplasm:true,ribosome:true};
   }
   return {size,visit,inspect,nearest};
 }

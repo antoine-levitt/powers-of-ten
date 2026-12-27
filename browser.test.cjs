@@ -87,15 +87,12 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.match(await page.textContent('#metrics'),/difference [0-9.]+/);
   await page.keyboard.press('Escape');
   assert.ok(await page.isHidden('#todo'));
-  await page.click('#stage');
-  await page.click('#find');
-  await ready();
-  assert.equal(await pick(),'Chlorophyll a · 610');
-  assert.ok(await page.isHidden('#todo'));
-  await page.click('#find');
-  await ready();
-  assert.equal(await pick(),'Magnesium · Mg');
-  assert.ok(await page.isHidden('#find'));
+  for(const [key,name] of [['chlorophyll','Chlorophyll a · 610'],['magnesium','Magnesium · Mg']]) {
+    await page.evaluate(k=>{location.hash='leaf/'+k},key);
+    await page.waitForFunction(n=>document.querySelector('#material').textContent===n,name);
+    assert.ok(await page.isHidden('#todo'));
+    await ready();
+  }
   await closer(1);
   assert.equal(await readZoom(page),8.1);
   await page.waitForTimeout(140);  // Let the high-resolution redraw replace the motion preview.
@@ -110,7 +107,9 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
     return [[0,0],[1,2],[-7,6]].flatMap(([i,j])=>{
       const {world,patch}=s.neighbourhood({x:s.centre.x+i*s.pavement.width*1e-6,y:s.centre.y+j*s.pavement.height*1e-6});
       return patch.plastids.filter(p=>Math.hypot(p.x,p.y)<20).map(p=>{
-        const centre=world(p.x,p.y),target=s.inspect(centre).find.target(s);
+        s.prepare(p);
+        const q=s.antenna.nearest(p,0,0),pos=p.world(q.x,q.y);
+        const centre=world(p.x,p.y),target=world(pos.x,pos.y);
         return [s.inspect(target,5).title,Math.hypot(centre.x-target.x,centre.y-target.y)<20e-9];
       });
     });
@@ -127,9 +126,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   assert.equal(await pick(),'Stomatal pore');
   assert.ok(await page.isHidden('#todo'));
   await closer(4);
-  assert.ok(await page.isVisible('#find'));
-  await page.click('#find');
-  assert.match(await pick(),/N₂|O₂|Ar$/);
+  assert.match(await pick(),/Air between molecules|N₂|O₂|Ar$/);
   await select('cloth');
   assert.equal(await readZoom(page),0);
   assert.ok(await page.isHidden('#inspect'));
@@ -138,14 +135,20 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   await page.keyboard.press('Escape');
   await page.mouse.click(600-.28*1200*100/384,400-.17*1200*100/384);
   assert.equal(await pick(),'Gap in the weave');
-  await closer(6);
-  if(await page.isVisible('#find')) await page.click('#find');
-  assert.match(await pick(),/N₂|O₂|Ar$/);
+  await closer(5);
+  assert.match(await pick(),/Air between molecules|N₂|O₂|Ar$/);
   await ready();
   assert.equal(await page.locator('#overview,#zoom,#decades').count(),0);
   assert.ok(await page.evaluate(()=>!specimens.cloth.scene.image && !specimens.leaf.scene));
-  const rgb=await page.evaluate(()=>Array.from(view.getContext('2d').getImageData(600,400,1,1).data));
-  assert.notDeepEqual(rgb,[16,37,54,255]);
+  // A fixed point can fall between molecules. Check the surrounding field.
+  const particles=await page.evaluate(()=>{
+    const pixels=view.getContext('2d').getImageData(0,0,view.width,view.height).data;
+    let count=0;
+    for(let i=0;i<pixels.length;i+=4) if(pixels[i]!==16 || pixels[i+1]!==37 || pixels[i+2]!==54) count++;
+    return count>0 && count<pixels.length/4;
+  });
+  assert.ok(particles);
+  await closer(1);
   await select('print');
   assert.equal(await readZoom(page),3);
   await select('leaf');
@@ -246,14 +249,8 @@ test('phone gestures keep the anchor fixed and only the bottom name opens detail
   await send('touchEnd');
   await ready();
   assert.ok(await page.isHidden('#pin'));
-  for(const name of ['Chloroplast','Chlorophyll a · 610','Magnesium · Mg']) {
-    assert.ok((await page.getAttribute('#stage','aria-label')).endsWith('Inspect '+name));
-    assert.ok(await page.isHidden('#inspect'));
-    if(name==='Magnesium · Mg') break;
-    await page.tap('#stage');
-    await page.tap('#find');
-    await ready();
-  }
+  assert.match(await page.getAttribute('#stage','aria-label'),/Inspect Chloroplast$/);
+  assert.ok(await page.isHidden('#inspect'));
   for(const [key,name] of [['chlorophyll','LHCII protein'],['magnesium','Chlorophyll a'],['nucleus','Nucleus']]) {
     await page.evaluate(k=>{location.hash='leaf/'+k},key);
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,name);
@@ -345,7 +342,7 @@ test('phone pans and zooms coast, while a pause or a new touch stops motion',
   assert.ok(Math.abs((await centre()-40*10**-final)-(before-40*10**-z))<.3);
 });
 
-test('whole leaf, vein and tissue landmarks are reachable by touch',
+test('local touch zoom and bookmarked views work without a destination menu',
   {skip:!chromium && 'requires playwright-core',timeout:24000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -359,35 +356,28 @@ test('whole leaf, vein and tissue landmarks are reachable by touch',
     assert.ok(await page.isHidden('#inspect'));
     assert.ok(await page.isHidden('dialog'));
   };
-  const follow=async label=>{
-    await page.tap('#stage');
-    assert.equal(await page.textContent('#find'),label);
-    await page.tap('#find');
-  };
   await page.goto(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href);
   await title('Leaf blade');
-  for(const label of ['Explore the surface','See the epidermis','Find a stoma',
-                      'Explore a chloroplast','Find chlorophyll','See magnesium']) {
-    await follow(label);
+  for(let i=1;i<=3;i++) {
+    await page.tap('#stage');
+    await page.tap('#closer');
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+    assert.ok(await page.isHidden('#inspect'));
+    assert.equal(await readZoom(page),i);
   }
-  await title('Chlorophyll a');
   await page.tap('#about');
-  await page.tap('a[href="#leaf/wall"]');
+  assert.equal(await page.locator('dialog a[href^="#"],#find,#shortcuts,#edge-comparison').count(),0);
+  await page.tap('dialog .close');
+  await page.evaluate(()=>{ location.hash='leaf/wall' });
   await title('Cell wall');
   // Check that the actual rendered seam lies under the pin, independently
   // of Canvas stroke picking at this scale.
   const [red,green,blue]=await page.evaluate(()=>Array.from(
     view.getContext('2d').getImageData(view.width/2,view.height/2,1,1).data));
   assert.ok(red>200 && green>120 && red>blue+75);
-  await page.tap('#about');
-  await page.tap('a[href="#leaf/stoma"]');
+  await page.evaluate(()=>{ location.hash='leaf/stoma' });
   await title('Stoma');
-  await follow('Explore a chloroplast');
-  await title('Chloroplast');
-  await follow('Find chlorophyll');
-  await title('LHCII protein');
-  await page.tap('#about');
-  await page.tap('a[href="#leaf"]');
+  await page.tap('#home');
   await title('Leaf blade');
   assert.deepEqual(errors,[]);
 });
@@ -413,10 +403,9 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
   assert.equal(await page.textContent('#stage span'),'Mitochondrial matrix');
   assert.match(await page.getAttribute('#stage','aria-label'),/Water|Oxygen|Hydrogen/);
   await page.tap('#stage');
-  assert.equal(await page.textContent('#find'),'Show whole mitochondrion');
-  await page.tap('#find');
-  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Mitochondrion');
-  assert.ok(await readZoom(page)<5);
+  await page.tap('#home');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Leaf blade');
+  assert.equal(await readZoom(page),0);
 
   // Count submitted geometry instead of timing a particular machine.
   // At maximum zoom even one guard-cell stroke spans millions of pixels.
@@ -784,8 +773,8 @@ test('coverage key, annotation toggle, phone rotation and reset work together',
   await page.goto(url.split('#')[0]+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   await page.tap('#help');
-  await page.tap('#shortcuts');
-  await page.tap('a[href="#leaf/nucleus"]');
+  await page.tap('dialog .close');
+  await page.evaluate(()=>{ location.hash='leaf/nucleus' });
   await page.waitForSelector('#coverage-key');
   assert.equal(await page.textContent('#stage span'),'Nucleus');
   assert.ok(await page.locator('#labels text:text-is("Nucleolus")').isVisible());
@@ -852,13 +841,13 @@ test('mouse clicks on captions and dots inspect the labelled point, including th
   await page.keyboard.press('Escape');
   await pick('Vein','circle');
   await page.click('#read-more');
-  assert.match(await page.textContent('#simplification'),/skin/);
+  assert.match(await page.textContent('#simplification'),/epidermis/);
   await page.keyboard.press('Escape');
   await page.evaluate(()=>location.hash='leaf/chloroplast');
   await pick('Granum','text');
 });
 
-test('the intact and torn views register to one pore and can reach a pigment in the exposed layer',
+test('reading and closing a description leaves the selection and zoom unchanged',
   {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -868,43 +857,28 @@ test('the intact and torn views register to one pore and can reach a pigment in 
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const url=(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0];
-  await page.goto(url+'#leaf/intact');
-  await page.waitForSelector('#edge-comparison [data-edge=intact][aria-pressed=true]');
-  const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
-    const c=view.getContext('2d');
-    const strip=x=>Array.from(c.getImageData(x,800,40,80).data);
-    resolve({pore:strip(205),skin:strip(441)});
-  })));
-  const before=await frame(),z=await readZoom(page);
-  await page.tap('[data-edge=torn]');
-  await page.waitForSelector('#labels.visible text:text-is("Mesophyll cell")');
-  const after=await frame();
-  assert.deepEqual(before.pore,after.pore);
-  assert.notDeepEqual(before.skin,after.skin);
-  assert.equal(await readZoom(page),z);
-  for(const name of ['Mesophyll cell','Chloroplast','Chlorophyll a · 610','Magnesium · Mg']) {
+  await page.goto(url+'#leaf/torn');
+  await page.waitForSelector('#stage span:text-is("Leaf blade")');
+  assert.equal(new URL(page.url()).hash,'#leaf');
+  for(const [key,name,source] of [['chlorophyll','Chlorophyll a · 610','https://www.rcsb.org/structure/1RWT'],
+                                ['mitochondrion','Mitochondrion',null]]) {
+    await page.evaluate(k=>{location.hash='leaf/'+k},key);
+    await page.waitForFunction(n=>document.querySelector('#material').textContent===n,name);
     await page.tap('#stage');
-    assert.equal(await page.textContent('#material'),name);
+    const before=[await readZoom(page),await page.textContent('#position')];
     const short=await page.textContent('#description');
-    assert.ok(short.length>25);
     await page.tap('#read-more');
     assert.equal(await page.textContent('#reading-title'),name);
     assert.equal(await page.textContent('#intro'),short);
-    assert.ok((await page.textContent('#simplification')).length>30);
-    assert.equal(await page.isVisible('#activity'),name.startsWith('Chlorophyll') || name.startsWith('Magnesium'));
+    assert.ok((await page.textContent('#explanation')).length>60);
+    assert.ok((await page.textContent('#simplification')).length>20);
+    assert.equal(await page.getAttribute('#activity','href'),source);
+    assert.equal(await page.isVisible('#activity'),!!source);
+    assert.ok(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth));
     await page.tap('dialog .close');
-    assert.ok(await page.isVisible('#inspect'));
-    if(name!=='Magnesium · Mg') await page.tap('#find');
+    assert.deepEqual([await readZoom(page),await page.textContent('#position')],before);
+    assert.equal(await page.textContent('#material'),name);
   }
-  await page.tap('#inspect .close');
-  await page.tap('[data-edge=intact]');
-  await page.tap('[data-edge=torn]');
-  await page.waitForFunction(()=>document.querySelector('#stage').ariaLabel.includes('Magnesium'));
-  await page.tap('#home');
-  assert.ok(await page.isHidden('#edge-comparison'));
-  await page.goto(url+'#slice/xylem');
-  await page.waitForURL(u=>u.hash==='#leaf');
-  assert.ok(await page.isHidden('#edge-comparison'));
   assert.deepEqual(errors,[]);
 });
 
@@ -923,17 +897,17 @@ test('the field guide covers all specimen landmarks and sampled points at every 
     for(const [id,entry] of Object.entries(specimens)) {
       const scene=entry.scene ?? await entry.make();
       const sites=[];
+      const patch=scene.neighbourhood?.(scene.centre);
       for(let i=0;i<120;i++) {
         const u=(i*.618034)%1,v=(i*.414214)%1;
         sites.push({x:scene.width*u,y:scene.height*v});
-        if(scene.margin) sites.push(scene.margin.world(72*u,120*v-60));
+        if(patch) sites.push(patch.world(24*u-12,24*v-12));
       }
-      if(scene.margin) {
-        scene.margin.enabled=true;
+      if(patch) {
         for(const view of Object.values(scene.views)) sites.push(view().target);
-        for(const p of scene.margin.patch.plastids) sites.push(scene.margin.world(p.x,p.y));
+        for(const p of patch.patch.plastids) sites.push(patch.world(p.x,p.y));
       }
-      for(const p of sites) for(let level=scene.margin?-3:0;level<=5;level++) {
+      for(const p of sites) for(let level=patch?-3:0;level<=5;level++) {
         const hit=scene.inspect(p,level);
         if(!fieldGuide.has(hit.topic)) missing.add(id+' '+hit.title+' / '+hit.topic);
       }

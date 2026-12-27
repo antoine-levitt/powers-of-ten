@@ -61,7 +61,7 @@ function makeCloth() {
     const trace = {label:'Trace '+top.name.toLowerCase(),vertical:top.vertical,index:top.index};
     return {layers,trace,title:below?'Thread crossing':top.name,
             topic:below?'crossing':top.vertical?'warp':'weft',
-            observation:'The '+top.direction+' thread'+crossing+'. You picked fibre '+top.fibre+' of '+count+' on the '+top.dye+' thread.'};
+            observation:'The '+top.direction+' thread'+crossing+'. Fibre '+top.fibre+' of '+count+' on the '+top.dye+' thread.'};
   }
 
   function query({min,max,pixel}) {

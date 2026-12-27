@@ -106,17 +106,20 @@ test('air is dilute, fixed in world coordinates and pickable across tile boundar
   }
 });
 
-test('finding a particle in a cloth gap respects its edges and symbolic atoms',()=>{
+test('a cloth gap resolves air particles up to its edge',()=>{
   const inner=(cloth.origin.x+50+cloth.radius)*.0004;
   const y=(cloth.origin.y+80.5)*.0004;
   const point={x:inner+1e-12,y};
   assert.equal(cloth.stage(.2e-9,point),4);
   assert.equal(cloth.stage(.2e-9,{x:inner-1e-12,y}),3);
-  const target=air.nearest(point,q=>cloth.inspect(q).title==='Gap in the weave');
-  assert.ok(target && target.x>inner);
-  const sample=cloth.inspect(target,4);
-  assert.ok(air.gases.some(gas=>gas.name===sample.title));
-  assert.equal(air.nearest(point,()=>false),null);
+  let count=0;
+  air.visit(inner*1e9,y*1e9,6,6,(_,u,v)=>{
+    if(u<=0) return;
+    const sample=cloth.inspect({x:inner+u*1e-9,y:y+v*1e-9},4);
+    assert.ok(air.gases.some(gas=>gas.name===sample.title));
+    count++;
+  });
+  assert.ok(count>0);
 });
 
 test('coverage marks only the requested region and levels',()=>{

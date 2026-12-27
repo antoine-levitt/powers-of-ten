@@ -26,22 +26,15 @@ function waterLayer() {
   }
   function inspect(point,level,fluid) {
     if(level<4) return fluid;
-    let hit,nearest,best=Infinity;
+    let hit;
     visit(point.x*1e9-.5,point.y*1e9-.5,1,1,(m,u,v)=>{
-      const d=(u-.5)**2+(v-.5)**2;
-      if(d<best) {
-        best=d;
-        nearest={x:point.x+(u-.5)*1e-9,y:point.y+(v-.5)*1e-9};
-      }
       for(const a of m.atoms)
         if((u-.5+a.x)**2+(v-.5+a.y)**2<=a.r*a.r) hit=a;
     });
     const layers=[...fluid.layers.slice(-1),{name:fluid.title,color:'#4899ac'}];
-    const find=fluid.find ?? (nearest && {label:'Centre a water molecule',span:.65e-9,
-      target:scene=>scene.inspect(nearest,3).title===fluid.title ? nearest : null});
     const atom=level===5 && hit;
     return {title:atom ? atom.name+' · '+atom.symbol : 'Water · H₂O',
-      topic:atom ? 'water'+atom.symbol : 'water', layers,find,fluid:fluid.title};
+      topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title};
   }
   return {size,molecules,visit,inspect};
 }

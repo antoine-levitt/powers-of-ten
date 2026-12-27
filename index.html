@@ -4,30 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Leaf · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
   <script defer src="camera.js?v=12"></script>
   <script defer src="detail.js?v=7"></script>
-  <script defer src="print.js?v=14"></script>
+  <script defer src="print.js?v=15"></script>
   <script defer src="renderer.js?v=7"></script>
-  <script defer src="air.js?v=14"></script>
-  <script defer src="water.js?v=14"></script>
-  <script defer src="cytoplasm.js?v=14"></script>
-  <script defer src="polymer.js?v=14"></script>
+  <script defer src="air.js?v=15"></script>
+  <script defer src="water.js?v=15"></script>
+  <script defer src="cytoplasm.js?v=15"></script>
+  <script defer src="polymer.js?v=15"></script>
   <script defer src="cutaway.js?v=12"></script>
-  <script defer src="cloth.js?v=14"></script>
+  <script defer src="cloth.js?v=15"></script>
   <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js?v=12"></script>
   <script defer src="blade.js?v=8"></script>
   <script defer src="pavement.js?v=8"></script>
-  <script defer src="leaf-cells.js?v=14"></script>
-  <script defer src="margin.js?v=14"></script>
-  <script defer src="leaf.js?v=14"></script>
-  <script defer src="epidermis.js?v=14"></script>
-  <script defer src="labels.js?v=14"></script>
-  <script defer src="guide.js?v=14"></script>
-  <script defer src="viewer.js?v=14"></script>
+  <script defer src="leaf-cells.js?v=15"></script>
+  <script defer src="leaf.js?v=15"></script>
+  <script defer src="epidermis.js?v=15"></script>
+  <script defer src="labels.js?v=15"></script>
+  <script defer src="guide.js?v=15"></script>
+  <script defer src="viewer.js?v=15"></script>
   <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
@@ -50,7 +49,7 @@
       </select>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
     </label>
-    <button id="about" title="Views and model notes">Explore</button>
+    <button id="about" title="About this model">About</button>
   </header>
   <aside>
     <button id="label-toggle" class="surface" aria-label="Labels" aria-pressed="true" aria-keyshortcuts="L" title="Labels (L)">
@@ -64,10 +63,6 @@
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
   </aside>
-  <nav id="edge-comparison" class="surface" aria-label="Compare the leaf edge" hidden>
-    <button data-edge="intact">Intact</button>
-    <button data-edge="torn">Torn edge</button>
-  </nav>
   <div id="pin" hidden></div>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>
@@ -76,7 +71,6 @@
     <div id="layers"></div>
     <p id="description"></p>
     <div id="todo" hidden><strong>Unfinished detail</strong> <span></span></div>
-    <button id="find" hidden></button>
     <button id="trace" aria-pressed="false" hidden></button>
     <div class="inspect-actions">
       <button id="read-more" aria-haspopup="dialog">Read more</button>
@@ -106,45 +100,25 @@
     <section id="print-story">
       <small>Powers of Ten</small>
       <h2>Ink on paper</h2>
-      <div class="landmarks"><a href="#print">Whole print</a></div>
-      <p>Switching between cloth and print keeps the same position and scale within the zoom limits.</p>
-      <p>Pick a point on the edge of the sun and follow it down to the paper. Try the same thing on a sail.</p>
-      <p>This imaginary print measures 15.36 × 10.24 cm. Up close, the illustration resolves into four layers of dots on a bed of fibres. The spacing between dots of the same colour is 400 µm.</p>
-      <p>The coastal scene is AI-generated. The print and fibres are a simplified model with invented dimensions. Colours are approximate. The model stops at individual fibres.</p>
+      <p>The coastal scene is an AI-generated illustration. The simulated print measures 15.36 × 10.24 cm. Dots of each ink are spaced 400 µm apart, the same distance as the threads in the cloth.</p>
+      <p>The paper fibres form a single layer. The model approximates how the inks combine and how much light the paper reflects.</p>
     </section>
     <section id="cloth-story">
       <small>Powers of Ten</small>
       <h2>Woven polyethylene</h2>
-      <div class="landmarks"><a href="#cloth">Whole cloth</a></div>
-      <p>We chose a synthetic fibre made from very long polyethylene molecules. The pattern, dyes and positions of all the threads are invented.</p>
-      <p>Follow one vertical thread (the warp). It goes over one horizontal thread (the weft), under the next, then over again. The colours belong to the threads.</p>
-      <p>Each thread has 48 fibres wound around its surface in this model. Pick one and zoom in. Use Trace to follow the thread. Dashes mark where it passes underneath. The fibre numbers follow the twist, even where another thread hides it.</p>
-      <p>This invented swatch has the same dimensions as the print. The distance between two warp threads is 400 µm, the same as the spacing of the ink dots. Switch specimens to compare them at the same scale.</p>
+      <p>This swatch measures 15.36 × 10.24 cm. It has a plain weave, with each thread passing alternately over and under the threads it crosses.</p>
+      <p>The weave repeats every two threads. The colours, twist and arrangement of the 48 surface fibres on each thread are illustrative.</p>
     </section>
     <section id="leaf-story">
       <small>Lower surface · About 6 cm long</small>
-      <h2>From leaf to atom</h2>
-      <p>Look for a dark slit between two green guard cells. Zoom into the slit to see air, or into a green oval to see a chloroplast. The bright veins lie underneath the skin. Zooming in over a vein shows the skin above it.</p>
-      <div class="landmarks">
-        <a href="#leaf/surface">Veins</a><a href="#leaf/epidermis">Skin</a>
-        <a href="#leaf/stoma">Stoma</a><a href="#leaf/chloroplast">Chloroplast</a>
-        <a href="#leaf/granum">Granum</a><a href="#leaf/chlorophyll">Chlorophyll</a>
-        <a href="#leaf/magnesium">Magnesium</a><a href="#leaf/wall">Cell wall</a>
-        <a href="#leaf/mitochondrion">Mitochondrion</a><a href="#leaf/nucleus">Nucleus</a>
-        <a href="#leaf/cytoplasm">Cytoplasm</a><a href="#leaf/water">Water</a><a href="#leaf">Whole leaf</a>
-      </div>
-      <h3>Compare the same edge</h3>
-      <p>Find the pore near the middle. In the torn version, look just to its right for cells normally hidden beneath the skin.</p>
-      <div class="landmarks"><a href="#leaf/intact">Intact</a><a href="#leaf/torn">Torn edge</a></div>
-      <h3>Where the model changes</h3>
-      <p>The backlit leaf is AI-generated. The outline follows that image. Vein labels are approximate. At higher magnification a repeating 624 × 528 µm model of the lower epidermis comes into view. The surface becomes transparent to show cell interiors. The arrangement is invented and repeats even over veins and the stalk.</p>
+      <h2>Leaf</h2>
+      <p>The outline and vein positions come from an AI-generated image. The microscopic model represents the lower epidermis, the layer of cells on the underside of a leaf. It repeats every 624 × 528 µm, even over the veins and stalk.</p>
+      <p>The viewpoint stays above the surface. The outer layers become transparent at higher magnification. Deeper tissues, including the vessels inside the veins, are omitted.</p>
     </section>
     <section id="cell-story">
-      <h3>Cells and molecules</h3>
-      <p>Each amber cluster represents one subunit of LHCII, an antenna for photosystem II. We project the <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach structure 1RWT</a> into the drawing. Four of its fourteen chlorophylls are shown in front of the protein. Their atom positions come from the structure. Placement in the membrane is illustrative.</p>
-      <p>In the cytoplasm, blue strands represent <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/" target="_blank" rel="noopener">actin filaments</a>. Each gold and purple pair represents the two subunits of a <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3585428/" target="_blank" rel="noopener">plant ribosome</a>. Shapes and spacing are schematic. Other proteins, ions and the endoplasmic reticulum are omitted.</p>
-      <p>Red and white groups in water are H₂O. Each molecule faces the viewer. The <a href="https://cccbdb.nist.gov/exp2x.asp?casno=7732185" target="_blank" rel="noopener">bond angle and length</a> are for an isolated molecule. The arrangement is illustrative. Dissolved substances are omitted.</p>
-      <p>We used the <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">Arabidopsis leaf atlas</a> for guard cell dimensions, chloroplast counts and an average wall thickness of 150 nm. The 15.7 nm spacing in the stacks comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">spinach chloroplasts</a>.</p>
+      <h3>Where the measurements come from</h3>
+      <p>The model combines data from several plants. Guard cell dimensions, chloroplast counts and wall thickness are based on an <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">atlas of Arabidopsis leaves</a>. Individual cell shapes and positions are invented.</p>
+      <p>The spacing of the membranes that absorb light comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">measurements in spinach</a>. The positions of atoms in chlorophyll come from a <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach protein structure</a>.</p>
     </section>
     <details id="coverage" hidden>
       <summary>Unfinished regions</summary>
@@ -152,19 +126,14 @@
     </details>
     <section id="air-story">
       <h3>Air in the gaps</h3>
-      <p>Zoom into the leaf pore or a dark square between yarns. Blue pairs are nitrogen, red pairs oxygen and violet singles argon. You can land between molecules. Open the details for empty air at high magnification and choose “Find a molecule” to centre a nearby particle.</p>
-      <p>This frozen view projects a 20 nm slice of dry air at 20 °C and 1 atm. The mixture is rounded to 78% N₂, 21% O₂ and 1% Ar. A real pore also carries water vapour and carbon dioxide. Particle sizes are symbolic.</p>
+      <p>The air model represents a layer 20 nm deep at 20 °C and normal atmospheric pressure. It includes the three most abundant gases in <a href="https://www.noaa.gov/jetstream/atmosphere" target="_blank" rel="noopener">dry air</a>, rounded to 78% nitrogen, 21% oxygen and 1% argon. It omits carbon dioxide, water vapour and air movement.</p>
     </section>
     <section id="detail">
-      <small>Woven cloth · Model notes</small>
-      <h2>Inside a filament</h2>
-      <p>This cutaway follows highly drawn, ultra-high-molecular-weight polyethylene (UHMWPE). Drawing aligns its long chains. The yarn colour fades as the cutaway reveals finer structures.</p>
-      <p>Microfibrils are about 10–20 nm across. Here each is 14.8 nm wide. We group 24 into a bundle and show one row of 30 chains in each microfibril. These counts and the positions are illustrative.</p>
-      <h3>Inside a crystal</h3>
-      <p>We show an ordered region throughout. Real fibres also contain disordered material and voids. The illustration leaves those and the dyes out of the molecular view.</p>
-      <p>At first each chain looks like a continuous ridge. The bumps come from shading the projected atom positions. This is a drawing aid, not a computed electron density.</p>
-      <p>In the ball-and-stick model dark spheres are carbon and pale ones hydrogen. The oblique view shows one row of chains in the <i>bc</i> plane. The pattern repeats every 2.534 Å along a chain and 4.939 Å across. Sphere sizes are symbolic.</p>
-      <p>We used the 300 K fractional coordinates for deuterated polyethylene, with hydrogen in place of deuterium, and the room-temperature chain repeat. You can inspect individual atoms and bonds. “Show chain repeat” highlights one chain and frames two successive CH₂ groups in gold. The frame is one repeat wide and one repeat long. The second chain of the full unit cell lies outside this row.</p>
+      <h3>Inside a fibre</h3>
+      <p>The fibres are made of ultra-high-molecular-weight polyethylene (UHMWPE). Stretching the material during manufacture aligns the long molecules. The model assumes perfect alignment throughout and omits dyes and defects.</p>
+      <p>Each bundle contains 24 microfibrils, each 14.8 nm wide. The model includes a single row of 30 molecular chains per microfibril. These counts are illustrative.</p>
+      <h3>Crystal structure</h3>
+      <p>The arrangement of atoms repeats every 2.534 Å along a chain and every 4.939 Å across the row. The positions come from measurements at 300 K on a crystal containing deuterium, a heavier form of hydrogen. We used those positions for ordinary hydrogen.</p>
       <h3>Sources</h3>
       <p><a href="https://doi.org/10.3390/polym14214771" target="_blank" rel="noopener">Ivan’kova et al. (2022), §3.3</a> · microfibrils<br>
       <a href="https://doi.org/10.1021/acsomega.8b00506" target="_blank" rel="noopener">Kurita et al. (2018), table 2</a> · crystal structure</p>
@@ -184,8 +153,7 @@
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
       <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. Choose Explore for shortcuts and model notes.</p>
-      <button id="shortcuts">Browse views of this leaf</button>
+      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. About lists the sources and limits of each model.</p>
       <p>Use the tag button or press L to show or hide labels. Select “Unfinished detail” above the ruler to toggle the checkerboard separately. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
       <p>A checkerboard marks missing detail. When the same symbol appears beside the scene name, tap the name to see what’s missing at that point. You can keep zooming or pan into a neighbouring region.</p>

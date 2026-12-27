@@ -15,7 +15,7 @@ On a computer, scroll over the point you want to explore. Click a caption
 or its dot to inspect the labelled example. Choose **Read more** for an
 explanation and a note on what the model simplifies. Close it to return to
 the same point. All explanations are available offline. Optional links open
-microscope images, 3D structures or a simulation in a new tab.
+the relevant measurements or molecular structures in a new tab.
 
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
@@ -35,47 +35,20 @@ The generated bundle and reference PDFs stay outside Git.
 ## One viewpoint
 
 Keep the viewpoint fixed as you pan and zoom. Different instances can face
-different directions. A natural opening, a frayed end or a tear can reveal
-what lies underneath. If a feature stays hidden, explain it in the guide.
-The drawing can still fade a surface to show the inside of a cell.
-
-Compare the same spot on the [intact](https://antoine-levitt.github.io/powers-of-ten/#leaf/intact)
-and [torn](https://antoine-levitt.github.io/powers-of-ten/#leaf/torn) leaf.
-The buttons switch versions without changing position or scale. Find the
-pore just left of centre. On its right, the skin has peeled back farther
-than the tissue below. A strip of spongy mesophyll is visible between the
-two torn edges. This is a local illustration. The overlapping layers and
-ragged outlines are invented. The [leaf anatomy reference](https://openstax.org/books/biology/pages/30-4-leaves)
-describes the tissues. Reset returns to the intact leaf.
+different directions. The drawing can fade a surface to show the inside of a
+cell. Some structures will remain hidden from this viewpoint.
 
 ## A leaf
-The atlas opens on a backlit leaf about 6 cm long. Zoom in anywhere
-on the blade. A network of veins comes into view, then a sheet of
-interlocking cells. The surface becomes transparent to reveal the cell
-interiors. Choose **Explore** for shortcuts to individual views.
+The atlas opens on the underside of a backlit leaf about 6 cm long.
+The surface becomes transparent at higher magnification. The model includes
+pavement cells and pairs of guard cells around pores in the epidermis.
 
-- Start on the [surface](https://antoine-levitt.github.io/powers-of-ten/#leaf/surface),
-  then try the [epidermis](https://antoine-levitt.github.io/powers-of-ten/#leaf/epidermis).
-  A slit with two green cells on either side is a
-  [stoma](https://antoine-levitt.github.io/powers-of-ten/#leaf/stoma).
-- Pick a green oval in either guard cell. Zoom into a dark band until
-  it separates into a stack of thylakoids. Look inside one membrane.
-  The small heads and tails represent lipids.
-  The amber clusters hold green pigments. Choose **Find chlorophyll**
-  in the inspector, then **See magnesium** in the pigment's details.
-  Open [chlorophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/chlorophyll)
-  or [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
-  directly.
-- In the [cytoplasm](https://antoine-levitt.github.io/powers-of-ten/#leaf/cytoplasm),
-  follow a blue actin filament or zoom into a ribosome to see its two
-  subunits. This illustration repeats every 800 nm.
-  The [actin helix](https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/)
-  and [plant ribosomes](https://pmc.ncbi.nlm.nih.gov/articles/PMC3585428/)
-  are simplified. Spacing and abundance are invented.
-- Stay in the slit between the two cells. Zoom in until the air resolves
-  into particles. Pan to the edge of the opening at any intermediate scale.
-- Pick a [line between two interlocking pavement cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/wall). Look for
-  two pale walls with a gold seam. Inspect each region to identify it.
+Inspection leaves the camera in place. The short description identifies the
+structure and its role. **Read more** adds context that makes sense without
+the illustration, then gives the assumptions and sources for this model.
+**About** collects notes for the whole specimen. Named URLs such as
+[`#leaf/stoma`](https://antoine-levitt.github.io/powers-of-ten/#leaf/stoma)
+still work as bookmarks.
 
 ![Four fields centred on the same point in one chloroplast](leaf-preview.jpg)
 
@@ -133,11 +106,10 @@ The small coordinate file is part of the checkout. To regenerate it, download
 
 ### Missing detail
 
-[Zoom into a nucleus](https://antoine-levitt.github.io/powers-of-ten/#leaf/nucleus)
-to see the checkerboard. The darker round body inside it is the nucleolus.
-Zoom into a ribosome until you can see individual water molecules around
-it. The unresolved ribosome is checked while the water stays clear.
-Open a point’s details to see what is missing. **Explore** lists unfinished regions. The camera can keep zooming through them.
+The checkerboard marks regions where finer detail is missing. For example,
+the model includes the nucleus and nucleolus but omits their molecular
+structure. The inspector explains each gap. **About** lists all unfinished
+regions for the specimen.
 
 A model can declare `modelCoverage({nucleus:[2, 'Nucleus', 'Chromatin is missing.']})`
 and return `todo: coverage.at('nucleus', level)` from the relevant geometry
@@ -149,10 +121,8 @@ and its uses once the detail exists.
 
 ## Air in the gaps
 
-Air fills the pore and the 44 µm openings in the weave. At 100M× on cloth
-you can easily land between molecules. Open the details and choose **Find a molecule**
-to centre a nearby particle at the current magnification. This is optional.
-The camera stays put during ordinary inspection.
+Air fills the pore and the 44 µm openings in the weave. At atomic scales
+a point can fall between molecules.
 
 The frozen projection uses a 20 nm slice at 293.15 K and 1 atm, with
 p/(kᵦT) ≈ 0.025 particles/nm³. It repeats after 96 nm in either direction.
@@ -179,7 +149,7 @@ it beyond the original point. Stop tracing or press Escape to return.
 
 Keep zooming on the cloth. At 100M×, inspect a carbon, a hydrogen or a bond.
 **Show chain repeat** follows one chain and frames two successive CH₂ groups.
-Tap **Explore** for model notes.
+Tap **About** for model notes.
 
 ![One repeat of a polyethylene chain at 100M×](atomic-preview.jpg)
 
@@ -335,9 +305,6 @@ explain the change. The comparison measures consistency, not accuracy.
   note for each topic. An inspection returns the topic key, optionally
   with an observation about that particular instance. The same element
   can have different explanations in a pigment, water or a plastic fibre.
-- `margin.js` shares the paths of the tear and the exposed cells between
-  rendering and inspection. The chloroplasts use the same model as those
-  in guard cells.
 - `leaf-cells.js` specifies the organelles and `epidermis.js` draws them. `water.js` and
   `cytoplasm.js` each share geometry between picking and rendering.
 - `epidermis.js` uses the blade image for transmitted light while the

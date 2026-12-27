@@ -29,30 +29,14 @@ function makeAir() {
         }
       }
   }
-  function nearest(point,allowed) {
-    // Limit this explicit navigation action to the same patch of gas.
-    const r=6;
-    let best=null, distance=r*r;
-    visit(point.x*1e9-r,point.y*1e9-r,2*r,2*r,(_,u,v)=>{
-      const d=(u-r)**2+(v-r)**2;
-      if(d>=distance) return;
-      const target={x:point.x+(u-r)*1e-9,y:point.y+(v-r)*1e-9};
-      if(!allowed(target)) return;
-      distance=d;
-      best=target;
-    });
-    return best;
-  }
   function inspect(point,level,location,topic) {
     const layers=[];
-    const find=level>=2 ? {label:'Find a molecule',span:1.6e-9,
-      target:scene=>nearest(point,q=>scene.inspect(q,0).title===location)} : undefined;
-    if(level<4) return {title:location,topic,layers,find};
+    if(level<4) return {title:location,topic,layers};
     let hit;
     visit(point.x*1e9,point.y*1e9,0,0,(gas,u,v)=>{
       if(u*u+v*v<=gas.r**2) hit=gas;
     });
-    if(!hit) return {title:'Air between molecules',topic:'betweenGas',gas:location,layers,find};
+    if(!hit) return {title:'Air between molecules',topic:'betweenGas',gas:location,layers};
     return {gas:location,layers:[{name:location,color:hit.colors[1]}],title:hit.name,topic:'gas'+hit.symbol,
       observation:hit.bond ? 'The centres of the two atoms are '+(1000*hit.bond).toFixed(2)+' picometres apart.' : null};
   }
@@ -72,7 +56,7 @@ function makeAir() {
     });
     return points;
   }
-  return {size,depth,density,gases,molecules,inspect,visit,nearest,labelPoints,pickPixel:.25e-9};
+  return {size,depth,density,gases,molecules,inspect,visit,labelPoints,pickPixel:.25e-9};
 }
 const air=makeAir();
 

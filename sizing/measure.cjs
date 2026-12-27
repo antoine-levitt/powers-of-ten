@@ -124,8 +124,8 @@ async function motion(browser,url) {
         window.handle=requestAnimationFrame(tick);
       });
     });
-    await page.tap('#find');
-    await page.waitForSelector('#pin',{state:'visible'});
+    await page.tap('#closer');
+    await page.waitForSelector('#labels.visible',{state:'attached'});
     const gaps = await page.evaluate(()=>{
       cancelAnimationFrame(window.handle);
       return times.slice(1).map((t,j)=>t-times[j]).sort((a,b)=>a-b);

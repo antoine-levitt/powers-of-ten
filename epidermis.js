@@ -129,12 +129,12 @@ function leafRenderer(canvas,scene) {
     if(width>margin && contains(width-margin)) return 1;
     return 0;
   }
-  function section(ctx,viewport,dpr,margin) {
+  function section(ctx,viewport,dpr) {
     const res=1e-6/viewport.pixel;
     const k=res*dpr;
     const w=ctx.canvas.width/k,h=ctx.canvas.height/k;
     const mid={x:viewport.min.x+w*.5e-6,y:viewport.min.y+h*.5e-6};
-    const region=margin ? {...margin.local(mid),patch:margin.patch} : scene.neighbourhood(mid,w,h);
+    const region=scene.neighbourhood(mid,w,h);
     const {edges,stomata,cells,plastids,mitochondria,nuclei,locate,stroke:touches}=region.patch;
     const x=region.x-w/2,y=region.y-h/2;
     const dx=mid.x*1e6-region.x,dy=mid.y*1e6-region.y;
@@ -294,33 +294,6 @@ function leafRenderer(canvas,scene) {
         ctx.restore();
         return;
       }
-    }
-    if(margin) {
-      ctx.save();
-      ctx.resetTransform();
-      ctx.fillStyle='#113e36';
-      ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-      drawAir(ctx,viewport,dpr);
-      ctx.setTransform(k,0,0,k,-x*k,-y*k);
-      for(const {x:u,y:v,path} of cells) {
-        if(!visible(u,v,14)) continue;
-        stroke(path,1.3,'#06252280');
-        fill(path,wash(u-3,v-4,15,'#e1ed83','#9acc48','#328043'));
-        ctx.save();
-        ctx.clip(path);
-        drawWater(ctx,viewport,dpr);
-        if(level<4) markIncomplete('vacuole');
-        stroke(path,9,'#40984344');
-        paintCytoplasm(path,9);
-        stroke(path,1.6,'#17553280');
-        ctx.restore();
-        stroke(path,.54,'#0c412f');
-        stroke(path,.42,'#e5e887');
-        markIncomplete('wall',path,.42);
-      }
-      contents(false);
-      ctx.restore();
-      return;
     }
     const {inside,u,v,inPore}=locate(region.x,region.y);
     const diameter=Math.hypot(w,h);
@@ -524,9 +497,6 @@ function leafRenderer(canvas,scene) {
     section(tissue.getContext('2d'),{min:scene.centre,pixel:1e-6/12},4/12);
     return {tissue,relief:surfaceRelief(scene)};
   }
-  // The tear spans few pixels when zooming out. Save just that small
-  // rectangle of intact skin so we can blend it back over the new drawing.
-  const intact=document.createElement('canvas');
   const relief=scene.maps && filteredImage(scene.maps.relief);
   const tissue=scene.maps && filteredImage(scene.maps.tissue);
   function draw(ctx,viewport,dpr) {
@@ -583,50 +553,6 @@ function leafRenderer(canvas,scene) {
       ctx.globalCompositeOperation='soft-light';
       ctx.globalAlpha=.83*light;
       ctx.drawImage(blade.source,left,top,scene.width*1e6*scale,scene.height*1e6*scale);
-    }
-    const margin=scene.margin;
-    if(margin?.enabled && k>.12) {
-      const a=margin.local(min);
-      if(margin.nearby(a.x+w/(2*scale),a.y+h/(2*scale),w/(2*scale),h/(2*scale))) {
-        ctx.globalCompositeOperation='source-over';
-        ctx.globalAlpha=1;
-        const blend=refinement(k,.12,.75);
-        const left=Math.floor((8-a.x)*scale)-2,top=Math.floor((-98-a.y)*scale)-2;
-        if(blend<1) {
-          intact.width=Math.ceil(84*scale)+4;
-          intact.height=Math.ceil(188*scale)+4;
-          intact.getContext('2d').drawImage(ctx.canvas,-left,-top);
-        }
-        ctx.setTransform(scale,0,0,scale,-a.x*scale,-a.y*scale);
-        ctx.lineJoin='round';
-        const {peel,missing}=margin;
-        const outline=1-refinement(k,65,112);
-        function rim(path,width,color) {
-          if(!outline) return;
-          ctx.globalAlpha=outline;
-          ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(path);
-        }
-        ctx.save();
-        ctx.clip(peel);
-        section(ctx,viewport,dpr,margin);
-        for(const [width,col] of [[6,'#10201940'],[3.4,'#10201966'],[1.65,'#081b1473']]) rim(peel,width,col);
-        ctx.save();
-        ctx.clip(missing);
-        ctx.resetTransform();
-        background();
-        ctx.restore();
-        rim(missing,.92,'#522e16');
-        rim(missing,.52,'#d89845');
-        ctx.restore();
-        rim(peel,1.12,'#855424');
-        rim(peel,.76,'#ffc471');
-        rim(peel,.34,'#fff3bb');
-        if(blend<1) {
-          ctx.resetTransform();
-          ctx.globalAlpha=1-blend;
-          ctx.drawImage(intact,left,top);
-        }
-      }
     }
     ctx.restore();
   }

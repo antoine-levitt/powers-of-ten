@@ -1,16 +1,15 @@
 function leafCells() {
   const coverage=modelCoverage({
-    nucleus:[2,'Nucleus','The strands of DNA and the tiny openings in the nucleus are missing.'],
-    mitochondrion:[3,'Mitochondrion','The folds are sketched. Many proteins and dissolved substances are missing.'],
-    cytoplasm:[4,'Ribosomes and actin','We haven’t drawn the individual atoms here.'],
-    vacuole:[2,'Vacuole','We leave out dissolved substances and how they enter and leave.'],
-    wall:[3,'Cell wall','We haven’t drawn the molecules that make up the wall.'],
-    seam:[3,'Middle lamella','The pectin network is still missing.'],
-    membrane:[3,'Cell membranes','The molecular structure of this membrane is still missing.'],
-    stroma:[3,'Stroma','We leave out the proteins and other molecules dissolved here.'],
-
-    lipid:[5,'Thylakoid lipids','Individual atoms in the lipid heads and tails are still missing.'],
-    protein:[5,'LHCII protein','Each bead stands for one amino acid. Its individual atoms are missing.']
+    nucleus:[2,'Nucleus','DNA and pores in the nuclear envelope are omitted.'],
+    mitochondrion:[3,'Mitochondrion','The folds are simplified. Most proteins and dissolved substances are omitted.'],
+    cytoplasm:[4,'Ribosomes and actin','The model stops at the shape of each ribosome or actin protein.'],
+    vacuole:[2,'Vacuole','The model omits dissolved substances and their transport across the membrane.'],
+    wall:[3,'Cell wall','The fibres and other molecules in the wall are unresolved.'],
+    seam:[3,'Middle lamella','The pectin network is missing.'],
+    membrane:[3,'Cell membranes','The molecules that form this membrane are missing.'],
+    stroma:[3,'Stroma','The model omits dissolved proteins and other substances.'],
+    lipid:[5,'Thylakoid lipids','The model omits individual atoms in the lipid heads and tails.'],
+    protein:[5,'LHCII protein','Each amino acid is represented as a single unit.']
   });
   // An oblong central granum always crosses the plastid centre. Stagger
   // its neighbours and taper the stacks towards the envelope.
@@ -62,10 +61,10 @@ function leafCells() {
   }
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
   const nucleolus=({a,b})=>({x:a*.26,y:b*.18,rx:b*.39,ry:b*.36});
-  function inspectOrganelles(patch,x,y,inside,point,world,level,layers) {
+  function inspectOrganelles(patch,x,y,inside,point,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
-    let find,pinRadius,organelle,part,pigmentName;
-    const info=(title,topic,id)=>({title,topic,layers,find,pinRadius,organelle,part,pigmentName,todo:coverage.at(id,level)});
+    let pinRadius,organelle,part,pigmentName;
+    const info=(title,topic,id)=>({title,topic,layers,pinRadius,organelle,part,pigmentName,todo:coverage.at(id,level)});
     for(const list of [mitochondria,nuclei,plastids]) for(const o of list) {
       if(!!o.side!==inside) continue;
       const {u,v}=o.local(x,y);
@@ -75,7 +74,6 @@ function leafCells() {
         if(r>1 && (r>1+rim.width*.0005/o.b || !rim.contains(u,v))) continue;
         organelle='Mitochondrion';
         if(level<3) return info('Mitochondrion','mitochondrion');
-        find={label:'Show whole mitochondrion',span:4*o.a*1e-6,target:()=>world(o.x,o.y)};
         if(folds.contains(u,v))
           return info('Crista','crista','mitochondrion');
         if(rim.contains(u,v))
@@ -92,13 +90,6 @@ function leafCells() {
         return info('Nucleus','nucleus','nucleus');
       }
       prepare(o);
-      // An explicit visit targets this particular plastid, never a global
-      // example. Convert its local target back to metres only at the boundary.
-      function destination(q) {
-        const pos=o.world(q.x,q.y);
-        return world(pos.x,pos.y);
-      }
-      find={label:'Find chlorophyll',span:8e-9,target:()=>destination(antenna.nearest(o,u,v))};
       if(level<2) return info('Chloroplast','chloroplast');
       layers.push({name:'Chloroplast',color:'#18794e'});
       if((1-r)*o.b<.026) return info('Double envelope','plastidEnvelope','membrane');
@@ -119,13 +110,10 @@ function leafCells() {
           if(!pigment) return info('Light-harvesting protein','antenna','protein');
           pigmentName='Chlorophyll '+pigment.kind;
           const name=pigmentName+' · '+pigment.site;
-          const mg=pigment.mg;
-          find={label:'See magnesium',span:1e-9,target:()=>destination(pose.world(mg.x,mg.y))};
           if(level>=5 && atom) {
             const q=pose.local(u,v);
             if(Math.hypot(q.u-atom.x,q.v-atom.y)<atom.r*.05) pinRadius=atom.r*1e-9;
             layers.splice(0,1,{name,color:'#268654'});
-            if(atom.el==='Mg') find=null;
             return info(atom.name+' · '+atom.el,'pigment'+atom.el);
           }
           return info(name,'chlorophyll'+pigment.kind);
