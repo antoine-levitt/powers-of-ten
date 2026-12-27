@@ -5,11 +5,15 @@ class Camera {
     this.z = 0;
   }
   resize(w, h) {
+    // Keep the physical span of the short side across a phone rotation.
+    // At home, refit the whole specimen to the new viewport instead.
+    const span=this.z>0 && this.pixel*Math.min(this.w,this.h);
     this.w = w;
     this.h = h;
     this.base = this.scene.fit ?
       Math.max(this.scene.width/(w*.91),this.scene.height/(h*.79)) :
       Math.min(this.scene.width/w,this.scene.height/h);
+    if(span) this.z=Math.max(0,Math.min(this.maxZoom,Math.log10(this.base*Math.min(w,h)/span)));
     if (!this.centre) this.centre = this.home;
   }
   get home() {

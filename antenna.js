@@ -90,7 +90,7 @@ function antennaRenderer({model,visit}) {
     beads.moveTo(a.x+.335,a.y);
     beads.arc(a.x,a.y,.335,0,2*Math.PI);
   }
-  function paint(c,atoms,clip=false,hatch) {
+  function paint(c,atoms,clip=false,markIncomplete) {
     const m=c.getTransform(),scale=Math.hypot(m.a,m.b);
     function ball(a,r,colors) {
       if(clip) {
@@ -104,7 +104,7 @@ function antennaRenderer({model,visit}) {
     }
     for(const a of residues) ball(a,.335,a.depth<1.6 ?
       ['#cea581','#a06245','#593637'] : ['#ffe2a5','#dc9261','#874134']);
-    if(hatch) hatch('protein',beads);
+    if(markIncomplete) markIncomplete('protein',beads);
     c.lineCap='round';
     for(const {sites,kind,links} of pigments) {
       const colors=kind==='a'?['#bafb96','#32ad72','#075344']:['#fff891','#accb37','#3a7428'];
@@ -158,7 +158,7 @@ function antennaRenderer({model,visit}) {
     }
     c.restore();
   }
-  return (ctx,p,stack,viewport,res,dpr,hatch)=>{
+  return (ctx,p,stack,viewport,res,dpr,markIncomplete)=>{
     const alpha=refinement(res,550,2000);
     if(!alpha) return;
     const {x,y,w,h}=viewport;
@@ -169,7 +169,7 @@ function antennaRenderer({model,visit}) {
     const labelAlpha=refinement(res,155000,345000);
     const width=extent*.001*res*dpr;
     const pigment=detail<1 && coarse(width);
-    const vectors=detail===1 && (hatch || width>1650);
+    const vectors=detail===1 && (markIncomplete || width>1650);
     if(detail>0 && !vectors && !fine) fine=filteredImage(sprite(1024,true));
     const atoms=detail>0 && !vectors && fine(width);
     visit(stack,u,v,du,dv,pose=>{
@@ -181,7 +181,7 @@ function antennaRenderer({model,visit}) {
       }
       if(pigment) stamp(pigment,alpha);
       if(detail>0) {
-        if(vectors) paint(ctx,true,true,hatch);
+        if(vectors) paint(ctx,true,true,markIncomplete);
         else stamp(atoms,detail);
         if(labelAlpha) labels(ctx,labelAlpha,dpr);
       }

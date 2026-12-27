@@ -4,31 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Leaf · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=10">
-  <script defer src="camera.js?v=7"></script>
+  <link rel="stylesheet" href="style.css?v=12">
+  <script defer src="camera.js?v=12"></script>
   <script defer src="detail.js?v=7"></script>
   <script defer src="print.js?v=11"></script>
   <script defer src="renderer.js?v=7"></script>
   <script defer src="air.js?v=11"></script>
   <script defer src="water.js?v=11"></script>
   <script defer src="polymer.js"></script>
-  <script defer src="cutaway.js?v=7"></script>
+  <script defer src="cutaway.js?v=12"></script>
   <script defer src="cloth.js?v=11"></script>
-  <script defer src="weave.js?v=2"></script>
+  <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js"></script>
   <script defer src="lhcii-data.js"></script>
-  <script defer src="antenna.js?v=11"></script>
+  <script defer src="antenna.js?v=12"></script>
   <script defer src="blade.js?v=8"></script>
   <script defer src="pavement.js?v=8"></script>
-  <script defer src="leaf-cells.js?v=11"></script>
-  <script defer src="slice.js?v=11"></script>
-  <script defer src="leaf.js?v=8"></script>
-  <script defer src="epidermis.js?v=11"></script>
-  <script defer src="labels.js?v=11"></script>
-  <script defer src="viewer.js?v=11"></script>
-  <script defer src="continuity.js?v=7"></script>
+  <script defer src="leaf-cells.js?v=12"></script>
+  <script defer src="slice.js?v=12"></script>
+  <script defer src="leaf.js?v=12"></script>
+  <script defer src="epidermis.js?v=12"></script>
+  <script defer src="labels.js?v=12"></script>
+  <script defer src="viewer.js?v=12"></script>
+  <script defer src="continuity.js?v=12"></script>
 </head>
 <body>
+  <main id="atlas" inert>
   <canvas id="view" aria-label="Leaf underside, from the whole blade to atoms" tabindex="0"></canvas>
   <div id="shade"></div>
   <svg id="labels" role="img" aria-hidden="true"></svg>
@@ -48,12 +49,12 @@
       </select>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
     </label>
-    <button id="about" aria-label="About this specimen">
+    <button id="about" aria-label="About this specimen and jump to a view" title="About and shortcuts">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
   </header>
   <aside>
-    <button id="label-toggle" class="surface" aria-label="Labels" aria-pressed="true" aria-keyshortcuts="L" title="Labels (L)">
+    <button id="label-toggle" class="surface" aria-label="Labels and unfinished areas" aria-pressed="true" aria-keyshortcuts="L" title="Labels and unfinished areas (L)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="8" r="1"/></svg>
     </button>
     <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
@@ -71,14 +72,15 @@
     <h2 id="material"></h2>
     <div id="layers"></div>
     <p id="description"></p>
-    <div id="todo" hidden><strong>TODO</strong> <span></span></div>
+    <div id="todo" hidden><strong>Unfinished detail</strong> <span></span></div>
     <button id="find" hidden></button>
     <button id="trace" aria-pressed="false" hidden></button>
     <button id="closer">Zoom in 10× <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
   </article>
   <footer>
     <div id="ruler"><span></span><div></div></div>
-    <button id="stage" aria-label="About this scale"><b hidden>TODO</b><span></span>
+    <div id="coverage-key" hidden><i class="swatch"></i>Unfinished detail</div>
+    <button id="stage" aria-label="About this scale"><b hidden class="swatch" title="Unfinished detail"></b><span></span>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
   </footer>
@@ -119,7 +121,7 @@
         <a href="#leaf/stoma">Stoma</a><a href="#leaf/chloroplast">Chloroplast</a>
         <a href="#leaf/granum">Granum</a><a href="#leaf/chlorophyll">Chlorophyll</a>
         <a href="#leaf/magnesium">Magnesium</a><a href="#leaf/wall">Cell wall</a>
-        <a href="#leaf/mitochondrion">Mitochondrion</a>
+        <a href="#leaf/mitochondrion">Mitochondrion</a><a href="#leaf/nucleus">Nucleus</a>
         <a href="#leaf/water">Water</a><a href="#slice">Leaf slice</a>
       </div>
       <h3>Where the model changes</h3>
@@ -168,15 +170,18 @@
     <section id="guide">
       <small>Powers of Ten</small>
       <h2>How to explore</h2>
-      <p>Scroll or pinch over a point to magnify it. Drag to move around. The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point to inspect it. Choose a specimen at the top left. The print and cloth share a scale. Open the ⓘ beside Leaf or Leaf slice to jump to a particular structure.</p>
-      <p>Use the tag button or press L to show or hide labels. When the view settles, a line points to one example of each structure that fits.</p>
+      <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
+      <p>The bottom button names the scene. Tap it to inspect the point at the centre or the pin. With a mouse, click a point to inspect it. Choose a specimen at the top left. Open the ⓘ beside a specimen for shortcuts and model notes.</p>
+      <button id="shortcuts">Browse views of this leaf</button>
+      <p>Use the tag button or press L to show or hide labels and the checkerboard. Each label points to one visible example.</p>
       <p>The ruler measures distance on the specimen. Use the reset arrow at the top right to return to the starting view.</p>
-      <p>Broken diagonal lines mark regions where detail is missing. The TODO badge appears when you point at one. Open its details to see what’s missing. You can keep zooming or pan into a neighbouring region.</p>
+      <p>A checkerboard marks missing detail. When the same symbol appears beside the scene name, tap the name to see what’s missing at that point. You can keep zooming or pan into a neighbouring region.</p>
+      <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
       <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
       <button id="check">Compare this patch</button>
-      <p>Double-click or double-tap to zoom in. For one-handed zoom, hold the second tap and slide down to zoom in or up to zoom out. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
     </section>
   </dialog>
-  <div id="loading" role="status">Preparing the atlas…</div>
+  </main>
+  <div id="loading" role="status"><span>Preparing the atlas…</span><button hidden id="retry">Try again</button></div>
 </body>
 </html>

@@ -37,6 +37,9 @@ function cutawayRenderer(output,scene) {
       const step=w/count;
       const image=g.createImageData(w,h);
       const tau=2*Math.PI;
+      // Each axial wave has the same frequency in every column.
+      const wave=(n,fn)=>Float64Array.from({length:h},(_,y)=>fn(n*y/h*tau));
+      const c2=wave(2,Math.cos),s2=wave(2,Math.sin),c5=wave(5,Math.cos),s5=wave(5,Math.sin);
       for(let x=0;x<w;x++){
         const j=Math.floor(x/step), t=(x+.5)/step-j;
         const tint=.1*Math.sin(13.71*j+1.6)+.05*Math.cos(4.19*j);
@@ -45,9 +48,9 @@ function cutawayRenderer(output,scene) {
         // Keep the seams at exact integer multiples of the child spacing.
         const base=tint+round-edge;
         const a=tau*(j*.16+t*.24), b=tau*(j*.37+t*.51);
+        const ca=.054*Math.cos(a),sa=.054*Math.sin(a),cb=.023*Math.cos(b),sb=.023*Math.sin(b);
         for(let y=0;y<h;y++){
-          const v=y/h*tau;
-          const variation=.054*Math.cos(2*v+a)+.023*Math.sin(5*v+b);
+          const variation=c2[y]*ca-s2[y]*sa+s5[y]*cb+c5[y]*sb;
           relief(image.data,4*(x+y*w),base+variation);
         }
       }

@@ -48,7 +48,7 @@ const specimens = {
     label:'Leaf underside, from the whole blade to atoms',
     async make(signal) {
       const [image,relief,tissue]=await Promise.all(
-        ['blade.webp','relief.webp','tissue.webp?v=7'].map(src=>loadImage(src,signal)));
+        ['blade.webp','relief.webp','tissue.webp?v=12'].map(src=>loadImage(src,signal)));
       return {...makeLeaf(image),maps:{relief,tissue}};
     },
     renderer:leafRenderer
@@ -64,7 +64,7 @@ function start() {
   let scene, render, camera, trace, availableTrace;
   const picker = $('#specimen');
   const labelButton=$('#label-toggle');
-  const labels=labelOverlay($('#labels'),labelButton);
+  const labels=labelOverlay($('#labels'),labelButton,$('#coverage-key'));
   try {
     if(localStorage.getItem('atlas.labels')==='off') labelButton.setAttribute('aria-pressed','false');
   } catch {} // Some browsers disallow storage on local files.
@@ -72,6 +72,7 @@ function start() {
     const enabled=labelButton.getAttribute('aria-pressed')!=='true';
     labelButton.setAttribute('aria-pressed',String(enabled));
     try { localStorage.setItem('atlas.labels',enabled?'on':'off'); } catch {}
+    lastCentre=null;
     if(camera) redraw();
   };
   let active, loading;
@@ -83,11 +84,15 @@ function start() {
     previousTap=null;
     picker.value = id;
     const status=$('#loading');
+    const message=$('#loading span');
+    $('#atlas').inert=true;
+    $('#retry').hidden=true;
     status.classList.remove('error');
-    status.textContent='Preparing the atlas…';
+    message.textContent='Preparing '+picker.selectedOptions[0].text.toLowerCase()+'…';
     status.hidden=false;
     if(active===entry && !landmark) {
       status.hidden=true;
+      $('#atlas').inert=false;
       return reset();
     }
     if(active!==entry) {
@@ -95,6 +100,12 @@ function start() {
       // resources after decoding succeeds and the route is still current.
       let model,draw;
       try {
+        // The print and weave build their raster tables synchronously.
+        // Paint the loading status before starting that work.
+        if((id==='print' || id==='cloth') && !document.hidden) {
+          await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+          if(request.signal.aborted) return;
+        }
         model=await entry.make(request.signal);
         if(request.signal.aborted) return;
         draw=entry.renderer(view,model);
@@ -102,11 +113,14 @@ function start() {
         if(request.signal.aborted) return;
         request.abort();
         console.error(error);
-        status.textContent='Could not load the specimen. Open via localhost or use the standalone file.';
+        message.textContent=location.protocol==='file:' ?
+          'Open atlas.html or use a local server to load this specimen.' : 'The specimen could not load.';
+        $('#retry').hidden=!!active;
+        $('#atlas').inert=!active;
         if(active) {
           status.classList.add('error');
           labels.update(scene,camera,inspector,$('#pin'),context);
-          status.textContent='Could not load this specimen. Please try again.';
+          message.textContent='Could not load this specimen. Please try again.';
           setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
           picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
           history.replaceState(null,'','#'+picker.value);
@@ -155,6 +169,7 @@ function start() {
       visit(target,span,false);
     }
     $('#loading').hidden = true;
+    $('#atlas').inert=false;
   }
   let inspectedLevel, pinRadius;
   function lengthLabel(m) {
@@ -199,7 +214,9 @@ function start() {
     // alone should leave an already sharp canvas untouched.
     if (camera.centre !== lastCentre) {
       const moving = !!lastCentre && (!animating || !!animation);
-      render(camera.viewport,dpr,moving,trace);
+      const viewport=camera.viewport;
+      viewport.hideCoverage=labelButton.getAttribute('aria-pressed')!=='true';
+      render(viewport,dpr,moving,trace);
       lastCentre = camera.centre;
     }
     const remaining=camera.maxZoom-camera.z;
@@ -213,7 +230,7 @@ function start() {
     context=scene.context(camera,centred ? sample : scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0));
     $('#stage span').textContent=context;
     $('#stage b').hidden=!sample.todo;
-    stage.setAttribute('aria-label',context+' · Inspect '+sample.title);
+    stage.setAttribute('aria-label',context+' · Inspect '+sample.title+(sample.todo?' (unfinished detail)':''));
     if(selected && level!==inspectedLevel) {
       const wasTracing=!!trace?.stop;
       describe(level);
@@ -355,6 +372,8 @@ function start() {
     redraw();
   }
   function reset() {
+    // Resetting a named view should survive a reload.
+    if(location.hash.includes('/')) history.pushState(null,'','#'+picker.value);
     previousTap=null;
     clearPoint();
     zoom(0,camera.middle,480+Math.max(0,camera.z-3)*125,true);
@@ -573,7 +592,11 @@ function start() {
     if(selected) {inspector.hidden=false;redraw();}
     else inspect(camera.middle,true);
   };
-  $('#help').onclick = () => openGuide(false);
+  $('#help').onclick = () => {
+    $('#shortcuts').hidden=!scene.views;
+    openGuide(false);
+  };
+  $('#shortcuts').onclick=()=>openGuide(true);
   for(const a of dialog.querySelectorAll('.landmarks a')) a.onclick=e=>{
     if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     dialog.close();
@@ -584,7 +607,7 @@ function start() {
   $('#full').hidden = !document.fullscreenEnabled;
   $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   window.addEventListener('keydown',e => {
-    if (!camera || dialog.open || e.target===picker || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!camera || $('#atlas').inert || dialog.open || e.target===picker || e.ctrlKey || e.metaKey || e.altKey) return;
     const point = camera.middle;
     switch(e.key) {
       case 'l': case 'L': labelButton.click(); break;
@@ -615,6 +638,7 @@ function start() {
     switchTo(Object.hasOwn(specimens,id) ? id : 'leaf',landmark);
   }
   window.addEventListener('resize',() => { if (camera) resize(); });
+  $('#retry').onclick=route;
   window.addEventListener('hashchange',route);
   route();
 }

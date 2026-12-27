@@ -75,6 +75,7 @@ test('leaf paths, cloth air, anchored navigation and specimen changes',
   await page.mouse.click(600+labels.point[0]*800/45,400+labels.point[1]*800/45);
   assert.equal(await pick(),'Chloroplast');
   const pin=async()=>page.locator('#pin').boundingBox();
+  await ready(); // the pin moves to the clicked point on the next paint
   const start=await pin();
   await closer(1);
   assert.equal(await pick(),'Granum');
@@ -457,7 +458,8 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
           const p=o.world(u,v),target=world(p.x,p.y);
           camera.place(target,camera.middle,camera.maxZoom);
           largest=0;
-          draw.drawTo(ctx,camera.viewport,1);
+          // Check the intrinsic colours of the two bands without the coverage key.
+          draw.drawTo(ctx,{...camera.viewport,hideCoverage:true},1);
           const rgb=Array.from(ctx.getImageData(195,422,1,1).data).slice(0,3);
           return {name:scene.inspect(target,5).title,rgb,largest};
         };
@@ -703,7 +705,7 @@ test('gentle off-centre zoom keeps the same labelled examples and nearby caption
   }
 });
 
-test('unfinished cytoplasm is hatched without marking the mitochondrion inside it',
+test('unfinished cytoplasm is checked without marking the mitochondrion inside it',
   {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -726,19 +728,99 @@ test('unfinished cytoplasm is hatched without marking the mitochondrion inside i
       return c.getImageData(0,0,side,side).data;
     };
     const marked=draw(scene.coverage), clean=draw({at:()=>undefined});
-    const result={clear:0,leaks:0,hatched:0};
+    const result={clear:0,leaks:0,checked:0};
     for(let y=10;y<side-10;y+=11) for(let x=10;x<side-10;x+=11) {
       const p=camera.world({x:x+.5,y:y+.5});
       const hit=scene.inspect(p,scene.stage(camera.pixel));
       const i=4*(y*side+x);
       const changed=Math.abs(marked[i]-clean[i])+Math.abs(marked[i+1]-clean[i+1])>5;
       if(hit.organelle==='Mitochondrion' && !hit.todo) {
+        // At the antialiased boundary a single pixel covers both regions.
+        // Compare only pixels wholly inside the organelle.
+        if([[-1,-1],[1,-1],[-1,1],[1,1]].some(([dx,dy])=>
+          scene.inspect(camera.world({x:x+.5+dx,y:y+.5+dy}),2).organelle!=='Mitochondrion')) continue;
         result.clear++;
         if(changed) result.leaks++;
-      } else if(hit.todo?.id==='cytoplasm' && changed) result.hatched++;
+      } else if(hit.todo?.id==='cytoplasm' && changed) result.checked++;
     }
     return result;
   });
-  assert.ok(counts.clear>20 && counts.hatched>20,JSON.stringify(counts));
+  assert.ok(counts.clear>75 && counts.checked>500,JSON.stringify(counts));
   assert.equal(counts.leaks,0);
+});
+
+test('the first specimen can be retried after a failed image decode',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(4500);
+  await page.addInitScript(()=>{
+    // The standalone file uses Image.decode, the hosted page uses ImageBitmap.
+    const host=location.protocol==='file:' ? HTMLImageElement.prototype : window;
+    const method=location.protocol==='file:' ? 'decode' : 'createImageBitmap';
+    const original=host[method];
+    host[method]=()=>{
+      host[method]=original;
+      return Promise.reject(new Error('simulated decode failure'));
+    };
+  });
+  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
+  await page.goto(url.split('#')[0]+'#leaf');
+  await page.waitForSelector('#retry');
+  assert.equal(await page.locator('#atlas').evaluate(el=>el.inert),true);
+  await page.click('#retry');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  await page.waitForSelector('#stage span:text-is("Leaf blade")');
+  assert.equal(await page.locator('#atlas').evaluate(el=>el.inert),false);
+});
+
+test('coverage key, annotation toggle, phone rotation and reset work together',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+    reducedMotion:'reduce'});
+  page.setDefaultTimeout(4500);
+  const url=process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href;
+  await page.goto(url.split('#')[0]+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  await page.tap('#help');
+  await page.tap('#shortcuts');
+  await page.tap('a[href="#leaf/nucleus"]');
+  await page.waitForSelector('#coverage-key');
+  assert.equal(await page.textContent('#stage span'),'Nucleus');
+  assert.ok(await page.locator('#labels text:text-is("Nucleolus")').isVisible());
+  assert.equal(await page.textContent('#material'),'Nucleus');
+  const field=()=>page.evaluate(()=>view.toDataURL());
+  const marked=await field();
+  await page.tap('#label-toggle');
+  await page.waitForSelector('#coverage-key',{state:'hidden'});
+  assert.ok(marked!==await field());
+  await page.tap('#label-toggle');
+  await page.waitForSelector('#coverage-key');
+  assert.ok(marked===await field());
+  // A wider screen can use a longer ruler. Compare the physical pitch.
+  const nmPerPixel=()=>page.evaluate(()=>{
+    const [n,unit]=document.querySelector('#ruler span').textContent.split(' ');
+    return unit==='nm' ? n/parseFloat(document.querySelector('#ruler div').style.width) : NaN;
+  });
+  const pitch=await nmPerPixel();
+  await page.tap('#stage');
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>view.width===innerWidth && innerWidth===844);
+  const panel=await page.locator('#inspect').boundingBox();
+  assert.ok(panel.x+panel.width<422 || panel.x>422);
+  await page.tap('#inspect .close');
+  assert.ok(Math.abs((await nmPerPixel())/pitch-1)<.0001);
+  await page.tap('#about');
+  await page.locator('dialog').evaluate(el=>el.scrollTop=el.scrollHeight);
+  const close=await page.locator('dialog .close').boundingBox();
+  assert.ok(close.y>0 && close.y+close.height<390);
+  await page.tap('dialog .close');
+  await page.tap('#home');
+  assert.equal(new URL(page.url()).hash,'#leaf');
+  await page.reload();
+  await page.waitForSelector('#stage span:text-is("Leaf blade")');
+  assert.equal(await readZoom(page),0);
 });

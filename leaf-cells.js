@@ -64,6 +64,7 @@ function leafCells(transverse=false) {
     return shape;
   }
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
+  const nucleolus=({a,b})=>({x:a*.26,y:b*.18,rx:b*.39,ry:b*.36});
   function inspectOrganelles(patch,x,y,inside,point,world,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
     let find,pinRadius,organelle,part,pigmentName;
@@ -87,7 +88,12 @@ function leafCells(transverse=false) {
       }
       if(r>1) continue;
       organelle=list===nuclei ? 'Nucleus' : 'Chloroplast';
-      if(list===nuclei) return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.','nucleus');
+      if(list===nuclei) {
+        const {x,y,rx,ry}=nucleolus(o);
+        if(level>=1 && Math.hypot((u-x)/rx,(v-y)/ry)<=1)
+          return info('Nucleolus','The darker region inside the nucleus is where the cell assembles ribosomal subunits.','nucleus');
+        return info('Nucleus','This compartment contains most of the cell’s DNA. The darker spot is the nucleolus.','nucleus');
+      }
       prepare(o);
       // An explicit visit targets this particular plastid, never a global
       // example. Convert its local target back to metres only at the boundary.
@@ -148,8 +154,10 @@ function leafCells(transverse=false) {
   }
   // The inspector can identify features too small to label. Only name
   // structures at scales where the drawing has actually resolved them.
-  function cellLabel(inspect,point,pixel,level) {
-    let {title}=inspect(point,level);
+  function cellLabel(inspect,point,pixel,level,visibleGaps) {
+    const sample=inspect(point,level);
+    if(sample.todo) visibleGaps?.add(sample.todo);
+    let {title}=sample;
     if(title==='Mitochondrion' && pixel<10e-9) title=inspect(point,3).title;
     if(title==='Chloroplast' && pixel<25e-9 && inspect(point,2).title==='Granum') return 'Granum';
     if(title==='Water · H₂O' && pixel<.012e-9) {
@@ -164,7 +172,7 @@ function leafCells(transverse=false) {
     if((title==='Guard cell wall' || title==='Pore wall' || title==='Cell wall' ||
         title==='Two adjoining walls') && pixel>170e-9) return;
     if(title==='Cytoplasm' && pixel>220e-9) return;
-    if(title==='Light-harvesting protein') return 'LHCII protein';
+    if(title==='Light-harvesting protein') return pixel<.5e-9 ? 'LHCII protein' : undefined;
     if(title==='Two adjoining walls') return 'Cell wall';
     if(title.startsWith('Chlorophyll') && pixel>.18e-9) return;
     return title.split(' · ')[0];
@@ -199,5 +207,5 @@ function leafCells(transverse=false) {
     if(span<3e-6 && sample.todo) return title;
     return tissue || title;
   }
-  return {coverage,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
+  return {coverage,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
 }

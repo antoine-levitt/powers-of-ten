@@ -17,7 +17,9 @@ async function checkContinuity({id='cloth',x,y,side=192,
   const draw=(fallback ?? entry.draw).drawTo;
   function render(context,left,top,pixel,dpr=1,moving=false) {
     const min={x:left,y:top}, max={x:left+side*pixel,y:top+side*pixel};
-    draw(context,{min,max,pixel},dpr,null,moving);
+    // A screen-space key has no physical scale. Exclude it from the
+    // mosaic comparison, but keep it in motion vs settled field checks.
+    draw(context,{min,max,pixel,hideCoverage:!sameField},dpr,null,moving);
   }
   const samples=[];
   for(let n=0;n<=steps;n++){

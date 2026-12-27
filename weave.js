@@ -32,6 +32,16 @@ function clothRenderer(canvas,scene) {
       texture[i] = .79+.28*Math.sin(a*Math.PI)+.105*Math.cos((a-.34)*tau)-.20*groove+.12*sheen;
       if (n>96) texture[i] += .026*Math.sin(9*tau*a)+.02*Math.sin(13*tau*a+.5);
     }
+    // The helical phase separates into a row and a column. Use the
+    // sine addition formula so the two million texels only need products.
+    const tint=Array.from({length:4},(_,i)=>1+.067*Math.sin(i*Math.PI/2+.63));
+    const sin=Float64Array.from(angles,a=>.047*Math.sin(2*tau*a));
+    const cos=Float64Array.from(angles,a=>.047*Math.cos(2*tau*a));
+    function along(sign) {
+      const phase=Float64Array.from(coords,(u,i)=>tau*(u+sign*2*turn[i]));
+      return {sin:phase.map(Math.sin),cos:phase.map(Math.cos)};
+    }
+    const verticalLight=along(-1),horizontalLight=along(1);
     for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
       const idx = x+y*n;
       const onWarp = light[x]>0, onWeft = light[y]>0;
@@ -41,10 +51,11 @@ function clothRenderer(canvas,scene) {
       const u = v ? x : y, s = v ? y : x;
       const a = angles[u] - (v ? turn[s] : -turn[s]);
       const stripe = texture[Math.floor(a*4096)&4095];
-      const variation = 1+.067*Math.sin(Math.floor(a)*Math.PI/2+.63);
+      const variation = tint[Math.floor(a)&3];
       const round = .47+.60*light[u]-.30*coords[u];
       const lift = above ? .79+.34*curve[s] : .79-.32*curve[s]-.27*(1-rim[s]);
-      const glint = 1+.047*Math.sin(tau*(a*2+coords[s]));
+      const axial = v ? verticalLight : horizontalLight;
+      const glint = 1+sin[u]*axial.cos[s]+cos[u]*axial.sin[s];
       depth[idx] = round*lift*stripe*variation*glint;
       yarn[idx] = v ? 1 : 2;
     }

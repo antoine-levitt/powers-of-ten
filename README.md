@@ -5,8 +5,8 @@
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
 The bottom button names the scene. Tap it to inspect the point at the centre
-or the pin. Short diagonal strokes mark areas where detail is missing.
-The TODO badge tells you when the point falls in one of these areas.
+or the pin. A checkerboard marks unfinished detail. The same symbol appears
+beside the scene name when the point falls in one of these areas.
 A single tap on the map only dismisses details.
 Flick, pinch or slide quickly and the view coasts when you let go.
 To stop precisely, pause before lifting or touch again to brake.
@@ -17,7 +17,7 @@ Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
 They disappear during larger movements and return when you stop.
 Small or crowded features may be omitted. Tap the tag button or press **L**
-to hide or restore the labels. The browser remembers your choice.
+to hide or restore both labels and the checkerboard. The browser remembers your choice.
 
 ## Running locally
 
@@ -120,16 +120,17 @@ The small coordinate file is part of the checkout. To regenerate it, download
 ### Missing detail
 
 [Zoom into a nucleus](https://antoine-levitt.github.io/powers-of-ten/#leaf/nucleus)
-to see the TODO marker. It follows the pin or the centre of the view.
-Open the point's details to see what is missing. The ⓘ button beside the
-specimen name lists all unfinished regions. Empty space and points outside
-the section have their own descriptions. The camera never stops at a TODO.
+to see the checkerboard. The darker round body inside it is the nucleolus.
+Compare with a [mitochondrion](https://antoine-levitt.github.io/powers-of-ten/#leaf/mitochondrion)
+where the surrounding cell is marked and the folds remain clear at this scale.
+Open a point’s details to see what is missing. The ⓘ button beside the
+specimen name lists unfinished regions. The camera can keep zooming through them.
 
 A model can declare `modelCoverage({nucleus:[2, 'Nucleus', 'Chromatin is missing.']})`
 and return `todo: coverage.at('nucleus', level)` from the relevant geometry
 test in `inspect`. The first value is the earliest local level at which the
 omission matters. The same record supplies the badge, inspector and
-specimen list. Call `hatch('nucleus', path)` after painting the region
+specimen list. Call `markIncomplete('nucleus', path)` after painting the region
 and before painting any resolved structures inside it. Remove the entry
 and its uses once the detail exists.
 
@@ -342,7 +343,19 @@ Run `node --test atlas.test.cjs` to check the weave, crystal, air, chlorophyll, 
 without a browser. No packages are required. After bundling, run
 `node --test browser.test.cjs` for the optional integration checks. These
 use `playwright-core` and Chrome. Set `CHROME` to the browser executable if
-it lives elsewhere than `/usr/bin/google-chrome`.
+it lives elsewhere than `/usr/bin/google-chrome`. Without `playwright-core`
+the browser checks are skipped. To run them without installing packages in
+the checkout, use a temporary directory.
+
+```sh
+tools=$(mktemp -d)
+npm install --prefix "$tools" playwright-core
+export NODE_PATH="$tools/node_modules"
+python3 bundle.py
+node --test atlas.test.cjs browser.test.cjs
+```
+
+Set `ATLAS_URL` to a running copy of the atlas to test the hosted files instead.
 
 On Linux, `node sizing/measure.cjs` serves the viewer on loopback and
 samples Chrome process memory above a blank page, the JS heap, frame

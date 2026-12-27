@@ -105,9 +105,14 @@ function makeLeaf(source) {
     chlorophyll:()=>({target:featured(),span:8e-9}),
     magnesium:()=>({target:featured(),span:1e-9}),
     mitochondrion:()=>({target:centreOf(organelles(mitochondria)[1]),span:2.4e-6}),
-    nucleus:()=>({target:centreOf(organelles(nuclei)[0]),span:.8e-6})
+    nucleus:()=>{
+      const nucleus=organelles(nuclei)[0];
+      // Centre on the nucleus with its nucleolus visible beside the pin.
+      const p=nucleus.world(-.26,0);
+      return {target:central.world(p.x,p.y),span:2.6e-6};
+    }
   };
-  function labelAt(point,pixel) {
+  function labelAt(point,pixel,coverage) {
     const level=organism.stage(pixel);
     if(level<0 && !blade.contains(point)) return;
     if(level<-1) return blade.feature(point);
@@ -117,7 +122,7 @@ function makeLeaf(source) {
       const {inside,inPore}=pavement.surface.locate(x,y);
       return inPore ? 'Stomatal pore' : inside ? 'Guard cell' : 'Pavement cell';
     }
-    return organism.cellLabel(inspect,point,pixel,level);
+    return organism.cellLabel(inspect,point,pixel,level,coverage);
   }
   function* labelPoints(camera) {
     const {pixel}=camera;

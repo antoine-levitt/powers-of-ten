@@ -94,7 +94,7 @@ function followLabel(old,a) {
   return {dx,dy,left:old.fixed ? old.left : old.left+dx,y:old.y+dy};
 }
 
-function labelOverlay(svg,button) {
+function labelOverlay(svg,button,key) {
   const measure=document.createElement('canvas').getContext('2d');
   let timer, last;
   function clear() {
@@ -103,6 +103,7 @@ function labelOverlay(svg,button) {
   }
   function hide() {
     clearTimeout(timer);
+    key.hidden=true;
     svg.classList.remove('visible');
     if(svg.childElementCount) {
       svg.setAttribute('aria-hidden','true');
@@ -142,7 +143,7 @@ function labelOverlay(svg,button) {
         const {left,right,top,bottom}=el.getBoundingClientRect();
         return {left:left-7,right:right+7,top:top-7,bottom:bottom+7};
       });
-      const groups=new Map();
+      const groups=new Map(), visibleGaps=new Set();
       function* probes() {
         for(const previous of last?.labels ?? []) yield {...camera.screen(previous.point),previous};
         for(const target of scene.labelPoints?.(camera) ?? []) {
@@ -165,13 +166,17 @@ function labelOverlay(svg,button) {
           if(done) break;
           if(a.x<10 || a.x>camera.w-10 || a.y<top+8 || a.y>bottom-8) continue;
           const point=a.previous?.point ?? camera.world(a);
-          const name=scene.labelAt(point,camera.pixel);
+          const name=scene.labelAt(point,camera.pixel,visibleGaps);
           if(name && name!==context && (!a.previous || a.previous.name===name)) {
             if(!groups.has(name)) groups.set(name,[]);
             const group=groups.get(name);
             if(group.length<14) group.push(a);
           }
         }
+        // Reuse the same probes for the legend, including regions whose
+        // names were omitted because they duplicate the enclosing scene.
+        key.hidden=!visibleGaps.size;
+        if(!key.hidden && footer.offsetHeight) obstacles.push(key.getBoundingClientRect());
         const size=camera.w<600?15:17;
         measure.font=size+'px Georgia, serif';
         const bounds=scene.fit && {top:camera.screen({x:0,y:0}).y,

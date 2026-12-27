@@ -143,7 +143,7 @@ function makeSlice() {
     if(!cellTypes.has(o.kind)) result.todo=organism.coverage.at('transport',level);
     return result;
   }
-  function paintTissue(c,viewport,dpr,{visible,stroke,fill,wash,linear,hatch,level}) {
+  function paintTissue(c,viewport,dpr,{visible,stroke,fill,wash,linear,markIncomplete,level}) {
     c.save();c.resetTransform();
     c.fillStyle='#102d36';c.fillRect(0,0,c.canvas.width,c.canvas.height);
     drawAir(c,viewport,dpr);
@@ -156,22 +156,22 @@ function makeSlice() {
         wash(x-.18*a,y-.22*b,Math.max(a,b)*1.39,light,light,dark,dark));
       c.save();c.clip(path);
       if(tube || cellTypes.has(kind)) drawWater(c,viewport,dpr);
-      if(!tube && !cellTypes.has(kind)) hatch('transport',path);
+      if(!tube && !cellTypes.has(kind)) markIncomplete('transport',path);
       if(cellTypes.has(kind)) {
-        if(level<4) hatch('vacuole',path);
+        if(level<4) markIncomplete('vacuole',path);
         stroke(path,8,dark+'36');stroke(path,5.9,dark+'55');
         stroke(path,4.2,dark);
         stroke(path,3.8,light);stroke(path,3.55,dark);
         stroke(path,1.5,'#23584e');
         stroke(path,1.2,'#dcdf7c');
-        hatch('cytoplasm',path,4);
+        markIncomplete('cytoplasm',path,4);
       }
       if(tube) {
         stroke(path,2.7,'#723d2a');stroke(path,2.28,'#ffc56d');stroke(path,.89,'#a74e30');
       }
       c.restore();
       stroke(path,.32,kind==='cuticle'?'#ffde87':'#274c42');
-      if(kind!=='cuticle') hatch('wall',path,tube?2.4:.56);
+      if(kind!=='cuticle') markIncomplete('wall',path,tube?2.4:.56);
     }
   }
   const views={
@@ -180,9 +180,9 @@ function makeSlice() {
     palisade:()=>({target:world(57.75,42),span:48e-6}),
     pore:()=>({target:world(54,151),span:41e-6})
   };
-  function labelAt(point,pixel) {
+  function labelAt(point,pixel,coverage) {
     const level=Math.max(0,organism.stage(pixel));
-    return organism.cellLabel(inspect,point,pixel,level);
+    return organism.cellLabel(inspect,point,pixel,level,coverage);
   }
   function* labelPoints(camera) {
     const {pixel}=camera;
