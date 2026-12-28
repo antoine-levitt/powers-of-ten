@@ -35,6 +35,8 @@ function deepSky(invalidate) {
     p.addColorStop(.38,color+'26');p.addColorStop(1,color+'00');
     g.fillStyle=p;g.fillRect(x-r,y-r,2*r,2*r);
   }
+  const blueLight=()=>texture('blue',72,c=>glow(c,36,36,36,'#4d86c7'));
+  const goldLight=()=>texture('gold',72,c=>glow(c,36,36,36,'#ffc5aa'));
   // Separate diffuse light from unresolved stars. The glow can be
   // magnified, while fine points only emerge near their native scale.
   function* spiral(g,rand,n) {
@@ -42,8 +44,8 @@ function deepSky(invalidate) {
     points.width=points.height=n;
     const dots=points.getContext('2d');
     dots.translate(n/2,n/2);
-    const blue=texture('blue',72,c=>glow(c,36,36,36,'#4d86c7'));
-    const gold=texture('gold',72,c=>glow(c,36,36,36,'#ffc5aa'));
+    const blue=blueLight();
+    const gold=goldLight();
     g.translate(n/2,n/2);
     const scatter=()=>rand()+rand()+rand()-1.5;
     for(let i=0;i<2700;i++) {
@@ -77,8 +79,16 @@ function deepSky(invalidate) {
   }
   // Random knots joined to their neighbours, with density falling
   // across each filament. Repeat across the seams of the field.
+  const webWidth=1.32e9;
+  const neighbours=[];
   function* network(g,rand,n) {
     const nodes=Array.from({length:225},()=>[rand()*n,rand()*n]);
+    // Tie the first two knots to the same positions as their resolved
+    // galaxies. Retain the nearby part of the filaments as individual
+    // objects for the flight between the Local Group and Virgo.
+    const unit=webWidth/n;
+    nodes[0]=[0,0];
+    nodes[1]=[(objects.virgo.x-worlds.sun.x)/(ly*unit),(objects.virgo.y-worlds.sun.y)/(ly*unit)];
     const wrap=x=>x-Math.round(x/n)*n;
     for(const [x,y] of nodes) {
       yield;
@@ -91,6 +101,8 @@ function deepSky(invalidate) {
           const s=bend*t*(1-t)*4;
           const u=(x+t*dx+s*dy+j*(rand()-.5)+n)%n,v=(y+t*dy-s*dx+j*(rand()-.5)+n)%n;
           const w=.44+rand()**3*1.52;
+          const a=wrap(u)*unit,b=wrap(v)*unit,d=a*a+b*b;
+          if(i%3===0 && d>5e6**2 && d<255e6**2) neighbours.push([a,b,w]);
           g.fillStyle=i%5?'#6280cc67':'#edb68d80';
           g.fillRect(u,v,w,w);
         }
@@ -156,15 +168,15 @@ function deepSky(invalidate) {
     // Begin preparing the next large field well before it fills the
     // display. Cancelled gestures resume the generator on the next frame.
     if(s>80 && s<28e6) texture('disc',1240,spiral,v.defer);
-    const net=s>28e6 && texture('web',1152,network,v.defer);
-    if(s>32e6) {
+    const net=s>4e5 && texture('web',1152,network,v.defer);
+    if(s>95e6) {
       const radius=edge/step;
       g.save();
       if(radius<2*Math.hypot(w,h)) {
         g.beginPath();g.arc(x,y,radius,0,tau);g.clip();
       }
       for(const [size,alpha,angle] of [
-        [1.32e9,fade(32e6,330e6)*(1-fade(3e9,22e9)),0],
+        [webWidth,fade(95e6,490e6)*(1-fade(3e9,22e9)),0],
         [7e9,fade(1e9,9e9)*.86,.98],
         [12e9,fade(9e9,62e9)*.56,-.39],
         [29e9,fade(11e9,88e9)*.59,-.71]]) {
@@ -184,6 +196,20 @@ function deepSky(invalidate) {
       }
       g.restore();
     }
+    if(s>3e6 && s<850e6 && net) {
+      const field=fade(3e6,13e6)*(1-fade(190e6,850e6));
+      const blue=blueLight();
+      const gold=goldLight();
+      for(const [a,b,size] of neighbours) {
+        const u=x+a*ly/step,t=y+b*ly/step;
+        if(!visible(u,t,dpr*12)) continue;
+        const r=size*Math.max(1.7*dpr,140000*ly/step);
+        g.globalAlpha=field*(1-refinement(a*a+b*b,165e6**2,255e6**2));
+        g.drawImage(size>1.3?gold:blue,u-r,t-r,2*r,2*r);
+        g.fillStyle=size>1?'#fff5cf':'#acd7fc';
+        g.fillRect(u,t,dpr*size,dpr*size);
+      }
+    }
     // A group of small, differently inclined galaxies. At cluster
     // distance the pale cores remain visible after the arms disappear.
     if(s>1.8e5 && s<1.6e9) {
@@ -194,7 +220,7 @@ function deepSky(invalidate) {
         for(let i=0;i<n;i++) {
           const h=terrain.hash(i,n),d=r*(.025+.96*((h&65535)/65536)**2)*k;
           const u=px(centre)+Math.cos(h)*d,t=py(centre)+Math.sin(h)*d;
-          const a=Math.max(1.1*dpr,(15000+(h>>>16))*k);
+          const a=Math.max(1.1*dpr,(n===26?4500+(h>>>18):12000+(h>>>17))*k);
           if(!visible(u,t,a*2)) continue;
           g.save();g.translate(u,t);g.rotate(h%25);g.scale(1,.36+.6*(h%10)/10);
           glow(g,0,0,a*2.5,h%3?'#9bbee6':'#ffd192');g.restore();
@@ -220,7 +246,10 @@ function deepSky(invalidate) {
         }
         g.restore();
       }
-      if(a<62*dpr) glow(g,u,t,dpr*11,other?'#93ddff':'#ffe29e');
+      if(a<62*dpr) {
+        g.globalAlpha*=1-refinement(a/dpr,25,62);
+        glow(g,u,t,dpr*11,other?'#93ddff':'#ffe29e');
+      }
     }
     neighbourhood(g,x,y,w,h,step,dpr,s);
     for(const b of cosmos.clouds) {
