@@ -2475,6 +2475,38 @@ test('Earth streams only the local satellite window and keeps shallow banks blue
   assert.ok(b>g+18 && g>r+15,JSON.stringify(result));
 });
 
+test('a cold satellite view reveals adjacent tiles together',
+  {skip:!chromium || atlasURL.startsWith('file:'),timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
+  const result=await page.evaluate(async()=>{
+    const {scene}=specimens.leaf,render=planetRenderer(scene,()=>{});
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+    canvas.width=480;canvas.height=300;
+    const load=loadImage,tiles=[];
+    loadImage=src=>new Promise(resolve=>{
+      if(src.includes('/detail/')) tiles.push(async()=>resolve(await load(src)));
+    });
+    function frame() {
+      // The 15°E tile boundary runs through southern Italy.
+      render.satellite(g,scene.globe.position(15,41),610,610);
+      return canvas.toDataURL();
+    }
+    try {
+      const preview=frame();
+      if(tiles.length!==2) return {count:tiles.length};
+      await tiles[0]();
+      const partial=frame();
+      await tiles[1]();
+      return {coherent:partial===preview,sharp:frame()!==preview};
+    } finally {loadImage=load;render.cancel();}
+  });
+  assert.deepEqual(result,{coherent:true,sharp:true});
+});
+
 test('regional terrain refines across the satellite blend without changing the map colours',
   {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});

@@ -221,9 +221,12 @@ function planetRenderer(scene,invalidate,child) {
     c.getContext('2d').drawImage(sheet,-i*c.width,0);
     return previews[i]=c;
   }
-  const wanted=new Set();
+  const wanted=new Set(),published=new Set();
   function releaseUnused() {
-    for(const i of active.keys()) if(!wanted.has(i)) active.delete(i);
+    for(const i of active.keys()) if(!wanted.has(i)) {
+      active.delete(i);
+      published.delete(i);
+    }
     for(const [i,request] of pending) if(!wanted.has(i)) {
       request.abort();
       pending.delete(i);
@@ -231,9 +234,10 @@ function planetRenderer(scene,invalidate,child) {
   }
   function image(i,visible) {
     if(!visible) return preview(i);
+    wanted.add(i);
+    if(active.get(i)===null) return i<2?preview(i):null;
     const id=i-sources.length;
     const src=i<sources.length?sources[i]:'assets/earth/detail/'+id+'.webp?v='+earthTiles[id];
-    wanted.add(i);
     const hit=active.get(i) ?? images.get(src);
     if(hit) {
       active.set(i,hit);
@@ -246,11 +250,18 @@ function planetRenderer(scene,invalidate,child) {
         if(request.signal.aborted) return;
         pending.delete(i);
         active.set(i,result);
+        // A cold bookmark starts with a tiny embedded globe. Publish a
+        // complete level together instead of exposing one sharp square.
+        if(i>=2 && [...pending.keys()].some(j=>j>=2 && (i<sources.length)===(j<sources.length))) return;
         draw.revision++;
         invalidate?.();
       },error=>{
         if(!request.signal.aborted) {
           pending.delete(i);
+          // Retry when this tile next enters the viewport.
+          active.set(i,null);
+          draw.revision++;
+          invalidate?.();
           console.warn('Using Earth preview',i,error.message);
         }
       });
@@ -269,6 +280,7 @@ function planetRenderer(scene,invalidate,child) {
     // Even/odd slots retain the same texture across a pan. Each layer
     // needs at most the four tiles nearest to the viewport centre.
     function selectTiles(width,start,slot) {
+      let waiting=false;
       const unit=2*Math.PI/width,x=width/2+angle.lon/unit,y=width/4-angle.lat/unit;
       const rx=Math.min(.5,.06+c.canvas.width*step/(2*globe.R*unit*Math.max(.1,Math.cos(angle.lat))));
       const ry=Math.min(.5,.06+c.canvas.height*step/(2*globe.R*unit));
@@ -278,7 +290,14 @@ function planetRenderer(scene,invalidate,child) {
           if(slot && !earthTiles[id]) continue;
           const tile=image(start+id,true);
           if(tile) {ids[index]=id;maps[2+index]=tile;}
+          else if(pending.has(start+id)) waiting=true;
         }
+      // During a pan keep previously displayed tiles in place.
+      for(let k=slot;k<slot+4;k++) if(ids[k]>=0) {
+        const key=start+ids[k];
+        if(!waiting) published.add(key);
+        else if(!published.has(key)) ids[k]=-1;
+      }
     }
     const blend=navigator.connection?.saveData?0:1-refinement(pixel,1700,4600);
     const fine=blend && !sources[0].startsWith('data:') ? 1-refinement(pixel,470,1800) : 0;
