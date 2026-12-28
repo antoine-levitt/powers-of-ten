@@ -56,11 +56,12 @@ const atlasIndex=(()=>{
     }
   });
   for(const [topic,name,span,x,y,terms] of [
+    ['roof','Roof',24,-.8,0,'building tile'],
     ['house','House',24,0,0,'home city block building roof cutaway'],
     ['room','Living room',12,-.75,.65,'house interior cutaway doorway'],
     ['table','Wooden table',3,-.38,0,'furniture dining room wood'],
     ['pot','Potted plant',.46,0,0,'houseplant flowerpot potting soil']
-  ]) entries.push({id:'leaf',topic,name,terms,enclosing:true,planet:true,
+  ]) entries.push({id:'leaf',topic,name,terms,enclosing:topic!=='roof',planet:true,
     view(scene,camera) {
       const site=scene.globe.models.block.frame(span);
       return {target:{x,y,site},pixel:span/Math.min(camera.w,camera.h)};

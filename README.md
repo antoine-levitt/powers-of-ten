@@ -15,12 +15,11 @@ until the band resolves into separate pieces of ice. Keep going into
 the central [fragment](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-ringIce)
 to see an [ice crystal](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-iceCrystal).
 
-At the [house](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-house),
+At any [house](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-house),
 zoom in to see the living room. The roof fades as the house fills the
 screen. The
 [potted plant](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pot)
-on the table has leaves you can follow down to atoms. This is one
-invented block.
+on the table has leaves you can follow down to atoms. All houses share one floor plan and garden.
 
 A [person in the garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
 is lying on a blanket. Follow the [open hand](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-hand)

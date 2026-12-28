@@ -196,7 +196,7 @@ function onEarth(leaf,sheet) {
   const sites={
     tree:()=>tree,shore:()=>shore,
     // Older links used a separate room frame for a manually lifted roof.
-    block:()=>block.frame(24),room:()=>block.frame(12),
+    block:p=>block.frame(24,p),room:p=>block.frame(12,p),
     wood:p=>materialSite('wood',p),city:p=>materialSite('city',p),
     desert:p=>materialSite('desert',p),sea:p=>materialSite('sea',p),snow:p=>materialSite('snow',p)
   };
@@ -230,10 +230,16 @@ function onEarth(leaf,sheet) {
   }
   function place(anchor,dx,dy,px,current,span) {
     if(px<.24) {
-      const q=block.local(anchor);
-      if(block.nearby({x:q.x-dx,y:q.y-dy},px)) {
-        const site=block.frame(span);
-        return {x:q.x-dx,y:q.y-dy,site};
+      const close=px<earthScale.reference[1];
+      if(!close && anchor.site?.kind==='city' && !anchor.site.habitat) anchor=absolute(anchor);
+      const q=block.local(anchor,dx,dy,span);
+      if(q) {
+        const surface=close && block.surface(q);
+        if(close && (!surface || surface==='street' || surface==='paving')) {
+          const site=materialSite('city',absolute(q));
+          return {...site.focus,site};
+        }
+        return q;
       }
     }
     if(anchor.site?.kind==='block') anchor=absolute(anchor);
@@ -328,7 +334,7 @@ function onEarth(leaf,sheet) {
     tree:stand(youngTree(tree,relative,leaf),land,absolute,{canopy,garden:city.garden}),
     crop:stand(crop,land,absolute,{crop:true})
   };
-  const block=models.block=neighbourhoodBlock(globe,land,city,models.tree,crop,leaf,absolute);
+  const block=models.block=neighbourhoodBlock(land,city,models.tree,crop,leaf,absolute);
   function regional(model,px) {
     if(model.mapOnly || px>=model.mapAbove) return 1;
     const low=model.closePixel;

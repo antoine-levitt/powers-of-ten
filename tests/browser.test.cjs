@@ -2503,6 +2503,25 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
     const link=atlasLocation.parse(atlasLocation.link(c),scene);
     const restored=atlasLocation.restore(scene,1240,880,link);
     const reopened=scene.inspect(restored.centre,scene.stage(restored.pixel,restored.centre));
+    // Choose lots from the actual regional sampler, well away from
+    // the search landmark. Reopening must keep both room and address.
+    const {globe}=scene,urban=globe.models.city;
+    for(const [lon,lat] of [[139.7,35.6],[2.35,48.86],[-74,40.71]]) {
+      const p=globe.position(lon,lat);
+      let count=0;
+      for(let i=1;i<=12 && count<2;i++) {
+        const q=urban.lot({x:p.x+i*urban.width,y:p.y+urban.height});
+        if(!q.occupied || globe.kind(q)!=='city') continue;
+        count++;
+        if(urban.landmark(q,.21).topic!=='roof' || at(q,24/c.w)[0]!=='roof' ||
+           at(c.centre,12/c.w)[1]!=='room') throw Error('Roof disagrees with room');
+        const result=atlasLocation.restore(scene,1280,720,atlasLocation.parse(atlasLocation.link(c),scene));
+        if(result.centre.site.x!==q.x || result.centre.site.y!==q.y ||
+           at(result.centre,c.base*10**-scene.maxZoom)[0]!=='pigmentMg')
+          throw Error('Lost the house or its plant at '+lon);
+      }
+      if(count<2) throw Error('No houses at '+lon);
+    }
     const stoma=at(scene.views.magnesium().target,30e-6/432);
     const saved=atlasLocation.parse('#view/1/2.160000000000001e-8,-0.24998099986971326,-0.24995099937458548/city,-5651587.548672442,858424.8644153004',scene);
     const water=atlasLocation.restore(scene,432,768,saved);
@@ -2527,7 +2546,7 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
   assert.equal(results.stoma[1],'stoma');
   assert.doesNotMatch(results.stoma[2],/Chloroplast/);
   assert.equal(results.inclusion[1],'water',JSON.stringify(results.inclusion));
-  assert.deepEqual(results.roof,['roof','roof']);
+  assert.deepEqual(results.roof,['table','table']);
   assert.deepEqual(errors,[]);
 });
 

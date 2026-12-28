@@ -27,7 +27,7 @@ const fieldGuide=(()=>{
     'The opening is about a tenth of a millimetre across. We show a wet pore and use a sample of pure water for the molecular view. The gland and duct are hidden beneath the surface.',ridges);
   add('house','The roof, walls and floor separate the inside of a house from the weather outside.',
     'The walls carry the weight of the roof down to the foundations. A beam above a doorway transfers the load to the wall on either side.',
-    'As you zoom in, the roof fades to reveal the ground floor. The layout is invented.');
+    'As you zoom in, the roof fades to reveal the ground floor. The houses share one invented floor plan and garden.');
   add('room','A doorway connects this room to the garden path and the street.',
     'The windows admit daylight. A plant near a window uses light energy to make sugars from water and carbon dioxide.',
     'The walls stay in place as the roof fades. The table and plant have internal detail. The other furniture is shown only in outline and shares the underlying floor sample.');

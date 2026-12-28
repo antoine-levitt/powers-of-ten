@@ -5,14 +5,14 @@ const atlasBranches=[
   {
     title:'Solar System & Earth',colour:'#245d82',
     roots:'solar',
-    limits:'The map invents local detail. Streets and roofs lead to concrete. One roof fades to reveal a furnished room. Ice shows one layer of the crystal.',
+    limits:'The map invents local detail. Streets lead to concrete. Houses share a floor plan and their roofs fade on approach. Ice shows one layer of the crystal.',
     children:{
       solar:'sun inner jovian saturn uranus neptune',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
       saturn:'rings',rings:'ringIce',ringIce:'iceCrystal',iceCrystal:'iceStep @water',
       earthMoon:'earth moon',earth:'europe woodland wild farm city desert shore sea snow',europe:'france',
       woodland:'canopy',wild:'@saplings',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
-      city:'street roof paving garden house',house:'room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',roof:'@concrete',paving:'@concrete',garden:'person blanket @saplings',
+      city:'street paving garden house',house:'roof room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',paving:'@concrete',garden:'person blanket @saplings',
       person:'hand',hand:'fingerprint',fingerprint:'sweatPore corneocyte',sweatPore:'@water',
       desert:'dune',dune:'ripple',ripple:'duneGrain',duneGrain:'@quartz',
       shore:'waterline pool',waterline:'contact',contact:'@water @quartz',pool:'@water',
