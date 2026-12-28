@@ -1275,7 +1275,7 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
     }
     return {names,points};
   });
-  for(const name of ['Europe','France','Paris Basin','Forest of Fontainebleau','Forest canopy','Woodland clearing','Forest floor','Chlorophyll a','Magnesium-24 atom','Atomic nucleus'])
+  for(const name of ['Europe','France','Forest','Forest canopy','Saplings','Young tree','Leafy shoot','Chlorophyll a','Magnesium-24 atom','Atomic nucleus'])
     assert.ok(frames.names.indexOf(name)>=0 && frames.names.indexOf(name)<75 && frames.names.lastIndexOf(name)>75,name+' missing on round trip');
   assert.ok(frames.points.includes('Magnesium · Mg'));
   assert.equal(frames.points[74],'Proton');
@@ -2108,4 +2108,51 @@ test('one-handed zoom coasts both ways with an explicit glide preference',
   await page.reload();
   await page.waitForSelector('#loading',{state:'hidden'});
   assert.match(await report(),/Glide on · reduced motion on/);
+});
+
+test('terrain sharpens during a continuous zoom and releases the canvas on a scene change',
+  {skip:!chromium && 'requires playwright-core',timeout:18000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:720},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  page.setDefaultTimeout(7500);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const result=await page.evaluate(async()=>{
+    const {draw,scene}=specimens.leaf;
+    const c=new Camera(scene); c.resize(innerWidth,innerHeight);
+    const {target,pixel}=atlasIndex.find(e=>e.topic==='farm').view(scene,c);
+    const ctx=view.getContext('2d'),original=ctx.drawImage,passes=[];
+    let frames=0;
+    ctx.drawImage=function(src,...args) {
+      passes.push({frames,pixels:src.width*src.height});
+      return original.call(ctx,src,...args);
+    };
+    const t0=performance.now();
+    const frame=()=>new Promise(requestAnimationFrame);
+    // Keep changing zoom every frame. A timer that starts only when
+    // motion stops cannot produce either of the detail passes here.
+    while(performance.now()-t0<6000) {
+      await frame();
+      const elapsed=performance.now()-t0;
+      c.place(target,c.middle,Math.log10(c.base/pixel)+.06*(1-Math.exp(-elapsed/1000)));
+      frames++;
+      draw(c.viewport,devicePixelRatio,true);
+      if(passes.at(-1).pixels>1000000) break;
+    }
+    const progress=passes.slice();
+    c.place(scene.home??c.home,c.middle,0);
+    draw(c.viewport,devicePixelRatio,false);
+    const before=passes.length;
+    await new Promise(resolve=>setTimeout(resolve,240));
+    ctx.drawImage=original;
+    return {frames,late:passes.length-before,sizes:[...new Set(progress.map(p=>p.pixels))]};
+  });
+  assert.ok(result.frames>2);
+  assert.ok(result.sizes.some(n=>n>350000 && n<600000),JSON.stringify(result));
+  assert.ok(result.sizes.some(n=>n>1000000),JSON.stringify(result));
+  assert.equal(result.late,0);
+  assert.deepEqual(errors,[]);
 });

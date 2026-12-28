@@ -28,7 +28,12 @@ function forestBiology({tile,polygon,oval,tau,random}) {
     const edge=(i,j,dy)=>{
       const x=i+(j&1)*.5;
       const t=tau*(x/cols*3+j/rows);
-      return [w*(x+.104*Math.sin(t)+.073*Math.sin(tau*(x/cols-j*2/rows))),h*(j+dy+.11*Math.sin(t*2)+.052*Math.cos(tau*x/cols))];
+      // Seed each junction, including the side, in tile coordinates.
+      // Neighbours share endpoints but opposite walls can taper.
+      const key=((i+cols)%cols)*rows+(j+rows)%rows;
+      const jitter=random(Math.imul(2*key+(dy>0?1:0),0x9e3779b1));
+      return [w*(x+.09*Math.sin(t)+.07*Math.sin(tau*(x/cols-j*2/rows))+.23*(jitter()-.5)),
+        h*(j+dy+.08*Math.sin(t*2)+.045*Math.cos(tau*x/cols)+.19*(jitter()-.5))];
     };
     for(let i=-1;i<cols;i++) for(let j=-1;j<=rows;j++) {
       const l=i+(j&1)-1;

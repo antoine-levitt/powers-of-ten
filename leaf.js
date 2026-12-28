@@ -1,9 +1,9 @@
 // The blade is in metres. Work in a nearby frame in µm for the cell
 // geometry and in nm inside each membrane, even at atomic magnification.
-function makeLeaf(source) {
+function makeLeaf() {
   const organism=leafCells();
   const {coverage}=organism;
-  const blade=bladeModel(source);
+  const blade=bladeModel();
   const {width,height}=blade;
   const centre={x:width/2,y:height/2};
   const pore=new Path2D('M0 -6.4 C -2.95 -3.2 -2.8 3.6 0 6.4 C 2.8 3.6 2.95 -3.2 0 -6.4 Z');
@@ -131,7 +131,7 @@ function makeLeaf(source) {
     const {pixel}=camera;
     if(pixel<5e-9) return yield* air.labelPoints(camera);
     if(organism.stage(pixel)<-1) {
-      // Source image coordinates on the midrib, blade, veins and petiole.
+      yield* blade.veinPoints;
       for(const [x,y] of [[360,807],[396,1490],[733,1035],[670,650],[264,638],[552,842]])
         yield {x:x*blade.unit,y:y*blade.unit};
     } else {

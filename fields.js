@@ -68,9 +68,9 @@ function forestFields(leaf) {
       fill(p,radial(x,y,a,...colors));
       stroke(p,colors[2],.1);
       if(list==='nuclei') {
-        const {x:u,y:v,rx,ry}=leaf.nucleolus({a,b});
-        const point=parts.nuclei.at(-1).world(u,v);
-        fill(oval(point.x,point.y,rx,ry,t),'#35436da9');
+        c.save();c.translate(x,y);c.rotate(t);
+        fill(leaf.nucleolus(parts.nuclei.at(-1)).path,'#35436da9');
+        c.restore();
       }
       if(list==='plastids') {
         c.save();c.clip(p);c.translate(x,y);c.rotate(t);

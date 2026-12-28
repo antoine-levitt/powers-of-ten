@@ -120,6 +120,13 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     const ice=fade(.000014,.00016);
     const curvature=globe.curvature(pixel);
     const distantPlant=refinement(pixel,.004,.009);
+    // Wind ripples ride on a longer swell. Remove frequencies above
+    // the sampling limit and fade the last crests into the bubble view.
+    const waves=[64,12,2.1,.38,.064,.011].map((length,i)=>({
+      length,weight:fade(length/24,length/4)*refinement(pixel,length/1200,length/210),
+      cs:Math.cos(.42+.33*Math.sin(i*2.7)),sn:Math.sin(.42+.33*Math.sin(i*2.7))
+    })).filter(a=>a.weight);
+    const swell=waves.reduce((n,a)=>n+a.weight,0);
     const shoots=fade(.06,.56),tips=fade(.008,.075);
     return (data,j,rowY)=>{
       for(let i=0,k=j*w*4;i<w;i++,k+=4) {
@@ -133,7 +140,18 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
         if(type===0) {
           const shore=q.coast;
           const wave=noise((x+y*.22)/6700,y/2600)+.45*noise(x/600,y/270);
-          r=18+18*shore;g=80+86*shore;b=117+60*shore;l=14*wave;
+          let glint=0;
+          for(const {length,weight,cs,sn} of waves) {
+            const u=(cs*x+sn*y)/length,v=(cs*y-sn*x)/length;
+            const bend=noise(u*.65,v*.87)+.46*noise(u*1.9,v*1.32);
+            const crest=.5+.5*Math.cos(6.283*(u+.85*bend+.14*noise(u*2.4,v*3)));
+            const wind=noise(u*.55,v*1.6);
+            const ridge=crest*crest;
+            l+=weight*((ridge-.375)*(25+wind*29)+25*bend);
+            glint+=weight*ridge**5*clip(wind*5-.66);
+          }
+          r=18+18*shore+133*glint;g=80+86*shore+17*swell+102*glint;
+          b=117+60*shore+12*swell+80*glint;l+=14*wave;
         } else if(type===5) {
           // Long wind-sculpted ridges, shaded on their downwind side.
           let slope=0;
@@ -213,7 +231,8 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
               for(let xx=Math.floor(u)-1;xx<=Math.floor(u)+1;xx++) {
                 const h=hash(xx,yy),a=u-shift-xx-.28-(h&255)*.0017;
                 const d=v-yy-.28-((h>>8)&255)*.0017;
-                const z=.19+(h>>>24)*.00154-a*a-d*d;
+                const edge=leaves*.075*noise(x/1.3+xx,y/1.3+yy);
+                const z=.19+(h>>>24)*.00154-a*a-d*d+edge;
                 if(z>best) {best=z;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
               }
             }
@@ -239,5 +258,55 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     const draw=overlay || (alpha<1 && v.pixel<.003) ? backdrop : render;
     draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p),overlay);
   }
-  return {kind,paint,planting};
+  return {kind,paint,planting,prepare,stalk};
+}
+
+// A single worker owns one overscanned landscape at a time. Only an
+// opaque, unadorned map can replace the whole image on completion.
+function landscapeRefinement(globe) {
+  let worker,failed=false,receive,sequence=0;
+  function accepts(v) {
+    if(failed || !window.Worker || v.site || v.pixel<.003 || v.pixel>140) return false;
+    const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};
+    const kind=globe.kind(p);
+    return globe.regional(kind,v.pixel)===1 || kind==='snow';
+  }
+  function stop() {
+    receive=null;
+    worker?.terminate();
+    worker=null;
+  }
+  function fail() {
+    failed=true;
+    const fallback=receive;
+    stop();
+    fallback?.(null);
+  }
+  function start(v,width,height,show) {
+    if(!worker) {
+      const url='land-worker.js?v=44';
+      try {
+        worker=new Worker(url);
+        worker.onerror=fail;
+        worker.onmessage=({data:{id,w,h,data}})=>{
+          if(receive && id===sequence) receive(new ImageData(data,w,h));
+        };
+        worker.postMessage({origin:globe.origin,cover:coverRuns,tones:landTones,stalk:globe.land.stalk});
+      } catch {
+        fail();
+        return;
+      } finally {
+        if(url.startsWith('blob:')) URL.revokeObjectURL(url);
+      }
+    }
+    const {min,max,pixel}=v;
+    const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2};
+    receive=show;
+    worker.postMessage({id:++sequence,centre,width,height,pixel,spanX:max.x-min.x,spanY:max.y-min.y});
+    return ()=>{
+      receive=null;
+      worker?.postMessage({cancel:true});
+    };
+  }
+  return {accepts,start,stop};
 }

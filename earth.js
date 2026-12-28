@@ -58,14 +58,12 @@ const earthPlaces=[
   ['Pyrenees',.5,42.7,2100,280],['English Channel',-1,50.2,2300,420],
   ['Paris',2.35,48.86,2000,22],['London',-.12,51.51,1700,530],
   ['Lyon',4.84,45.76,1600,370],['Orléans',1.91,47.9,620,66],
-  ['Seine',2.779,48.476,220,4],['Melun',2.66,48.54,200,9],
-  ['Fontainebleau',2.701,48.404,145,5],['Barbizon',2.605,48.445,34,4]
 ];
 
 const earthViews=[
   ['earth','Earth',null],['europe','Europe',4900000],['france','France',1100000],
-  ['basin','Paris Basin',164000],['fontainebleau','Forest of Fontainebleau',15500],
-  ['canopy','Forest canopy',54],['clearing','Woodland clearing',3.5]
+  ['basin','Paris Basin',260000],
+  ['canopy','Forest canopy',54]
 ];
 
 // Expand the run lengths once. Four two-bit samples fit in each byte.
@@ -138,6 +136,9 @@ function snowfield(land,absolute) {
 function onEarth(leaf,sheet) {
   const origin=leaf.views.magnesium().target;
   const globe=earthProjection(origin);
+  // Start in ordinary generated woodland, away from the small reference
+  // specimens used by direct leaf and forest-floor bookmarks.
+  globe.start=globe.position(2.61,48.43);
   const points=earthPlaces.map(([title,lon,lat,max,min])=>({
     ...globe.position(lon,lat),title,max,min
   }));
@@ -161,7 +162,7 @@ function onEarth(leaf,sheet) {
     if(Math.abs(p.x-tree.x)<11 && Math.abs(p.y-tree.y)<11) return tree.kind;
     const dy=p.y-shore.y;
     if(Math.abs(dy)<13500 && Math.abs(p.x-shore.x-.35*dy)<7200) return shore.kind;
-    return distance(p)<1000 ? 'wood' : land.kind(p);
+    return distance(p)<.18 ? 'wood' : land.kind(p);
   }
   // Rebase once at ground level. Deep pans, the pin, and all geometry
   // then use centimetre-sized coordinates independent of longitude.
@@ -179,7 +180,7 @@ function onEarth(leaf,sheet) {
       anchor=relative(anchor,current);
     if(px<.032 && anchor.site?.habitat)
       return {x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
-    if(px<.032 && !anchor.site && distance(anchor)>1000) {
+    if(px<.032 && !anchor.site && distance(anchor)>=.18) {
       const habitat=habitatAt(anchor);
       if(habitat==='wood' || habitat==='farm' || habitat==='garden') {
         const site={x:anchor.x,y:anchor.y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0}};
@@ -239,16 +240,9 @@ function onEarth(leaf,sheet) {
     }
     return {world,offset,place:anchor};
   }
-  // The IGN route keeps its finer imagery. In other regions bring in
-  // the generated landscape while the globe still has visible detail.
+  // The same land-cover transition applies at every longitude.
   function blend(p,px) {
-    if(px>=1700) return 0;
-    const r=distance(absolute(p));
-    if(r<100 && kind(p)==='tree') return 1-refinement(px,.009,.052);
-    if(r<680) return 0;
-    const start=2+10*refinement(r,5800,9000)+38*refinement(r,21000,31000)
-      +140*refinement(r,69000,104000)+1510*refinement(r,470000,850000);
-    return (1-refinement(px,start/12,start))*refinement(r,680,950);
+    return 1-refinement(px,140,1700);
   }
   // The regional drawing sits over the close-up. The same factor
   // determines when to offer a regional label instead of local detail.
@@ -257,13 +251,12 @@ function onEarth(leaf,sheet) {
   const dunes=sandSea(globe.position(4,24),absolute,detail);
   const wood=illustration('woodland','Forest','Earth');
   const canopy=illustration('canopy','Forest canopy','Earth','Forest');
-  const clearing=illustration('clearing','Woodland clearing','Forest','Forest canopy');
   const farm=illustration('farm','Farmland','Earth');
   const city=cityScene(globe,absolute,detail);
   const land=landscapes(globe,terrainAt,landTones,globe.position(...fieldSite),crop.stalk,city);
   const models={
-    wood:{photo:'wood',closePixel:.0006,context:px=>px<.02?clearing:px<.32?canopy:wood},
-    farm:{photo:'wood',closePixel:.0006,context:()=>farm},
+    wood:{context:px=>px<.32?canopy:wood},
+    farm:{context:()=>farm},
     city,
     snow:snowfield(land,absolute),
     sea:openWater(detail,leaf.stage),
@@ -273,6 +266,7 @@ function onEarth(leaf,sheet) {
     crop:stand(crop,land,absolute,{crop:true})
   };
   function regional(type,px) {
+    if(type==='wood' || type==='farm') return 1;
     const low=models[type].closePixel;
     return low ? refinement(px,low,low*7) : 0;
   }
@@ -281,6 +275,7 @@ function onEarth(leaf,sheet) {
     const type=kind(p);
     // Blending can continue below the rebase altitude, e.g. between
     // paving and aggregate. Keep the gesture budget until it ends.
+    if(type==='wood' && px<.0008) return false;
     return !!models[type].raster || (regional(type,px)>0 && blend(p,px)>0);
   }
   const local=(p,px)=>px<.00076 && kind(p)==='wood';
@@ -296,10 +291,7 @@ function onEarth(leaf,sheet) {
     if(span>8e6 || r>2600000 || y<36 || x< -11) return 0;
     if(span>1800000 || r>630000 || y>49.9 || y<43.6 || x< -1.6 || x>6) return 1;
     if(span>330000 || r>110000) return 2;
-    if(span>39000 || r>8500) return 3;
-    if(span>370 || r>48) return 4;
-    if(span>14 || r>2.9) return 5;
-    return 6;
+    return 3;
   }
   const stage=(px,p=origin)=>local(p,px) ? leaf.stage(px,p) : -5-px;
   function inspect(p,level=0) {
@@ -312,6 +304,9 @@ function onEarth(leaf,sheet) {
   function context(c,sample,p=c.centre) {
     if(local(p,c.pixel)) return leaf.context(c,sample);
     const span=c.pixel*Math.min(c.w,c.h);
+    // Regional names depend on the area in view, even on a large
+    // display where the terrain is already resolving into fields.
+    if(span>=160000 && region(absolute(p),span)===3) return regions[3];
     if(blend(p,c.pixel)>=.5) return landscape(p,c.pixel,span,sample);
     return regions[region(absolute(p),span)];
   }
@@ -326,14 +321,6 @@ function onEarth(leaf,sheet) {
       // Avoid pointing at the nearly invisible sliver beyond the limb.
       const offset=globe.screen(c.centre,p);
       if(Math.hypot(offset.x,offset.y)<.96*globe.R) yield p;
-    }
-    if(c.pixel>.024 && c.pixel<.32) yield {x:tree.x,y:tree.y,title:'Young tree'};
-    if(c.pixel>.001 && c.pixel<1.6) {
-      for(const [title,x,y,min,max] of [
-        ['Clearing',-1,1,.014,.33],['Tree crown',19,-18,.03,.35],
-        ['Fern',1.62,-1.38,.001,.008],['Fallen log',-1.6,-1.85,.001,.008],
-        ['Moss',-1.28,.6,.001,.008],['Sandstone',1.62,1.52,.001,.008]
-      ]) if(c.pixel>=min && c.pixel<max) yield {x:origin.x+x,y:origin.y+y,title};
     }
   }
   function labelAt(p,px,gaps,anchor) {
@@ -358,7 +345,7 @@ function onEarth(leaf,sheet) {
     }
     const title=anchor?.landmark;
     if(!title) return;
-    const topic=earthTopics[title] ?? (px<1 ? 'clearing' : px<220 ? 'basin' : 'earth');
+    const topic=earthTopics[title] ?? (px<550 ? 'basin' : 'earth');
     const article=earthNotes[title] && {...fieldGuide.get(topic),short:earthNotes[title]};
     anchor.detail={title,topic,article,layers:[]};
     return title;
@@ -368,7 +355,7 @@ function onEarth(leaf,sheet) {
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 
-const earthTopics={'Young tree':'tree','Namib coast':'shore',Europe:'europe',France:'france',Clearing:'clearing',Moss:'moss'};
+const earthTopics={'Namib coast':'shore',Europe:'europe',France:'france'};
 // Named points share the context and source notes of the relevant map.
 const earthNotes={
   'Namib coast':'The Namib Desert reaches the Atlantic coast of southern Africa. Wind carries sand inland from the shore.',
@@ -397,24 +384,13 @@ const earthNotes={
   London:'London lies on the Thames, upstream from its estuary on the North Sea. The tide reaches well into the city.',
   Lyon:'Lyon lies where the Saône joins the Rhône. From there the Rhône flows south to the Mediterranean.',
   Orléans:'At Orléans the Loire turns west towards the Atlantic after flowing north from the Massif Central.',
-  Seine:'The Seine flows past Fontainebleau and through Paris before reaching the English Channel.',
-  Melun:'Melun lies on a bend in the Seine, between Fontainebleau and Paris.',
-  Fontainebleau:'The town of Fontainebleau occupies a large opening in the forest of the same name.',
-  Barbizon:'Barbizon is a village on the western edge of the forest of Fontainebleau.',
-  'Tree crown':'The crown of a tree consists of its branches and leaves. Its shape depends partly on how much light reaches it from each side.',
-  Fern:'Ferns are plants with roots, stems and leaves called fronds. They reproduce by spores.',
-  'Fallen log':'A fallen trunk stores carbon and water. Fungi and other organisms gradually break down the wood.',
-  Sandstone:'Sandstone is a rock made of sand grains cemented together. In Fontainebleau, both the grains and the cement are mostly silica.'
 };
 
 function earthGuide(add) {
   const naturalEarth=['Land, water and urban areas · Natural Earth','https://www.naturalearthdata.com/'];
-  const aerial=['Aerial photography · IGN','https://www.data.gouv.fr/datasets/bd-ortho-r'];
   const marble=['Blue Marble · NASA','https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/'];
-  const woodland=['Fontainebleau and the Gâtinais · UNESCO','https://www.unesco.org/en/mab/fontainebleau-et-du-gatinais'];
   const map='The globe uses a spherical projection. The ruler measures distances near the centre. The edges of the globe appear compressed.';
-  const mosaic='The aerial images come from IGN (© IGN, BD ORTHO®, December 2026, Licence Ouverte 2.0). They were taken at different times. Colours and seasons can change between images.';
-  const model='The same illustrated woodland represents forests worldwide. Its individual trees, rocks and leaves are invented.';
+  const model='The same rules generate forests worldwide. Its individual trees, rocks and leaves are invented.';
   const example='The map guides the choice of landscape. Individual features and materials are invented.';
   add('tree','The crown of a tree consists of its branches and leaves. Each fork spreads the leaves over a wider area.',
     'Wood carries water from the roots towards the leaves. A separate tissue just beneath the outer bark carries sugars from the leaves to growing and storage tissues.',
@@ -489,12 +465,8 @@ function earthGuide(add) {
     'The Alps and the Pyrenees form two high mountain belts. Farther north, the Seine crosses a low basin on its way from Burgundy to the English Channel.',
     'The regional view uses imagery from NASA GIBS. Shading represents the relief of the land. No political boundaries are drawn.',marble);
   add('basin','The Paris Basin is a broad region of layered sedimentary rock across northern France.',
-    'At different times, shallow seas covered this region. Sand, mud and shells accumulated in layers. Some of the sand later became the sandstone exposed in the forest of Fontainebleau.',mosaic,aerial);
-  add('fontainebleau','The forest of Fontainebleau lies south of Paris, near the Seine. Oak, beech and Scots pine grow here.',
-    'The forest includes areas of exposed sandstone, dry heath and sandy soils. Changes in soil depth and water availability support different plant communities.',
-    mosaic+' The view changes to an invented woodland as individual trees come into view.',woodland,aerial);
+    'At different times, shallow seas covered this region. Sand, mud and shells accumulated in layers. Some of the sand later became the sandstone exposed in the forest of Fontainebleau.',example,naturalEarth);
   add('canopy','The canopy is the layer formed by the crowns of neighbouring trees.',
     'Leaves near the top intercept much of the sunlight. When a tree falls, a small opening can change the light and temperature on the forest floor for years.',model);
-  add('clearing','A gap in the canopy lets more sunlight reach the forest floor.',
-    'A fallen tree can leave both an opening above and a large supply of dead wood below. As fungi break down the wood, it softens and can hold more water.',model);
+
 }

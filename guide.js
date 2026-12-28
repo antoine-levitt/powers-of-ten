@@ -19,7 +19,7 @@ const fieldGuide=(()=>{
   add('forest',
     'The forest floor is covered with leaves, seeds and fragments of wood in different stages of decay.',
     'Fungi and bacteria break down much of this material. Some of the nutrients they release dissolve in water in the soil and become available to roots again.',
-    'The 25 cm patch around the fallen leaf comes from an AI-generated image. Its outlines are approximate. The enlarged views repeat small samples of tissue and mineral structure within each outline.');
+    'The 25 cm patch around the fallen leaf groups several examples together. The spacing is invented. The enlarged views repeat small samples of tissue and mineral structure within each outline.');
   add('surface',
     'The underside of this leaf has a waxy surface interrupted by thousands of small pores.',
     'The wax slows the loss of water. The pores allow gases to move between the air and the spaces inside the leaf.',
@@ -29,7 +29,7 @@ const fieldGuide=(()=>{
     'Opening the pore lets carbon dioxide enter the leaf for photosynthesis. It also lets water vapour escape. The guard cells adjust the opening as light and water availability change.',
     'The pore stays open. The drawing shows the surface of the leaf and omits the air spaces in the tissue below.',stomata);
   // Forest floor
-  const ground='The outline follows an illustration of the forest floor. The size is approximate.';
+  const ground='The outline and size are approximate.';
   add('cone',
     'A pine cone carries seeds on overlapping woody scales.',
     'In many pines the scales spread apart in dry weather and curl back together when damp. Two layers of tissue in a scale swell by different amounts as they take up water. The scale can keep moving after its cells die.',
@@ -67,7 +67,7 @@ const fieldGuide=(()=>{
   add('blade',
     'The blade is the broad part of a leaf. Its large surface lets it absorb sunlight and exchange gases with the air.',
     'Most photosynthesis takes place in cells just below the surface. They use energy from sunlight to make sugars from carbon dioxide and water. The plant can store these sugars or transport them to growing tissues.',
-    'The outline and vein positions come from an AI-generated image. We chose a length of about 6 cm. The underside faces up to expose the pores. The surface becomes transparent as you zoom in. Deeper layers of the leaf are omitted.');
+    'This example is about 6 cm long. The outline and branching pattern are schematic. The underside faces up to expose the pores. The surface becomes transparent as you zoom in. Deeper layers of the leaf are omitted.');
   add('midrib',
     'The midrib is the main vein of a leaf. It supports the blade and connects the smaller veins to the stalk.',
     'A vein contains two transport systems. The xylem supplies water and minerals from the roots. The phloem carries sugars from mature leaves to parts of the plant that use or store them.',
@@ -75,11 +75,11 @@ const fieldGuide=(()=>{
   add('petiole',
     'The petiole is the stalk connecting the leaf blade to the stem. Water and sugars pass through it.',
     'The length and angle of the stalk help determine how much light reaches each leaf. In some species, growth on one side of the stalk changes the angle of the blade in response to shade.',
-    'The stalk follows the outline of the image. Elongated cells cover the surface of the stalk.');
+    'Elongated cells cover the surface of the stalk. The model omits the tissues inside it.');
   add('vein',
     'Leaf veins distribute water across the blade and carry sugars away from cells that produce them.',
     'As water evaporates inside a leaf, it draws more water from nearby veins. This pull can extend through a continuous column of water all the way down the stem to the roots.',
-    'Vein positions are estimated from brightness in the original image. The microscopic model covers the epidermis above them.');
+    'The branching pattern is simplified and the finest veins are omitted. The microscopic model covers the epidermis above them.');
   add('lower',
     'The lower epidermis is the outer layer of cells on the underside of a leaf. Pores in this layer regulate gas exchange.',
     'A waxy coating called the cuticle slows evaporation through the surface. Most water lost by a typical land plant escapes as vapour through open pores.',
@@ -355,7 +355,7 @@ const fieldGuide=(()=>{
   add('precursor',
     'A ribosome precursor is an assembly of RNA and proteins that will become one of the two subunits of a ribosome.',
     'Assembly begins in the nucleolus. Other molecules help fold and trim the RNA, then separate from it. The developing subunit leaves the nucleus through a pore and matures in the cytoplasm.',
-    'The particles represent different stages of assembly with one common shape. Their number and arrangement are illustrative.');
+    'The shapes, sizes and clusters are illustrative. They do not identify specific stages of assembly.');
   add('rRNA',
     'Ribosomal RNA forms much of the structure of a ribosome. Part of this RNA also catalyses the reaction that joins amino acids.',
     'The cell copies long stretches of DNA into RNA in the nucleolus. Enzymes cut this RNA into smaller pieces that fold and combine with proteins to form the two ribosomal subunits.',

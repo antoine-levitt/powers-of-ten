@@ -84,7 +84,7 @@ class Camera {
 
 // Share the expensive specimen caches with the comparison canvases. Only
 // the interactive canvas gets a lower-resolution preview during a gesture.
-function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}={}) {
+function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,refine}={}) {
   const output=canvas.getContext('2d',{alpha:false});
   const preview=document.createElement('canvas');
   const draft=preview.getContext('2d',{alpha:false});
@@ -105,12 +105,34 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
   // During a gesture, translate and scale one overscanned image until
   // the viewport outgrows it. Always sample from the original render, so
   // a sequence of small adjustments never accumulates blur or drift.
-  let cached;
+  let cached,detail,bounds;
+  function discard() {
+    cached?.cancel?.();
+    cached=null;
+  }
+  // A sharper image can still cover a closer view while its replacement
+  // is being computed. Use world coordinates to crop it without drift.
+  function crop() {
+    if(!bounds || !cached.progressive) return;
+    const {min,max,pixel}=cached.latest;
+    if(bounds.pixel>pixel*2 || min.x<bounds.min.x || min.y<bounds.min.y ||
+       max.x>bounds.max.x || max.y>bounds.max.y) return;
+    const sx=detail.width/(bounds.max.x-bounds.min.x),sy=detail.height/(bounds.max.y-bounds.min.y);
+    return [(min.x-bounds.min.x)*sx,(min.y-bounds.min.y)*sy,(max.x-min.x)*sx,(max.y-min.y)*sy];
+  }
+  function present() {
+    const {rect,width,height}=cached;
+    const sharp=crop();
+    output.resetTransform();
+    output.drawImage(sharp?detail:preview,...(sharp??rect),0,0,width,height);
+  }
   function render(viewport,dpr,moving,trace) {
     clearTimeout(pending);
     const {width,height}=canvas;
-    if(!moving || !previewWhen(viewport)) {
-      cached=null;
+    const progressive=refine?.accepts(viewport);
+    if(!progressive && (!moving || !previewWhen(viewport))) {
+      discard();
+      bounds=null;
       return draw(output,{...viewport,defer},dpr,trace);
     }
     const {min,pixel,hideCoverage}=viewport;
@@ -120,7 +142,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
     if(factor===1 && !reuse) return draw(output,viewport,dpr,trace);
     const w=Math.ceil(width*factor*(1+2*margin)),h=Math.ceil(height*factor*(1+2*margin));
     let rect;
-    if(reuse && cached && cached.frame===viewport.frame && cached.site===viewport.site && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
+    if(reuse && cached && cached.progressive===progressive && cached.frame===viewport.frame && cached.site===viewport.site && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
        cached.hideCoverage===hideCoverage && cached.trace===trace) {
       const ratio=cached.pixel/pixel;
       if(ratio>=.81 && ratio<=1.23) {
@@ -131,6 +153,8 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
       }
     }
     if(!rect) {
+      discard();
+      if(!progressive) bounds=null;
       if(preview.width!==w || preview.height!==h) {
         preview.width=w;
         preview.height=h;
@@ -139,19 +163,44 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
       const x=min.x-dx,y=min.y-dy;
       const padded=reuse ? {...viewport,min:{x,y},max:{x:viewport.max.x+dx,y:viewport.max.y+dy}} : viewport;
       draw(draft,padded,dpr*factor,trace,true);
-      cached={frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel};
+      cached={frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel,progressive};
+      if(progressive) {
+        const job=cached;
+        job.cancel=refine.start(padded,width*(1+2*margin),height*(1+2*margin),image=>{
+          if(job!==cached) return;
+          if(!image) {
+            // The worker failed to load. Repaint the current crop with
+            // the normal main-thread sampler, even if the camera stopped.
+            return render(job.latest,dpr,false,trace);
+          }
+          // Never replace a detailed crop with a coarser first pass.
+          if(crop() && detail.width/(bounds.max.x-bounds.min.x)>image.width/(padded.max.x-padded.min.x)) return;
+          detail??=document.createElement('canvas');
+          detail.width=image.width;
+          detail.height=image.height;
+          detail.getContext('2d').putImageData(image,0,0);
+          bounds=padded;
+          present();
+        });
+      }
       rect=[width*factor*margin,height*factor*margin,width*factor,height*factor];
     }
-    output.resetTransform();
-    output.drawImage(preview,...rect,0,0,width,height);
+    cached.rect=rect;
+    cached.latest=viewport;
+    present();
+    // Work belongs to this image, not to an individual gesture frame.
+    // Small pans and zooms change only the crop, even while it sharpens.
+    if(cached.cancel) return;
     pending=setTimeout(()=>{
-      cached=null;
+      discard();
       draw(output,{...viewport,defer,hasPreview:true},dpr,trace);
     },75);
   }
   render.drawTo=draw;
   render.cancel=()=>{
-    cached=null;
+    discard();
+    refine?.stop();
+    bounds=detail=null;
     clearTimeout(pending);
     preview.width=preview.height=0;
   };

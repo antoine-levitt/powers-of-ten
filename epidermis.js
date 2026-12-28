@@ -2,7 +2,7 @@
 function leafRenderer(canvas,scene,invalidate) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
   const planet=scene.globe && planetRenderer(scene,invalidate,{draw:drawBlade,section});
-  const ground=scene.floor && woodlandLayer(scene,section,invalidate);
+  const ground=scene.floor && lazy(()=>forestRenderer(scene,section));
   // Molecular sprites and membrane tiles are unnecessary overhead for
   // a visitor who stays on the globe or enters another material.
   function lazy(create) {
@@ -391,7 +391,7 @@ function leafRenderer(canvas,scene,invalidate) {
       const centre=p.local(region.x,region.y);
       const halfHeight=(Math.abs(p.sn)*w+Math.abs(p.cs)*h)/2;
       for(const row of p.rows) {
-        if(Math.abs(row[0].y-centre.v)>halfHeight+.14) continue;
+        if(Math.abs(row[0].y-centre.v)>halfHeight+.25) continue;
         let arc=bridges.get(row);
         if(!arc) {
           arc=new Path2D();
@@ -449,9 +449,9 @@ function leafRenderer(canvas,scene,invalidate) {
         ctx.fillStyle=color;
         ctx.fillRect(u-radius,v-radius,2*radius,2*radius);
       }
-      const {x,y,rx,ry}=scene.nucleolus(o);
+      const {x,y,rx,ry,path:spot}=scene.nucleolus(o);
       const distance=Math.hypot((u-x)/rx,(v-y)/ry);
-      if(distance+radius/ry<=1) {
+      if(distance+radius/ry<=.90) {
         ctx.fillStyle=wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a');
         ctx.fillRect(u-radius,v-radius,2*radius,2*radius);
         scene.fluids.nucleolus.paint(ctx,viewport,dpr);
@@ -466,8 +466,7 @@ function leafRenderer(canvas,scene,invalidate) {
         drawChromatin(ctx,u-scene.nuclearOrigin,v,radius,res,dpr);
         ctx.restore();
       }
-      if(distance-radius/ry<=1) {
-        const spot=ellipse(x,y,rx,ry);
+      if(distance-radius/ry<=1.10) {
         fill(spot,wash(a*.18,b*.1,b*.51,'#8baeb0','#435b79','#303e5a'));
         ctx.save();ctx.clip(spot);scene.fluids.nucleolus.paint(ctx,viewport,dpr);ctx.restore();
       }
@@ -634,11 +633,9 @@ function leafRenderer(canvas,scene,invalidate) {
     if(viewport.site?.atom) return scene.atomic.paint(ctx,viewport,dpr,moving,draw);
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
     const material=viewport.site && (viewport.site.habitat || viewport.site.kind!=='wood');
-    if(ground && !scene.floor.image && !material && pixel<.12 &&
-        (!planet || scene.globe.kind({x:min.x+w*pixel/(2*dpr),y:min.y+h*pixel/(2*dpr),site:viewport.site})==='wood'))
-      ground.warm();
     if(planet && (material || pixel>.00048)) {
-      planet(ctx,viewport,dpr,moving);
+      // A late background must never paint over the reference leaf.
+      planet(ctx,!material && pixel<.003 ? {...viewport,defer:null} : viewport,dpr,moving);
       if(material || pixel>=.003) return;
       // The ground illustration and leaf have their own shadows and
       // opaque passes. Fade them in as a single layer over the clearing.
@@ -669,7 +666,7 @@ function leafRenderer(canvas,scene,invalidate) {
     const relation=clipped ? 1 : blade.relation(min,pixel*w/dpr,pixel*h/dpr);
     ctx.save();ctx.resetTransform();
     function background() {
-      if(ground) return ground.paint(ctx,viewport,dpr);
+      if(ground) return ground(ctx,viewport,dpr);
       ctx.globalAlpha=1;
       const shade=ctx.createRadialGradient(w*.32,0,0,w*.5,h*.4,Math.hypot(w,h)*.75);
       shade.addColorStop(0,'#274939');shade.addColorStop(.58,'#112e2a');shade.addColorStop(1,'#061a20');
@@ -741,6 +738,9 @@ function leafRenderer(canvas,scene,invalidate) {
     return scene.globe?.usesRaster({x:(min.x+max.x)/2,y:(min.y+max.y)/2,site},pixel);
   }
   function budget({min,max,pixel,site}) {
+    // Once plants cover the ground most detail is drawn from cached
+    // crown sprites or paths, independent of the terrain sample budget.
+    if(site?.habitat && pixel<.014 && pixel>=.0001) return 520000;
     if(usesRaster({min,max,pixel,site})) return 100000;
     // Spend the GPU savings on a sharper moving view. Avoid charging
     // unrelated subjects for an accelerated field elsewhere in the scene.
@@ -750,13 +750,13 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     return 420000;
   }
-  const render=interactiveRenderer(canvas,draw,v=>!v.site?.atom && (v.pixel<9e-6 || usesRaster(v)),{reuse:true,budget});
+  const refine=scene.globe && landscapeRefinement(scene.globe);
+  const render=interactiveRenderer(canvas,draw,v=>!v.site?.atom && (v.pixel<9e-6 || usesRaster(v)),{reuse:true,budget,refine});
   const cancel=render.cancel;
   render.cancel=()=>{
     cancel();
     stream?.cancel();
     planet?.cancel();
-    ground?.cancel();
     scene.floor?.detail.composite.release();
   };
   render.plates=plates;

@@ -25,7 +25,7 @@ const atlasIndex=(()=>{
     id:'leaf',topic,name,terms:topic==='earth'?'world globe planet':'',enclosing:true,planet:true,
     view(scene,camera) {
       const {w,h}=camera;
-      return {target:scene.globe.origin,pixel:span ? span/Math.min(w,h) : scene.overview(w,h)};
+      return {target:scene.globe.start,pixel:span ? span/Math.min(w,h) : scene.overview(w,h)};
     }
   });
   for(const [topic,name,span,terms] of treeViews) entries.push({
@@ -114,13 +114,14 @@ const atlasIndex=(()=>{
       return {target:{x:p.x+x*1e-6,y:p.y+y*1e-6},pixel:pixel*1e-6};
     }});
   }
+  entries.push({id:'leaf',topic:'vein',name:'Vein',terms:'veins',
+    view:scene=>({target:scene.blade.veinPoints[16],pixel:18e-6})});
   group('leaf','stoma',[
     ['glucose','Glucose',.008,-8315.7524,-9294.1004,'sugar'],
     ['potassium','Potassium ion · K⁺',.007,-8306.2705,-9307.0555],
     ['chloride','Chloride ion · Cl⁻',.007,-8319.3444,-9303.5324],
     ['blade','Leaf blade',70000,4721000,-3431000,'leaf'],
     ['midrib','Midrib',18000,-6596000,11530000],
-    ['vein','Vein',18000,-109400,19280000,'veins'],
     ['petiole','Petiole',18000,-4480000,28880000,'stalk'],
     ['outside','Air around the leaf',18000,16920000,-19510000],
     ['cuticle','Cuticle',625,-8311,-9304,'wax cutin'],
@@ -170,9 +171,13 @@ const atlasIndex=(()=>{
     ['mitoEnvelope','Mitochondrial envelope',.45,7.894,-550],
     ['mitochondrion','Mitochondrion',3.7,0,0,'mitochondria respiration']
   ]);
+  for(const [topic,name,pixel] of [['precursor','Ribosome precursor',.37],['rRNA','Ribosomal RNA',.27]])
+    entries.push({id:'leaf',topic,name,terms:topic,view(scene){
+      const p=scene.views.nucleus().target;
+      const centre={x:p.x+716.1e-9,y:p.y+135.2e-9};
+      return {target:scene.fluids.nucleolus.target(topic,centre),pixel:pixel*1e-9};
+    }});
   group('leaf','nucleus',[
-    ['precursor','Ribosome precursor',.37,779.738,88.676],
-    ['rRNA','Ribosomal RNA',.27,710.9845,163.234,'rrna'],
     ['atomC','Carbon in a nucleosome',.0025,1.1095,-.80639],
     ['atomN','Nitrogen in a nucleosome',.0025,3.3286,-2.4192],
     ['atomO','Oxygen in a nucleosome',.0025,2.017745,-.189603],
@@ -183,7 +188,7 @@ const atlasIndex=(()=>{
     ['chromatin','Chromatin',2.2,0.5,0.2,'chromosomes'],
     ['nucleoplasm','Nucleoplasm',.45,1688,-707.9],
     ['nucleus','Nucleus',12,-633.4,788.2,'nuclei'],
-    ['nucleolus','Nucleolus',12,716.1,135.2],
+    ['nucleolus','Nucleolus',1.8,716.1,135.2],
     ['nucleosome','Nucleosome',.29,0.5,0.2,'histone core'],
     ['histone','Histone',.036,0.7384,-1.324,'histones'],
     ['dna','DNA backbone',.012,-3.511,1.764,'double helix'],
@@ -196,7 +201,7 @@ const atlasIndex=(()=>{
     ['plastidEnvelope','Chloroplast envelope',3.7,1235,-1350],
     ['granum','Granum',3.7,0,0,'grana thylakoids'],
     ['stroma','Stroma',3.7,-169.1,-497.6],
-    ['bridge','Stroma lamella',3.7,-608.4,159.3,'thylakoid']
+    ['bridge','Stroma lamella',3.7,-450,28,'thylakoid']
   ]);
   group('leaf','granum',[
     ['thylakoid','Thylakoid membrane',.29,-31.67,39.41],

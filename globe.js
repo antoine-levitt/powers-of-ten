@@ -160,27 +160,18 @@ function softwareGlobe() {
   };
 }
 
-// The three largest views are longitude/latitude maps. The others
-// occupy fixed footprints around the woodland in the local tangent plane.
+// The globe uses NASA imagery until the terrain takes over.
 function planetRenderer(scene,invalidate,child) {
-  const {globe}=scene,{origin,sheet}=globe;
+  const {globe}=scene,{sheet}=globe;
   const abort=new AbortController();
-  const sources=['earth/world.webp','earth/clouds.webp','earth/france.webp','earth/basin.webp',
-    'earth/region.webp','earth/bois.webp','earth/forest.webp','earth/crowns.webp','earth/canopy.webp','earth/gap.webp','earth/clearing.webp',
-    'earth/sea.webp'];
-  const km=globe.R*Math.PI/180,lon=km*Math.cos(48.43*Math.PI/180);
-  const patches=[
-    [2.94*lon,2*km],[.82*lon,.56*km],[.22*lon,.14*km],
-    [1900,1900],[370,370],[84,84],[18,18],[5,5]
-  ];
-  const pending=new Map(),active=new Map(),previews=[],prepared=new WeakMap();
+  const sources=['earth/world.webp','earth/clouds.webp','earth/france.webp'];
+  const pending=new Map(),active=new Map(),previews=[];
   let gpu,cpu,started=false;
   function preview(i) {
-    if(i>10) return;
     if(previews[i]) return previews[i];
     const c=document.createElement('canvas');
-    c.width=sheet.width/3;c.height=sheet.height/4;
-    c.getContext('2d').drawImage(sheet,-(i%3)*c.width,-Math.floor(i/3)*c.height);
+    c.width=sheet.width/3;c.height=sheet.height;
+    c.getContext('2d').drawImage(sheet,-i*c.width,0);
     return previews[i]=c;
   }
   function image(i,visible) {
@@ -205,162 +196,23 @@ function planetRenderer(scene,invalidate,child) {
     }
     return preview(i);
   }
-  // Fade the *edges* of each image once, in its own coordinates. The
-  // clearing stays fixed within the canopy as the viewport moves.
-  function feather(source) {
-    if(prepared.has(source)) return prepared.get(source);
-    const c=document.createElement('canvas');
-    const w=c.width=source.width,h=c.height=source.height;
-    const g=c.getContext('2d');
-    g.drawImage(source,0,0);
-    g.globalCompositeOperation='destination-in';
-    for(const [x,y] of [[w,0],[0,h]]) {
-      const fade=g.createLinearGradient(0,0,x,y);
-      for(const [t,a] of [[0,0],[.05,.14],[.14,.86],[.19,1],[.81,1],[.86,.86],[.95,.14],[1,0]])
-        fade.addColorStop(t,'rgba(0,0,0,'+a+')');
-      g.fillStyle=fade;g.fillRect(0,0,w,h);
-    }
-    prepared.set(source,c);
-    return c;
-  }
-  // Keep the orientation of close-up textures. Wrap a feathered strip
-  // across each boundary instead of reflecting a neighbouring copy.
-  const textures=new Map();
-  function texture(key,source,quadrant) {
-    const cached=textures.get(key);
-    if(cached?.source===source) return cached.image;
-    const c=document.createElement('canvas'),g=c.getContext('2d');
-    const n=quadrant==null?1:2;
-    const w=source.width/n,h=source.height/n,size=Math.min(620,Math.floor(w));
-    const x=quadrant%2*w || 0,y=quadrant>=2?h:0;
-    const tile=document.createElement('canvas'),pen=tile.getContext('2d');
-    tile.width=tile.height=size;
-    pen.drawImage(source,x+4,y+4,w-8,h-8,0,0,size,size);
-    const overlap=Math.round(size*.15),period=size-overlap;
-    c.width=period;c.height=size;
-    g.drawImage(tile,0,0);
-    function edge(ctx,vertical) {
-      const grad=ctx.createLinearGradient(0,0,vertical?0:overlap,vertical?overlap:0);
-      grad.addColorStop(0,'#000');grad.addColorStop(1,'#0000');
-      ctx.globalCompositeOperation='destination-in';
-      ctx.fillStyle=grad;ctx.fillRect(0,0,size,size);
-      ctx.globalCompositeOperation='source-over';
-    }
-    pen.drawImage(tile,-period,0);
-    edge(pen,false);
-    g.drawImage(tile,0,0);
-    tile.width=tile.height=period;
-    pen.drawImage(c,0,0);
-    g.drawImage(c,0,-period);
-    edge(g,true);
-    pen.drawImage(c,0,0);
-    if(textures.size>=3) textures.delete(textures.keys().next().value);
-    textures.set(key,{source,image:tile});
-    return tile;
-  }
-  // The foam at wave scale is a texture. Individual bubbles belong
-  // to the open water model and keep their positions down to atoms.
-  let foam;
-  function foamTile() {
-    if(foam) return foam;
-    const tile=document.createElement('canvas'),g=tile.getContext('2d');
-    const size=tile.width=tile.height=768;
-    let seed=823;
-    const random=()=> (seed=1664525*seed+1013904223>>>0)/4294967296;
-    for(let i=0;i<320;i++) {
-      const x=24+720*random(),y=24+720*random(),r=1+19*random()**5;
-      const light=g.createRadialGradient(x-.14*r,y-.18*r,0,x,y,r);
-      light.addColorStop(0,'#77dbec18');
-      light.addColorStop(.68,'#6cc7e828');light.addColorStop(.87,'#e2ffffa6');
-      light.addColorStop(.94,'#053b5f73');light.addColorStop(1,'#77c3ca00');
-      g.fillStyle=light;g.fillRect(x-r,y-r,2*r,2*r);
-      g.fillStyle='#edffffdb';g.beginPath();g.arc(x-.44*r,y-.51*r,r*.19,0,2*Math.PI);g.fill();
-    }
-    foam=tile;
-    return tile;
-  }
-  const styles={
-    sea:{index:11,color:'#11556b',sizes:[100000,3300,100,2.4]},
-    wood:{index:6,color:'#3f5530',sizes:[45000,4500,690,110,18,5]}
-  };
-  const photos={};
-  for(const [topic,,lon,lat] of landscapeViews) photos[topic]=globe.position(lon,lat);
-  photos.wood=photos.woodland;
-  function landscape(c,v,dpr,p,alpha,needed,moving) {
+  function landscape(c,v,dpr,p,alpha,moving) {
     const type=globe.kind(p),region=globe.regional(type,v.pixel);
     if(region<1) {
       // A deferred layer may only replace the full background. A late
       // close-up would otherwise erase the regional layer above it.
       const model=globe.models[type],view=region ? {...v,defer:null} : v;
-      if(model.photo && v.pixel>(model.opaquePixel ?? 0))
-        photosAt(c,view,dpr,p,alpha,needed,model.photo);
       model.paint?.(c,view,dpr,p,alpha,moving,child);
     }
     if(region) globe.land.paint(c,v,dpr,globe.absolute(p),alpha*region,moving);
-  }
-  function photosAt(c,v,dpr,p,alpha,needed,type) {
-    const {index,color,sizes}=styles[type];
-    const {width:w,height:h}=c.canvas;
-    const centre=globe.absolute(p),reference=photos[type];
-    const factor=dpr/v.pixel;
-    function repeat(tile,span,amount,x,y) {
-      const pattern=c.createPattern(tile,'repeat'),s=span*factor/tile.width;
-      const offset=(d,b)=>b/2-((d+span*.5)%span)*factor;
-      pattern.setTransform(new DOMMatrix([s,0,0,s,offset(x,w),offset(y,h)]));
-      c.globalAlpha=amount;
-      c.fillStyle=pattern;c.fillRect(0,0,w,h);
-    }
-    const micro=type==='sea' ? refinement(1/v.pixel,1e3,1e5) : 0;
-    if(micro<1) {
-      // Only decode the two levels being blended, including on deep links.
-      const fades=sizes.map((span,i)=>i?refinement(span/v.pixel,55,880):1);
-      const first=fades.lastIndexOf(1);
-      for(let i=first;i<sizes.length && fades[i]>0;i++) {
-        const wood=type==='wood',id=wood?index+Math.max(0,i-1):index;
-        needed.add(id);
-        const src=image(id,true);
-        if(!src) {
-          c.globalAlpha=alpha;c.fillStyle=color;c.fillRect(0,0,w,h);
-          break;
-        }
-        const tile=texture(id+':'+i,src,wood?null:i);
-        repeat(tile,sizes[i],alpha*fades[i],centre.x-reference.x,centre.y-reference.y);
-      }
-    }
-    if(!micro) return;
-    c.globalAlpha=micro;
-    const wash=c.createLinearGradient(0,0,w,h);
-    wash.addColorStop(0,'#338b9a');wash.addColorStop(1,'#0c3f59');
-    c.fillStyle=wash;c.fillRect(0,0,w,h);
-    const k=.08/v.pixel;
-    const opacity=refinement(k,90,760)*(1-refinement(k,2100,26000));
-    if(opacity) repeat(foamTile(),.04,opacity*.75,p.x,p.y);
-    c.globalAlpha=1;
   }
   function draw(c,v,dpr,moving) {
     const {width:w,height:h}=c.canvas,px=v.pixel/dpr;
     const p={x:v.min.x+px*w/2,y:v.min.y+px*h/2,site:v.site};
     const mix=globe.blend(p,v.pixel);
-    const x=(origin.x-v.min.x)/px,y=(origin.y-v.min.y)/px;
-    const far=Math.max(x,w-x,y,h-y);
-    const layers=[],needed=new Set();
-    let background=mix<1;
-    for(let n=patches.length-1;background && n>=0;n--) {
-      const [a,b]=patches[n],sw=a/px,sh=b/px;
-      if(x+sw/2<0 || x-sw/2>w || y+sh/2<0 || y-sh/2>h) continue;
-      const alpha=refinement(sw/Math.min(w,h),.17,1.18);
-      if(!alpha) continue;
-      needed.add(n+3);
-      const source=image(n+3,sw>170);
-      if(alpha===1 && far<.31*Math.min(sw,sh)) {
-        layers.push({source,sw,sh,alpha});
-        background=false;
-        break;
-      }
-      layers.push({source:feather(source),sw,sh,alpha});
-    }
+    const needed=new Set();
     c.save();c.resetTransform();
-    if(background) {
+    if(mix<1) {
       if(!started) {
         started=true;
         if(new URLSearchParams(location.search).get('renderer')!=='canvas') gpu=globePass();
@@ -374,11 +226,7 @@ function planetRenderer(scene,invalidate,child) {
       const args=[c,maps,globe.angles(p),px/globe.R,haze,detail];
       if(!gpu?.draw(...args)) (cpu??=softwareGlobe())(...args);
     }
-    for(const {source,sw,sh,alpha} of layers.reverse()) {
-      c.globalAlpha=alpha;
-      c.drawImage(source,x-sw/2,y-sh/2,sw,sh);
-    }
-    if(mix) landscape(c,v,dpr,p,mix,needed,moving);
+    if(mix) landscape(c,v,dpr,p,mix,moving);
     for(const id of active.keys()) if(!needed.has(id)) active.delete(id);
     c.restore();
   }

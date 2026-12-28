@@ -106,7 +106,8 @@ const chemistry=(()=>{
 // Distinct fluids share water and a few representative solutes. Concentrations
 // and projected positions are illustrative. Distances are in nm throughout.
 function cellFluid(kind) {
-  const size=kind==='stroma'?56:kind==='nucleolus'?88:16;
+  if(kind==='nucleolus') return nucleolarField();
+  const size=kind==='stroma'?56:16;
   const particles=[];
   let seed=kind.charCodeAt(0)*749+54;
   const rand=()=>(seed=(1664525*seed+1013904223)>>>0)/4294967296;
@@ -119,10 +120,6 @@ function cellFluid(kind) {
     }
   }
   if(kind==='stroma') add('rubisco','Rubisco',5.7,11,'#8bd497','#165951');
-  if(kind==='nucleolus') {
-    add('precursor','Ribosome precursor',10,10,'#dc9be1','#593979');
-    add('rRNA','Ribosomal RNA',3.3,25,'#57dce0','#18468d');
-  }
   if(kind==='vacuole') add('glucose','Glucose',.43,7,'#ffb438','#964627','GLC');
   if(kind==='matrix' || kind==='stroma') add('atp','ATP',.88,kind==='matrix'?3:13,'#ec9338','#92372d','ATP');
   if(kind==='vacuole' || kind==='matrix') {
@@ -137,7 +134,7 @@ function cellFluid(kind) {
       const hit={...host,title:p.title,topic:p.topic,host:host.title,hostTopic:host.topic,
         layers:[...host.layers.slice(-1),{name:host.title,color:p.dark}]};
       if(p.topic==='potassium' || p.topic==='chloride') hit.offsetAtom=atomOffset(p.x-x,p.y-y,p.r);
-      if(p.r>=1) return materials.inspect(p.topic==='rubisco'?'rubisco':'rna',point,level,hit);
+      if(p.r>=1) return materials.inspect('rubisco',point,level,hit);
       return level===5 && (p.symbol==='GLC'||p.symbol==='ATP') ?
         chemistry.pick(p.symbol,x-p.x,y-p.y,hit) : hit;
     }
@@ -147,16 +144,13 @@ function cellFluid(kind) {
     const {sphere}=chemistry;
     if(p.r>=1) {
       sphere(c,x,y,p.r,p.color,p.dark);
-      // The lobes suggest the symmetry of the enzyme. The precursor
-      // and the RNA coil have a less regular contour.
-      const enzyme=p.topic==='rubisco';
       for(let i=0;i<8;i++) {
         const a=i*Math.PI/4;
-        const d=p.r*(enzyme ? .59:.5+.13*Math.cos(i*7.8));
+        const d=p.r*.59;
         sphere(c,x+d*Math.cos(a),y+d*Math.sin(a),p.r*(i%2 ? .31:.4),
-          i%2?p.color:enzyme?'#bce681':'#80c9dd',p.dark);
+          i%2?p.color:'#bce681',p.dark);
       }
-      if(res>58) materials.field(enzyme?'rubisco':'rna').paint(c,viewport,dpr,pattern=>{
+      if(res>58) materials.field('rubisco').paint(c,viewport,dpr,pattern=>{
         c.fillStyle=pattern;c.beginPath();c.arc(x,y,p.r,0,2*Math.PI);c.fill();
       });
       return;
@@ -205,4 +199,140 @@ function cellFluid(kind) {
     c.restore();
   }
   return {inspect,paint,particles,size};
+}
+
+// A nucleolus has clusters of ribosome precursors and shorter folded
+// stretches of RNA. This is a schematic distribution, in nanometres.
+function nucleolarField() {
+  const size=1152,step=36,n=size/step;
+  const bins=Array.from({length:n*n},()=>[]);
+  const wrap=i=>(i%n+n)%n;
+  const bucket=(i,j)=>bins[wrap(i)+n*wrap(j)];
+  let seed=49832,sample,probe;
+  const rand=()=>(seed=(1664525*seed+1013904223)>>>0)/4294967296;
+  function visit(x,y,w,h,reach,fn) {
+    for(let i=Math.floor((x-reach)/step);i<=Math.floor((x+w+reach)/step);i++)
+      for(let j=Math.floor((y-reach)/step);j<=Math.floor((y+h+reach)/step);j++) {
+        const dx=(i-wrap(i))*step-x,dy=(j-wrap(j))*step-y;
+        for(const p of bucket(i,j)) {
+          const u=p.x+dx,v=p.y+dy;
+          if(u>=-reach && v>=-reach && u<=w+reach && v<=h+reach && fn(p,u,v)) return p;
+        }
+      }
+  }
+  function shape(large) {
+    const path=new Path2D(),fold=new Path2D(),tau=2*Math.PI;
+    const phase=rand()*tau,arms=large?4+(rand()*3|0):3;
+    const depth=large?.15:.21;
+    const points=[];
+    for(let i=0;i<48;i++) {
+      const t=i*tau/48,a=t+phase;
+      const r=.77+depth*Math.sin(t*arms)+.06*Math.sin(3*t+phase);
+      const x=r*Math.cos(a),y=r*Math.sin(a);
+      path.lineTo(x,y);
+      if(i%4===0) points.push([x*.68,y*.68]);
+    }
+    path.closePath();
+    // A continuous fold winds through each irregular outline.
+    fold.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++) {
+      const [x,y]=points[i];
+      fold.quadraticCurveTo(i%2?-y*.72:x*1.35,i%2?x*.72:y*1.35,x,y);
+    }
+    const tile=document.createElement('canvas'),g=tile.getContext('2d');
+    tile.width=tile.height=large?160:72;
+    const k=tile.width/2;
+    g.setTransform(k,0,0,k,k,k);
+    const light=g.createLinearGradient(-.6,-.7,.45,.8);
+    light.addColorStop(0,large?'#f0b5de':'#92ebe0');
+    light.addColorStop(1,large?'#70498a':'#24678b');
+    g.fillStyle=light;g.fill(path);g.clip(path);
+    g.strokeStyle=large?'#703c71':'#194a76';g.lineWidth=.19;g.stroke(fold);
+    g.strokeStyle=large?'#9ae3de':'#abfff1';g.lineWidth=.082;g.stroke(fold);
+    if(large) {
+      const count=3+(rand()*4|0);
+      for(let i=0;i<count;i++) {
+        const [x,y]=points[Math.floor((i+rand())*points.length/count)];
+        const d=.54+.55*rand();
+        chemistry.sphere(g,x*d,y*d,.14+.14*rand(),'#da89c5','#643763');
+      }
+    }
+    return {path,tile};
+  }
+  function populate() {
+    if(probe) return;
+    probe=document.createElement('canvas').getContext('2d');
+    for(const large of [true,false]) {
+      const styles=Array.from({length:12},()=>shape(large));
+      const topic=large?'precursor':'rRNA',title=large?'Ribosome precursor':'Ribosomal RNA';
+      const count=large?4800:9400;
+      for(let i=0;i<count;i++) {
+        const x=size*rand(),y=size*rand(),r=large?8+rand()*4:2.6+rand()*1.7;
+        // A smooth periodic density bias leaves open pockets between
+        // clusters. Neighbour tests span the seam in both directions.
+        const a=x*2*Math.PI/size,b=y*2*Math.PI/size;
+        const band=Math.sin(6*a+2*Math.cos(4*b))+Math.cos(5*b-3*a)+.5*Math.sin(13*b+9*a);
+        if(rand()>.53+.38*band) continue;
+        if(visit(x,y,0,0,r+13,(q,u,v)=>u*u+v*v<(r+q.r+.5)**2)) continue;
+        bucket(Math.floor(x/step),Math.floor(y/step)).push({x,y,r,topic,title,...styles[i%styles.length]});
+      }
+    }
+  }
+  function target(topic,centre) {
+    populate();
+    let closest=Infinity,result;
+    visit(centre.x*1e9,centre.y*1e9,0,0,160,(p,u,v)=>{
+      if(p.topic===topic && u*u+v*v<closest) {
+        closest=u*u+v*v;
+        result={x:centre.x+u*1e-9,y:centre.y+v*1e-9};
+      }
+    });
+    return result;
+  }
+  function inspect(point,level,host) {
+    if(level<3) return host;
+    populate();
+    const p=visit(point.x*1e9,point.y*1e9,0,0,12,(q,u,v)=>
+      u*u+v*v<=q.r*q.r && probe.isPointInPath(q.path,-u/q.r,-v/q.r));
+    if(!p) return water.inspect(point,level,host);
+    return materials.inspect('rna',point,level,{...host,title:p.title,topic:p.topic,host:host.title,
+      hostTopic:host.topic,layers:[...host.layers.slice(-1),{name:host.title,color:'#593979'}]});
+  }
+  function paint(c,viewport,dpr) {
+    const res=1e-9/viewport.pixel,k=res*dpr;
+    if(res<.22) return;
+    populate();
+    drawWater(c,viewport,dpr);
+    const x=viewport.min.x*1e9%size,y=viewport.min.y*1e9%size;
+    const w=c.canvas.width,h=c.canvas.height;
+    c.save();c.resetTransform();
+    c.globalAlpha=refinement(res,.22,1.35);
+    function particle(g,p,u,v) {
+      g.drawImage(p.tile,u-p.r,v-p.r,2*p.r,2*p.r);
+    }
+    if(k<1.6) {
+      if(!sample) {
+        const tile=document.createElement('canvas');
+        tile.width=tile.height=size;
+        const g=tile.getContext('2d');
+        visit(0,0,size,size,12,(p,u,v)=>particle(g,p,u,v));
+        sample=filteredImage(tile);
+      }
+      const tile=sample(size*k),scale=size*k/tile.width,pattern=c.createPattern(tile,'repeat');
+      pattern.setTransform(new DOMMatrix([scale,0,0,scale,-x*k,-y*k]));
+      c.fillStyle=pattern;c.fillRect(0,0,w,h);
+    } else {
+      c.scale(k,k);
+      visit(x,y,w/k,h/k,12,(p,u,v)=>{
+        particle(c,p,u,v);
+        if(res>58) {
+          c.save();c.translate(u,v);c.scale(p.r,p.r);
+          materials.field('rna').paint(c,viewport,dpr,pattern=>{c.fillStyle=pattern;c.fill(p.path);});
+          c.restore();
+        }
+      });
+    }
+    c.restore();
+  }
+  return {inspect,paint,target};
 }

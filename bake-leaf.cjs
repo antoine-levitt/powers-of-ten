@@ -9,14 +9,11 @@ const {pathToFileURL}=require('node:url');
     const page=await browser.newPage();
     await page.goto(pathToFileURL(__dirname+'/index.html').href+'#cloth');
     if(!process.argv.includes('--preview-only')) {
-      const data=await page.evaluate(async src=>{
-        const img=new Image();
-        img.src=src;
-        await img.decode();
-        const model=makeLeaf(img);
+      const data=await page.evaluate(()=>{
+        const model=makeLeaf();
         const {relief,tissue}=leafRenderer(document.createElement('canvas'),model).plates();
         return {relief:relief.toDataURL('image/webp',.7),tissue:tissue.toDataURL('image/webp',.48)};
-      },'data:image/webp;base64,'+readFileSync(__dirname+'/blade.webp','base64'));
+      });
       for(const [name,url] of Object.entries(data))
         writeFileSync(__dirname+'/'+name+'.webp',Buffer.from(url.split(',')[1],'base64'));
     }

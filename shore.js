@@ -353,8 +353,7 @@ function openWater(detail,stage) {
   }
   function paint(c,v,dpr) {
     const {width:w,height:h}=c.canvas,px=v.pixel,step=px/dpr;
-    const alpha=refinement(1/px,2200,1/opaquePixel);
-    if(!alpha) return;
+    const alpha=1;
     c.save();c.resetTransform();c.globalAlpha=alpha;
     const wash=c.createLinearGradient(0,0,w,h);
     wash.addColorStop(0,'#30889b');wash.addColorStop(1,'#0e526c');
@@ -418,5 +417,5 @@ function openWater(detail,stage) {
   function hideLabel(hit,px) {
     return hit.topic==='betweenGas' || (hit.topic==='water' && px<.012e-9);
   }
-  return {context,inspect,labels,paint,hideLabel,photo:'sea',opaquePixel,closePixel:.55,maxLabelPixel};
+  return {context,inspect,labels,paint,hideLabel,closePixel:opaquePixel,maxLabelPixel};
 }

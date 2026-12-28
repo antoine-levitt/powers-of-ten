@@ -432,32 +432,43 @@ test('a later gesture cancels pending terrain rows without publishing a partial 
   assert.equal(timers.size,0);
 });
 
-test('woodland backgrounds are requested together on approach and ignored after cancellation',async()=>{
-  const loads=[];
-  let redraws=0;
-  const {woodlandLayer}=vm.runInNewContext(fs.readFileSync(__dirname+'/woodland.js','utf8')+
-    '\n;({woodlandLayer})',{
-      AbortController,performance:{now:()=>0},
-      loadImage:(src,signal)=>new Promise(resolve=>loads.push({src,signal,resolve}))
-    });
-  const scene={floor:{}};
-  const attach=()=>woodlandLayer(scene,null,()=>redraws++);
-  const first=attach();
-  assert.equal(loads.length,0);
-  first.warm();first.warm();
-  assert.deepEqual(loads.map(r=>r.src),['woodland.webp','humus.webp']);
-  first.cancel();
-  assert.ok(loads.every(r=>r.signal.aborted));
-  const second=attach();
-  second.warm();
-  for(const [i,r] of loads.entries()) r.resolve('image '+i);
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(redraws,1);
-  assert.equal(scene.floor.image,'image 2');
-  assert.equal(scene.floor.earth,'image 3');
-  second.warm();
-  second.cancel();
-  assert.equal(loads.length,4);
+test('a zoom can accept a sharper crop while moving and rejects late landscapes',()=>{
+  const jobs=[],frames=[];
+  function canvas() {
+    const target={width:400,height:300};
+    const c={canvas:target,resetTransform(){},putImageData(image){target.id=image.id;},
+      drawImage(src,...args){frames.push({id:src.id,args});}};
+    target.getContext=()=>c;
+    return target;
+  }
+  const {interactiveRenderer}=vm.runInNewContext(drawing+'\n;({interactiveRenderer})',{
+    document:{createElement:canvas},clearTimeout
+  });
+  const refine={accepts:v=>v.pixel>.01,start(v,w,h,show){
+    const job={v,show};
+    jobs.push(job);
+    return ()=>{job.cancelled=true;};
+  },stop(){}};
+  const render=interactiveRenderer(canvas(),()=>{},()=>false,{reuse:true,refine});
+  const view=(x,pixel)=>({min:{x,y:0},max:{x:x+400*pixel,y:300*pixel},pixel});
+  render(view(0,1),1,true);
+  render(view(20,.9),1,true);
+  assert.equal(jobs.length,1);
+  jobs[0].show({width:1008,height:756,id:1});
+  assert.equal(frames.at(-1).id,1);
+  assert.deepEqual(frames.at(-1).args,[144,78,720,540,0,0,400,300]);
+  render(view(100,.65),1,true);
+  assert.equal(frames.at(-1).id,1);
+  assert.equal(jobs[0].cancelled,true);
+  render(view(500,.65),1,true);
+  const count=frames.length;
+  jobs[1].show({width:504,height:378,id:2});
+  assert.equal(frames.length,count);
+  jobs[2].show({width:504,height:378,id:3});
+  assert.equal(frames.at(-1).id,3);
+  render(view(0,.001),1,false);
+  assert.equal(jobs[2].cancelled,true);
+  render.cancel();
 });
 
 test('terrain previews resolve dunes and keep the waterline in the same position as picking',()=>{

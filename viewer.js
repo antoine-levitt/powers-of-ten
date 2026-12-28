@@ -34,15 +34,12 @@ async function loadImage(src,signal) {
 const specimens = {
   leaf: {
     label:'Earth, from space to atomic nuclei',
-    async make(signal,landmark) {
-      // The blade still supplies the silhouette and vein mask. Forest
-      // backgrounds have no bearing on the globe or other materials.
-      const planet=landmark==='earth' || atlasIndex.some(a=>a.planet && landmark==='locate-'+a.topic);
-      const [image,preview,sheet,[ground,earth]]=await Promise.all([
-        loadImage('blade.webp',signal),loadImage('epidermis-preview.webp',signal),
-        loadImage('earth/overview.webp',signal),planet ? [] : loadWoodland(signal)
+    async make(signal) {
+      const [preview,sheet]=await Promise.all([
+        loadImage('epidermis-preview.webp?v=44',signal),
+        loadImage('earth/overview.webp?v=44',signal)
       ]);
-      return withAtoms(onEarth(forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth),sheet));
+      return withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=44'}}),sheet));
     },
     renderer:leafRenderer
   }
@@ -135,7 +132,7 @@ function start() {
       (landmark==='woodland' || result?.overview===true) ? 'woodland' : '';
     if(scene.globe && ['earth','woodland'].includes(landmark)) {
       clearPoint();
-      if(landmark==='earth') camera.place(scene.globe.origin,camera.middle,camera.minZoom);
+      if(landmark==='earth') camera.place(scene.globe.start,camera.middle,camera.minZoom);
       else camera.place(camera.home,camera.middle,camera.forestZoom);
       redraw();
     } else if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
@@ -399,7 +396,7 @@ function start() {
     const to = Math.max(camera.minZoom, Math.min(camera.maxZoom,z));
     const fixed = camera.world(pointer);
     const anchor = home && fixed.site ? scene.globe.absolute(fixed) : fixed;
-    const target = home ? (wideHome==='earth'?scene.globe.origin:camera.home) : anchor;
+    const target = home ? (wideHome==='earth'?scene.globe.start:camera.home) : anchor;
     function move(t) {
       const next = from+(to-from)*t;
       if(home && fixed.site?.atom && next>scene.maxZoom) return camera.place(fixed,pointer,next);
@@ -837,7 +834,7 @@ function sceneTrail(scene,current,sample) {
     const index=earthViews.findIndex(row=>row[0]===topic);
     if(current.trail) path=current.trail;
     else if(index>=0) path=earthViews.slice(0,index).map(row=>row[1]);
-    else if(topic==='forest') path=['Forest canopy','Woodland clearing'];
+    else if(topic==='forest') path=['Earth','Forest'];
     else if(sample.ground) path=[current.groundParent ?? 'Forest floor',sample.origin,...sample.lineage.map(h=>h.title)];
     else {
       path=[current.leafParent ?? 'Forest floor','Leaf'];

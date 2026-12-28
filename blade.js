@@ -1,28 +1,83 @@
-// The photograph-like surface supplies the outline, lighting and visible
-// traces of veins. It is not a measurement of the cells underneath.
-function bladeModel(source) {
-  const w=source.naturalWidth || source.width,h=source.naturalHeight || source.height;
-  const buffer=document.createElement('canvas');
-  buffer.width=w; buffer.height=h;
-  const g=buffer.getContext('2d',{willReadFrequently:true});
-  g.drawImage(source,0,0);
-  const rgba=g.getImageData(0,0,w,h).data;
-  const width=.04096,height=.06144, unit=width/w;
-  // Trace both sides of this single, unlobed blade. Use the same polygon
-  // to clip the cutaway and to distinguish between the leaf and open air.
-  const west=[],east=[];
-  for(let y=0;y<h;y++) {
-    let a=0,b=w-1;
-    while(a<w && rgba[(y*w+a)*4+3]<160) a++;
-    while(b>=a && rgba[(y*w+b)*4+3]<160) b--;
-    if(a<=b) { west.push([a,y+.5]); east.push([b+1,y+.5]); }
+// The same curves define the drawing, inspection and microscopic masks.
+// One drawing unit is 40 µm, independent of screen resolution.
+function bladeModel() {
+  const w=1024,h=1536,unit=40e-6,width=.04096,height=.06144;
+  const source=document.createElement('canvas');
+  source.width=w;source.height=h;
+  const g=source.getContext('2d');
+  // Sample the central vein by height. The stalk ends at the attachment
+  // point shared by the tree and crop drawings.
+  const axis=new Float64Array(h);
+  for(const [a,b,c,d] of [[[494,9],[525,127],[399,504],[360,807]],
+      [[360,807],[321,1110],[382,1360],[398,1526]]]) {
+    for(let i=0;i<=2048;i++) {
+      const t=i/2048,u=1-t;
+      const [x,y]=a.map((v,k)=>u**3*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*d[k]);
+      axis[Math.round(y)]=x;
+    }
   }
-  // The only remaining image query is a binary contrast test.
-  const veins=new Uint8Array(w*h);
-  for(let i=0;i<veins.length;i++) {
-    veins[i]=rgba[4*i+2]>62 && rgba[4*i]>174 && rgba[4*i+1]>189;
+  const west=[],east=[],left=[],right=[];
+  const rib=y=>axis[Math.max(9,Math.min(1526,Math.round(y)))];
+  function edge(y,side) {
+    if(y>=1454) return rib(y)+side*(13+.07*(y-1454));
+    const t=(y-9)/1445;
+    const spread=Math.sin(Math.PI*t)**.77*(.67+.64*t);
+    const tooth=1-.011*Math.abs(Math.sin(.096*y+.8*side+2*Math.sin(.014*y)));
+    const half=side<0 ? 324+34*Math.cos(8*t) : 525-69*Math.cos(6*t);
+    return rib(y)+side*(2+.000006*y*y+half*spread*tooth);
   }
-  buffer.width=buffer.height=1;
+  for(let y=9;y<=1526;y++) {
+    west.push([edge(y,-1),y]);east.push([edge(y,1),y]);
+    const r=2+9*(y/h)**1.5+12*refinement(y,1435,1454);
+    left.push([rib(y)-r,y]);right.push([rib(y)+r,y]);
+  }
+  function polygon(a,b) {
+    const path=new Path2D();
+    for(const [x,y] of a.concat(b.slice().reverse())) path.lineTo(x,y);
+    path.closePath();
+    return path;
+  }
+  const boundary=polygon(west,east),ridge=polygon(left,right);
+  const veins=new Path2D(),network=new Path2D(),anchors=[];
+  // Secondary veins approach the edge obliquely. Smaller cross veins
+  // join neighbouring branches to form closed loops.
+  for(const side of [-1,1]) {
+    let previous;
+    for(let j=0;j<10;j++) {
+      const base=218+128*j+side*22+11*Math.sin(5*j+side);
+      const rise=base*.25+43*Math.sin(Math.PI*base/1454);
+      const at=t=>{
+        const y=base-rise*t*(.69+.31*t);
+        return [rib(y)+t*(edge(y,side)-rib(y)),y];
+      };
+      veins.moveTo(...at(0));
+      for(let i=1;i<=32;i++) veins.lineTo(...at(i/32));
+      anchors.push(at(.625));
+      if(previous) for(let i=1;i<=7;i++) {
+        const t=i/8+.016*Math.sin(i+3*j),a=at(t),b=previous(t+.058);
+        network.moveTo(...a);
+        network.quadraticCurveTo((a[0]+b[0])/2+side*19,(a[1]+b[1])/2,...b);
+      }
+      previous=at;
+    }
+  }
+  g.save();
+  g.clip(boundary);
+  const wash=g.createLinearGradient(0,0,320,h);
+  wash.addColorStop(0,'#a4c859');wash.addColorStop(.52,'#63a047');wash.addColorStop(1,'#337a48');
+  g.fillStyle=wash;g.fillRect(0,0,w,h);
+  g.fillStyle='#174f4750';g.fill(polygon(west,left));
+  g.lineJoin=g.lineCap='round';
+  function stroke(path,tint,size) {
+    g.strokeStyle=tint;g.lineWidth=size;g.stroke(path);
+  }
+  stroke(network,'#def09a73',2.4);
+  stroke(veins,'#285b3440',10);
+  stroke(veins,'#d6e989',6);
+  g.fillStyle='#e3ed97';g.fill(ridge);
+  stroke(ridge,'#ffeeb688',2);
+  stroke(boundary,'#235b3b99',5);
+  g.restore();
   function relation(min,spanX,spanY) {
     const x=min.x/unit, end=x+spanX/unit, y=min.y/unit, bottom=y+spanY/unit;
     let inside=y>=west[0][1] && bottom<=west.at(-1)[1],outside=true;
@@ -34,30 +89,12 @@ function bladeModel(source) {
     }
     return outside ? -1 : inside ? 1 : 0;
   }
-  const boundary=new Path2D();
-  for(const [x,y] of west.concat(east.slice().reverse())) boundary.lineTo(x,y);
-  boundary.closePath();
   // The scanline bounds usually settle a point query. Reserve the full
   // silhouette test for the sliver between two consecutive rows.
   function contains(point) {
     const where=relation(point,0,0);
     return where===1 || (where===0 && g.isPointInPath(boundary,point.x/unit,point.y/unit));
   }
-  // A hand trace in image pixels. Pick fine veins by local contrast.
-  // Trace the epidermis over the main vein. Both the mask and point
-  // queries use the same tapered outline, extended across the stalk.
-  const sides=[[],[]],ridge=new Path2D();
-  for(const [a,b,c,d] of [[[494,9],[525,127],[399,504],[360,807]],
-      [[360,807],[321,1110],[382,1360],[398,1526]]]) {
-    for(let i=0;i<96;i++) {
-      const t=i/96,u=1-t;
-      const [x,y]=a.map((v,k)=>u**3*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*d[k]);
-      const radius=2+9*(y/h)**1.5+30*refinement(y,1440,1454);
-      sides[0].push([x-radius,y]);sides[1].push([x+radius,y]);
-    }
-  }
-  for(const [x,y] of [...sides[0],[352,h],[448,h],...sides[1].reverse()]) ridge.lineTo(x,y);
-  ridge.closePath();
   const onRidge=p=>g.isPointInPath(ridge,p.x/unit,p.y/unit);
   function ridgeRelation(min,w,h) {
     const centre={x:min.x+w/2,y:min.y+h/2};
@@ -71,10 +108,12 @@ function bladeModel(source) {
     const x=p.x/unit,y=p.y/unit;
     if(y>1454) return 'Petiole';
     if(onRidge(p)) return 'Midrib';
-    if(veins[Math.floor(x)+w*Math.floor(y)]) return 'Vein';
+    g.lineWidth=7;
+    if(g.isPointInStroke(veins,x,y)) return 'Vein';
     return 'Leaf blade';
   }
-  return {source,unit,width,height,relation,boundary,contains,feature,ridge,onRidge,ridgeRelation};
+  const veinPoints=anchors.map(([x,y])=>({x:x*unit,y:y*unit}));
+  return {source,unit,width,height,relation,boundary,contains,feature,ridge,onRidge,ridgeRelation,veins,veinPoints};
 }
 
 // A low relief map of the uncut epidermis. The exact same cell edges,

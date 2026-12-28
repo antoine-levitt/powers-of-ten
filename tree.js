@@ -24,23 +24,7 @@ function youngTree(site,relative,leaf,crop=false) {
     const pose=at(p,angle,anchor);
     return {pose,index,fallen,field:'blade',...pose.world(leaf.centre.x,leaf.centre.y),radius:.038};
   }
-  function segment(list,p,q,width,end,bend) {
-    const a=Math.atan2(q.y-p.y,q.x-p.x),length=1000*Math.hypot(q.x-p.x,q.y-p.y);
-    const pose=placement(p.x,p.y,a,.001);
-    const path=new Path2D(),glint=new Path2D();
-    path.moveTo(0,-width/2);
-    path.quadraticCurveTo(length*.5,bend-(width+end)/4,length,-end/2);
-    path.arc(length,0,end/2,-Math.PI/2,Math.PI/2);
-    path.quadraticCurveTo(length*.5,bend+(width+end)/4,0,width/2);
-    path.arc(0,0,width/2,Math.PI/2,1.5*Math.PI);path.closePath();
-    glint.moveTo(0,-width*.36);
-    glint.quadraticCurveTo(length*.5,bend-(width+end)*.17,length,-end*.34);
-    glint.quadraticCurveTo(length*.5,bend-.05*(width+end),0,-width*.065);
-    glint.closePath();
-    const along=t=>pose.world(t*length,2*t*(1-t)*bend);
-    list.push({field:'twig',pose,path,glint,width,length,...along(.5),radius:(length+width+Math.abs(bend))*.0006});
-    return along;
-  }
+  const {segment,object,pineCone,pineNeedles,drawItem,groundPattern}=forestArt(rand,blade,crop);
   // Alternate leaves along a curved shoot. Forks start on the parent
   // curve, so a change in its shape carries all its descendants with it.
   function spray(list,p,a,length,tone) {
@@ -135,81 +119,7 @@ function youngTree(site,relative,leaf,crop=false) {
       }
     }
   }
-  function object(list,field,x,y,r) {
-    const pose=placement(x,y,rand()*tau,.001);
-    const path=new Path2D(),marks=[];
-    if(field==='acorn') {
-      path.ellipse(0,0,8,12,0,0,tau);
-    } else {
-      const n=field==='moss'?32:10;
-      for(let i=0;i<n;i++) {
-        const a=tau*i/n,d=r*(.71+.29*rand());
-        path.lineTo(d*Math.cos(a),.73*d*Math.sin(a));
-      }
-      path.closePath();
-      if(field==='moss') for(let i=0;i<96;i++) {
-        const a=rand()*tau,d=r*.75*Math.sqrt(rand());
-        marks.push([d*Math.cos(a),.72*d*Math.sin(a),(.035+.088*rand())*r]);
-      }
-    }
-    list.push({field,pose,path,x,y,radius:r*.001,r,marks});
-    if(field==='acorn') {
-      const cup=new Path2D();
-      cup.ellipse(0,-6,8.2,5.6,0,0,tau);
-      list.push({field:'cup',pose,path:cup,x,y,radius:.013});
-    }
-  }
   const coneCentre={x:.069,y:-.064};
-  // Project successive turns of a helix onto the visible side of the
-  // cone. Each scale owns the same outline for drawing and picking.
-  function pineCone(list,x,y,angle,length) {
-    const pose=placement(x,y,angle,.001),path=new Path2D(),scales=[];
-    path.ellipse(0,length*.055,length*.173,length*.417,0,0,tau);
-    for(let i=0;i<94;i++) {
-      const t=i/94,a=i*2.39996323,side=Math.sin(a),front=Math.cos(a);
-      if(front<-.31) continue;
-      const r=length*(.115+.094*t)*Math.sin(Math.PI*(.03+.94*t))**.62;
-      const u=r*side,v=length*(.86*t-.393)+r*front*.24;
-      const size=length*(.052+.036*Math.sin(Math.PI*t))*(.92+.16*rand());
-      const m=new DOMMatrix().translate(u,v).rotate(38*side+5*rand())
-        .scale(size*(.6+.44*front),size);
-      function shape(d) {
-        const part=new Path2D();
-        part.addPath(new Path2D(d),m);
-        return part;
-      }
-      const plate=shape('M-1 -.5 Q-.9 -1 .11 -1.32 Q.89 -1.05 1 -.58 L.6 .46 L0 1.15 L-.73 .28 Z');
-      path.addPath(plate);
-      scales.push({path:plate,light:front-.46*side+.38*rand(),
-        face:shape('M-.94 -.54 Q-.84 -.99 .1 -1.26 Q.86 -1 .94 -.58 L.16 .04 L-.57 -.14 Z'),
-        ridge:shape('M-.94 -.54 Q-.84 -.99 .1 -1.26 L.72 -.95 L.08 -.99 Z'),
-        point:shape('M-.35 -.52 L.08 -.88 L.38 -.52 L.02 -.35 Z'),
-        grain:shape('M-.69 -.23 L-.14 .48 M-.37 -.09 L-.1 .29 M.64 -.22 L.23 .5')});
-    }
-    // Intersect the actual outline with its long axis so the ruler
-    // includes the tips of the scales at either end.
-    function end(sign) {
-      let lo=0,hi=length*.65;
-      for(let i=0;i<14;i++) {
-        const d=(lo+hi)/2;
-        if(probe.isPointInPath(path,0,sign*d)) lo=d;
-        else hi=d;
-      }
-      return sign*lo;
-    }
-    list.push({field:'cone',pose,path,scales,x,y,radius:length*.00062,top:end(-1),bottom:end(1)});
-  }
-  function pineNeedles(list,p,a) {
-    for(const side of [-1,1]) {
-      const length=49+rand()*29,bend=9*rand()-3;
-      const pose=placement(p.x,p.y,a+side*.13,.001),path=new Path2D(),glint=new Path2D();
-      path.moveTo(0,-.52);path.quadraticCurveTo(length/2,bend-1,length,0);
-      path.quadraticCurveTo(length/2,bend+1,0,.52);path.closePath();
-      glint.moveTo(0,-.23);glint.quadraticCurveTo(length/2,bend-.6,length,0);
-      glint.quadraticCurveTo(length/2,bend,0,.06);glint.closePath();
-      list.push({field:'needle',pose,path,glint,...pose.world(length/2,bend/2),radius:length*.00055});
-    }
-  }
   function scatter(list) {
     if(crop) {
       for(let i=0;i<110;i++) object(list,'pebble',period*(rand()-.5),period*(rand()-.5),2+rand()**3*16);
@@ -241,6 +151,9 @@ function youngTree(site,relative,leaf,crop=false) {
     pineCone(list,-.285,.23,-.83,55);
     pineCone(list,.37,.31,1.58,78);
     pineCone(list,coneCentre.x,coneCentre.y,.63,68);
+    object(list,'lichen',-.063,.066,19);
+    object(list,'lichen',.113,.04,24);
+    object(list,'lichen',-.31,-.27,34);
   }
   let tree,ground,probe;
   // Label layout probes many points per frame. Bin the crown once,
@@ -315,7 +228,7 @@ function youngTree(site,relative,leaf,crop=false) {
     }
     return {x:site.x,y:site.y};
   }
-  const names={cone:'Pine cone',needle:'Pine needle',twig:'Twig',moss:'Moss',pebble:'Pebble',acorn:'Acorn',cup:'Acorn cup'};
+  const names={cone:'Pine cone',needle:'Pine needle',lichen:'Lichen',twig:'Twig',moss:'Moss',pebble:'Pebble',acorn:'Acorn',cup:'Acorn cup'};
   function item(o) {
     if(!o) return soil;
     if(o.field==='twig' && o.width>10) return {...crown,title:'Branch'};
@@ -399,7 +312,7 @@ function youngTree(site,relative,leaf,crop=false) {
     prepare();
     if(c.pixel<.001) {
       const q={x:p.x-period*Math.round(p.x/period),y:p.y-period*Math.round(p.y/period)};
-      for(const o of ground) if((o.field==='acorn' || o.field==='cone' || o.field==='needle') && visible(o,q,c.w*c.pixel/2,c.h*c.pixel/2))
+      for(const o of ground) if((['acorn','cone','needle','moss','lichen','pebble'].includes(o.field)) && visible(o,q,c.w*c.pixel/2,c.h*c.pixel/2))
         yield {x:c.centre.x+(o.x-q.x),y:c.centre.y+(o.y-q.y),site:c.centre.site};
     }
     if(crop) return;
@@ -411,115 +324,6 @@ function youngTree(site,relative,leaf,crop=false) {
     yield* anchors;
   }
 
-  // A small palette of botanical drawings shares the blade's traced
-  // silhouette. At higher magnification the original surface takes over.
-  const greens=[
-    ['#174e46','#307451'],['#226344','#468c54'],['#33814d','#65a75a'],
-    ['#4e9551','#99bd54'],['#75aa44','#c2d960'],['#387b64','#74ad69'],
-    ['#ac5934','#dd8343'],['#c2802a','#f0b848'],['#936236','#c49054']
-  ];
-  const leaves=[];
-  function sprite(index) {
-    if(leaves[index]) return leaves[index];
-    const c=document.createElement('canvas'),g=c.getContext('2d');
-    c.width=192;c.height=288;
-    g.scale(c.width/1024,c.height/1536);
-    g.clip(blade.boundary);
-    if(index===9) {
-      g.fillStyle='#372f26';g.fillRect(0,0,1024,1536);
-      return leaves[index]=filteredImage(c);
-    }
-    const [dark,light]=greens[index];
-    g.fillStyle=dark;g.fillRect(0,0,1024,1536);
-    const rib=new Path2D('M494 9 C525 127 399 504 360 807 C321 1110 382 1360 398 1526');
-    const side=new Path2D(rib);
-    side.lineTo(0,1540);side.lineTo(0,0);side.closePath();
-    g.fillStyle=light;g.fill(side);
-    g.lineCap='round';
-    g.strokeStyle='#ffe39788';g.lineWidth=11;
-    if(!crop) for(let i=0;i<7;i++) {
-      const y=320+i*160,x=358+.00024*(y-976)**2;
-      for(const d of [-1,1]) {
-        g.beginPath();g.moveTo(x,y);
-        g.quadraticCurveTo(x+175*d,y-84,x+420*d,y-310);g.stroke();
-      }
-    }
-    g.strokeStyle='#f8e6a2';g.lineWidth=20;g.stroke(rib);
-    g.strokeStyle='#1f392b80';g.lineWidth=24;g.stroke(blade.boundary);
-    return leaves[index]=filteredImage(c);
-  }
-  function drawItem(c,o,p,k,w,h,shadow,real) {
-    const {x,y,cs,sn,unit}=o.pose,s=k*unit;
-    c.setTransform(s*cs,s*sn,-s*sn,s*cs,w/2+k*(x-p.x+shadow),h/2+k*(y-p.y+shadow*1.35));
-    if(o.field==='blade') {
-      if(shadow) {c.drawImage(sprite(9)(blade.width*k),0,0,blade.width,blade.height);return;}
-      const alpha=c.globalAlpha;
-      if(real<1) c.drawImage(sprite(o.index)(blade.width*k),0,0,blade.width,blade.height);
-      if(real) {
-        c.globalAlpha=real*alpha;
-        c.drawImage(blade.source,0,0,blade.width,blade.height);
-        c.globalAlpha=alpha;
-      }
-      return;
-    }
-    c.fillStyle='#584030';
-    if(shadow) {c.fill(o.path);return;}
-    if(o.field==='cone') {
-      c.fillStyle='#42251c';c.fill(o.path);
-      c.lineJoin='round';
-      for(const s of o.scales) {
-        c.fillStyle=s.light>.85?'#a35930':'#703b24';c.fill(s.path);
-        c.strokeStyle='#432318';c.lineWidth=.43;c.stroke(s.path);
-        c.strokeStyle='#572717ad';c.lineWidth=.18;c.stroke(s.grain);
-        c.fillStyle=s.light>1.3?'#e7ae68':s.light>.6?'#cc874a':'#a35c32';c.fill(s.face);
-        c.fillStyle=s.light>.6?'#ffda90':'#d49858';c.fill(s.ridge);
-        c.fillStyle='#71391f';c.fill(s.point);
-      }
-    } else if(o.field==='needle') {
-      c.fillStyle='#565424';c.fill(o.path);
-      c.fillStyle='#d5ad4a';c.fill(o.glint);
-    } else if(o.field==='twig') {
-      c.fill(o.path);
-      c.fillStyle='#b9814b';c.fill(o.glint);
-    } else if(o.field==='acorn') {
-      c.fillStyle='#a55325';c.fill(o.path);
-      c.fillStyle='#e99c49';c.beginPath();c.ellipse(-2,3,4,8,-.13,0,tau);c.fill();
-    } else if(o.field==='cup') {
-      c.fillStyle='#674329';c.fill(o.path);
-      c.fillStyle='#ba8c57';
-      for(let j=0;j<3;j++) for(let i=-1;i<2;i++) c.fillRect(i*4-1+(j%2),-10+j*3,2,1.3);
-    } else if(o.field==='pebble') {
-      c.fillStyle='#626566';c.fill(o.path);c.save();c.clip(o.path);
-      c.translate(-.11*o.r,-.21*o.r);c.fillStyle='#9a9d92';c.fill(o.path);
-      c.translate(-.16*o.r,-.3*o.r);c.fillStyle='#c1bfaa';c.fill(o.path);c.restore();
-    } else {
-      c.fillStyle='#67733b';c.fill(o.path);
-      c.save();c.clip(o.path);
-      for(let j=0;j<3;j++) {
-        c.fillStyle=['#808d43','#a7aa4e','#c3bd60'][j];c.beginPath();
-        for(let i=j;i<o.marks.length;i+=3) {
-          const [x,y,r]=o.marks[i];
-          c.moveTo(x+r,y);c.arc(x,y,r,0,tau);
-        }
-        c.fill();
-      }
-      c.restore();
-    }
-  }
-  let earth;
-  function groundPattern() {
-    if(earth) return earth;
-    const c=document.createElement('canvas'),g=c.getContext('2d');
-    const n=c.width=c.height=768;
-    g.fillStyle='#d9b980';g.fillRect(0,0,n,n);
-    for(let i=0;i<3400;i++) {
-      const x=rand()*n,y=rand()*n;
-      const r=rand()**4*16+1;
-      g.fillStyle=i%2?'#fff0b823':'#8c5a3018';
-      g.beginPath();g.ellipse(x,y,r,r*.62,rand()*3,0,tau);g.fill();
-    }
-    return earth=c;
-  }
   let overview,transitionLayer;
   // At crown scale most leaves are only a few pixels wide. Composite
   // them once, then pan and zoom the whole crown as a single drawing.
@@ -761,4 +565,227 @@ function stand(plant,land,absolute,{canopy,garden,crop=false}) {
     if(!p.site?.habitat || px<=overview) return plant.labelAt(p,px,gaps,anchor);
   }
   return {...plant,paint,inspect,context,labelAt,raster:true};
+}
+
+// Shared by the stand, the planted rows and the close-up around the leaf.
+// A path serves both as the painted outline and as the inspection mask.
+function forestArt(rand,blade,crop=false) {
+  const tau=Math.PI*2;
+  function segment(list,p,q,width,end,bend) {
+    const a=Math.atan2(q.y-p.y,q.x-p.x),length=1000*Math.hypot(q.x-p.x,q.y-p.y);
+    const pose=placement(p.x,p.y,a,.001);
+    const path=new Path2D(),glint=new Path2D();
+    path.moveTo(0,-width/2);
+    path.quadraticCurveTo(length*.5,bend-(width+end)/4,length,-end/2);
+    path.arc(length,0,end/2,-Math.PI/2,Math.PI/2);
+    path.quadraticCurveTo(length*.5,bend+(width+end)/4,0,width/2);
+    path.arc(0,0,width/2,Math.PI/2,1.5*Math.PI);path.closePath();
+    glint.moveTo(0,-width*.36);
+    glint.quadraticCurveTo(length*.5,bend-(width+end)*.17,length,-end*.34);
+    glint.quadraticCurveTo(length*.5,bend-.05*(width+end),0,-width*.065);
+    glint.closePath();
+    const along=t=>pose.world(t*length,2*t*(1-t)*bend);
+    list.push({field:'twig',pose,path,glint,width,length,...along(.5),radius:(length+width+Math.abs(bend))*.0006});
+    return along;
+  }
+  function object(list,field,x,y,r,angle=rand()*tau) {
+    const pose=placement(x,y,angle,.001);
+    const path=new Path2D(),marks=[];
+    if(field==='acorn') {
+      path.ellipse(0,0,8,12,0,0,tau);
+    } else if(field==='lichen') {
+      // Overlapping lobes spread from the centre of a leafy thallus.
+      path.ellipse(0,0,r*.51,r*.45,0,0,tau);
+      for(let j=0;j<21;j++) {
+        const a=j*2.4,d=r*(.25+.49*rand()),w=r*(.13+.08*rand());
+        const lobe=new Path2D();
+        lobe.ellipse(d*Math.cos(a),d*Math.sin(a),w*1.74,w,a,0,tau);
+        path.addPath(lobe);
+        marks.push({lobe,x:d*Math.cos(a),y:d*Math.sin(a),r:w});
+      }
+    } else {
+      const n=field==='moss'?32:10;
+      for(let i=0;i<n;i++) {
+        const a=tau*i/n,d=r*(.71+.29*rand());
+        path.lineTo(d*Math.cos(a),.73*d*Math.sin(a));
+      }
+      path.closePath();
+      if(field==='moss') for(let i=0;i<96;i++) {
+        const a=rand()*tau,d=r*.75*Math.sqrt(rand());
+        marks.push([d*Math.cos(a),.72*d*Math.sin(a),(.035+.088*rand())*r]);
+      }
+    }
+    list.push({field,pose,path,x,y,radius:r*.001,r,marks});
+    if(field==='acorn') {
+      const cup=new Path2D();
+      cup.ellipse(0,-6,8.2,5.6,0,0,tau);
+      list.push({field:'cup',pose,path:cup,x,y,radius:.013});
+    }
+  }
+  // Project successive turns of a helix onto the visible side of the
+  // cone. Each scale owns the same outline for drawing and picking.
+  function pineCone(list,x,y,angle,length) {
+    const probe=document.createElement('canvas').getContext('2d');
+    const pose=placement(x,y,angle,.001),path=new Path2D(),scales=[];
+    path.ellipse(0,length*.055,length*.173,length*.417,0,0,tau);
+    for(let i=0;i<94;i++) {
+      const t=i/94,a=i*2.39996323,side=Math.sin(a),front=Math.cos(a);
+      if(front<-.31) continue;
+      const r=length*(.115+.094*t)*Math.sin(Math.PI*(.03+.94*t))**.62;
+      const u=r*side,v=length*(.86*t-.393)+r*front*.24;
+      const size=length*(.052+.036*Math.sin(Math.PI*t))*(.92+.16*rand());
+      const m=new DOMMatrix().translate(u,v).rotate(38*side+5*rand())
+        .scale(size*(.6+.44*front),size);
+      function shape(d) {
+        const part=new Path2D();
+        part.addPath(new Path2D(d),m);
+        return part;
+      }
+      const plate=shape('M-1 -.5 Q-.9 -1 .11 -1.32 Q.89 -1.05 1 -.58 L.6 .46 L0 1.15 L-.73 .28 Z');
+      path.addPath(plate);
+      scales.push({path:plate,light:front-.46*side+.38*rand(),
+        face:shape('M-.94 -.54 Q-.84 -.99 .1 -1.26 Q.86 -1 .94 -.58 L.16 .04 L-.57 -.14 Z'),
+        ridge:shape('M-.94 -.54 Q-.84 -.99 .1 -1.26 L.72 -.95 L.08 -.99 Z'),
+        point:shape('M-.35 -.52 L.08 -.88 L.38 -.52 L.02 -.35 Z'),
+        grain:shape('M-.69 -.23 L-.14 .48 M-.37 -.09 L-.1 .29 M.64 -.22 L.23 .5')});
+    }
+    // Intersect the actual outline with its long axis so the ruler
+    // includes the tips of the scales at either end.
+    function end(sign) {
+      let lo=0,hi=length*.65;
+      for(let i=0;i<14;i++) {
+        const d=(lo+hi)/2;
+        if(probe.isPointInPath(path,0,sign*d)) lo=d;
+        else hi=d;
+      }
+      return sign*lo;
+    }
+    list.push({field:'cone',pose,path,scales,x,y,radius:length*.00062,top:end(-1),bottom:end(1)});
+  }
+  function pineNeedles(list,p,a) {
+    for(const side of [-1,1]) {
+      const length=49+rand()*29,bend=9*rand()-3;
+      const pose=placement(p.x,p.y,a+side*.13,.001),path=new Path2D(),glint=new Path2D();
+      path.moveTo(0,-.52);path.quadraticCurveTo(length/2,bend-1,length,0);
+      path.quadraticCurveTo(length/2,bend+1,0,.52);path.closePath();
+      glint.moveTo(0,-.23);glint.quadraticCurveTo(length/2,bend-.6,length,0);
+      glint.quadraticCurveTo(length/2,bend,0,.06);glint.closePath();
+      list.push({field:'needle',pose,path,glint,...pose.world(length/2,bend/2),radius:length*.00055});
+    }
+  }
+  // A small palette of botanical drawings shares the blade's
+  // silhouette. At higher magnification the original surface takes over.
+  const greens=[
+    ['#174e46','#307451'],['#226344','#468c54'],['#33814d','#65a75a'],
+    ['#4e9551','#99bd54'],['#75aa44','#c2d960'],['#387b64','#74ad69'],
+    ['#ac5934','#dd8343'],['#c2802a','#f0b848'],['#936236','#c49054']
+  ];
+  const leaves=[];
+  function sprite(index) {
+    if(leaves[index]) return leaves[index];
+    const c=document.createElement('canvas'),g=c.getContext('2d');
+    c.width=192;c.height=288;
+    g.scale(c.width/1024,c.height/1536);
+    g.clip(blade.boundary);
+    if(index===9) {
+      g.fillStyle='#372f26';g.fillRect(0,0,1024,1536);
+      return leaves[index]=filteredImage(c);
+    }
+    const [dark,light]=greens[index];
+    g.fillStyle=dark;g.fillRect(0,0,1024,1536);
+    const rib=new Path2D('M494 9 C525 127 399 504 360 807 C321 1110 382 1360 398 1526');
+    const side=new Path2D(rib);
+    side.lineTo(0,1540);side.lineTo(0,0);side.closePath();
+    g.fillStyle=light;g.fill(side);
+    g.lineCap='round';
+    g.strokeStyle='#ffe39788';g.lineWidth=9;g.stroke(blade.veins);
+    g.strokeStyle='#f8e6a2';g.lineWidth=20;g.stroke(rib);
+    g.strokeStyle='#1f392b80';g.lineWidth=24;g.stroke(blade.boundary);
+    return leaves[index]=filteredImage(c);
+  }
+  function drawItem(c,o,p,k,w,h,shadow,real) {
+    const {x,y,cs,sn,unit}=o.pose,s=k*unit;
+    c.setTransform(s*cs,s*sn,-s*sn,s*cs,w/2+k*(x-p.x+shadow),h/2+k*(y-p.y+shadow*1.35));
+    if(o.field==='blade') {
+      if(shadow) {c.drawImage(sprite(9)(blade.width*k),0,0,blade.width,blade.height);return;}
+      const alpha=c.globalAlpha;
+      if(real<1) c.drawImage(sprite(o.index)(blade.width*k),0,0,blade.width,blade.height);
+      if(real) {
+        c.globalAlpha=real*alpha;
+        c.drawImage(blade.source,0,0,blade.width,blade.height);
+        c.globalAlpha=alpha;
+      }
+      return;
+    }
+    c.fillStyle='#584030';
+    if(shadow) {c.fill(o.path);return;}
+    if(o.field==='cone') {
+      c.fillStyle='#42251c';c.fill(o.path);
+      c.lineJoin='round';
+      for(const s of o.scales) {
+        c.fillStyle=s.light>.85?'#a35930':'#703b24';c.fill(s.path);
+        c.strokeStyle='#432318';c.lineWidth=.43;c.stroke(s.path);
+        c.strokeStyle='#572717ad';c.lineWidth=.18;c.stroke(s.grain);
+        c.fillStyle=s.light>1.3?'#e7ae68':s.light>.6?'#cc874a':'#a35c32';c.fill(s.face);
+        c.fillStyle=s.light>.6?'#ffda90':'#d49858';c.fill(s.ridge);
+        c.fillStyle='#71391f';c.fill(s.point);
+      }
+    } else if(o.field==='needle') {
+      c.fillStyle='#565424';c.fill(o.path);
+      c.fillStyle='#d5ad4a';c.fill(o.glint);
+    } else if(o.field==='twig') {
+      c.fill(o.path);
+      c.fillStyle='#b9814b';c.fill(o.glint);
+    } else if(o.field==='acorn') {
+      c.fillStyle='#a55325';c.fill(o.path);
+      c.fillStyle='#e99c49';c.beginPath();c.ellipse(-2,3,4,8,-.13,0,tau);c.fill();
+    } else if(o.field==='cup') {
+      c.fillStyle='#674329';c.fill(o.path);
+      c.fillStyle='#ba8c57';
+      for(let j=0;j<3;j++) for(let i=-1;i<2;i++) c.fillRect(i*4-1+(j%2),-10+j*3,2,1.3);
+    } else if(o.field==='lichen') {
+      c.fillStyle='#74855a';c.fill(o.path);
+      for(const {lobe,x,y,r} of o.marks) {
+        c.fillStyle='#a6ae77';c.fill(lobe);
+        c.strokeStyle='#d5da9f';c.lineWidth=.38;c.stroke(lobe);
+        c.fillStyle='#72503a';c.beginPath();c.arc(x,y,r*.25,0,tau);c.fill();
+      }
+    } else if(o.field==='pebble') {
+      c.fillStyle='#626566';c.fill(o.path);c.save();c.clip(o.path);
+      c.translate(-.11*o.r,-.21*o.r);c.fillStyle='#9a9d92';c.fill(o.path);
+      c.translate(-.16*o.r,-.3*o.r);c.fillStyle='#c1bfaa';c.fill(o.path);c.restore();
+    } else {
+      c.fillStyle='#67733b';c.fill(o.path);
+      c.save();c.clip(o.path);
+      for(let j=0;j<3;j++) {
+        c.fillStyle=['#808d43','#a7aa4e','#c3bd60'][j];c.beginPath();
+        for(let i=j;i<o.marks.length;i+=3) {
+          const [x,y,r]=o.marks[i];
+          for(let k=0;k<4;k++) {
+            const angle=i*2.4+k*1.57+.23*Math.sin(i+k);
+            const dx=r*Math.cos(angle),dy=r*Math.sin(angle);
+            c.moveTo(x+dx,y+dy);
+            c.ellipse(x+.44*dx,y+.44*dy,.56*r,.30*r,angle,0,tau);
+          }
+        }
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+  let earth;
+  function groundPattern() {
+    if(earth) return earth;
+    const c=document.createElement('canvas'),g=c.getContext('2d');
+    const n=c.width=c.height=768;
+    g.fillStyle='#d9b980';g.fillRect(0,0,n,n);
+    for(let i=0;i<3400;i++) {
+      const x=rand()*n,y=rand()*n;
+      const r=rand()**4*16+1;
+      g.fillStyle=i%2?'#fff0b823':'#8c5a3018';
+      g.beginPath();g.ellipse(x,y,r,r*.62,rand()*3,0,tau);g.fill();
+    }
+    return earth=c;
+  }
+  return {segment,object,pineCone,pineNeedles,drawItem,groundPattern};
 }

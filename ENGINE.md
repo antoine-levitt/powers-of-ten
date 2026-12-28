@@ -65,9 +65,7 @@ registers the scene and includes its views and articles.
 
 A model supplies `context(pixel, point, span, sample)` and, for selectable
 details, `inspect(point, pixel, level)`. The renderer calls
-`paint(ctx, viewport, dpr, centre, alpha, moving, child)`. A model can
-request a photographic background with `photo` and stop loading it below
-`opaquePixel`. When `closePixel` is set, the terrain fades out between
+`paint(ctx, viewport, dpr, centre, alpha, moving, child)`. When `closePixel` is set, the terrain fades out between
 seven times that pixel size and the specified size. The same blend
 controls regional labels. Mark expensive procedural drawings with
 `raster: true` so gestures use the smaller preview budget.
@@ -118,12 +116,17 @@ Use a repeated, filtered tile for a homogeneous material. Use a generated
 field for a feature with a meaningful position, such as a crest. Use a
 clip where two materials meet. Generate only what is visible.
 
-`terrain.js` caps the raster at roughly 38,000 samples in motion and
-465,000 when still. The interactive renderer reuses a padded frame during
-small gestures. It gives opaque surfaces about 5 ms at a time for the
-sharper pass, checked between rows. These are work limits, not guarantees
-about frame rate. A new gesture discards the unfinished pass. The canvas
-only receives complete images. Transparent blends and exports are synchronous.
+While the camera moves, `landscape.js` draws a preview of roughly
+24,500 samples. For opaque regional views `land-worker.js` uses the
+same sampler to refine the padded view in the background. Passes can
+reach 92,000, 420,000 and 1,650,000 pixels, including the margin.
+Small canvases skip redundant passes. Only complete frames transfer
+back. The camera can crop a sharper frame while its bounds still cover
+the viewport. A new job can replace an older one between batches of rows.
+
+The standalone build embeds the worker and its dependencies as a blob.
+If workers are unavailable the renderer can still sharpen a settled view.
+Transparent blends, close specimens and exports use the main thread.
 
 ## Checks for another scene
 

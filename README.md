@@ -88,11 +88,10 @@ cell. Some structures will remain hidden from this viewpoint.
 ## Earth
 
 The [globe](https://antoine-levitt.github.io/powers-of-ten/#leaf/earth)
-uses NASA satellite imagery. The view of the [Paris Basin](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-basin)
-blends into IGN aerial photography. Five illustrated views take over
-as the [forest canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-canopy)
-comes into focus. The trees and the clearing are invented. The [image
-credits and prompts](earth/SOURCES.md) give the bounds of each view.
+uses [NASA satellite imagery](earth/SOURCES.md). The same land-cover
+rules apply around the starting point south of Paris and elsewhere on Earth.
+Zoom into the [canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-canopy)
+to follow a young tree down to a single leaf.
 
 The [farmland view](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-farm)
 shows a town, woods and fields together. Try following a field down to
@@ -111,22 +110,12 @@ and [saplings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sapli
 both lead into the leaf model.
 At close range you can pan from one plant to another. The spacing
 between crop rows is 40 cm in the model. Snow shows H₂O molecules without an
-ice lattice. The Fontainebleau woodland and Namib shore have their own
-examples. Close-up textures can repeat, with a narrow overlap at the edges.
+ice lattice. The Namib shore has its own example. Close-up textures can repeat, with a narrow overlap at the edges.
 
 At ground level `earth.js` stores a geographic anchor and starts measuring
 distances in the local sample. The camera can keep a subnanometre offset
 without adding it to the radius of the planet. `globe.js` draws an orthographic projection with
-WebGL 2 or a Canvas fallback. Near the forest it blends images on a local
-plane. Each image has a fixed footprint and a low-resolution preview.
-Higher resolution images load on demand from this site.
-
-Starting on Earth or a landscape leaves the woodland and soil images
-(1.17 MB together) unloaded until the camera approaches a forest. A jump
-can reach the ground before the images arrive. In that case the atlas
-draws the object outlines used for picking. A direct woodland or leaf
-bookmark still loads the full background up front. The blade image is
-needed at startup because its pixels also define the leaf geometry.
+WebGL 2 or a Canvas fallback. Higher resolution satellite images load on demand.
 
 ## Sandy shore
 
@@ -244,9 +233,9 @@ hematite. The arrangements of the sugar units in starch and chitin are
 schematic. The bacterial DNA and ribosomes use small samples of DNA
 and RNA from plant structures to illustrate atomic detail.
 
-The two WebP ground images are AI-generated illustrations. The central
-image represents 24.6 × 16.4 cm. Soil continues beyond its edges to fill
-tall screens. At high magnification, the area immediately around the leaf
+The ground around the leaf uses the same procedural drawings as the
+leaf litter under the trees. The reference patch measures 24.6 × 16.4 cm.
+At high magnification, the area immediately around the leaf
 resolves into air. The extent of that area is a drawing choice.
 
 ## A leaf
@@ -279,9 +268,9 @@ The model omits intermolecular forces and motion.
 
 ### What is measured?
 
-The blade is an AI-generated image. Its assigned scale is illustrative.
-We trace its outline, approximate the midrib and use colour to estimate
-where the smaller veins are. The microscopic model represents a typical
+A curved midrib and a width profile define the blade. Drawing and picking
+use the same outline and branching veins. The length is illustrative.
+The microscopic model represents a typical
 lower epidermis. A 624 × 528 µm field repeats across the blade.
 A separate field of elongated cells follows the midrib and petiole.
 A translucent sheen represents the cuticle. The view stays on the underside as you zoom,
@@ -328,6 +317,11 @@ The small coordinate file is part of the checkout. To regenerate it, download
 `python3 extract_lhcii.py /path/to/1RWT.pdb`. No download is needed at runtime.
 
 ### Inside a nucleus
+
+The [nucleolus](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-nucleolus)
+contains clusters of ribosome precursors and strands of ribosomal RNA.
+A 1.152 µm repeat shares positions between drawing, picking and search.
+The spacing and shapes are illustrative.
 
 The [nucleosome](https://antoine-levitt.github.io/powers-of-ten/#leaf/nucleosome)
 uses the [Arabidopsis structure 9K42](https://www.rcsb.org/structure/9K42).
@@ -531,7 +525,8 @@ explain the change. The comparison measures consistency, not accuracy.
   preview flag. Any coarser preview must preserve the camera and model.
   The viewer caps motion previews at 420,000 pixels by default. It draws
   at full resolution after 75 ms of inactivity or at the end of an
-  animation. A renderer can choose its preview budget per viewport.
+  animation. Over regional terrain a worker can sharpen the image while
+  the camera is still moving. See [Drawing budget](ENGINE.md#drawing-budget).
 - `print.js` constructs four screens and a repeating 3.2 mm square of fibres
   from fixed seeds. An inspection queries the full geometry, even at 1×.
   Dimensions and colours are illustrative. The image supplies colours,
@@ -573,7 +568,7 @@ explain the change. The comparison measures consistency, not accuracy.
   `antenna.js` places copies of one LHCII model in each visible stack.
   The same transforms carry pigment positions into the viewer and map a
   tap back to the original atomic sites.
-- `blade.js` traces the outline and draws the uncut surface. `pavement.js`
+- `blade.js` constructs the outline and draws the uncut surface. `pavement.js`
   generates the shared walls and organelles. `leaf.js` shifts each view
   to a nearby frame in µm and maps inspection targets back into metres.
 - `search.js` locates one example of each guide topic using a physical
@@ -643,14 +638,3 @@ intervals and model coverage. Run `STRESS=1 node sizing/measure.cjs` for
 20 extra scene switches and an assertion that only the active scene is
 retained. Both runs use desktop Chrome with a phone viewport. Measure
 on the target device before drawing conclusions about phone performance.
-
-## Artwork
-
-[blade.webp](blade.webp) was made with the built-in image generation tool
-and encoded as WebP. The prompt was
-
-> Create a single isolated photorealistic botanical macro photograph cutout asset for a scientific zoom atlas. Portrait orientation. One absolutely beautiful healthy fresh broad green dicot leaf, seen from below, perfectly straight on, flattened nearly parallel to the camera. Entire leaf silhouette fully inside frame, tip pointing up, small natural stub of petiole at bottom. Broad ovate blade, subtly scalloped slightly toothed edges, slightly asymmetric, fills practically the entire canvas with narrow safety margin, about two-thirds as wide as long. Main pale luminous midrib gently arcs up just LEFT of center at its midpoint, nice arching branching lateral veins, fine reticulate veins and tiny translucent areoles, very detailed subtle cellular texture in between. Shot against the light, sunshine transmitted through the blade from top left, inspiring radiant chartreuse highlights at the thin rim and warm yellow-green patches alternating with rich darker emerald green areas, dimensional delicate vein ridges, high local contrast, infinitely sharp focus stacking, realistic organic imperfections. Natural history museum quality. The underside, hairless. No dew, no watermark, no holes, no other subjects or text, no glow outside the leaf, fully transparent background.
-
-[coast.png](coast.png) was generated with the built-in imagegen tool using the following prompt.
-
-> Use case: illustration-story. A single gorgeous vintage coastal travel print, landscape 3:2, full bleed edge to edge, absolutely NO text or border. Crisp original midcentury French screenprint meets Japanese woodcut. Luminous, beautifully composed, graphic, bold flat shapes with fine hand-cut detail. Looking out across a wide glittering turquoise and deep Prussian blue bay towards a distant horizon at 56% height. A huge perfectly circular vermilion orange setting sun centered at 39% across and 38% down the page, in a pale warm butter cream and apricot sky with a few long thin stylised horizontal clouds. Three tiny dark gulls in flight. To the right, a striking ivory lighthouse with red bands and a red cap, small lantern and railings, standing on a rugged golden ochre and dark navy rocky pine-covered headland, lighthouse centered 69% across, its top 23% down. Layered blue shadowy mountainous islands recede in the distance from the left. One small elegant sailing boat with bright ivory sails left of centre on the water. Glorious broken orange sun reflection, rhythm of thin horizontal ivory and teal ripples in the sea. Dark midnight blue and teal windswept pine boughs and coastal grasses frame the very bottom corners. Confident limited palette, deep inky shadows, tactile subtle printed textures, lots of serene open space, a collectible art print. No poster mockup, no letters, no watermark, no frame.

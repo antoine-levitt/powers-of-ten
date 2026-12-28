@@ -13,7 +13,12 @@ function leafCells() {
     for(let j=-4;j<=4;j++) {
       const row=[];
       for(let i=-3;i<=3;i++) {
-        const x=i*.595+(j%2)*.24, y=j*.31+.034*Math.sin(i*3.8+j+id)*Math.sign(i);
+        // Let a whole row drift, then offset stacks within it. Keep
+        // the central specimen fixed for the chlorophyll landmark.
+        const wave=Math.sin(1.37*j+.47*id);
+        const x=i*.595+Math.sign(j)*.25*wave+.05*Math.sin(13*j+7*i+id)*Math.sign(i);
+        const y=j*.31+.044*Math.sin(i*3.8+j+id)*Math.sign(i)
+          +.043*Math.sin(i*1.1+j*2.7+.3*id)*Math.sign(j);
         const w=.41+.06*Math.cos(17*i+5*j+id);
         const n=i||j?6+Math.round(2*Math.sin(i*23+j*7+id)):9;
         if(((Math.abs(x)+w/2)/(p.a-.05))**2+((Math.abs(y)+n*.008)/(p.b-.05))**2<1)
@@ -27,7 +32,9 @@ function leafCells() {
   // ellipse parameter for painting and for a constant-time nearest query.
   function nuclearPore(o,i) {
     const count=Math.round(o.a*27);
-    const a=2*Math.PI*i/count;
+    // Periodic, bounded jitter keeps the nearest-index test valid
+    // even at the seam and for negative angles.
+    const a=2*Math.PI*(i+.18*Math.sin(2*Math.PI*37*i/count))/count;
     return {x:(o.a-.026)*Math.cos(a),y:(o.b-.026)*Math.sin(a),count};
   }
   const antenna=antennaField({repeat,sac,membrane});
@@ -42,20 +49,25 @@ function leafCells() {
     const rim=new Path2D(),folds=new Path2D(),heads=[];
     rim.ellipse(0,0,a*1000,b*1000,0,0,2*Math.PI);
     for(let i=-3;i<=3;i++) {
-      const x=1000*a*i/4, v=1000*b*Math.sqrt(1-(i/4)**2)*(i%2?1:-1);
+      const fraction=i/4+.027*Math.sin(i*4.3);
+      const x=1000*a*fraction, v=1000*b*Math.sqrt(1-fraction**2)*(i%2?1:-1);
+      const bow=-80+44*Math.sin(i*8.6),tip=17+24*Math.sin(i*2.1);
+      const depth=.54+.16*Math.sin(i*4.9);
+      // The protein positions and membrane use the same quadratic.
+      const ax=tip-2*bow,ay=v*(1.6-depth);
       folds.moveTo(x,v);
-      folds.quadraticCurveTo(x-80,-v*.3,x+17,-v*.54);
+      folds.quadraticCurveTo(x+bow,-v*.3,x+tip,-v*depth);
       // Space pairs of ATP synthase heads along the crest by arc length.
       let spacing=0;
       for(let j=12;j<96;j++) {
-        const t=j/100,dx=354*t-160,dy=v*(2.12*t-2.6);
+        const t=j/100,dx=2*(ax*t+bow),dy=2*ay*t-2.6*v;
         const speed=Math.hypot(dx,dy);
         spacing+=speed/100;
         if(spacing<18) continue;
         spacing-=18;
         for(const offset of [-6,6]) heads.push({
-          x:x-160*t+177*t*t+offset*dy/speed,
-          y:v*(1-2.6*t+1.06*t*t)-offset*dx/speed
+          x:x+2*bow*t+ax*t*t+offset*dy/speed,
+          y:v*(1-2.6*t)+ay*t*t-offset*dx/speed
         });
       }
     }
@@ -76,7 +88,23 @@ function leafCells() {
   const wall=celluloseModel();
   const chromatin=chromatinLayer(nucleosomeSites);
   const nuclearOrigin=-.26;
-  const nucleolus=({a,b})=>({x:a*.26,y:b*.18,rx:b*.39,ry:b*.36});
+  // The nucleolus has no membrane. Give its boundary a few gentle
+  // undulations and use the exact same contour for clipping and picking.
+  const spots=new WeakMap();
+  function nucleolus(o) {
+    if(spots.has(o)) return spots.get(o);
+    const {a,b}=o,x=a*.26,y=b*.18,rx=b*.39,ry=b*.36;
+    const path=new Path2D();
+    for(let i=0;i<128;i++) {
+      const t=2*Math.PI*i/128;
+      const r=1+.046*Math.sin(3*t+a)+.028*Math.cos(5*t+b)+.018*Math.cos(8*t);
+      path.lineTo(x+rx*r*Math.cos(t),y+ry*r*Math.sin(t));
+    }
+    path.closePath();
+    const spot={x,y,rx,ry,path,contains:(u,v)=>hit.isPointInPath(path,u,v)};
+    spots.set(o,spot);
+    return spot;
+  }
   function inspectOrganelles(patch,x,y,inside,point,level,layers) {
     const {mitochondria,nuclei,plastids}=patch;
     let pinRadius,organelle,part,pigmentName;
@@ -104,8 +132,7 @@ function leafCells() {
       if(r>1) continue;
       organelle=list===nuclei ? 'Nucleus' : 'Chloroplast';
       if(list===nuclei) {
-        const {x,y,rx,ry}=nucleolus(o);
-        if(level>=1 && Math.hypot((u-x)/rx,(v-y)/ry)<=1)
+        if(level>=1 && nucleolus(o).contains(u,v))
           return fluids.nucleolus.inspect(point,level,info('Nucleolus','nucleolus'));
         if(level<2) return info('Nucleus','nucleus');
         layers.push({name:'Nucleus',color:'#47677b'});
