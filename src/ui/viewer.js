@@ -130,7 +130,19 @@ function start() {
       atlasIndex.find(item=>item.topic===landmark.slice(7));
     wideHome=scene.globe && (landmark==='earth' || result?.planet) ? 'earth' :
       (landmark==='woodland' || result?.overview===true) ? 'woodland' : '';
-    if(scene.globe && ['earth','woodland'].includes(landmark)) {
+    if(landmark==='view') {
+      const saved=atlasLocation.parse(location.hash);
+      const restored=saved && atlasLocation.restore(scene,camera.w,camera.h,saved);
+      wideHome='earth';
+      clearPoint();
+      if(restored) camera=restored;
+      else {
+        if(!lastCentre) camera.place(scene.globe.start,camera.middle,camera.minZoom);
+        notice('This location could not be restored.');
+      }
+      lastCentre=null;
+      redraw();
+    } else if(scene.globe && ['earth','woodland'].includes(landmark)) {
       clearPoint();
       if(landmark==='earth') camera.place(scene.globe.start,camera.middle,camera.minZoom);
       else camera.place(camera.home,camera.middle,camera.forestZoom);
@@ -717,9 +729,10 @@ function start() {
   }, {passive:false});
   const dialog = $('dialog');
   function openGuide(mode) {
-    for(const name of ['guide','compare','reading','lookup','atlas-map']) $('#'+name).hidden=mode!==name;
+    for(const name of ['guide','compare','reading','lookup','atlas-map','copy-manually']) $('#'+name).hidden=mode!==name;
     if(mode==='atlas-map') dialog.setAttribute('aria-labelledby','map-title');
     else if(mode==='reading') dialog.setAttribute('aria-labelledby','reading-title');
+    else if(mode==='copy-manually') dialog.setAttribute('aria-labelledby','copy-title');
     else if(mode==='lookup') dialog.setAttribute('aria-labelledby','lookup-title');
     else if(mode==='guide') dialog.setAttribute('aria-labelledby','guide-title');
     else dialog.removeAttribute('aria-labelledby');
@@ -755,6 +768,27 @@ function start() {
     previousTap=null;
     if(selected && !$('#pin').hidden) {inspector.hidden=false;redraw();}
     else inspect(camera.middle,true);
+  };
+  let noticeTimer;
+  function notice(message) {
+    const status=$('#link-status');
+    clearTimeout(noticeTimer);
+    status.textContent=message;
+    noticeTimer=setTimeout(()=>status.textContent='',2600);
+  }
+  $('#copy-location').onclick=async()=>{
+    interrupt();
+    const link=atlasLocation.link(camera);
+    try {
+      await navigator.clipboard.writeText(link);
+      notice('Location link copied');
+    } catch {
+      const input=$('#location-link');
+      input.value=link;
+      openGuide('copy-manually');
+      input.focus();
+      input.select();
+    }
   };
   setupSearch(()=>{interrupt();openGuide('lookup')},path=>{
     dialog.close();
@@ -811,6 +845,7 @@ function start() {
       return;
     }
     if(dialog.open) dialog.close();
+    if(id==='view') return show('view');
     if(id==='leaf') return show(landmark,detail);
     if(id) history.replaceState(null,'','#leaf/earth');
     return show('earth');

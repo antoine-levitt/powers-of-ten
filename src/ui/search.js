@@ -252,7 +252,21 @@ function setupSearch(open,go) {
   const index=atlasIndex.map(item=>({...item,key:normal(item.name),aliases:normal(item.terms??'').split(' '),
     text:normal([item.name,item.terms].join(' '))}));
   function update() {
-    const query=normal(box.value);
+    const text=box.value.trim();
+    const location=atlasLocation.parse(text);
+    if(location || /^(?:https?:|#?view\/)/i.test(text)) {
+      list.replaceChildren();
+      feedback.textContent=location ? '' : 'This location link is invalid or from a different version.';
+      if(location) {
+        const button=document.createElement('button');
+        button.textContent='Open saved view';
+        button.className='location';
+        button.onclick=()=>go(location.key);
+        list.append(button);
+      }
+      return;
+    }
+    const query=normal(text);
     const words=query.split(' ');
     const plural={leaves:'leaf',nuclei:'nucleus',fungi:'fungus',stomata:'stoma',cities:'city'};
     const rank=item=>item.key===query ? 0 : item.key.split(' ')[0]===query ? 1 : item.key.split(' ').includes(query) ? 2 :

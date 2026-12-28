@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Earth · Powers of Ten</title>
-  <link rel="stylesheet" href="src/ui/style.css?v=46">
+  <link rel="stylesheet" href="src/ui/style.css?v=50">
   <script defer src="src/engine/camera.js?v=49"></script>
+  <script defer src="src/engine/location.js?v=50"></script>
   <script defer src="src/engine/detail.js?v=39"></script>
   <script defer src="src/molecular/air.js?v=39"></script>
   <script defer src="src/molecular/water.js?v=39"></script>
@@ -31,12 +32,12 @@
   <script defer src="assets/earth/cover.js?v=1"></script>
   <script defer src="assets/earth/tones.js?v=1"></script>
   <script defer src="src/earth/terrain.js?v=44"></script>
-  <script defer src="src/earth/landscape.js?v=49"></script>
+  <script defer src="src/earth/landscape.js?v=50"></script>
   <script defer src="src/earth/desert.js?v=49"></script>
   <script defer src="src/earth/shore.js?v=44"></script>
   <script defer src="src/forest/tree.js?v=44"></script>
   <script defer src="src/earth/city.js?v=49"></script>
-  <script defer src="src/earth/earth.js?v=49"></script>
+  <script defer src="src/earth/earth.js?v=50"></script>
   <script defer src="src/earth/globe.js?v=49"></script>
   <script defer src="src/forest/woodland.js?v=44"></script>
   <script defer src="src/leaf/epidermis.js?v=49"></script>
@@ -44,15 +45,16 @@
   <script defer src="src/forest/forest-guide.js?v=33"></script>
   <script defer src="src/molecular/atoms.js?v=43"></script>
   <script defer src="src/ui/guide.js?v=44"></script>
-  <script defer src="src/ui/search.js?v=46"></script>
+  <script defer src="src/ui/search.js?v=50"></script>
   <script defer src="src/ui/map.js?v=46"></script>
-  <script defer src="src/ui/viewer.js?v=46"></script>
+  <script defer src="src/ui/viewer.js?v=50"></script>
   <script defer src="src/engine/continuity.js?v=31"></script>
 </head>
 <body>
   <main id="atlas" inert>
   <canvas id="view" aria-label="Earth, from space to atomic nuclei" tabindex="0"></canvas>
   <div id="shade"></div>
+  <div id="link-status" class="surface" role="status"></div>
   <div id="glide-report" hidden></div>
   <svg id="measure" aria-hidden="true">
     <path id="span-line"/>
@@ -70,6 +72,9 @@
   <aside>
     <button id="search" class="surface" aria-label="Search the atlas" aria-keyshortcuts="/" title="Search the atlas (/)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.5 15.5L21 21"/></svg>
+    </button>
+    <button id="copy-location" class="surface" aria-label="Copy link to this view" title="Copy link to this view">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.8a4.8 4.8 0 0 0 6.8 0l3.2-3.2a4.8 4.8 0 0 0-6.8-6.8L11.4 5.6M14 10.2a4.8 4.8 0 0 0-6.8 0L4 13.4a4.8 4.8 0 0 0 6.8 6.8l1.8-1.8"/></svg>
     </button>
     <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
     <button class="surface" id="help" aria-label="What does the atlas show?" title="What does the atlas show?">
@@ -104,9 +109,14 @@
   </footer>
   <dialog class="surface">
     <button class="close" aria-label="Close">×</button>
+    <section id="copy-manually" hidden>
+      <h2 id="copy-title">Link to this view</h2>
+      <p>Copy this link to share the location and zoom level.</p>
+      <input id="location-link" type="text" aria-label="Location link" readonly>
+    </section>
     <section id="lookup" hidden>
       <h2 id="lookup-title">Search the atlas</h2>
-      <input id="query" type="search" placeholder="Name of a structure or material" aria-label="Name of a structure or material" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <input id="query" type="search" placeholder="Name or pasted location link" aria-label="Name or pasted location link" autocomplete="off" spellcheck="false" enterkeyhint="search">
       <p id="search-status" role="status"></p>
       <div id="matches"></div>
       <a class="open-map" href="#map">Browse the atlas tree</a>

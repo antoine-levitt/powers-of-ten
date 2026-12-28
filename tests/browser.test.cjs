@@ -414,7 +414,9 @@ test('local touch zoom and bookmarked views work without a destination menu',
     assert.equal(await readZoom(page),i);
   }
   await page.tap('#help');
-  assert.equal(await page.locator('dialog a[href^="#"],#find,#shortcuts,#edge-comparison').count(),0);
+  // Help can open the atlas tree. It should not include a guided tour.
+  assert.deepEqual(await page.locator('#guide a[href^="#"]').evaluateAll(links=>links.map(a=>a.hash)),['#map']);
+  assert.equal(await page.locator('#find,#shortcuts,#edge-comparison').count(),0);
   await page.tap('dialog .close');
   await page.evaluate(()=>{ location.hash='leaf/wall' });
   await title('Middle lamella');
@@ -2317,4 +2319,83 @@ test('regional terrain refines across the satellite blend without changing the m
     assert.ok(r.samples>=1000000,JSON.stringify(r));
     assert.ok(r.error<5,JSON.stringify(r));
   }
+});
+
+test('location links round-trip named and panned views through local and atomic frames',
+  {skip:!chromium && 'requires playwright-core',timeout:22000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:712}});
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const issues=await page.evaluate(()=>{
+    const {scene}=specimens.leaf,errors=[];
+    const pick=c=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic;
+    function check(c,name) {
+      const link=atlasLocation.link(c),saved=atlasLocation.parse(link);
+      const restored=saved && atlasLocation.restore(scene,c.w,c.h,saved);
+      if(!restored || Math.abs(c.pixel/restored.pixel-1)>1e-8 ||
+         c.centre.x!==restored.centre.x || c.centre.y!==restored.centre.y ||
+         pick(c)!==pick(restored) || JSON.stringify(c.centre.site?.rows)!==JSON.stringify(restored.centre.site?.rows))
+        errors.push([name,link,restored&&atlasLocation.path(restored)]);
+    }
+    for(const entry of atlasIndex) {
+      const c=new Camera(scene);c.resize(390,712);
+      const {target,pixel}=entry.view(scene,c);
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      check(c,entry.topic);
+      if(['garden','shoot','cropRows','sea','proton','quartz','tree','electron','waterline','atomO'].includes(entry.topic)) {
+        c.place(c.centre,{x:136,y:429},c.z+.01);
+        check(c,entry.topic+' pan');
+      }
+    }
+    for(const link of ['#view/2/1,1,1','#view/1/-1,0,0','#view/1/1,NaN,0',
+        '#view/1/1,0,0/farm,1e999,0','#view/1/1,0,0/atom,0,0','#view/1/1,0,0/fake,1,2'])
+      if(atlasLocation.parse(link)) errors.push(link);
+    return errors;
+  });
+  assert.deepEqual(issues,[]);
+});
+
+test('copy a location, open it in search and on another screen, or copy manually',
+  {skip:!chromium && 'requires playwright-core',timeout:22000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:712},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(6000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  // Keep the system clipboard untouched. Exercise both browser outcomes.
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{
+    async writeText(link){if(window.deny) throw Error('denied'); window.copied=link;}
+  }}));
+  await page.goto(atlasURL+'#leaf/locate-proton');
+  await page.waitForSelector('#atom-key:not([hidden])');
+  await page.keyboard.press('ArrowRight');
+  await page.tap('#copy-location');
+  const link=await page.evaluate(()=>window.copied);
+  assert.match(link,/^https?:\/\/[^#]+#view\/1\/.*\/atom,/);
+  assert.ok(await page.isVisible('#link-status'));
+  await page.goto(atlasURL+'#leaf/earth');
+  await page.waitForSelector('#atom-key',{state:'hidden'});
+  await page.tap('#search');
+  await page.fill('#query','#view/1/bad');
+  assert.equal(await page.locator('#matches button').count(),0);
+  await page.fill('#query',link);
+  await page.press('#query','Enter');
+  await page.waitForSelector('#atom-key:not([hidden])');
+  assert.equal(new URL(page.url()).hash,new URL(link).hash);
+  await page.evaluate(()=>window.deny=true);
+  await page.tap('#copy-location');
+  const manual=await page.inputValue('#location-link');
+  assert.equal(manual,link);
+  await page.setViewportSize({width:1180,height:780});
+  await page.reload();
+  await page.waitForSelector('#atom-key:not([hidden])');
+  await page.tap('#copy-location');
+  const saved=await page.evaluate(()=>atlasLocation.parse(window.copied));
+  const original=await page.evaluate(link=>atlasLocation.parse(link),link);
+  assert.ok(Math.abs(saved.span/original.span-1)<1e-8);
+  assert.deepEqual(saved.offset,original.offset);
+  assert.deepEqual(errors,[]);
 });

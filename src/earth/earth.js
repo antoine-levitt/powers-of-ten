@@ -163,6 +163,26 @@ function onEarth(leaf,sheet) {
     if(Math.abs(dy)<13500 && Math.abs(p.x-shore.x-.35*dy)<7200) return shore.kind;
     return distance(p)<.18 ? 'wood' : land.kind(p);
   }
+  // Bookmarks rebuild the same local origin as a gesture. A field
+  // needs the original landing point to choose the correct row direction
+  // before snapping to a stalk, particularly along parcel boundaries.
+  function makeSite(type,p) {
+    if(type==='shore') return shore;
+    if(type==='tree') return tree;
+    if(type==='grove' || type==='farm' || type==='garden') {
+      const habitat=type==='grove'?'wood':type;
+      const rows=type==='farm' ? land.planting(p) : null;
+      const {x,y}=rows ?? p;
+      return {x,y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0},
+        rows,landing:{x:p.x,y:p.y}};
+    }
+    let focus=origin;
+    if(type==='sea' || type==='snow') {
+      const oxygen=water.molecules[0];
+      focus={x:oxygen.x*1e-9,y:oxygen.y*1e-9};
+    } else if(type!=='wood') focus=leaf.floor.detail.silicon;
+    return {x:p.x,y:p.y,kind:type,focus};
+  }
   // Rebase once at ground level. Deep pans, the pin, and all geometry
   // then use centimetre-sized coordinates independent of longitude.
   function habitatAt(p) {
@@ -182,11 +202,7 @@ function onEarth(leaf,sheet) {
     if(px<.032 && !anchor.site && distance(anchor)>=.18) {
       const habitat=habitatAt(anchor);
       if(habitat==='wood' || habitat==='farm' || habitat==='garden') {
-        const site={x:anchor.x,y:anchor.y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0}};
-        if(habitat==='farm') {
-          site.rows=land.planting(anchor);
-          site.x=site.rows.x;site.y=site.rows.y;
-        }
+        const site=makeSite(habitat==='wood'?'grove':habitat,anchor);
         return {x:anchor.x-site.x-dx,y:anchor.y-site.y-dy,site};
       }
     }
@@ -200,17 +216,12 @@ function onEarth(leaf,sheet) {
     if(p.site || distance(p)<.18) return p;
     const region=kind(p);
     const type=region==='farm'?'wood':region;
-    if(type===shore.kind || type===tree.kind) {
-      const site=type===tree.kind ? tree : shore;
+    const site=makeSite(type,p);
+    if(site===shore || site===tree) {
       const q=relative(anchor,site);
       return {x:q.x-dx,y:q.y-dy,site};
     }
-    let focus=origin;
-    if(type==='sea' || type==='snow') {
-      const oxygen=water.molecules[0];
-      focus={x:oxygen.x*1e-9,y:oxygen.y*1e-9};
-    } else if(type!=='wood') focus=leaf.floor.detail.silicon;
-    return {...focus,site:{x:p.x,y:p.y,kind:type,focus}};
+    return {...site.focus,site};
   }
   // Offsets are signed metres in the tangent plane. Keep local points
   // local even when a screen point is only a fraction of a nanometre away.
@@ -346,7 +357,7 @@ function onEarth(leaf,sheet) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,navigation,globe:{...globe,sheet,dunes,tree,models,land,usesRaster,regional,kind,blend,absolute,relative,local,region,distance},extent,
+  return {...leaf,navigation,globe:{...globe,sheet,dunes,tree,models,land,makeSite,usesRaster,regional,kind,blend,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 

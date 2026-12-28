@@ -171,9 +171,9 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
 
 dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100px) auto auto}
 #lookup h2 {margin-top:0}
-#query {width:100%; margin-top:16px; padding:11px 12px; color:inherit; font:16px system-ui;
+#location-link,#query {width:100%; margin-top:16px; padding:11px 12px; color:inherit; font:16px system-ui;
   border:1px solid #76968c; border-radius:9px; background:white; user-select:text}
-#query:focus {outline:2px solid #287467; outline-offset:1px}
+#location-link:focus,#query:focus {outline:2px solid #287467; outline-offset:1px}
 #search-status:empty,#matches:empty {display:none}
 #matches {overflow:auto; overscroll-behavior:contain; margin:12px -4px -6px; max-height:min(44dvh,340px)}
 #matches button {width:100%; min-height:46px; padding:10px 6px; justify-content:space-between;
@@ -205,6 +205,12 @@ dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100p
 
 #atom-key small {display:block; font:12px/1.5 system-ui; letter-spacing:0; color:#d5ecf2}
 #matches button:after {content:'Detail'; color:#49685e; font:500 12px system-ui}
+#matches button.location:after {content:'↵';font-size:18px}
+#link-status {position:fixed; bottom:calc(var(--bottom) + 75px); left:50%; transform:translateX(-50%); z-index:3;
+  pointer-events:none; padding:9px 14px; font-size:14px; font-weight:550; max-width:80vw}
+#link-status:empty {display:none}
+@media(max-width:390px) {header {gap:5px; padding:0 8px} h1 {font-size:19px}}
+@media(max-width:330px) {header {padding:0 6px} h1 {font-size:17px}}
 #matches button.scene:after {content:'Scene'}
 #matches button:first-child {border-top:1px solid #1026331a}
 #matches button:focus-visible {outline-color:#287467}

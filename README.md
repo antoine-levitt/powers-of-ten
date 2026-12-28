@@ -43,6 +43,13 @@ Select a result or press Enter to centre one example. The address identifies
 the example, so reloading or sharing it restores that location. A search
 for a whole scene, such as a stoma, frames it without placing a pin.
 
+The chain icon copies a link to the current view. Open it in a browser
+or paste it into atlas search and press Enter. It stores the centre, the
+physical span of the shorter screen side and any local origins needed to
+recreate the scene. The link leaves out open panels and pins. The offline
+copy produces links to the public atlas. Generated features may change
+when the model is updated.
+
 Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
 Over longer movements the captions fade as their anchors travel across
