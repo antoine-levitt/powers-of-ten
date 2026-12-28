@@ -63,15 +63,18 @@ function solarSystem(parent) {
   function navigation(c) {
     const nav=parent.navigation(c);
     const plane=(p,z)=>z<c.earthZoom-1e-10 || inSpace(p) && distanceFrom(p,worlds.earth)>R;
+    function minSpan(p) {
+      if(!inSpace(p)) return nav.minSpan(p);
+      const b=closest(p);
+      if(b===worlds.earth && distanceFrom(p,b)<=R) return 0;
+      if(b===worlds.saturn && saturnRings.contains(p)) return 1;
+      // Preserve a nearby landmark when the user aims at empty sky.
+      const gap=Math.max(0,distanceFrom(p,b)-b.r);
+      return Math.max(2.2*gap,b===worlds.earth?2*R:.75*b.r);
+    }
     function limit(p,z) {
       if(!plane(p,z)) return nav.limit(ground(p),z);
-      if(!inSpace(p)) return z;
-      // Preserve a nearby landmark when the user aims at empty sky.
-      const b=closest(p);
-      if(b===worlds.saturn && saturnRings.contains(p)) return Math.min(z,zoomFor(c,1));
-      const gap=Math.max(0,distanceFrom(p,b)-b.r);
-      const minimum=Math.max(2.2*gap,b===worlds.earth?2*R:.75*b.r);
-      return Math.min(z,zoomFor(c,minimum));
+      return Math.min(z,zoomFor(c,1));
     }
     function place(centre,p,dx,dy,px) {
       if(!plane(p,c.z)) {
@@ -94,7 +97,7 @@ function solarSystem(parent) {
       const pt=project(q,p.site);
       return {x:pt.x-p.x,y:pt.y-p.y};
     }
-    return {...nav,world,offset,limit,place,minZoom:()=>zoomFor(c,2*orbitSpan)};
+    return {...nav,world,offset,limit,place,minSpan,minZoom:()=>zoomFor(c,2*orbitSpan)};
   }
   const address={
     encode(p) {

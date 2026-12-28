@@ -393,9 +393,10 @@ function start() {
     const target = home ? (wideHome==='earth'?scene.globe.start:camera.home) : anchor;
     function move(t) {
       const next = from+(to-from)*t;
-      if(home && fixed.site?.atom && next>scene.maxZoom) return camera.place(fixed,pointer,next);
-      const progress = home && from-to>.01 ? (10**(-next)-10**(-from))/(10**(-to)-10**(-from)) : t;
-      if(t===1 && home) return camera.place(target,pointer,to);
+      if(!home) return camera.move(fixed,pointer,next);
+      if(fixed.site?.atom && next>scene.maxZoom) return camera.place(fixed,pointer,next);
+      const progress = from-to>.01 ? (10**(-next)-10**(-from))/(10**(-to)-10**(-from)) : t;
+      if(t===1) return camera.place(target,pointer,to);
       camera.place({site:anchor.site,x:anchor.x+(target.x-anchor.x)*progress,y:anchor.y+(target.y-anchor.y)*progress},pointer,next);
     }
     if (!duration || reduced.matches) move(1);
@@ -598,13 +599,13 @@ function start() {
       const d=zooming ? -Math.expm1(-decay*t*duration)/decay : duration/3*(1-(1-t)**3);
       if(zooming) {
         const goal=z+zoomRate*d;
-        camera.place(anchor,point,goal);
+        camera.move(anchor,point,goal);
         if(Math.abs(camera.z-goal)>1e-8) {
           note('Reached zoom limit');
           return interrupt();
         }
         if(report) note('After release '+(10**(camera.z-z)).toFixed(2)+'× · '+(++frames)+' frames');
-      } else camera.place(anchor,{x:point.x+vx*d*panScale,y:point.y+vy*d*panScale},z);
+      } else camera.move(anchor,{x:point.x+vx*d*panScale,y:point.y+vy*d*panScale},z);
       if(t===1) animation=null;
       else redraw();
     };
@@ -682,10 +683,10 @@ function start() {
     if(dragZoom) {
       // Anchor to the second touch, even when the thumb drifts sideways.
       const dy=point.y-gesture.startY;
-      camera.place(gesture.anchor,gesture.point,gesture.z+dy/230);
+      camera.move(gesture.anchor,gesture.point,gesture.z+dy/230);
     } else {
       const dz=Math.log10(span/gesture.span);
-      camera.place(gesture.anchor,point,gesture.z+dz);
+      camera.move(gesture.anchor,point,gesture.z+dz);
     }
     sampleMotion(dragZoom ? gesture.point : point,e.timeStamp);
     if(report && (pointers.size===2 || dragZoom))
@@ -764,10 +765,10 @@ function start() {
       animation.last=now;
       const left=(goal-camera.z)*Math.exp(-elapsed/47);
       if(Math.abs(left)<.001) {
-        camera.place(anchor,pointer,goal);
+        camera.move(anchor,pointer,goal);
         animation=null;
       } else {
-        camera.place(anchor,pointer,goal-left);
+        camera.move(anchor,pointer,goal-left);
         // A gap between molecules has no finer representation. Do not
         // keep easing towards an unreachable target after hitting it.
         if(camera.z<goal-left-1e-8) animation=null;
@@ -875,7 +876,7 @@ function start() {
     }
     if (e.key.startsWith('Arrow')) {
       interrupt();
-      camera.place(camera.centre,point,camera.z);
+      camera.move(camera.centre,point,camera.z);
       redraw();
     }
     e.preventDefault();

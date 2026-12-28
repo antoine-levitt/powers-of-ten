@@ -2725,3 +2725,44 @@ test('all five fingertips retain their sweat pore, water molecule and nucleus af
   }
   assert.deepEqual(errors,[]);
 });
+
+test('dragging across a local detail limit preserves scale, pinch direction and shared views',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf/locate-jovian');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  const result=await page.evaluate(()=>{
+    const {scene}=specimens.leaf;
+    const cases=['solar','earthMoon','jovian','rings','europa','hand','fingerprint'];
+    for(const topic of cases) for(const [w,h] of [[390,780],[1280,720]]) {
+      const c=new Camera(scene);c.resize(w,h);
+      const {target,pixel,span}=atlasIndex.find(e=>e.topic===topic).view(scene,c);
+      const z=Math.log10(c.base/(pixel ?? span/Math.min(w,h)));
+      c.place(target,c.middle,z);
+      const detail=c.navigation.minSpan(c.centre);
+      if(detail) {
+        c.move(c.centre,c.middle,z+8);
+        if(Math.abs(Math.min(w,h)*c.pixel-Math.min(detail,c.base*10**-z*Math.min(w,h)))>detail*1e-8)
+          return ['detail limit',topic];
+      }
+      for(const x of [.1,.5,.9]) for(const y of [.23,.5,.84]) for(const delta of [0,.08,-.08]) {
+        c.place(target,c.middle,z);
+        const fixed=c.world({x:w*x,y:h*y}),point={x:w*x-35,y:h*y+15};
+        c.move(fixed,point,z+delta);
+        const pin=c.screen(fixed);
+        if(c.z<z+Math.min(0,delta)-1e-8 || c.z>z+delta+1e-8 ||
+           Math.hypot(point.x-pin.x,point.y-pin.y)>.01)
+          return ['gesture',topic,x,y,delta,c.z-z,pin];
+        const link=atlasLocation.parse(atlasLocation.link(c),scene);
+        const d=atlasLocation.restore(scene,h,w,link);
+        if(!d || Math.abs(d.z-Math.log10(d.base/c.pixel))>1e-8 ||
+           Math.hypot(d.centre.x-c.centre.x,d.centre.y-c.centre.y)>c.pixel*.01)
+          return ['restore',topic,x,y,delta];
+      }
+    }
+    return [];
+  });
+  assert.deepEqual(result,[]);
+});

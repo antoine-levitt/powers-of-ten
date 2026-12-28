@@ -149,7 +149,6 @@ function withAtoms(parent) {
     let pending,pendingFocus;
     function limit(anchor,z) {
       pending=null;
-      z=nav.limit?.(source(anchor),z) ?? z;
       if(z<=parent.maxZoom) return z;
       // A held gesture can keep its molecular anchor for the entire
       // zoom. A new search can also arrive from outside the local frame.
@@ -181,7 +180,7 @@ function withAtoms(parent) {
       const q=relative(p,centre.site);
       return {x:q.x-centre.x,y:q.y-centre.y};
     }
-    return {world:nav.world,offset,limit,place,
+    return {...nav,offset,limit,place,
       resize(centre) {
         if(!centre.site?.atom) return;
         if(c.z<=parent.maxZoom) c.centre=source(centre);

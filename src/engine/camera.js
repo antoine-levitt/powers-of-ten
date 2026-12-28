@@ -60,6 +60,18 @@ class Camera {
     const a=at(start),b=at(end),dx=b.x-a.x,dy=b.y-a.y;
     return {x:a.x,y:a.y,length:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)*180/Math.PI};
   }
+  // Detail limits stop an approach. They must never turn a pan into
+  // a zoom, reverse a pinch, or change the scale of a saved view.
+  move(anchor,pointer,z) {
+    if(z>this.z) {
+      const span=this.navigation?.minSpan?.(anchor);
+      if(span) {
+        const stop=Math.log10(this.base*Math.min(this.w,this.h)/span);
+        z=Math.min(z,Math.max(this.z,stop));
+      }
+    }
+    this.place(anchor,pointer,z);
+  }
   // Put a fixed world point under the current pointer or pinch midpoint.
   place(anchor, pointer, z) {
     z=this.navigation?.limit?.(anchor,z) ?? z;

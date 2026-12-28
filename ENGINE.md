@@ -97,6 +97,14 @@ functions operate on signed offsets in metres, with positive y down.
   and both endpoints of a measurement use this projection.
 * `place(centre, point, dx, dy, pixel)` returns a new centre that keeps
   the point under the pointer as the scale changes.
+* `minSpan(point)` optionally gives the smallest useful field width at
+  the pointer. Return metres across the short side, or zero to keep going.
+
+Use `camera.move` for gestures, including their inertia, and `camera.place`
+for absolute destinations such as saved views. Only an approach uses
+`minSpan`. A patch of empty sky at the edge of a moon should never change
+the scale of a drag. The navigation method `limit` still enforces the
+available coordinate range and sets up the atomic frame for either call.
 
 The default drawing frame is the tangent plane. A different projection
 can supply `viewport(camera)` with `min`, `max`, `pixel`, `site` and a
