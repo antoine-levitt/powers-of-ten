@@ -481,7 +481,7 @@ function start() {
     while(i>0 && Math.abs(last.z-samples[i-1].z)<.008) i--;
     if(release-samples[i].time>170) return 0;
     const average=change/Math.max(90,last.time-start.time);
-    const carry=Math.min(.002,1.45*Math.abs(average));
+    const carry=Math.min(.002,Math.abs(average));
     return Math.sign(change)*Math.max(Math.abs(recent),carry);
   }
   function glide(time) {
@@ -514,26 +514,28 @@ function start() {
     const zooming=Math.abs(vz)>.00035;
     if(!zooming && speed<.13) return;
 
-    // The initial slope of the cubic is 3. Continue at release speed,
-    // capping fast flicks and keeping the last pinch midpoint fixed.
-    // A broad pinch can carry through several scales. Small adjustments
-    // settle quickly. Keep the shorter glide for one-finger drag zoom.
+    // Borrow the normal iOS scroll decay for log zoom. Integrate it
+    // over elapsed time so a slow frame does not change the distance.
+    // Stop the tail once it contributes very little, or after 1.5 s.
     const pinchZoom=zooming && !!pinch;
-    const duration=pinchZoom ? Math.min(1500,480+360000*Math.abs(vz)) :
+    const decay=-Math.log(.998);
+    const rateLimit=pinchZoom ? .004 : .0017;
+    const zoomRate=Math.sign(vz)*Math.min(Math.abs(vz),rateLimit);
+    const duration=pinchZoom ? Math.min(1500,Math.log(Math.abs(zoomRate)/.00015)/decay) :
       zooming ? 440 : Math.min(800,550+200*speed);
-    const maxRate=pinchZoom ? .004 : .0017;
-    const travel=duration/3*(zooming ? Math.min(1,maxRate/Math.abs(vz)) : Math.min(1,2.3/speed));
+    const panScale=Math.min(1,2.3/speed);
     const point=last.point;
     const anchor=camera.world(point), z=camera.z;
     const start=performance.now();
     animation=now=>{
       const t=Math.max(0,Math.min(1,(now-start)/duration));
-      const d=travel*(1-(1-t)**3);
+      // Pans and double-tap drags retain their shorter cubic easing.
+      const d=pinchZoom ? -Math.expm1(-decay*t*duration)/decay : duration/3*(1-(1-t)**3);
       if(zooming) {
-        const goal=z+vz*d;
+        const goal=z+zoomRate*d;
         camera.place(anchor,point,goal);
         if(Math.abs(camera.z-goal)>1e-8) return interrupt();
-      } else camera.place(anchor,{x:point.x+vx*d,y:point.y+vy*d},z);
+      } else camera.place(anchor,{x:point.x+vx*d*panScale,y:point.y+vy*d*panScale},z);
       if(t===1) animation=null;
       else redraw();
     };

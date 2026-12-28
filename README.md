@@ -21,6 +21,8 @@ the current scene is Chlorophyll a. Choose **Inspect pin** in the article
 to read about the magnesium atom.
 A single tap on the map only dismisses details.
 A fast pinch keeps zooming around the midpoint for up to 1.5 seconds.
+The zoom speed halves about every 350 ms, using the
+[normal iOS scroll decay](https://reactnative.dev/docs/scrollview#decelerationrate).
 Slow pinches, pans and one-finger slides have a shorter glide.
 To stop precisely, pause before lifting or touch again to brake.
 With reduced motion enabled, zoom stops on release. Pinches beyond a
