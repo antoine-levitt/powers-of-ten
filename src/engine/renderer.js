@@ -45,7 +45,13 @@ function atlasRenderer(canvas,scene,invalidate) {
       // A cached crop can bypass planet.draw entirely. Release map
       // resources even on that path, and reblend late satellite tiles.
       if(plan.mix===1) planet.release();
-      interactive({...v,plan,centre,ahead,frame:v.frame ?? plan.frame},dpr,moving);
+      // Blocks create a new site for each span. A crop is safe within
+      // one lot and one representation, away from the opening roof.
+      const sameSite=site?.kind==='block' && (site.opening===0 || site.opening===1) &&
+        (!site.anatomy || site.anatomy===1) ?
+        old=>old?.kind==='block' && old.x===site.x && old.y===site.y && old.opening===site.opening &&
+          old.anatomy===site.anatomy : null;
+      interactive({...v,plan,centre,ahead,sameSite,frame:v.frame ?? plan.frame},dpr,moving);
       if(!moving && plan.worker && revision!==planet.revision) planet.refine.refresh();
       revision=planet.revision;
       ahead?.(plan.model?.anticipate?.(pixel,centre));

@@ -4,7 +4,23 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
   const output=canvas.getContext('2d',{alpha:false});
   const preview=document.createElement('canvas');
   const draft=preview.getContext('2d',{alpha:false});
-  let pending;
+  const sharpBudget=4200000;
+  let pending,settle,previous,lastTime=0,slow=false;
+  // Measure the displacement of opposite corners as a fraction of
+  // the view. A small off-centre zoom moves one much more than the other.
+  // Use two thresholds so uneven wheel events don't alternate quality.
+  function gentle(v,moving) {
+    const now=globalThis.performance?.now()??0,old=previous;
+    const elapsed=Math.max(12,Math.min(40,now-lastTime));
+    previous=v;
+    lastTime=now;
+    if(!moving || !old || old.frame!==v.frame) return false;
+    const travel=Math.max(
+      Math.abs(v.min.x-old.min.x),Math.abs(v.max.x-old.max.x),
+      Math.abs(v.min.y-old.min.y),Math.abs(v.max.y-old.max.y));
+    const span=Math.max(v.max.x-v.min.x,v.max.y-v.min.y);
+    return travel/span < elapsed*(slow ? .00068 : .00038);
+  }
   // A full-screen sampler can submit one short step at a time. A new
   // camera move cancels the very next step, including the final blit.
   // drawTo remains synchronous for exports and comparisons.
@@ -12,7 +28,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     function resume() {
       const stop=performance.now()+5;
       do {
-        if(step()) return;
+        if(step()) {pending=null;return;}
       } while(performance.now()<stop);
       pending=setTimeout(resume,0);
     }
@@ -23,8 +39,20 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
   // a sequence of small adjustments never accumulates blur or drift.
   let cached,detail,bounds,draftBounds;
   function discard() {
+    clearTimeout(pending);
+    pending=null;
     cached?.cancel?.();
     cached=null;
+  }
+  function full(viewport,dpr,hasPreview=false) {
+    discard();
+    draw(output,{...viewport,defer,hasPreview},dpr);
+    // An inward zoom can start with the actual pixels on screen.
+    // Wait until a crop is requested before paying for the copy.
+    if(reuse && canvas.width*canvas.height<=sharpBudget) cached={
+      sharp:true,initial:viewport,frame:viewport.frame,site:viewport.site,
+      width:canvas.width,height:canvas.height,dpr,factor:1,hideCoverage:viewport.hideCoverage,
+      x:viewport.min.x,y:viewport.min.y,pixel:viewport.pixel,progressive:false,native:true,onscreen:true};
   }
   // A sharper image can still cover a closer view while its replacement
   // is being computed. Use world coordinates to crop it without drift.
@@ -54,29 +82,43 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     output.drawImage(sharp?detail:preview,...(sample??rect),0,0,width,height);
   }
   function render(viewport,dpr,moving) {
-    clearTimeout(pending);
+    clearTimeout(settle);
     const {width,height}=canvas;
-    const progressive=refine?.accepts(viewport);
+    slow=gentle(viewport,moving);
+    const progressive=!!refine?.accepts(viewport);
     if(!progressive && (!moving || !previewWhen(viewport))) {
-      discard();
       bounds=draftBounds=null;
-      return draw(output,{...viewport,defer},dpr);
+      return full(viewport,dpr);
     }
     const {min,pixel,hideCoverage}=viewport;
-    const margin=reuse ? .13 : 0;
-    const pixels=typeof budget==='function' ? budget(viewport) : budget;
+    // Slow exploration can amortise a sharp frame over many tiny
+    // movements. Keep the worker's independent progressive passes.
+    const sharp=slow && reuse && !progressive;
+    const margin=!reuse ? 0 : sharp ? .05 : .13;
+    const pixels=sharp ? sharpBudget : typeof budget==='function' ? budget(viewport) : budget;
     const factor=Math.min(1,Math.sqrt(pixels/(width*height))/(1+2*margin));
-    if(factor===1 && !reuse) return draw(output,viewport,dpr);
+    if(factor===1 && !reuse) {discard();return draw(output,viewport,dpr);}
     const w=Math.ceil(width*factor*(1+2*margin)),h=Math.ceil(height*factor*(1+2*margin));
     let rect;
-    if(reuse && cached && cached.progressive===progressive && cached.frame===viewport.frame && cached.site===viewport.site && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
+    if(reuse && cached && cached.progressive===progressive && cached.frame===viewport.frame &&
+       cached.sharp===sharp && (cached.site===viewport.site || sharp && viewport.sameSite?.(cached.site)) &&
+       (cached.native || cached.factor===factor) && cached.dpr===dpr && cached.width===width && cached.height===height &&
        cached.hideCoverage===hideCoverage) {
       const ratio=cached.pixel/pixel;
-      if(ratio>=.81 && ratio<=1.23) {
-        const s=dpr*factor/cached.pixel;
+      if(sharp ? Math.abs(ratio-1)<.064 : ratio>=.81 && ratio<=1.23) {
+        const scale=cached.factor;
+        const s=dpr*scale/cached.pixel;
         const x=(min.x-cached.x)*s,y=(min.y-cached.y)*s;
-        const sw=width*factor/ratio,sh=height*factor/ratio;
-        if(x>=0 && y>=0 && x+sw<=w && y+sh<=h) rect=[x,y,sw,sh];
+        const sw=width*scale/ratio,sh=height*scale/ratio;
+        const ow=cached.native?width:w,oh=cached.native?height:h;
+        if(x>=0 && y>=0 && x+sw<=ow && y+sh<=oh && !(cached.onscreen && pending!=null)) {
+          if(cached.onscreen) {
+            preview.width=width;preview.height=height;
+            draft.drawImage(canvas,0,0);
+            cached.onscreen=false;
+          }
+          rect=[x,y,sw,sh];
+        }
       }
     }
     if(!rect) {
@@ -90,10 +132,18 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
           preview.width=w;
           preview.height=h;
         }
-        draw(draft,padded,dpr*factor,true);
+        if(sharp) {
+          // A row sampler can finish while the same image is being
+          // cropped. Only changing images, not each crop, cancels it.
+          draw(draft,{...padded,defer:step=>defer(()=>{
+            if(!step()) return false;
+            present();
+            return true;
+          })},dpr*factor,false);
+        } else draw(draft,padded,dpr*factor,true);
         draftBounds=progressive?padded:null;
       };
-      cached={initial:viewport,frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,x,y,pixel,progressive};
+      cached={sharp,initial:viewport,frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,x,y,pixel,progressive};
       if(!progressive) prepare();
       else {
         const job=cached;
@@ -132,10 +182,9 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     // A crop is useful in motion, but it may contain a different
     // level of detail or a projection centred on a previous position.
     // Once idle, keep the old image visible while resolving this view.
-    pending=setTimeout(()=>{
-      discard();
-      if(worker) render(viewport,dpr,false);
-      else draw(output,{...viewport,defer,hasPreview:true},dpr);
+    settle=setTimeout(()=>{
+      if(worker) {discard();render(viewport,dpr,false);}
+      else full(viewport,dpr,true);
     },75);
   }
   render.drawTo=draw;
@@ -143,7 +192,8 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     discard();
     refine?.stop();
     bounds=detail=draftBounds=null;
-    clearTimeout(pending);
+    clearTimeout(settle);
+    previous=null;slow=false;
     preview.width=preview.height=0;
   };
   return render;

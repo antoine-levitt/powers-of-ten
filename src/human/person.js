@@ -80,6 +80,16 @@ const humanViews=[
   ['corneocyte','Corneocyte',{x:fingertip.x+.00014,y:fingertip.y},.000125,'dead skin cell keratin'],
   ['sweatPore','Sweat pore',fingertip,.00039,'skin perspiration sweat water']
 ];
+// The same threshold applies to everyone. At close range the hands,
+// hair and trouser cuff also have their own surface samples.
+function anatomyOpacity(span,focus) {
+  if(focus && span<.37) {
+    const {xMM:x,yMM:y}=focus;
+    if(y< -824 || Math.abs(x)>236 && y> -144 && y<131 || x< -42 && y>606)
+      return refinement(span,.23,.37);
+  }
+  return 1-refinement(span,2.24,2.66);
+}
 function picnicScene(leaf) {
   const detail=leaf.floor?.detail;
   const scenes={};
@@ -109,31 +119,25 @@ function picnicScene(leaf) {
     const people=figure(p.site).people;
     return people.find(b=>x<b.x+499*b.scale)??people.at(-1);
   }
-  function chestPoint(p,body=p.site.diagram?.body??owner(p)) {
+  function chestPoint(p,body=owner(p)) {
     const xMM=((p.x-picnic.x)*1000-body.x)/body.scale;
     const yMM=((p.y-picnic.y)*1000-body.y)/body.scale;
     return {...p,body,xMM,yMM};
   }
-  // One owner for the entire viewport. Label probes carry the camera's
-  // site, so they cannot pick clothes or a neighbour through the plate.
+  // Only the blend belongs to the camera. Each point still belongs to
+  // the person, cloth or patch of grass at its actual position.
   function select(p) {
     const {site}=p;
-    let diagram;
-    if(site.span<2.66 && site.occupied && !site.plan.hall && inside(p)) {
-      const body=owner(p),opacity=chest().reveal(chestPoint(p,body));
-      if(opacity) diagram={body,opacity};
-    }
-    if(!diagram && !site.diagram) return p;
-    return {...p,site:{...site,diagram}};
-  }
-  function paintPlate(c,v,dpr,p) {
-    chest().paint(c,chestPoint(p),v.pixel,dpr,p.site.diagram.opacity);
+    if(site.span>=2.66 || !site.occupied || site.plan.hall) return p;
+    const anatomy=anatomyOpacity(site.span,site.span<.37 && inside(p) && chestPoint(p));
+    if(anatomy===site.anatomy) return p;
+    return {...p,site:{...site,anatomy}};
   }
   function* landmarks(centre,px) {
     const site=centre.site,people=figure(site).people;
     // At short range attach all anchors to the person under the camera.
     // Wide views keep just one label for each kind of structure.
-    const body=site.diagram?.body??(site.span<1.6 && Number.isFinite(centre.x)?owner(centre):people[0]);
+    const body=site.span<2.66 && Number.isFinite(centre.x)?owner(centre):people[0];
     for(const [key,,point] of humanViews) {
       if(key==='blanket' && px>=.003) continue;
       if(['blanket','grass','grassCell','fabric'].includes(key)) {
@@ -163,13 +167,15 @@ function picnicScene(leaf) {
     }
   }
   function part(p) {
-    const tip=finger(p);
+    const exposed=p.site.anatomy>=.5;
+    const tip=!exposed && finger(p);
     if(tip) return tip.opening?'sweatPore':'fingerprint';
     const {x,y}=mm(p,picnic);
     const art=figure(p.site);
     pen??=document.createElement('canvas').getContext('2d');
     for(let i=art.layers.length-1;i>=0;i--) {
       const layer=art.layers[i];
+      if(exposed && i>=art.clothes && layer.topic!=='hair') continue;
       if(layer.fill && pen.isPointInPath(layer.path,x,y)) return layer.topic;
     }
     return 'blanket';
@@ -288,6 +294,14 @@ function picnicScene(leaf) {
   function paint(c,v,dpr,p,child) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
+    const opacity=p.site.anatomy??0;
+    // Once well inside the chest, don't rasterise the blanket behind
+    // the specimen or pick textile atoms through an organ.
+    if(opacity===1 && r<60) {
+      const q=chestPoint(p),reach=r/q.body.scale;
+      if(Math.abs(q.xMM+35)+reach<132 && Math.abs(q.yMM+488)+reach<112)
+        return chest().paint(c,q,px,dpr);
+    }
     const cloth=px<65e-6 && part(p);
     const keratin=surface(cloth) || hard(cloth);
     if(cloth==='hair' && px<=1e-9/.024) return paintHair(c,v,dpr,p);
@@ -308,8 +322,17 @@ function picnicScene(leaf) {
     c.save();
     c.lineJoin=c.lineCap='round';
     c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
-    let shadow=true;
-    for(const layer of art.layers) {
+    let shadow=true,diagram=c;
+    // During the handoff, compose a complete second image over the same
+    // bedding. The clothes disappear at the same rate the anatomy appears.
+    for(let i=0;i<art.layers.length;i++) {
+      const layer=art.layers[i];
+      if(i===art.clothes && opacity>0 && opacity<1) {
+        diagram=chest().scratch(w,h);
+        diagram.clearRect(0,0,w,h);
+        diagram.drawImage(c.canvas,0,0);
+      }
+      if(opacity===1 && i>=art.clothes && layer.topic!=='hair') continue;
       // Skip the grass under an opaque blanket even after translation.
       if(layer.topic==='grass' && r<580 && a.x-r>art.people[0].x-650 &&
           a.x+r<art.people.at(-1).x+650 && Math.abs(a.y-art.people[0].y)+r<1060) continue;
@@ -319,7 +342,9 @@ function picnicScene(leaf) {
         shadow=false;
         if(k<5) {
           c.save();c.translate(8,10);c.fillStyle='#653a2719';
-          for(const q of art.layers) if(q.fill && q.topic!=='blanket' && q.topic!=='grass') c.fill(q.path);
+          for(let j=art.people[0].art.bedding;j<(opacity?art.clothes:art.layers.length);j++) {
+            if(art.layers[j].fill) c.fill(art.layers[j].path);
+          }
           c.restore();
         }
       }
@@ -328,9 +353,13 @@ function picnicScene(leaf) {
       if(layer.fill) {c.fillStyle=tone[layer.fill]??layer.fill;c.fill(layer.path);}
       if(layer.stroke) {c.strokeStyle=tone[layer.stroke]??layer.stroke;c.lineWidth=layer.width;c.stroke(layer.path);}
       material(c,layer,k,a,r);
+      if(diagram!==c && layer.topic==='hair' && layer.fill) {
+        diagram.save();diagram.setTransform(c.getTransform());
+        diagram.fillStyle=layer.fill;diagram.fill(layer.path);diagram.restore();
+      }
     }
     if(k>16 && keratin && cloth!=='fingerprint' && cloth!=='hair') surfaceRelief(c,k,cloth);
-    if(k>3) {
+    if(k>3 && opacity<1) {
       for(const member of art.people) {
         const s=member.scale;
         if(Math.abs(a.x-member.x-410*s)>r+100*s) continue;
@@ -343,6 +372,13 @@ function picnicScene(leaf) {
       }
     }
     c.restore();
+    if(opacity) for(const body of art.people) {
+      if(Math.abs(a.x-body.x)>r+495*body.scale || Math.abs(a.y-body.y)>r+886*body.scale) continue;
+      chest().paint(diagram,chestPoint(p,body),px,dpr);
+    }
+    if(diagram!==c) {
+      c.save();c.resetTransform();c.globalAlpha=opacity;c.drawImage(diagram.canvas,0,0);c.restore();
+    }
     if(grass) {
       c.save();cells();c.restore();
     }
@@ -383,6 +419,6 @@ function picnicScene(leaf) {
   function labelVisible(context,hit) {
     return !allowed.has(context) || allowed.get(context).includes(hit.topic);
   }
-  return {box,inside,inspect,context,paint,select,paintPlate,labelVisible,landmarks,
+  return {box,inside,inspect,context,paint,select,labelVisible,landmarks,
     minSpan:p=>chest().minSpan(chestPoint(p))};
 }

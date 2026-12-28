@@ -51,8 +51,8 @@ halls keep their roofs.
 In each garden, [one to four people](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
 are asleep on a [woven blanket](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fabric).
 The blankets occupy different parts of the gardens. Each person lies face-up
-with their head towards the top of the screen. Zoom towards the torso to
-open the [whole-body diagram](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy).
+with their head towards the top of the screen. As you zoom in, everyone
+on the blanket changes to the [whole-body diagram](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy).
 One leg exposes muscle and the other exposes bones. Both legs have both layers.
 The diagram combines structures at different depths and omits the ribs.
 Most organs have labels and descriptions at this scale.

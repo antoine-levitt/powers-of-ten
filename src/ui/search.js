@@ -59,7 +59,13 @@ const atlasIndex=(()=>{
     id:'leaf',topic,name,terms,enclosing:topic!=='grassCell',planet:true,
     view(scene,camera) {
       const site=scene.globe.models.block.frame(span);
-      if(topic==='anatomy') return {target:{...point,site},pixel:Math.max(span/camera.w,2.18/camera.h)};
+      if(topic==='anatomy') {
+        const pixel=Math.max(span/camera.w,2.18/camera.h);
+        // Keep the entire household in frame when the screen allows.
+        const extra=picnicWidth(site)*.001;
+        const x=point.x+(camera.w*pixel>=extra+1.3 ? extra/2 : 0);
+        return {target:{...point,x,site},pixel};
+      }
       if(topic==='person') {
         const extra=picnicWidth(site)*.001;
         return {target:{...point,x:point.x+extra/2,site},pixel:Math.max((1.58+extra)/camera.w,2.95/camera.h)};

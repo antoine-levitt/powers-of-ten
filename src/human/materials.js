@@ -104,10 +104,16 @@ function picnicMaterials() {
     for(let i=0;i<760;i++) {
       const h=terrain.hash(i,22),x=s*(h&65535)/65536,y=s*(h>>>16)/65536;
       const length=19+h%38,width=1.3+(h%17)*.085,curve=8*Math.sin(i*12);
+      const angle=i*2.39+Math.cos(i*.38);
+      const dx=curve*Math.cos(angle)+length*Math.sin(angle);
+      const dy=curve*Math.sin(angle)-length*Math.cos(angle);
       for(const u of [x,x>s/2?x-s:x+s]) for(const v of [y,y>s/2?y-s:y+s]) {
         if(u< -60 || u>s+60 || v< -60 || v>s+60) continue;
-        if(view && Math.hypot(u-view.x,v-view.y)>view.r+length+4) continue;
-        g.save();g.translate(u,v);g.rotate(i*2.39+Math.cos(i*.38));
+        // Reject blades whose entire chord misses the visible portion
+        // of this tile. The padding includes curvature, width and shadow.
+        if(view && (Math.abs(u+dx/2-view.x)>view.rx+Math.abs(dx)/2+6 ||
+                    Math.abs(v+dy/2-view.y)>view.ry+Math.abs(dy)/2+6)) continue;
+        g.save();g.translate(u,v);g.rotate(angle);
         const blade=new Path2D();
         blade.moveTo(-width,0);
         blade.bezierCurveTo(curve*.25-width,-length*.32,curve-width,-length*.83,curve,-length);
@@ -119,12 +125,13 @@ function picnicMaterials() {
         // Keep the midrib in the stamp. Finer veins only resolve in
         // the close-up, which visits just the blades in the viewport.
         const veins=refinement(k,5,14),alpha=g.globalAlpha;
-        if(veins) g.clip(blade);
+        // The vein control points interpolate the two blade edges.
+        // They converge at the tip without a separate clip per blade.
         const count=veins?3:0;
         for(let j=-count;j<=count;j++) {
           const a=j*width/4;
           g.globalAlpha=j?alpha*veins:alpha;
-          g.beginPath();g.moveTo(a,0);g.bezierCurveTo(curve*.25+a,-length*.32,curve+a,-length*.83,curve,-length);
+          g.beginPath();g.moveTo(a,0);g.bezierCurveTo(curve*.25+a,-length*.32,curve+a,-length*.835,curve,-length);
           g.lineWidth=j?.067:.21;g.strokeStyle=j<0?'#36491d66':'#f3fc9299';g.stroke();
         }
         g.restore();
@@ -152,11 +159,12 @@ function picnicMaterials() {
         // Use the very same paths as the overview tile once the veins
         // are wide enough to see. Clip each repeat at the tile boundary.
         c.save();c.clip(path);
-        for(let x=Math.floor((a.x-r)/s)*s;x<a.x+r;x+=s)
-          for(let y=Math.floor((a.y-r)/s)*s;y<a.y+r;y+=s) {
+        const rx=c.canvas.width/(2*k),ry=c.canvas.height/(2*k);
+        for(let x=Math.floor((a.x-rx)/s)*s;x<a.x+rx;x+=s)
+          for(let y=Math.floor((a.y-ry)/s)*s;y<a.y+ry;y+=s) {
             c.save();c.translate(x,y);
             c.beginPath();c.rect(0,0,s,s);c.clip();
-            lawn(c,s,k,{x:a.x-x,y:a.y-y,r});
+            lawn(c,s,k,{x:a.x-x,y:a.y-y,rx,ry});
             c.restore();
           }
         c.restore();return;

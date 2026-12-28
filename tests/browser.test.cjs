@@ -3585,13 +3585,28 @@ test('front view follows one sleeper and separates heart capillaries from muscle
       const centre=member.point(picnic);
       c.place({...centre,site},c.middle,zoom(1.12*member.scale));
       const frame=c.centre.site;
-      if(frame.diagram?.body.x!==member.x) throw Error('Wrong diagram owner');
+      if(frame.anatomy!==1) throw Error('Missing anatomy view');
       for(const [topic,,x,y] of anatomyViews.slice(1)) {
         const p={...member.point(onPicnic(x,y)),site:frame};
         const actual=block.inspect(p,c.pixel).topic;
         if(actual!==topic) throw Error('Anatomy label '+[topic,actual,member.scale]);
       }
     }
+    // Inspect several people without changing the camera. Between
+    // them the blanket must remain both visible and selectable.
+    const centre=members[1].point(picnic);
+    c.place({...centre,site},c.middle,zoom(2.2));
+    const household=c.centre.site;
+    for(const member of members) {
+      const organ={...member.point(coronaryPoint),site:household};
+      if(block.inspect(organ,c.pixel).topic!=='heart') throw Error('Only one diagram visible');
+    }
+    const gap={...members[1].point(onPicnic(-364,260)),site:household};
+    if(block.inspect(gap,c.pixel).topic!=='blanket') throw Error('Blanket hidden by plate');
+    draw.drawTo(g,c.viewport,1);
+    const pos=c.screen(gap);
+    const [red,green,blue]=g.getImageData(pos.x,pos.y,1,1).data;
+    if(red<blue+20 || green<blue+10) throw Error('Blanket replaced by a backdrop');
     for(const key of ['brain','stomach','quadriceps','femur']) {
       c.place(start(key),c.middle,zoom(.42));
       c.move(c.centre,c.middle,zoom(1e-8));
@@ -3627,4 +3642,38 @@ test('front view follows one sleeper and separates heart capillaries from muscle
     blood.paint(g,{x:0,y:0},21e-9/768,1);
     if(!count || count>250) throw Error('Expected cached haemoglobin images, drew '+count);
   });
+});
+
+test('slow desktop zoom keeps fine detail in motion and fast zoom uses a draft',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1600,height:900}});
+  await page.goto(atlasURL+'#leaf/locate-heart');
+  await page.waitForSelector('#stage span:text-is("Heart")',{timeout:5000});
+  const result=await page.evaluate(()=>{
+    const {draw,scene}=specimens.leaf,c=new Camera(scene);c.resize(innerWidth,innerHeight);
+    const {target,pixel}=atlasIndex.find(e=>e.topic==='heart').view(scene,c);
+    const ctx=view.getContext('2d'),original=ctx.drawImage,widths=[];
+    const z=Math.log10(c.base/pixel);
+    c.place(target,c.middle,z);
+    draw(c.viewport,1,false);
+    ctx.drawImage=function(src,...args) {
+      if(args.length===8) widths.push(args[2]);
+      return original.call(ctx,src,...args);
+    };
+    const pointer={x:590,y:380},fixed=c.world(pointer);
+    for(let i=1;i<=48;i++) {
+      c.move(fixed,pointer,z+i*.00145);
+      draw(c.viewport,1,true);
+    }
+    const crops=widths.splice(0);
+    c.move(fixed,pointer,z+.3);
+    draw(c.viewport,1,true);
+    ctx.drawImage=original;
+    return {count:crops.length,smallest:Math.min(...crops),fast:widths.at(-1)};
+  });
+  assert.equal(result.count,48);
+  assert.ok(result.smallest>1490,JSON.stringify(result));
+  assert.ok(result.fast<800,JSON.stringify(result));
 });

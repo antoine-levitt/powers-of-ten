@@ -26,6 +26,7 @@ function chestSample() {
   const mm=p=>({x:p.xMM,y:p.yMM});
   function region(p,span=p.site.span/p.body.scale) {
     const {x,y}=mm(p);
+    if(Math.abs(x)>500 || Math.abs(y)>880) return;
     if(x< -175 || x>105 || y< -621 || y> -360) return body.at(x,y);
     const key=heart.at(x,y,span);
     if(key) return key;
@@ -34,19 +35,7 @@ function chestSample() {
     if(pen.isPointInPath(lungs,x,y)) return 'lung';
     return body.at(x,y)??'chest';
   }
-  // The hands, hair and trouser fabric still have surface specimens.
-  // Reserve those routes at close range. The rest of the plate stops
-  // at the last available level of detail for the selected organ.
-  function reveal(p) {
-    const {x,y}=mm(p),span=p.site.span/p.body.scale;
-    if(span>=2.66) return 0;
-    const edge=Math.max(Math.abs(x-12)-456,Math.abs(y+15)-862);
-    const surface=y< -824 || Math.abs(x)>236 && y> -144 && y<131 ||
-      x< -42 && y>606;
-    return (1-refinement(span,2.24,2.66))*(1-refinement(edge,0,Math.min(30,span*110)))*
-      (surface?refinement(span,.23,.37):1);
-  }
-  const visible=p=>(p.site.diagram?.opacity??reveal(p))>=.5;
+  const visible=p=>(p.site.anatomy??anatomyOpacity(p.site.span,p))>=.5;
   function inspect(p,px,context=false) {
     const span=p.site.span/p.body.scale;
     if(p.site.span>3.7) return;
@@ -56,7 +45,8 @@ function chestSample() {
       return;
     }
     const key=region(p);
-    if(!key || context && span>.78) return scenes.anatomy;
+    if(!key) return;
+    if(context && span>.78) return scenes.anatomy;
     if(!context && span>.78 && key==='coronary') return scenes.heart;
     if(bodyKeys.has(key)) return scenes[key];
     if(context && span>.38) return scenes.chest;
@@ -77,7 +67,8 @@ function chestSample() {
   function minSpan(p) {
     if(!visible(p)) return 0;
     const key=region(p,0);
-    if(!key || key==='chest' || bodyKeys.has(key)) return .065*p.body.scale;
+    if(!key) return 0;
+    if(key==='chest' || bodyKeys.has(key)) return .065*p.body.scale;
     if(key==='trachea') return .046*p.body.scale;
     if(valves.has(key)) return .011*p.body.scale;
     if(key==='myocardium') return muscle.minSpan(rel(p,cardiacPoint));
@@ -123,7 +114,7 @@ function chestSample() {
     for(let i=0;i<11;i++) line(shape('M-40 '+(-606+i*7)+' q7 3 14 0'),'#926456',1.8);
     heart.paint(c,span,detail);
   }
-  function paint(c,p,px,dpr,opacity) {
+  function paint(c,p,px,dpr) {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
     const k=.001*p.body.scale*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
     const key=region(p);
@@ -131,37 +122,26 @@ function chestSample() {
     if(r<.5 && key==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
     if(r<.5 && key==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
     c.save();c.resetTransform();
-    if(opacity===1) {c.fillStyle='#e3ece5';c.fillRect(0,0,w,h);}
     c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
-    if(opacity<1) {
-      // Composite once. Fading the layers separately exposes vessels
-      // and airways which should be hidden behind the heart.
-      const g=scratch(w,h);
-      g.fillStyle='#e3ece5';g.fillRect(0,0,w,h);
-      g.save();g.setTransform(c.getTransform());
-      illustration(g,span,key);g.restore();
-      c.resetTransform();c.globalAlpha=refinement(opacity,.14,.86);c.drawImage(g.canvas,0,0);
-    } else {
-      let sample;
-      // The cavities clip a single blood layer. Use it for the surface
-      // artery last, when its stroke can safely mask the scratch image.
-      function detail(name,path) {
-        if(name==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
-        if(px>=31e-6) return;
-        if(name==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
-        if(!sample) {
-          sample=scratch(w,h);
-          sample.clearRect(0,0,w,h);
-          blood.paint(sample,rel(p,coronaryPoint),px,dpr);
-        }
-        if(path) {
-          sample.save();sample.setTransform(c.getTransform());sample.globalCompositeOperation='destination-in';
-          sample.lineWidth=2.8;sample.lineCap=sample.lineJoin='round';sample.stroke(path);sample.restore();
-        }
-        c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
+    let sample;
+    // The cavities clip a single blood layer. Use it for the surface
+    // artery last, when its stroke can safely mask the scratch image.
+    function detail(name,path) {
+      if(name==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
+      if(px>=31e-6) return;
+      if(name==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
+      if(!sample) {
+        sample=scratch(w,h);
+        sample.clearRect(0,0,w,h);
+        blood.paint(sample,rel(p,coronaryPoint),px,dpr);
       }
-      illustration(c,span,key,px<50e-6 ? detail : null);
+      if(path) {
+        sample.save();sample.setTransform(c.getTransform());sample.globalCompositeOperation='destination-in';
+        sample.lineWidth=2.8;sample.lineCap=sample.lineJoin='round';sample.stroke(path);sample.restore();
+      }
+      c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
+    illustration(c,span,key,px<50e-6 ? detail : null);
     c.restore();
   }
   let layer;
@@ -170,7 +150,7 @@ function chestSample() {
     if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
     return layer.getContext('2d');
   }
-  return {inspect,paint,minSpan,reveal};
+  return {inspect,paint,minSpan,scratch};
 }
 
 function chestGuide(add) {

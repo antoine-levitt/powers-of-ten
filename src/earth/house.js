@@ -119,7 +119,6 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     street:scene('street','Street','Earth','City')
   };
   function surface(p) {
-    if(p.site.diagram?.opacity>=.5) return 'picnic';
     if(!p.site.occupied || !within(lot,p)) return;
     if(!p.site.plan.hall && visitor.inside(p)) return 'picnic';
     const key=city.parcel(p.site,p.x,p.y);
@@ -302,11 +301,6 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     c.restore();
   }
   function paint(c,v,dpr,p,alpha,moving,child) {
-    const {diagram}=p.site;
-    if(!diagram || diagram.opacity<1) paintGarden(c,v,dpr,p,alpha,moving,child);
-    if(diagram) visitor.paintPlate(c,v,dpr,p);
-  }
-  function paintGarden(c,v,dpr,p,alpha,moving,child) {
     const px=v.pixel,k=dpr/px,w=c.canvas.width,h=c.canvas.height;
     const area=box(p.x-w/(2*k),p.y-h/(2*k),w/k,h/k);
     const lawn=visitor.box(p.site);
@@ -599,6 +593,31 @@ function drawPaving(c,area) {
   }
 }
 
+// Small fittings need a visible rim and a cast shadow even at block scale.
+function roofGlass(c,x,y,w,h) {
+  c.save();c.translate(x,y);
+  c.fillStyle='#37282166';c.fillRect(.12,.17,w,h);
+  c.fillStyle='#fff0d4';c.fillRect(0,0,w,h);
+  c.fillStyle='#5690a2';c.fillRect(.08,.08,w-.16,h-.16);
+  c.fillStyle='#bce1e4';c.beginPath();c.moveTo(.08,.08);c.lineTo(w*.79,.08);
+  c.lineTo(.08,h*.82);c.fill();
+  c.fillStyle='#fff9e7';c.fillRect(w/2-.035,.06,.07,h-.12);
+  c.restore();
+}
+function roofFan(c,x,y) {
+  c.save();c.translate(x,y);
+  c.fillStyle='#39313766';c.fillRect(-.45,-.37,1.24,1.24);
+  c.fillStyle='#f6f2e3';c.fillRect(-.62,-.62,1.24,1.24);
+  c.fillStyle='#5e737a';c.beginPath();c.arc(0,0,.51,0,Math.PI*2);c.fill();
+  c.fillStyle='#c2d2cd';
+  for(let i=0;i<5;i++) {
+    c.rotate(Math.PI*2/5);
+    c.beginPath();c.moveTo(0,0);c.lineTo(.33,-.24);c.quadraticCurveTo(.59,.04,.32,.13);c.fill();
+  }
+  c.fillStyle='#faf8e6';c.beginPath();c.arc(0,0,.12,0,Math.PI*2);c.fill();
+  c.restore();
+}
+
 // Building plan in the same metres as the footprints used for picking.
 function drawBlock(c,open,px,area,site,roofOnly=false) {
   const {style,plan}=site;
@@ -625,17 +644,16 @@ function drawBlock(c,open,px,area,site,roofOnly=false) {
       // Roof access, light wells and a row of extractor fans.
       rect(x+.7,y+1,2.6,3.8,'#647177','#f2e7d4',.16);
       rect(x+1.6,y+1.3,1.3,2.8,'#a8c2c7','#384757',.09);
-      for(let j=0;j<3;j++) {
-        const u=x+4.8+1.86*j;
-        rect(u,y+.8,1.27,1.27,'#677577','#dde2d8',.12);
-        disc(u+.64,y+1.44,.45,'#3f5055');
-        for(let i=0;i<5;i++) line(u+.27,y+1.18+.13*i,u+1.01,y+1.18+.13*i,.041,'#bed1c9');
+      for(let u=5;u<w-1.6;u+=1.9) roofFan(c,x+u,y+1.65);
+      const n=Math.floor((w-1.5)/2.8);
+      for(let j=0;j<n;j++) {
+        const u=x+.64+j*2.8;
+        rect(u,y+h-2.85,2.52,1.86,'#28486a','#e4e6d9',.1);
+        for(let i=1;i<4;i++) box(u+i*.63,y+h-2.85,.042,1.86,'#98b9d1');
+        box(u,y+h-1.94,2.52,.04,'#98b9d1');
       }
-      for(let j=0;j<3;j++) {
-        rect(x+1.1+j*3.1,y+h-3.23,2.54,1.86,'#52727b','#f4e5cf',.12);
-        for(let i=1;i<=3;i++) box(x+1.1+j*3.1+i*.63,y+h-3.2,.056,1.8,'#b1cece');
-      }
-      if(shop) for(let j=0;j<24;j++) box(x+w-.95,y+.6+j*.4,.92,.4,j%2?'#b04732':'#f6e2b2');
+      if(shop) for(let j=0;j<Math.floor((h-1)/.4);j++)
+        box(x+w-.95,y+.5+j*.4,.92,.4,j%2?'#b04732':'#f6e2b2');
       return;
     }
     if(style===6 || style===7) {
@@ -646,19 +664,19 @@ function drawBlock(c,open,px,area,site,roofOnly=false) {
       for(let i=.24;i<w;i+=slate?.52:.22) box(x+i,y,.044,h,'#ffecdb57');
       box(x+w/2-.14,y,.28,h,slate?'#46515b':'#743626');
       box(x+w/2-.1,y,.08,h,'#ecdaba');
-      for(const u of [x+1,x+w-2.7]) rect(u,y+2,1.7,2.4,'#405767','#c5ccbe',.13);
+      if(plan.variant===0) roofGlass(c,x+w*.25-.52,y+h*.54,1.04,1.36);
+      else if(plan.variant===2) {
+        box(x+w*.68+.27,y+1.54,.8,.8,'#3f291e88');
+        rect(x+w*.68,y+1.22,.7,.7,'#713e32','#f3d9b2',.14);
+      }
       return;
     }
     if(style===2) {
       rect(x+.1,y+.1,w-.2,h-.2,'#bdb59f','#f3e8cf',.2);
       for(let i=1;i<w-1;i++) line(x+i,y+.3,x+i,y+h-.3,.026,'#918f84');
-      for(const a of [1,2.65]) {
-        box(x+a+.25,y+1.4,1.26,1.34,'#807565');
-        rect(x+a,y+1,1.26,1.34,'#adada6','#eae5d8',.09);
-        disc(x+a+.63,y+1.67,.52,'#56595d');
-        disc(x+a+.63,y+1.67,.17,'#b8bdba');
-      }
-      rect(x+w-4,y+h-3,2.7,1.7,'#7297a8','#f2ece4',.16);
+      roofFan(c,x+1.7,y+1.7);
+      if(plan.variant%2) roofFan(c,x+3.46,y+1.7);
+      roofGlass(c,x+w-3.1,y+h-2.6,1.85,1.22);
       return;
     }
     if(style===1) {
@@ -685,7 +703,7 @@ function drawBlock(c,open,px,area,site,roofOnly=false) {
     box(x,y+h/2-.095,w,.21,'#78382a');box(x,y+h/2-.1,w,.14,'#f1ac6d');
     if(style===3) {
       box(x,y,w,h,'#6e201e60');
-      for(const t of [2.4,5.2]) rect(x+t,y+1.7,1.35,1.86,'#72a2ae','#edc596',.14);
+      if(plan.variant!==1) roofGlass(c,x+w*.55,y+1.5,1.22,1.52);
     }
     box(x+.88,y+1.06,.87,.82,'#65332399');
     rect(x+.7,y+.82,.66,.62,'#422f29','#edc596',.109);
@@ -799,13 +817,7 @@ function drawWing(c,plan,[x,y,w,h]) {
       box(1.1,1.15,w*.33-.4,h*.44-.4,'#e3dfce');
       for(let i=0;i<3;i++) box(1.32,1.5+i*.62,w*.33-.86,.33,'#5e8188');
     }
-    for(let i=0;i<Math.floor(h/2.2);i++) {
-      const v=.8+i*2.08;
-      box(w-2.22,v+.25,1.53,1.48,'#36465488');
-      box(w-2.42,v,1.53,1.48,'#eef1df');
-      c.beginPath();c.arc(w-1.66,v+.74,.56,0,2*Math.PI);c.fillStyle='#455a61';c.fill();
-      for(let j=0;j<5;j++) box(w-2.08,v+.38+.17*j,.85,.063,'#96a4a2');
-    }
+    if(w>3) for(let v=1.38;v<h-1;v+=3.8) roofFan(c,w-1.46,v);
   } else {
     // Hip roofs. Keep the ridge parallel to the long side of a wing.
     c.save();
@@ -824,10 +836,7 @@ function drawWing(c,plan,[x,y,w,h]) {
     box(inset,m-.11,w-2*inset,.22,'#77413a');
     box(inset,m-.11,w-2*inset,.09,'#f9d29d');
     if(h>4) {
-      for(let i=inset+.5;i<w-inset-1.2;i+=4.2) {
-        box(i+.13,m+.65,1.15,.85,'#462d2c');box(i,m+.52,1.15,.85,'#f9ddad');
-        box(i+.08,m+.6,.99,.69,'#42606d');box(i+.54,m+.58,.06,.73,'#fce5cc');
-      }
+      if(w>9 && plan.variant%2===0) roofGlass(c,w*.5-.55,m+.55,1.1,.94);
       box(w-inset-.28,m-.83,.78,.85,'#50353688');
       box(w-inset-.56,m-1.17,.73,.77,'#f4cb9c');
       box(w-inset-.42,m-1.03,.45,.49,'#54342e');

@@ -54,6 +54,7 @@ function restingFigure(id=0,child=false) {
   shape('M-263 -816 Q-243 -917 -190 -911 L210 -846 Q240 -837 219 -778 L194 -619 L-259 -649Z','#b98559');
   shape('M-273 -713 L-250 -875 Q-246 -909 -196 -918 L190 -873 Q233 -873 224 -819 L200 -659 Q187 -625 102 -639 L-251 -684Z','#8a4441','#753531',5);
   pen('M-245 -754 Q-214 -823 -134 -796 M126 -833 L202 -839 M99 -744 L200 -699','#b9664f',13);
+  const clothes=layers.length;
   topic='person';
   const skin='skin',shade='shade',light='light',line='#573125';
   const jeans='#27516a',deep='#143547',seam='#6990a1';
@@ -189,7 +190,7 @@ function restingFigure(id=0,child=false) {
       pen('M'+(u-5)+' '+v+'q5 1.8 10 -0.5 M'+(u-3)+' '+(v-1.6)+'l6 -.35',shade,.64);
     }
   }
-  return {layers,bedding,palm,turn,woman};
+  return {layers,bedding,clothes,palm,turn,woman};
 }
 
 // Offsets are in mm from the first adult. The same transform places
@@ -233,12 +234,15 @@ function picnicFigures() {
       const width=layer.topic==='grass'?2100:1300;
       return transformed(layer,new DOMMatrix().translate(dx*1000+extra/2,dy*1000).scale(1+extra/width,1));
     });
-    for(const body of people) {
-      const {art,transform}=body;
-      for(const layer of art.layers.slice(art.bedding))
-        layers.push(body.x || body.y?transformed(layer,transform,body):{...layer,body});
+    // The blanket and the folded jackets remain under both views.
+    function append(body,from,to) {
+      for(const layer of body.art.layers.slice(from,to))
+        layers.push(body.x || body.y ? transformed(layer,body.transform,body) : {...layer,body});
     }
-    const group={layers,people};
+    for(const body of people) append(body,body.art.bedding,body.art.clothes);
+    const clothes=layers.length;
+    for(const body of people) append(body,body.art.clothes);
+    const group={layers,people,clothes};
     if(groups.size>=10) groups.delete(groups.keys().next().value);
     groups.set(key,group);
     return group;
