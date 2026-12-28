@@ -161,6 +161,28 @@ function start() {
   }
   let dpr, selected, frame, animation, lastCentre, context;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const settings=new URLSearchParams(location.search);
+  const glideMode=$('#glide-mode');
+  try { glideMode.value=localStorage.getItem('atlas.glide') || 'system'; } catch {}
+  if(settings.get('glide')==='on') glideMode.value='on';
+  const glideEnabled=()=>glideMode.value==='on' || (glideMode.value!=='off' && !reduced.matches);
+  const report=settings.has('traceZoom') ? $('#glide-report') : null;
+  function reportZoom(message) {
+    if(!report) return;
+    report.hidden=false;
+    report.textContent='Glide '+(glideEnabled()?'on':'off')+' · reduced motion '+(reduced.matches?'on':'off')+'\n'+message;
+  }
+  function motionChanged() {
+    glideMode.options[0].textContent='System ('+(reduced.matches?'off':'on')+')';
+    if(animation?.glide && !glideEnabled()) interrupt();
+    reportZoom('Pinch or double-tap and slide');
+  }
+  glideMode.onchange=()=>{
+    try { localStorage.setItem('atlas.glide',glideMode.value); } catch {}
+    motionChanged();
+  };
+  reduced.onchange=motionChanged;
+  motionChanged();
   const compact=matchMedia('(pointer:coarse), (max-width:635px)');
   const inspector=$('#inspect');
   const pointButton=$('#point'),stage=$('#stage');
@@ -460,20 +482,24 @@ function start() {
   // Keep the last pair even when a slow frame spans the sampling window.
   function sampleMotion(point,time) {
     const {samples}=gesture;
-    const windowMs=pointers.size===2 ? 340 : 110;
+    const windowMs=pointers.size===2 || gesture.doubleTap ? 520 : 110;
+    // The second tap can be held for seconds before the slide starts.
+    // Count only the movement when estimating a one-event flick.
+    if(gesture.doubleTap && samples.length===1)
+      samples[0].time=Math.max(samples[0].time,time-120);
     // The two pointer moves in one touch frame often share a timestamp.
     if(samples.length>1 && samples.at(-1).time===time) samples.pop();
     while(samples.length>1 && time-samples[0].time>windowMs) samples.shift();
     samples.push({point,time,z:camera.z});
   }
-  function pinchVelocity(samples,first,last,release) {
+  function zoomVelocity(samples,first,last,release) {
     // Hands slow as the fingers spread. Use the speed of the broader
     // stroke even when the last few frames change scale by very little.
     // A deliberate reversal still takes precedence over that history.
     const tail=last.z-first.z;
     const recent=Math.abs(tail)>.02 ? tail/Math.max(48,last.time-first.time) : 0;
     const start=samples[0],change=last.z-start.z;
-    if(Math.abs(change)<.10 || recent*change<0) return recent;
+    if(Math.abs(change)<.06 || recent*change<0) return recent;
 
     // Stationary touch events and subpixel jitter should not defeat a
     // hold to brake. Allow a short taper at the end of a moving pinch.
@@ -484,57 +510,60 @@ function start() {
     const carry=Math.min(.002,Math.abs(average));
     return Math.sign(change)*Math.max(Math.abs(recent),carry);
   }
-  function glide(time) {
-    const {pinch}=gesture;
-    const {samples}=pinch ?? gesture;
-    if(reduced.matches || samples.length<2) return;
+  function glide(time,zoomGesture=false) {
+    const {samples}=gesture;
+    const note=zoomGesture?reportZoom:()=>{};
+    if(!glideEnabled()) return note('Glide disabled');
+    if(samples.length<2) return note('No zoom movement recorded');
     const last=samples.at(-1);
-    // Like MapLibre GL JS, favour the last 60 ms of a pinch. Keep at
+    // Like MapLibre GL JS, favour the last 60 ms of a zoom. Keep at
     // least two intervals so one staggered pair of pointer events cannot
     // decide the direction by itself when the display is running slowly.
     let startIndex=0;
-    if(pinch) {
+    if(zoomGesture) {
       while(startIndex<samples.length-3 && last.time-samples[startIndex].time>60 &&
         last.time-samples[startIndex+1].time>=40) startIndex++;
     }
     const first=samples[startIndex];
     // A short delay before pointerup is common. Fade out the velocity
     // over a longer pause so users can place a target precisely.
-    // Pinch velocity ends when the first finger lifts. The second may
-    // lift a frame or two later, especially during a slow redraw.
-    if(pinch && time-pinch.release>180) return;
-    const pause=(pinch?.release ?? time)-last.time;
-    const weight=Math.min(1,pinch ? (170-pause)/95 : (110-pause)/65);
-    if(weight<=0 || last.time-first.time>(pinch?380:200)) return;
-    const rate=weight/Math.max(pinch?48:24,last.time-first.time);
+    const pause=time-last.time;
+    const weight=Math.min(1,zoomGesture ? (170-pause)/95 : (110-pause)/65);
+    if(weight<=0) return note('Held for '+Math.round(pause)+' ms');
+    if(last.time-first.time>(zoomGesture?800:200)) return note('Too few movement samples');
+    const rate=weight/Math.max(zoomGesture?48:24,last.time-first.time);
     const vx=(last.point.x-first.point.x)*rate;
     const vy=(last.point.y-first.point.y)*rate;
-    const vz=pinch ? weight*pinchVelocity(samples,first,last,pinch.release) : (last.z-first.z)*rate;
+    const vz=zoomGesture ? weight*zoomVelocity(samples,first,last,time) : 0;
     const speed=Math.hypot(vx,vy);
-    const zooming=Math.abs(vz)>.00035;
-    if(!zooming && speed<.13) return;
+    const zooming=Math.abs(vz)>.00022;
+    if(!zooming && speed<.13) return note('Slow release · '+samples.length+' samples');
 
     // Borrow the normal iOS scroll decay for log zoom. Integrate it
     // over elapsed time so a slow frame does not change the distance.
     // Stop the tail once it contributes very little, or after 1.5 s.
-    const pinchZoom=zooming && !!pinch;
     const decay=-Math.log(.998);
-    const rateLimit=pinchZoom ? .004 : .0017;
-    const zoomRate=Math.sign(vz)*Math.min(Math.abs(vz),rateLimit);
-    const duration=pinchZoom ? Math.min(1500,Math.log(Math.abs(zoomRate)/.00015)/decay) :
-      zooming ? 440 : Math.min(800,550+200*speed);
+    const zoomRate=Math.sign(vz)*Math.min(Math.abs(vz),.004);
+    const duration=zooming ? Math.min(1500,Math.log(Math.abs(zoomRate)/.00015)/decay) :
+      Math.min(800,550+200*speed);
     const panScale=Math.min(1,2.3/speed);
     const point=last.point;
     const anchor=camera.world(point), z=camera.z;
     const start=performance.now();
+    let frames=0;
+    note(zooming?'Zoom released':'Two-finger pan');
     animation=now=>{
       const t=Math.max(0,Math.min(1,(now-start)/duration));
-      // Pans and double-tap drags retain their shorter cubic easing.
-      const d=pinchZoom ? -Math.expm1(-decay*t*duration)/decay : duration/3*(1-(1-t)**3);
+      // Pans retain their shorter cubic easing.
+      const d=zooming ? -Math.expm1(-decay*t*duration)/decay : duration/3*(1-(1-t)**3);
       if(zooming) {
         const goal=z+zoomRate*d;
         camera.place(anchor,point,goal);
-        if(Math.abs(camera.z-goal)>1e-8) return interrupt();
+        if(Math.abs(camera.z-goal)>1e-8) {
+          note('Reached zoom limit');
+          return interrupt();
+        }
+        if(report) note('After release '+(10**(camera.z-z)).toFixed(2)+'× · '+(++frames)+' frames');
       } else camera.place(anchor,{x:point.x+vx*d*panScale,y:point.y+vy*d*panScale},z);
       if(t===1) animation=null;
       else redraw();
@@ -575,6 +604,8 @@ function start() {
       e.timeStamp-previousTap.time<=limits.interval && distance(previousTap,tap)<=limits.radius;
     previousTap=null;
     begin(e.timeStamp,!!twice);
+    if(pointers.size===2) reportZoom('Two fingers down');
+    else if(twice && touch) reportZoom('Slide to zoom');
     if(twice && selected) clearPoint();
     if(touch && !twice && tap) hold=setTimeout(()=>{
       if(!tap || pointers.size!==1) return;
@@ -596,12 +627,15 @@ function start() {
       if(travel<(touch ? touchTap : mouseTap).slop) return;
       tap=null;
     }
-    if(gesture.pinch) {
-      // The trailing finger often continues the flick briefly. A
-      // deliberate one-finger pan still takes over without a glide.
-      const grace=e.timeStamp-gesture.pinch.release<150;
+    if(gesture.trailing) {
+      // Ignore lift jitter. A deliberate drag takes over at the current
+      // zoom, not at the scale when the other finger left the screen.
+      const grace=e.timeStamp-gesture.samples[0].time<150;
       if(distance(gesture.point,point)<(grace?32:8)) return;
-      gesture.pinch=null;
+      interrupt();
+      reportZoom('Remaining finger started a pan');
+      begin(e.timeStamp);
+      return;
     }
     if(dragZoom) {
       // Anchor to the second touch, even when the thumb drifts sideways.
@@ -611,19 +645,23 @@ function start() {
       let dz=Math.log10(span/gesture.span);
       // Without a glide, give wide pinches more reach. Keep the first
       // doubling or halving one-to-one for precise placement.
-      if(reduced.matches && pointers.size===2)
+      if(!glideEnabled() && pointers.size===2)
         dz+=Math.sign(dz)*Math.max(0,Math.abs(dz)-Math.log10(2));
       camera.place(gesture.anchor,point,gesture.z+dz);
     }
     sampleMotion(dragZoom ? gesture.point : point,e.timeStamp);
+    if(report && (pointers.size===2 || dragZoom))
+      reportZoom((dragZoom?'Slide':'Pinch')+' · '+(10**(camera.z-gesture.z)).toFixed(2)+'×');
     redraw();
   };
   view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => {
     if(!pointers.delete(e.pointerId)) return;
     clearTimeout(hold);
     if(tap && e.type==='pointerup') {
-      if(gesture.doubleTap) zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
-      else {
+      if(gesture.doubleTap) {
+        reportZoom('Double tap · no slide');
+        zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
+      } else {
         if(e.pointerType!=='touch' && !compact.matches) {
           // A reset or wheel event can change the camera before its next
           // paint. Never project the old labels into the new view.
@@ -632,15 +670,23 @@ function start() {
         }
         previousTap={...tap,time:e.timeStamp,type:e.pointerType};
       }
-    } else if(!pointers.size && e.type==='pointerup') glide(e.timeStamp);
+    } else if(e.type==='pointerup') {
+      // A pinch ends on the first lift. Waiting for the second finger
+      // can lose the entire flick when one thumb stays on the glass.
+      if(pointers.size===1) glide(e.timeStamp,true);
+      else if(!pointers.size && !gesture.trailing) {
+        const slide=gesture.doubleTap && e.pointerType==='touch';
+        if(!slide) reportZoom('Pan · no double tap detected');
+        glide(e.timeStamp,slide);
+      }
+    } else if(pointers.size===1 || gesture.trailing || gesture.doubleTap) {
+      interrupt();
+      reportZoom('Browser sent '+e.type);
+    }
     tap=null;
     if(pointers.size) {
-      // Pointer events end one finger at a time. Preserve pinch velocity
-      // unless the remaining finger starts a new pan.
-      const pinch=pointers.size===1 && e.type==='pointerup' ?
-        {samples:gesture.samples,release:e.timeStamp} : null;
       begin(e.timeStamp);
-      gesture.pinch=pinch;
+      gesture.trailing=pointers.size===1;
     }
   };
   // Leave native controls alone, but suppress browser tap emulation on

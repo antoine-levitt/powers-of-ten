@@ -353,16 +353,17 @@ test('phone pans and zooms coast, while a pause or a new touch stops motion',
   const stopped=await centre();
   assert.ok(back-stopped>59 && back-stopped<110);
 
-  // A fast one-handed zoom coasts by a factor of 1.5 to 1.8.
+  // A moderate one-handed slide keeps zooming after the thumb slows.
   await page.touchscreen.tap(180,300);
   const start=Date.now();
   await send('touchStart',180,300,start);
-  await send('touchMove',180,350,start+30);
-  await send('touchMove',180,415,start+60);
-  await send('touchEnd',180,415,start+70);
-  await page.waitForTimeout(520);
+  await send('touchMove',180,332,start+100);
+  await send('touchMove',180,345,start+170);
+  await send('touchMove',180,346,start+220);
+  await send('touchEnd',180,346,start+240);
+  await page.waitForTimeout(1650);
   const z=await readZoom(page)-baseZoom;
-  assert.ok(z>.68 && z<.76);
+  assert.ok(z>.55 && z<.62,z);
   assert.ok(await page.isHidden('#inspect'));
 
   // A pinch doubles the span around a midpoint 40 px left of centre.
@@ -1889,11 +1890,11 @@ test('a trailing finger preserves pinch momentum, a pause or fresh touch brakes 
     window.ids=[];
     view.addEventListener('pointerdown',e=>ids.push(e.pointerId));
   });
-  async function pinch(inward,pause,reverse=false) {
+  async function pinch(inward,pause,reverse=false,linger=false) {
     const start=Date.now()-500,r=inward?120:60;
     await touch.send('Input.dispatchTouchEvent',{type:'touchStart',timestamp:start/1000,
       touchPoints:[{x:195-r,y:360,id:1},{x:195+r,y:360,id:2}]});
-    await page.evaluate(({r,pause,reverse})=>{
+    await page.evaluate(({r,pause,reverse,linger})=>{
       const [a,b]=ids.slice(-2);
       const now=performance.now()-500;
       function emit(type,pointerId,x,ms) {
@@ -1908,15 +1909,20 @@ test('a trailing finger preserves pinch momentum, a pause or fresh touch brakes 
       }
       emit('pointerup',a,195-(180-r),120+pause);
       emit('pointermove',b,195+(180-r)+(r===60?18:-18),155+pause);
-      emit('pointerup',b,195+(180-r),220+pause);
-    },{r,pause,reverse});
+      if(!linger) emit('pointerup',b,195+(180-r),220+pause);
+    },{r,pause,reverse,linger});
+    if(linger) {
+      // The second finger is still down well past the old 180 ms cutoff.
+      await page.waitForTimeout(330);
+      assert.ok(await readZoom(page)>1);
+    }
     await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }
   await pinch(false,190);
   await page.waitForTimeout(380);
   assert.ok(Math.abs(await readZoom(page)-Math.log10(2))<.001);
-  await pinch(false,20);
-  await page.waitForTimeout(350);
+  await pinch(false,20,false,true);
+  await page.waitForTimeout(40);
   await page.touchscreen.tap(195,360);
   await page.waitForTimeout(100);
   const stopped=await readZoom(page);
@@ -2036,4 +2042,55 @@ test('a broad pinch with a gentle release coasts across molecular and shell view
   assert.ok(total>7 && total<16,total);
   assert.match(await page.textContent('#atom-key strong'),/Magnesium/);
   assert.deepEqual(errors,[]);
+});
+
+test('one-handed zoom coasts both ways with an explicit glide preference',
+  {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:780},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const url=new URL(atlasURL);
+  url.hash='leaf/surface';
+  url.searchParams.set('glide','on');
+  url.searchParams.set('traceZoom','1');
+  const ready=async()=>{
+    await page.goto(url.href);
+    await page.waitForSelector('#loading',{state:'hidden'});
+    await page.waitForFunction(()=>document.querySelector('#ruler div').style.width);
+  };
+  await ready();
+  const report=()=>page.innerText('#glide-report');
+  assert.match(await report(),/Glide on · reduced motion on/);
+  const touch=await page.context().newCDPSession(page);
+  async function slide(direction,pause) {
+    // Hold the second tap, then flick. A pause *after* motion brakes it.
+    const start=Date.now()-1150;
+    for(const [type,ms,dy] of [['touchStart',0,0],['touchEnd',60,0],['touchStart',180,0],
+      ['touchMove',820,60],['touchMove',910,115],['touchEnd',910+pause,115]]) {
+      await touch.send('Input.dispatchTouchEvent',{type,timestamp:(start+ms)/1000,
+        touchPoints:type==='touchEnd'?[]:[{x:195,y:390+direction*dy,id:1}]});
+    }
+    await page.waitForTimeout(650);
+  }
+  const base=await readZoom(page);
+  await slide(1,210);
+  assert.match(await report(),/Held for/);
+  assert.ok(Math.abs(await readZoom(page)-base-.5)<.001);
+  await slide(1,20);
+  const near=await readZoom(page);
+  assert.match(await report(),/After release .*× · [1-9]\d* frames/);
+  assert.ok(near>base+1.85,near);
+  await slide(-1,20);
+  assert.match(await report(),/After release 0\./);
+  assert.ok(await readZoom(page)<near-1.1);
+  // A test link overrides motion for one visit only. The menu saves a choice.
+  url.searchParams.delete('glide');
+  await ready();
+  assert.match(await report(),/Glide off/);
+  await page.tap('#help');
+  await page.selectOption('#glide-mode','on');
+  await page.reload();
+  await page.waitForSelector('#loading',{state:'hidden'});
+  assert.match(await report(),/Glide on · reduced motion on/);
 });

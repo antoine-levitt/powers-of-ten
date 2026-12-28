@@ -214,3 +214,11 @@ dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100p
   dialog:has(#lookup:not([hidden])) {margin-top:var(--top); padding:18px}
   #matches button {min-height:50px}
 }
+
+#glide-setting {display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin-top:14px; padding:10px 0; border-block:1px solid #10263324}
+#glide-mode {font:inherit; font-size:16px; color:inherit; padding:6px; border-radius:8px;
+  background:#fff; border:1px solid #76968c}
+#glide-report {position:fixed; z-index:2; bottom:calc(var(--bottom) + 72px); left:50%;
+  transform:translateX(-50%); pointer-events:none; white-space:pre; text-align:center;
+  font:13px/1.5 system-ui; color:white; background:#061322e8; border-radius:10px; padding:7px 12px}

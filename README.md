@@ -20,12 +20,15 @@ about that scene. For example, in the [magnesium view](https://antoine-levitt.gi
 the current scene is Chlorophyll a. Choose **Inspect pin** in the article
 to read about the magnesium atom.
 A single tap on the map only dismisses details.
-A fast pinch keeps zooming around the midpoint for up to 1.5 seconds.
+Release while moving to keep zooming for up to 1.5 seconds. The zoom
+stays centred on the pinch midpoint or the start of the one-finger slide.
 The zoom speed halves about every 350 ms, using the
 [normal iOS scroll decay](https://reactnative.dev/docs/scrollview#decelerationrate).
-Slow pinches, pans and one-finger slides have a shorter glide.
+Slower zooms and pans have a shorter glide.
 To stop precisely, pause before lifting or touch again to brake.
-With reduced motion enabled, zoom stops on release. Pinches beyond a
+Glide starts when the first finger lifts. Choose **? → Glide after zoom
+or pan** to override the device’s reduced motion preference for gestures.
+With glide disabled, zoom stops on release. Pinches beyond a
 twofold change gain sensitivity, so a fourfold stretch zooms in 8×.
 On a computer, scroll over the point you want to explore. Click a caption
 or its dot to inspect the labelled example. Choose **Read more** for an

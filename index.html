@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Earth · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=39">
+  <link rel="stylesheet" href="style.css?v=42">
   <script defer src="camera.js?v=37"></script>
   <script defer src="detail.js?v=39"></script>
   <script defer src="air.js?v=39"></script>
@@ -45,13 +45,14 @@
   <script defer src="atoms.js?v=39"></script>
   <script defer src="guide.js?v=37"></script>
   <script defer src="search.js?v=39"></script>
-  <script defer src="viewer.js?v=41"></script>
+  <script defer src="viewer.js?v=42"></script>
   <script defer src="continuity.js?v=31"></script>
 </head>
 <body>
   <main id="atlas" inert>
   <canvas id="view" aria-label="Earth, from space to atomic nuclei" tabindex="0"></canvas>
   <div id="shade"></div>
+  <div id="glide-report" hidden></div>
   <svg id="measure" aria-hidden="true">
     <path id="span-line"/>
     <use href="#span-line"/>
@@ -134,6 +135,13 @@
     <section id="guide" hidden>
       <small>Powers of Ten</small>
       <h2 id="guide-title">From Earth to atomic nuclei</h2>
+      <label id="glide-setting">Glide after zoom or pan
+        <select id="glide-mode">
+          <option value="system">System</option>
+          <option value="on">On</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
       <p>Imagine enlarging a leaf until a single cell, 30 micrometres across, fills a 10 cm screen. At that scale a 6 cm leaf would be 200 metres long.</p>
       <p>The atlas helps you build a sense of size by following one place across many scales. Each time you zoom in tenfold, you see a tenth of the width and a hundredth of the area.</p>
       <h3>Where does the map end?</h3>
