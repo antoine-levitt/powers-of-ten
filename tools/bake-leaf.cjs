@@ -19,7 +19,7 @@ const {pathToFileURL}=require('node:url');
     }
     // A single low-resolution sheet keeps both zoom transitions usable
     // while the requested full-size repeat is still in flight.
-    const preview=await page.evaluate(async sources=>{
+    const [preview,thumbnail]=await page.evaluate(async sources=>{
       const c=document.createElement('canvas');
       c.width=624;c.height=2*528;
       const ctx=c.getContext('2d');
@@ -30,8 +30,14 @@ const {pathToFileURL}=require('node:url');
         await image.decode();
         ctx.drawImage(image,0,i*528,624,528);
       }
-      return c.toDataURL('image/webp',.65);
+      const small=document.createElement('canvas');
+      small.width=c.width/4;small.height=c.height/4;
+      const pen=small.getContext('2d');
+      pen.imageSmoothingQuality='high';
+      pen.drawImage(c,0,0,small.width,small.height);
+      return [c,small].map(tile=>tile.toDataURL('image/webp',.65));
     },['relief','tissue'].map(name=>'data:image/webp;base64,'+readFileSync(__dirname+'/../assets/leaf/'+name+'.webp','base64')));
+    writeFileSync(__dirname+'/../assets/leaf/thumbnail.webp',Buffer.from(thumbnail.split(',')[1],'base64'));
     writeFileSync(__dirname+'/../assets/leaf/epidermis-preview.webp',Buffer.from(preview.split(',')[1],'base64'));
   } finally {await browser.close();}
 })();

@@ -1202,12 +1202,12 @@ test('leaf plates load by scale, survive failures and cancel obsolete work',
     let aborted=false,refreshes=0;
     try {
       loadImage=(src,signal)=>{
-        const id=src===maps.relief?'relief':'tissue';
+        const id=src===maps.preview?'preview':src===maps.relief?'relief':'tissue';
         calls.push(id);
         if(id==='relief') return Promise.reject(new Error('simulated outage'));
         return new Promise(resolve=>signal.addEventListener('abort',()=>{
           aborted=true;
-          resolve(maps.preview);
+          resolve(maps.thumbnail);
         }));
       };
       const stream=leafPlates(maps,()=>refreshes++);
@@ -1223,8 +1223,8 @@ test('leaf plates load by scale, survive failures and cancel obsolete work',
     } finally {loadImage=original;}
   });
   assert.ok(check.initial<27*1024*1024);
-  assert.deepEqual(check.calls,['relief','tissue']);
-  assert.ok(check.aborted && !check.refreshes && check.width===624 && check.fallback===624);
+  assert.deepEqual(check.calls,['preview','relief','tissue']);
+  assert.ok(check.aborted && !check.refreshes && check.width===156 && check.fallback===156);
   await page.evaluate(()=>location.hash='leaf/stoma');
   await page.waitForFunction(()=>images.get(specimens.leaf.scene.maps.tissue),null,{timeout:5500});
   assert.equal(await page.evaluate(()=>!!images.get(specimens.leaf.scene.maps.relief)),false);

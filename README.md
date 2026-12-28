@@ -105,11 +105,18 @@ may be omitted.
 Run `python3 -m http.server 8000 --bind 127.0.0.1` here and open
 [localhost](http://127.0.0.1:8000/). For a single offline file, run
 `python3 bundle.py` and open the resulting `atlas.html` in a browser.
-GitHub Pages serves the source files from the root of `main`. After editing
-the site, run `python3 bundle.py`. It also updates content hashes in the
-page, scripts and worker imports. Commit the updated references along with
-the sources. `python3 bundle.py --check` reports stale references without
-writing files. The generated bundle and reference PDFs stay outside Git.
+After editing the site, run `python3 bundle.py`. It updates content hashes
+in the page, scripts and worker imports. Commit the updated references
+along with the sources. `python3 bundle.py --check` reports stale references
+without writing files.
+
+GitHub Actions runs `python3 bundle.py --site _site` on pushes to `main`
+and publishes just that directory to Pages. Use a fresh output directory.
+This build groups scripts into two cacheable downloads, one for the map
+tables and one for the app. It embeds the small preview sheets and the
+CSS. Full images and the terrain worker load on demand. Test the production
+build locally by serving the output directory over HTTP. Keep generated
+site files and the offline HTML out of Git.
 
 See [Adding a landscape](ENGINE.md) for the rendering and inspection conventions.
 

@@ -740,28 +740,26 @@ function leafPlates(maps,invalidate) {
   const request=new AbortController();
   // The byte-limited image cache owns the decoded sheets. Eviction
   // must also free any reductions that were built for that bitmap.
-  const {preview}=maps, reduced=new WeakMap(),loading=new Set(),retryAfter={};
+  const reduced=new WeakMap(),loading=new Set(),retryAfter={};
   function small(index) {
-    let sample;
+    let source,sample;
     return width=>{
-      if(!sample) {
+      const preview=images.get(maps.preview) ?? maps.thumbnail;
+      if(preview!==source) {
         const c=document.createElement('canvas');
         c.width=preview.width;c.height=preview.height/2;
         c.getContext('2d').drawImage(preview,0,-index*c.height);
+        source=preview;
         sample=filteredImage(c);
       }
       return sample(width);
     };
   }
   const fallback={relief:small(0),tissue:small(1)};
-  function sample(name,visible) {
-    if(!visible) return fallback[name];
+  function get(name) {
     const image=images.get(maps[name]);
-    if(image) {
-      if(!reduced.has(image)) reduced.set(image,filteredImage(image));
-      return reduced.get(image);
-    }
-    if(loading.has(name) || performance.now()<retryAfter[name] || request.signal.aborted) return fallback[name];
+    if(image) return image;
+    if(loading.has(name) || performance.now()<retryAfter[name] || request.signal.aborted) return;
     loading.add(name);
     loadImage(maps[name],request.signal).then(image=>{
       if(request.signal.aborted) return;
@@ -774,10 +772,17 @@ function leafPlates(maps,invalidate) {
       loading.delete(name);
       retryAfter[name]=performance.now()+5000;
     });
-    return fallback[name];
+  }
+  function sample(name,visible) {
+    const image=visible && get(name);
+    if(!image) return fallback[name];
+    if(!reduced.has(image)) reduced.set(image,filteredImage(image));
+    return reduced.get(image);
   }
   return {
     at(k) {
+      // Only a leaf approaching cellular scale needs the intermediate plate.
+      if(k>.01 && k<14) get('preview');
       return {relief:sample('relief',k>=.11 && k<7),tissue:sample('tissue',k>=.32 && k<14)};
     },
     cancel:()=>request.abort()

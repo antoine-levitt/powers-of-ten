@@ -35,11 +35,11 @@ const specimens = {
   leaf: {
     label:'Powers of Ten, from the Solar System to atomic nuclei',
     async make(signal) {
-      const [preview,sheet]=await Promise.all([
-        loadImage('assets/leaf/epidermis-preview.webp?v=b17565454ea9',signal),
+      const [thumbnail,sheet]=await Promise.all([
+        loadImage('assets/leaf/thumbnail.webp?v=0f90ebcfad76',signal),
         loadImage('assets/earth/overview.webp?v=46e9f034059d',signal)
       ]);
-      return withAtoms(solarSystem(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
+      return withAtoms(solarSystem(onEarth(forestFloor({...makeLeaf(),maps:{thumbnail,preview:'assets/leaf/epidermis-preview.webp?v=b17565454ea9',relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
     },
     renderer:atlasRenderer
   }

@@ -5,6 +5,7 @@ from pathlib import Path
 import argparse
 import json
 import re
+import shutil
 
 root = Path(__file__).resolve().parent
 worker_path = root / 'src/earth/land-worker.js'
@@ -54,37 +55,62 @@ def refresh(check):
         path.write_bytes(data)
 
 
-def standalone():
+def build(site=None):
+    """Use one source list for the offline viewer and the production site."""
     html = index.read_text()
     html = re.sub(r'<link rel="stylesheet" href="src/ui/style\.css(?:\?[^"]*)?">',
                   lambda _: '<style>' + (root / 'src/ui/style.css').read_text() + '</style>', html)
-    scripts = re.findall(r'<script defer src="(.*?)"></script>', html)
-    html = re.sub(r'<script defer src=".*?"></script>', '', html)
-    code = '\n'.join((root / path.partition('?')[0]).read_text() for path in scripts)
+    scripts = [root / path.partition('?')[0] for path in re.findall(r'<script defer src="(.*?)"></script>', html)]
+    html = re.sub(r' *<script defer src=".*?"></script>\n', '', html)
+    if site:
+        # A fresh directory prevents accidental publication of unrelated files.
+        site.mkdir(parents=True, exist_ok=False)
 
     def dependencies(match):
         return '\n'.join((worker_path.parent / m['path']).read_text() for m in url.finditer(match[1]))
 
-    worker = imports.sub(dependencies, worker_path.read_text())
-    blob = "URL.createObjectURL(new Blob([" + json.dumps(worker) + "],{type:'text/javascript'}))"
+    def emit(name, code):
+        digest = sha256(code.encode()).hexdigest()[:12]
+        path = f'{name}-{digest}.js'
+        (site / path).write_text(code)
+        return path
 
-    def inline(match):
+    worker = imports.sub(dependencies, worker_path.read_text())
+    worker_url = (json.dumps(emit('terrain', worker)) if site else
+                  "URL.createObjectURL(new Blob([" + json.dumps(worker) + "],{type:'text/javascript'}))")
+
+    def rewrite(match):
         name = match['path']
         if name == 'src/earth/land-worker.js':
-            return blob
+            return worker_url
         if name.startswith('assets/') and name.endswith('.webp'):
-            data = b64encode((root / name).read_bytes()).decode()
-            return f"'data:image/webp;base64,{data}'"
+            if site and name not in ('assets/earth/overview.webp', 'assets/leaf/thumbnail.webp'):
+                (site / name).parent.mkdir(exist_ok=True, parents=True)
+                shutil.copyfile(root / name, site / name)
+            else:
+                data = b64encode((root / name).read_bytes()).decode()
+                return f"'data:image/webp;base64,{data}'"
         return match[0]
 
-    code = url.sub(inline, code)
-    (root / 'atlas.html').write_text(html.replace('</body>', '<script>\n' + code + '\n</script></body>'))
+    def combine(paths):
+        return url.sub(rewrite, '\n;\n'.join(p.read_text() for p in paths))
+
+    if site:
+        # Generated map tables change much less often than the viewer.
+        tables = [p for p in scripts if p.parent == root / 'assets/earth']
+        paths = [emit('land', combine(tables)), emit('atlas', combine(p for p in scripts if p not in tables))]
+        tags = ''.join(f'  <script defer src="{p}"></script>\n' for p in paths)
+        (site / 'index.html').write_text(html.replace('</head>', tags + '</head>'))
+    else:
+        code = combine(scripts)
+        (root / 'atlas.html').write_text(html.replace('</body>', '<script>\n' + code + '\n</script></body>'))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='check cache keys without writing files')
+    parser.add_argument('--site', type=Path, help='build the hosted site in a new directory')
     args = parser.parse_args()
-    refresh(args.check)
+    refresh(args.check or bool(args.site))
     if not args.check:
-        standalone()
+        build(args.site)
