@@ -83,7 +83,7 @@ function solarSystem(parent) {
       if(b===worlds.saturn && saturnRings.contains(p)) return saturnRings.particle(p)?0:1;
       // Preserve a nearby landmark when the user aims at empty sky.
       const gap=Math.max(0,distanceFrom(p,b)-b.r);
-      return Math.max(2.2*gap,b===worlds.earth?2*R:.75*b.r);
+      return Math.max(2.2*gap,b===worlds.earth?2*R:interiors.has(b)?1.24*b.r:.75*b.r);
     }
     function limit(p,z) {
       if(!plane(p,z) || p.site?.ring || inSpace(p) && saturnRings.contains(p)) return z;
@@ -106,7 +106,7 @@ function solarSystem(parent) {
       const q=project(p,frame);
       const edge=32*astronomicalUnit;
       const clamp=(a,b)=>Math.max(b-edge,Math.min(b+edge,a));
-      return {x:clamp(q.x-dx,worlds.sun.x),y:clamp(q.y-dy,worlds.sun.y),site:frame};
+      return {x:clamp(q.x-dx,worlds.sun.x),y:clamp(q.y-dy,worlds.sun.y),site:{...frame,span:px*short(c)}};
     }
     function world(p,dx,dy,px) {
       return inSpace(p)?{x:p.x+dx,y:p.y+dy,site:p.site}:nav.world(p,dx,dy,px);
@@ -173,7 +173,7 @@ function solarSystem(parent) {
     }
     if(b===worlds.saturn && saturnRings.contains(p))
       return px<.06 && saturnRings.particle(p)?ice:rings;
-    if(distanceFrom(p,b)<=Math.max(b.r,px*7)) return scenes.get(b);
+    if(distanceFrom(p,b)<=Math.max(b.r,px*7)) return interiors.at(b,p) ?? scenes.get(b);
     return region(p,px*500);
   }
   function context(c,hit,p=c.centre) {
@@ -183,7 +183,7 @@ function solarSystem(parent) {
     if(b===worlds.saturn && span<140e6 && saturnRings.contains(p))
       return span<12 && hit.topic==='ringIce'?ice:rings;
     if(span<b.r*(b===worlds.saturn?10:9) && distanceFrom(p,b)<b.r+span*.43)
-      return scenes.get(b);
+      return interiors.opacity(b,span)>=.5 ? {...scenes.get(b),note:'Interior model'} : scenes.get(b);
     const area=region(p,span);
     return span>1.5e9 ? {...area,note:'Markers enlarged'} : area;
   }
@@ -191,6 +191,7 @@ function solarSystem(parent) {
     if(!inSpace(c.centre)) return yield* parent.labelPoints(c);
     const site=c.centre.site;
     if(site.ring) return;
+    yield* interiors.labels(closest(c.centre),site);
     for(const {x,y,title} of solarBodies) yield {x,y,site,title};
     if(c.pixel<3e6) yield {...saturnRings.focus,site,title:rings.title};
   }
@@ -204,6 +205,12 @@ function solarSystem(parent) {
     }
     if(!anchor?.landmark) return;
     const b=closest(p),ring=anchor.landmark===rings.title;
+    if(!ring && interiors.opacity(b,p.site.span)>=.5) {
+      const layer=interiors.at(b,p);
+      if(!layer || anchor.landmark!==layer.title || b===worlds.saturn && saturnRings.contains(p)) return;
+      anchor.detail=layer;
+      return layer.title;
+    }
     const hit=ring?rings:scenes.get(b);
     if(anchor.context===hit.title || !ring && b.r/px>70) return;
     if(bodyVisibility(b,px)<.6 || ring && px<80) return;

@@ -2644,6 +2644,26 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
         if(Math.abs(d-expected)>.01) results.push(['distance',body.topic,d]);
       }
     }
+    for(const name of ['sun','mercury','venus','mars','jupiter','saturn','uranus','neptune']) {
+      const body=worlds[name],p=visit(name);
+      const surface=render();
+      if(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).interior) results.push(['early',name]);
+      c.move(p,c.middle,c.z+2);
+      const inside=render(),hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      if(!hit.interior || inside.every((v,i)=>Math.abs(v-surface[i])<10)) results.push(['interior',name]);
+      const layerNames=new Set();
+      for(const point of scene.labelPoints(c)) {
+        const a={landmark:point.title,context:body.title};
+        const label=scene.labelAt(point,c.pixel,null,a);
+        if(!a.detail?.interior) continue;
+        const picked=scene.inspect(point,scene.stage(c.pixel,point));
+        if(picked.title!==label || !fieldArticle(picked).short) results.push(['layer',name,label]);
+        layerNames.add(label);
+      }
+      if(layerNames.size!==(['mercury','venus','mars'].includes(name)?2:3)) results.push(['labels',name,...layerNames]);
+      const q=atlasLocation.restore(scene,1400,768,atlasLocation.parse(atlasLocation.link(c),scene));
+      if(scene.inspect(q.centre,scene.stage(q.pixel,q.centre)).title!==hit.title) results.push(['lost layer',name]);
+    }
     for(const key of ['solar','inner','earthMoon','saturn','ringIce','jovian','europa']) {
       const p=visit(key);
       const link=atlasLocation.parse(atlasLocation.link(c),scene);

@@ -717,7 +717,7 @@ function start() {
         const label=inSpace(camera.centre) && labels.hit(tap,camera);
         const body=inSpace(camera.centre) && scene.space.closest(label?.point ?? camera.world(tap),16*camera.pixel,camera.pixel);
         if(label?.detail?.topic==='rings') travel('rings');
-        else if(body && (label || body.r<5*camera.pixel))
+        else if(body && !label?.detail?.interior && (label || body.r<5*camera.pixel))
           travel(scene.space.approach(body,camera.pixel));
         else zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
       } else {

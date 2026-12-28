@@ -163,6 +163,7 @@ function spaceRenderer(globe,planet,invalidate) {
         const a=b===worlds.earth?r*1.08:r;
         const source=b===worlds.earth?disc(v.site.facing,2*a)(2*a):texture(b,2*a,v.defer);
         g.drawImage(source,cx-a,cy-a,2*a,2*a);
+        interiors.draw(g,b,v.site.span,cx,cy,r);
       }
       if(saturn) saturnRings.draw(g,p,step);
       g.globalAlpha=1;

@@ -9,7 +9,9 @@ Drag the globe to explore. Zoom out to see
 [Earth and the Moon](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-earthMoon)
 at their mean separation. Keep zooming out to see the
 [Solar System](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-solar).
-Double-tap a small planet marker to approach it. Try zooming in on
+Double-tap a small planet marker to approach it. As the Sun or a planet
+other than Earth fills the screen, the surface fades to reveal a model
+of its interior. Layer boundaries are approximate. Try zooming in on
 [Saturn’s rings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-rings)
 until the band resolves into separate pieces of ice. Keep going into
 the central [fragment](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-ringIce)

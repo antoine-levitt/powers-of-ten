@@ -103,7 +103,7 @@ function solarGuide(add) {
     const b=worlds[topic];
     const diameter=(2*Math.round(b.r/1000)).toLocaleString('en');
     const scale='Diameter about '+diameter+' km.'+(b.au?' Orbital radius in this model, '+b.au+' au.':'');
-    add(topic,short,more,scale+' '+model,
+    add(topic,short,more,scale+' '+model+' '+interiors.caveat,
       [b.title+' facts · NASA','https://science.nasa.gov/'+topic+'/facts/'],...(b.au?[sizes]:[]));
   }
   const satellites=['Satellite orbits · JPL','https://ssd.jpl.nasa.gov/sats/elem/'];
