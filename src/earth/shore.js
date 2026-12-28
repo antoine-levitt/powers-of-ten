@@ -252,7 +252,7 @@ function sandyShore(site,relative,detail) {
   // intersecting this viewport, even if the zoom centre is on the other side.
   function paint(c,view,dpr,point,alpha,moving) {
     const p=local(point),px=view.pixel;
-    if(px>=.034e-6) raster(c,view,dpr,p,alpha,moving,surface);
+    if(px>=terrain.grainPixel) raster(c,view,dpr,p,alpha,moving,surface);
     if(px>=.13e-6) return;
     const {width:w,height:h}=c.canvas,step=px/dpr;
     const min={x:p.x-step*w/2,y:p.y-step*h/2};
@@ -267,7 +267,7 @@ function sandyShore(site,relative,detail) {
     drawWater(c,v,dpr);
     c.restore();
   }
-  return {context,inspect,labels,paint,edge,waves,basin,closePixel:5,maxLabelPixel:14,localLabels:true,raster:true};
+  return {context,inspect,labels,paint,edge,waves,basin,closePixel:5,maxLabelPixel:14,localLabels:true,raster:px=>px>=terrain.grainPixel};
 }
 
 // A small patch of foam. Place one edge just outside the reference

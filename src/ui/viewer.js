@@ -36,12 +36,12 @@ const specimens = {
     label:'Earth, from space to atomic nuclei',
     async make(signal) {
       const [preview,sheet]=await Promise.all([
-        loadImage('assets/leaf/epidermis-preview.webp?v=46',signal),
-        loadImage('assets/earth/overview.webp?v=44',signal)
+        loadImage('assets/leaf/epidermis-preview.webp?v=b17565454ea9',signal),
+        loadImage('assets/earth/overview.webp?v=46e9f034059d',signal)
       ]);
-      return withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp',tissue:'assets/leaf/tissue.webp?v=46'}}),sheet));
+      return withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet));
     },
-    renderer:leafRenderer
+    renderer:atlasRenderer
   }
 };
 
@@ -131,7 +131,7 @@ function start() {
     wideHome=scene.globe && (landmark==='earth' || result?.planet) ? 'earth' :
       (landmark==='woodland' || result?.overview===true) ? 'woodland' : '';
     if(landmark==='view') {
-      const saved=atlasLocation.parse(location.hash);
+      const saved=atlasLocation.parse(location.hash,scene);
       const restored=saved && atlasLocation.restore(scene,camera.w,camera.h,saved);
       wideHome='earth';
       clearPoint();
@@ -795,7 +795,7 @@ function start() {
     view.focus();
     if(location.hash==='#'+path) route();
     else location.hash=path;
-  });
+  },text=>atlasLocation.parse(text,scene));
   $('#help').onclick=()=>openGuide('guide');
   $('dialog .close').onclick = () => dialog.close();
   dialog.onclick = e => {

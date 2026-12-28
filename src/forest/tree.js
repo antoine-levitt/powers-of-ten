@@ -531,16 +531,16 @@ function youngTree(site,relative,leaf,crop=false) {
 function stand(plant,land,absolute,{canopy,garden,crop=false}) {
   const rows=terrain.scene('cropRows','Crop rows','Earth','Farmland');
   const saplings=terrain.scene('saplings','Saplings','Earth','Forest');
-  const overview=.005;
+  const overview=.005,canopyPixel=.014;
   function context(px,p,span,sample) {
     if(crop && (px>overview || span>.14)) return rows;
     if(p.site?.habitat==='garden') {
-      if(px>.014) return garden;
+      if(px>canopyPixel) return garden;
       if(px>overview) return {...saplings,trail:['City','Garden']};
       const view=plant.context(px,p,span,sample);
       return view.trail ? {...view,trail:view.trail.map(name=>name==='Forest'?'Garden':name)} : view;
     }
-    if(p.site?.habitat && px>overview) return px<.014?saplings:canopy;
+    if(p.site?.habitat && px>overview) return px<canopyPixel?saplings:canopy;
     return plant.context(px,p,span,sample);
   }
   function inspect(p,px,level) {
@@ -564,7 +564,12 @@ function stand(plant,land,absolute,{canopy,garden,crop=false}) {
   function labelAt(p,px,gaps,anchor) {
     if(!p.site?.habitat || px<=overview) return plant.labelAt(p,px,gaps,anchor);
   }
-  return {...plant,paint,inspect,context,labelAt,raster:true};
+  // Once foliage covers the land, most detail comes from cached
+  // crown sprites or paths, independent of the terrain sample budget.
+  function previewBudget(px,p) {
+    return p.site?.habitat && px<canopyPixel && px>=.0001 ? 520000 : undefined;
+  }
+  return {...plant,paint,inspect,context,labelAt,previewBudget,raster:px=>px>=terrain.grainPixel};
 }
 
 // Shared by the stand, the planted rows and the close-up around the leaf.

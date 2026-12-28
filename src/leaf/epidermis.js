@@ -1,7 +1,6 @@
 // Botanical section. Paths stay in micrometres down to the individual sacs.
-function leafRenderer(canvas,scene,invalidate) {
+function leafArtwork(scene,invalidate) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
-  const planet=scene.globe && planetRenderer(scene,invalidate,{draw:drawBlade,section});
   const ground=scene.floor && lazy(()=>forestRenderer(scene,section));
   // Molecular sprites and membrane tiles are unnecessary overhead for
   // a visitor who stays on the globe or enters another material.
@@ -648,32 +647,6 @@ function leafRenderer(canvas,scene,invalidate) {
     section(tile.getContext('2d'),{min:scene.centre,pixel:1e-6/12},2/12,true);
     return filteredImage(tile);
   }
-  let litter;
-  function draw(ctx,viewport,dpr,trace,moving) {
-    if(viewport.site?.atom) return scene.atomic.paint(ctx,viewport,dpr,moving,draw);
-    const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
-    const material=viewport.site && (viewport.site.habitat || viewport.site.kind!=='wood');
-    if(planet && (material || pixel>.00048)) {
-      // A late background must never paint over the reference leaf.
-      planet(ctx,!material && pixel<.003 ? {...viewport,defer:null} : viewport,dpr,moving);
-      if(material || pixel>=.003) return;
-      // The ground illustration and leaf have their own shadows and
-      // opaque passes. Fade them in as a single layer over the clearing.
-      if(pixel>.0008) {
-        litter??=document.createElement('canvas');
-        if(litter.width!==w || litter.height!==h) {litter.width=w;litter.height=h;}
-        const layer=litter.getContext('2d');
-        layer.clearRect(0,0,w,h);
-        drawBlade(layer,viewport,dpr,false);
-        ctx.save();ctx.resetTransform();
-        ctx.globalAlpha=1-refinement(pixel,.0008,.003);
-        ctx.drawImage(litter,0,0);ctx.restore();
-        return;
-      }
-      litter=null;
-    }
-    drawBlade(ctx,viewport,dpr,false);
-  }
   function drawBlade(ctx,viewport,dpr,clipped=true) {
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
     const k=1e-6/pixel, scale=k*dpr;
@@ -754,33 +727,11 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     ctx.restore();
   }
-  function usesRaster({min,max,site,pixel}) {
-    return scene.globe?.usesRaster({x:(min.x+max.x)/2,y:(min.y+max.y)/2,site},pixel);
-  }
-  function budget({min,max,pixel,site}) {
-    // Once plants cover the ground most detail is drawn from cached
-    // crown sprites or paths, independent of the terrain sample budget.
-    if(site?.habitat && pixel<.014 && pixel>=.0001) return 520000;
-    if(usesRaster({min,max,pixel,site})) return 100000;
-    // Spend the GPU savings on a sharper moving view. Avoid charging
-    // unrelated subjects for an accelerated field elsewhere in the scene.
-    if(scene.floor?.detail.accelerated(pixel)) {
-      const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2};
-      if(scene.inspect(centre,-4).topic==='soil') return 1680000;
-    }
-    return 420000;
-  }
-  const refine=scene.globe && landscapeRefinement(scene.globe,planet.satellite);
-  const render=interactiveRenderer(canvas,draw,v=>!v.site?.atom && (v.pixel<9e-6 || usesRaster(v)),{reuse:true,budget,refine});
-  const cancel=render.cancel;
-  render.cancel=()=>{
-    cancel();
+  function cancel() {
     stream?.cancel();
-    planet?.cancel();
     scene.floor?.detail.composite.release();
-  };
-  render.plates=plates;
-  return render;
+  }
+  return {draw:drawBlade,section,plates,cancel};
 }
 
 // Both repeats have the same physical extent. Until enough pixels are

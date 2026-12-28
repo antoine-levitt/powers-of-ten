@@ -29,8 +29,16 @@ the same view.
 | Where does fine detail come from? | `desert.js` gives each grain a rotation. Drawing and picking use opposite transforms. The shore reuses the same grains, quartz and water as other scenes. |
 | How does the reader check a claim? | A measurement gives an axis and two distances relative to the pin. The inspector explains the quantity. The longer article describes the assumptions and links to the data where possible. |
 
+The atlas renderer in `src/engine/renderer.js` connects the globe, the
+specimen artwork and the atomic view. Each layer draws its own content.
+For Earth, `globe.plan(point, pixel)` chooses the local model and computes
+the terrain opacity over the satellite image (`mix`), the map opacity
+over local detail (`region`) and the reference specimen opacity
+(`reference`). It also decides whether the worker can replace a whole
+frame. The cache uses `frame` to distinguish incompatible drawings.
+
 At regional scales `landscape.js` samples the global map at each drawing
-point. The inspector uses the same function. The `regional` factor in
+point. The inspector uses the same function. The `regional` function in
 `earth.js` controls the transition into a close-up of one material.
 Keep procedural features anchored in world coordinates during this blend.
 The town, woodland and fields in the farmland view test the boundaries.
@@ -65,10 +73,13 @@ registers the scene and includes its views and articles.
 
 A model supplies `context(pixel, point, span, sample)` and, for selectable
 details, `inspect(point, pixel, level)`. The renderer calls
-`paint(ctx, viewport, dpr, centre, alpha, moving, child)`. When `closePixel` is set, the terrain fades out between
-seven times that pixel size and the specified size. The same blend
-controls regional labels. Mark expensive procedural drawings with
-`raster: true` so gestures use the smaller preview budget.
+`paint(ctx, viewport, dpr, centre, alpha, moving, child)`. Set `mapOnly`
+for a model drawn entirely by the map. With `closePixel`, the terrain
+fades out between seven times that pixel size and the specified size.
+The same blend controls regional labels. Use `mapAbove` for a hard switch
+to the map at a given pixel size. A model can supply `raster(pixel, point)`
+to request the smaller gesture budget for expensive drawings. Override
+`previewBudget(pixel, point)` only if a measured cost warrants it.
 
 For local labels, set `maxLabelPixel` and optionally supply `labels(camera)`
 for candidate points. The default label uses the inspection result.
@@ -94,6 +105,22 @@ preview would give an incorrect image. The renderer must draw in the
 same projection. The rotated camera test in `tests/atlas.test.cjs` exercises
 the coordinate contract independently of a particular illustration.
 
+## Sharing a location
+
+A version 1 link records the shorter screen dimension in metres, a
+point and any local coordinate frames. `scene.address.encode(point)`
+returns the point followed by named frames. `decode(span, frames)`
+validates them and returns a function that places a fresh camera at the
+requested zoom. An invalid address returns no function.
+
+Register a local origin in `earth.js` so gestures and links construct it
+the same way. A planted field records the landing point used to select
+its planting grid. `withAtoms` extends the parent address with a separate
+offset measured from the atomic origin. Keep that offset separate all
+the way through decoding. Adding it to a planetary coordinate can lose
+the entire displacement to rounding. An enclosing scene can delegate
+Earth addresses in the same way. The search box only handles link syntax.
+
 ## Reusing an entire specimen
 
 On the [young tree](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-tree)
@@ -116,13 +143,15 @@ Use a repeated, filtered tile for a homogeneous material. Use a generated
 field for a feature with a meaningful position, such as a crest. Use a
 clip where two materials meet. Generate only what is visible.
 
-For regional views the camera crops the last usable image
+The page and worker share `terrain.bounds` for the physical rectangle
+and `mapQuality` for the sampling policy. For regional views the camera crops the last usable image
 while `land-worker.js` starts the next pass. It draws a synchronous
 preview of roughly 24,500 samples only when the old image no longer
 covers the viewport or would be stretched too far.
 
 Between 0.04 and 24 metres per CSS pixel the worker first sends a
-36,000-pixel preview. Both previews approximate land cover within
+36,000-pixel preview if the final frame exceeds 72,000 pixels.
+Both previews approximate land cover within
 blocks whose corners agree.
 Mixed blocks get individual samples. Small features may appear only
 in the following passes, which evaluate each pixel independently.
@@ -130,7 +159,9 @@ Those passes can reach 92,000, 420,000 and 1,650,000 pixels including
 the margin. Picking always samples the underlying terrain directly.
 Small canvases skip redundant passes. Only complete frames transfer
 back. The camera can crop a sharper frame while its bounds still cover
-the viewport. A new job can replace an older one between batches of rows.
+the viewport. After 75 ms at rest, a crop from a different scale or
+projection centre triggers a fresh pass. A new job can replace an older
+one between batches of rows.
 
 The standalone build embeds the worker and its dependencies as a blob.
 If workers are unavailable the renderer can still sharpen a settled view.
@@ -141,6 +172,10 @@ stretching a low-resolution terrain preview through the transition.
 Other blends, close specimens and exports use the main thread.
 
 ## Checks for another scene
+
+Include a named example in `landscapeViews`. The scale sweep in
+`tests/atlas.test.cjs` must encounter every registered model. It checks
+layer coverage, worker eligibility and local address restoration.
 
 1. Open a named example directly on a narrow phone and a wide screen.
    Pan off the centre before zooming. Keep a pin beside a boundary.

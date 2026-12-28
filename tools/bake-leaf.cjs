@@ -11,7 +11,7 @@ const {pathToFileURL}=require('node:url');
     if(!process.argv.includes('--preview-only')) {
       const data=await page.evaluate(()=>{
         const model=makeLeaf();
-        const {relief,tissue}=leafRenderer(document.createElement('canvas'),model).plates();
+        const {relief,tissue}=leafArtwork(model).plates();
         return {relief:relief.toDataURL('image/webp',.7),tissue:tissue.toDataURL('image/webp',.48)};
       });
       for(const [name,url] of Object.entries(data))

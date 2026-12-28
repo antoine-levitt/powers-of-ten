@@ -123,14 +123,21 @@ function snowfield(land,absolute) {
     return {...water.inspect(p,px<water.pickPixel ? 5 : px<.2e-9 ? 4 : 3,snow),illustration:true};
   }
   function paint(c,v,dpr,p,alpha,moving) {
-    if(v.pixel>=1e-9) return land.paint(c,v,dpr,absolute(p),alpha,moving);
     c.globalAlpha=1;
     if(v.pixel>1e-9/16) land.paint(c,{...v,defer:null},dpr,absolute(p),1,moving);
     else {c.fillStyle='#cee3ef';c.fillRect(0,0,c.canvas.width,c.canvas.height);}
     drawWater(c,v,dpr);
   }
-  return {paint,context,inspect,maxLabelPixel:1e-7,regionalOnly:true,raster:true};
+  return {paint,context,inspect,maxLabelPixel:1e-7,regionalOnly:true,mapAbove:1e-9};
 }
+
+// Metres per CSS pixel. These are transitions between coordinate
+// systems and layers. Each local model owns its finer levels of detail.
+const earthScale={
+  satellite:[140,1700],
+  reference:[.0008,.003],
+  stand:.032
+};
 
 function onEarth(leaf,sheet) {
   const origin=leaf.views.magnesium().target;
@@ -145,6 +152,7 @@ function onEarth(leaf,sheet) {
   terrainAt??=decodeCover(coverRuns);
   const crop=youngTree(null,relative,leaf,true);
   const distance=p=>Math.hypot(p.x-origin.x,p.y-origin.y);
+  const inClearing=p=>distance(p)<.18;
   const absolute=p=>p.site ? {x:p.site.x+(p.x-p.site.focus.x),y:p.site.y+(p.y-p.site.focus.y)} : p;
   function relative(p,site) {
     if(site===p.site) return p;
@@ -155,34 +163,61 @@ function onEarth(leaf,sheet) {
   // from a different direction gives the same grains *and* atom positions.
   const shore={...globe.position(...namib),kind:'shore',focus:{x:0,y:0}};
   const tree={x:origin.x+64,y:origin.y,kind:'tree',focus:{x:0,y:0}};
-  function kind(p) {
+  function kind(p,px=0) {
     if(p.site?.habitat) return p.site.habitat==='farm'?'crop':'tree';
     if(p.site) return p.site.kind;
-    if(Math.abs(p.x-tree.x)<11 && Math.abs(p.y-tree.y)<11) return tree.kind;
+    if(px<earthScale.stand && Math.abs(p.x-tree.x)<11 && Math.abs(p.y-tree.y)<11) return tree.kind;
     const dy=p.y-shore.y;
     if(Math.abs(dy)<13500 && Math.abs(p.x-shore.x-.35*dy)<7200) return shore.kind;
-    return distance(p)<.18 ? 'wood' : land.kind(p);
+    return inClearing(p) ? 'wood' : land.kind(p);
   }
   // Bookmarks rebuild the same local origin as a gesture. A field
   // needs the original landing point to choose the correct row direction
   // before snapping to a stalk, particularly along parcel boundaries.
-  function makeSite(type,p) {
-    if(type==='shore') return shore;
-    if(type==='tree') return tree;
-    if(type==='grove' || type==='farm' || type==='garden') {
-      const habitat=type==='grove'?'wood':type;
-      const rows=type==='farm' ? land.planting(p) : null;
-      const {x,y}=rows ?? p;
-      return {x,y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0},
-        rows,landing:{x:p.x,y:p.y}};
-    }
+  function standSite(habitat,p) {
+    const rows=habitat==='farm' ? land.planting(p) : null;
+    const {x,y}=rows ?? p;
+    return {x,y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0},
+      rows,landing:{x:p.x,y:p.y}};
+  }
+  function materialSite(kind,p) {
     let focus=origin;
-    if(type==='sea' || type==='snow') {
+    if(kind==='sea' || kind==='snow') {
       const oxygen=water.molecules[0];
       focus={x:oxygen.x*1e-9,y:oxygen.y*1e-9};
-    } else if(type!=='wood') focus=leaf.floor.detail.silicon;
-    return {x:p.x,y:p.y,kind:type,focus};
+    } else if(kind!=='wood') focus=leaf.floor.detail.silicon;
+    return {x:p.x,y:p.y,kind,focus};
   }
+  // Gestures and links use the same constructors. A new illustrated
+  // surface can reuse an existing frame (e.g. a garden in a city).
+  const stands={wood:'grove',farm:'farm',garden:'garden'};
+  const sites={
+    tree:()=>tree,shore:()=>shore,
+    wood:p=>materialSite('wood',p),city:p=>materialSite('city',p),
+    desert:p=>materialSite('desert',p),sea:p=>materialSite('sea',p),snow:p=>materialSite('snow',p)
+  };
+  for(const [habitat,type] of Object.entries(stands)) sites[type]=p=>standSite(habitat,p);
+  const address={
+    encode({x,y,site}) {
+      const frames=[{x,y}];
+      if(site) {
+        const {x,y}=site.landing ?? site;
+        const type=stands[site.habitat] ?? site.kind;
+        frames.push({type,x,y});
+      }
+      return frames;
+    },
+    decode(span,frames) {
+      if(!frames.length || frames.length>2 || span>2e7) return;
+      const [{x,y},base]=frames;
+      if(Math.max(Math.abs(x),Math.abs(y))>(base?1e5:5e7)) return;
+      if(base && (!Object.hasOwn(sites,base.type) || Math.max(Math.abs(base.x),Math.abs(base.y))>5e7)) return;
+      return (camera,z)=>{
+        camera.place({x,y,site:base && sites[base.type](base)},camera.middle,z);
+        return true;
+      };
+    }
+  };
   // Rebase once at ground level. Deep pans, the pin, and all geometry
   // then use centimetre-sized coordinates independent of longitude.
   function habitatAt(p) {
@@ -194,29 +229,29 @@ function onEarth(leaf,sheet) {
     // then resolve in the same position throughout a zoom or a reversal.
     // A continuous pinch can still carry its original world-space
     // anchor after the camera has crossed into specimen coordinates.
-    if(px<.032 && current?.habitat && !anchor.site &&
+    if(px<earthScale.stand && current?.habitat && !anchor.site &&
        Math.hypot(anchor.x-current.x,anchor.y-current.y)<100 && habitatAt(anchor)===current.habitat)
       anchor=relative(anchor,current);
-    if(px<.032 && anchor.site?.habitat)
+    if(px<earthScale.stand && anchor.site?.habitat)
       return {x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
-    if(px<.032 && !anchor.site && distance(anchor)>=.18) {
+    if(px<earthScale.stand && !anchor.site && !inClearing(anchor)) {
       const habitat=habitatAt(anchor);
-      if(habitat==='wood' || habitat==='farm' || habitat==='garden') {
-        const site=makeSite(habitat==='wood'?'grove':habitat,anchor);
+      if(Object.hasOwn(stands,habitat)) {
+        const site=sites[stands[habitat]](anchor);
         return {x:anchor.x-site.x-dx,y:anchor.y-site.y-dy,site};
       }
     }
-    if(px>=.003) {
+    if(px>=earthScale.reference[1]) {
       const q=absolute(anchor);
       return {x:q.x-dx,y:q.y-dy};
     }
     if(!anchor.site && current && !current.habitat && kind(anchor)===current.kind && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
       anchor=relative(anchor,current);
     const p={x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
-    if(p.site || distance(p)<.18) return p;
+    if(p.site || inClearing(p)) return p;
     const region=kind(p);
     const type=region==='farm'?'wood':region;
-    const site=makeSite(type,p);
+    const site=sites[type](p);
     if(site===shore || site===tree) {
       const q=relative(anchor,site);
       return {x:q.x-dx,y:q.y-dy,site};
@@ -251,8 +286,11 @@ function onEarth(leaf,sheet) {
     return {world,offset,place:anchor};
   }
   // The same land-cover transition applies at every longitude.
-  function blend(p,px) {
-    return 1-refinement(px,140,1700);
+  const terrainOpacity=px=>1-refinement(px,...earthScale.satellite);
+  function referenceOpacity(p,px) {
+    if(px>=earthScale.reference[1]) return 0;
+    const visible=p.site ? p.site.kind==='wood' && !p.site.habitat : inClearing(p);
+    return visible ? 1-refinement(px,...earthScale.reference) : 0;
   }
   // The regional drawing sits over the close-up. The same factor
   // determines when to offer a regional label instead of local detail.
@@ -265,8 +303,8 @@ function onEarth(leaf,sheet) {
   const city=cityScene(globe,absolute,detail);
   const land=landscapes(globe,terrainAt,landTones,globe.position(...fieldSite),crop.stalk,city);
   const models={
-    wood:{context:px=>px<.32?canopy:wood},
-    farm:{context:()=>farm},
+    wood:{mapOnly:true,context:px=>px<.32?canopy:wood},
+    farm:{mapOnly:true,context:()=>farm},
     city,
     snow:snowfield(land,absolute),
     sea:openWater(detail,leaf.stage),
@@ -275,22 +313,29 @@ function onEarth(leaf,sheet) {
     tree:stand(youngTree(tree,relative,leaf),land,absolute,{canopy,garden:city.garden}),
     crop:stand(crop,land,absolute,{crop:true})
   };
-  function regional(type,px) {
-    if(type==='wood' || type==='farm') return 1;
-    const low=models[type].closePixel;
+  function regional(model,px) {
+    if(model.mapOnly || px>=model.mapAbove) return 1;
+    const low=model.closePixel;
     return low ? refinement(px,low,low*7) : 0;
   }
-  function usesRaster(p,px) {
-    if(px>1700 || px<.034e-6) return false;
-    const type=kind(p);
-    // Blending can continue below the rebase altitude, e.g. between
-    // paving and aggregate. Keep the gesture budget until it ends.
-    if(type==='wood' && px<.0008) return false;
-    return !!models[type].raster || (regional(type,px)>0 && blend(p,px)>0);
+  // Resolve the visible layers once per view. A sampler can replace
+  // the whole frame only when nothing local must be drawn on top.
+  function plan(p,px) {
+    const reference=referenceOpacity(p,px);
+    const mix=terrainOpacity(px);
+    const model=mix && reference<1 ? models[kind(p,px)] : null;
+    const region=model ? regional(model,px) : 0;
+    const raster=region>0 || !!model?.raster?.(px,p);
+    const worker=!p.site && !reference && region===1 && mix>=.25;
+    // Do not crop a previous map into a different local illustration.
+    const frame=reference===1 ? leaf : reference ? 'clearing' :
+      !mix ? globe : region===1 ? land : model;
+    const previewBudget=reference===1 ? leaf.previewBudget : model?.previewBudget;
+    return {reference,mix,model,region,raster,worker,frame,previewBudget};
   }
-  const local=(p,px)=>px<.00076 && kind(p)==='wood';
+  const local=(p,px)=>referenceOpacity(p,px)===1;
   function landscape(p,px,span=640*px,sample) {
-    return models[kind(p)].context(px,p,span,sample);
+    return models[kind(p,px)].context(px,p,span,sample);
   }
   function region(p,span) {
     const r=distance(p);
@@ -306,20 +351,20 @@ function onEarth(leaf,sheet) {
   function inspect(p,level=0) {
     if(level>-5) return leaf.inspect(p,level);
     const px=-level-5;
-    if(blend(p,px)<.5) return regions[region(absolute(p),px*640)];
-    const model=models[kind(p)];
+    if(terrainOpacity(px)<.5) return regions[region(absolute(p),px*640)];
+    const model=models[kind(p,px)];
     return model.inspect ? model.inspect(p,px,leaf.stage?.(px)) : model.context(px,p);
   }
   function context(c,sample,p=c.centre) {
     if(local(p,c.pixel)) return leaf.context(c,sample);
     const span=c.pixel*Math.min(c.w,c.h);
-    if(blend(p,c.pixel)>=.5) return landscape(p,c.pixel,span,sample);
+    if(terrainOpacity(c.pixel)>=.5) return landscape(p,c.pixel,span,sample);
     return regions[region(absolute(p),span)];
   }
   function* labelPoints(c) {
     if(local(c.centre,c.pixel)) return yield* leaf.labelPoints(c);
-    if(blend(c.centre,c.pixel)>=.5) {
-      const model=models[kind(c.centre)];
+    if(terrainOpacity(c.pixel)>=.5) {
+      const model=models[kind(c.centre,c.pixel)];
       if(model.labels) yield* model.labels(c);
       return;
     }
@@ -332,10 +377,10 @@ function onEarth(leaf,sheet) {
   function labelAt(p,px,gaps,anchor) {
     if(local(p,px)) return leaf.labelAt(p,px,gaps,anchor);
 
-    if(blend(p,px)>=.5) {
-      const type=kind(p),model=models[type];
+    if(terrainOpacity(px)>=.5) {
+      const model=models[kind(p,px)];
       const landmark=model.landmark?.(p,px);
-      if(landmark || (px>.08 && (model.regionalOnly || regional(type,px)>.5) && !model.localLabels)) {
+      if(landmark || (px>.08 && (model.regionalOnly || regional(model,px)>.5) && !model.localLabels)) {
         const hit=landmark ?? landscape(p,Math.max(px,1));
         if(anchor) anchor.detail=hit;
         return hit.title;
@@ -357,7 +402,7 @@ function onEarth(leaf,sheet) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,navigation,globe:{...globe,sheet,dunes,tree,models,land,makeSite,usesRaster,regional,kind,blend,absolute,relative,local,region,distance},extent,
+  return {...leaf,navigation,address,globe:{...globe,sheet,dunes,tree,models,land,plan,kind,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 

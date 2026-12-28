@@ -1,6 +1,21 @@
 // A coarse satellite signal, a land/water/urban mask and a local drawing
 // in metres. Only the first two come from a map. All smaller shapes are
 // invented. The same sampler drives the picture and the point inspector.
+const mapQuality={
+  preview:24500,blend:105000,full:1650000,
+  grid:pixel=>pixel>.04 && pixel<24,
+  passes(pixel,width,height) {
+    const target=Math.min(this.full,width*height);
+    // Halve resolution at each step. Skip a preview when the next
+    // image would be nearly the same size, e.g. on a small phone.
+    const steps=[];
+    if(this.grid(pixel) && target>72000) steps.push({limit:36000,quick:true});
+    for(const limit of [92000,420000]) if(limit<target*.7) steps.push({limit});
+    steps.push({limit:target});
+    return steps;
+  }
+};
+
 function plantHash(i,j) {
   return i===0 && j===0 ? 0 : terrain.hash(i,j);
 }
@@ -172,7 +187,7 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
   let foliage;
   function prepare(bounds,centre,quick=false) {
     const {w,x0,dx,pixel}=bounds;
-    const grid=quick && pixel<24 && pixel>.04 ? previewGrid(bounds) : null;
+    const grid=quick && mapQuality.grid(pixel) ? previewGrid(bounds) : null;
     const fade=(a,b)=>1-refinement(pixel,a,b);
     const plots=fade(65,400),hedges=fade(2,12),furrows=fade(.044,.19),plants=fade(.012,.053);
     const regional=refinement(pixel,24,160);
@@ -372,71 +387,12 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
       }
     };
   }
-  const render=terrain.raster({preview:24500,blend:105000});
+  const render=terrain.raster({preview:mapQuality.preview,blend:mapQuality.blend});
   // At plant scale most of the terrain lies behind the foliage.
-  const backdrop=terrain.raster({preview:12500,full:105000});
+  const backdrop=terrain.raster({preview:12500,full:mapQuality.blend});
   function paint(c,v,dpr,p,alpha,moving,overlay) {
-    const draw=overlay || (alpha<1 && v.pixel<.003) ? backdrop : render;
+    const draw=overlay || (alpha<1 && v.pixel<earthScale.reference[1]) ? backdrop : render;
     draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p,moving),overlay);
   }
   return {kind,paint,planting,prepare,stalk};
-}
-
-// A single worker owns one overscanned landscape at a time.
-function landscapeRefinement(globe,satellite) {
-  let worker,failed=false,receive,sequence=0;
-  function accepts(v) {
-    if(failed || !window.Worker || v.site || v.pixel<.003) return false;
-    const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};
-    if(globe.blend(p,v.pixel)<.25) return false;
-    const kind=globe.kind(p);
-    return globe.regional(kind,v.pixel)===1 || kind==='snow';
-  }
-  function stop() {
-    receive=null;
-    worker?.terminate();
-    worker=null;
-  }
-  function fail() {
-    failed=true;
-    const fallback=receive;
-    stop();
-    fallback?.(null);
-  }
-  function start(v,width,height,show) {
-    if(!worker) {
-      const url='src/earth/land-worker.js?v=50';
-      try {
-        worker=new Worker(url);
-        worker.onerror=fail;
-        worker.onmessage=({data:{id,w,h,data}})=>{
-          if(receive && id===sequence) receive(new ImageData(data,w,h));
-        };
-        worker.postMessage({origin:globe.origin,cover:coverRuns,tones:landTones,stalk:globe.land.stalk});
-      } catch {
-        fail();
-        return;
-      } finally {
-        if(url.startsWith('blob:')) URL.revokeObjectURL(url);
-      }
-    }
-    const {min,max,pixel}=v;
-    const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2};
-    // Both layers are opaque. Drawing the satellite image last with
-    // complementary opacity preserves the blend on every worker pass.
-    const alpha=1-globe.blend(centre,pixel);
-    const overlay=alpha ? ctx=>{
-      ctx.save();
-      ctx.globalAlpha=alpha;
-      satellite(ctx,centre,pixel,(max.x-min.x)/ctx.canvas.width);
-      ctx.restore();
-    } : null;
-    receive=image=>show(image,overlay);
-    worker.postMessage({id:++sequence,centre,width,height,pixel,spanX:max.x-min.x,spanY:max.y-min.y});
-    return ()=>{
-      receive=null;
-      worker?.postMessage({cancel:true});
-    };
-  }
-  return {accepts,start,stop};
 }

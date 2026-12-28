@@ -234,7 +234,30 @@ function withAtoms(parent) {
     anchor.detail=hit;
     return hit.title;
   }
-  return {...parent,globe:{...parent.globe,relative,absolute:p=>parent.globe.absolute(source(p))},
+  // Keep the offset from the original molecular probe separate, even
+  // after panning to another nucleus. Rebuild neighbours via navigation.
+  const address={
+    encode(p) {
+      const frames=parent.address.encode(p.site?.atom ? p.site.source : p);
+      if(p.site?.atom) frames.push({type:'atom',x:p.x,y:p.y});
+      return frames;
+    },
+    decode(span,frames) {
+      if(span<1e-15) return;
+      const offset=frames.at(-1)?.type==='atom' ? frames.at(-1) : null;
+      if(offset && (span>1e-8 || Math.max(Math.abs(offset.x),Math.abs(offset.y))>.0001)) return;
+      const place=parent.address.decode(span,offset ? frames.slice(0,-1) : frames);
+      if(!place) return;
+      return (camera,z)=>{
+        if(!offset) return place(camera,Math.min(parent.maxZoom,z));
+        const zoom=Math.max(parent.maxZoom+1e-8,z);
+        if(!place(camera,zoom) || !camera.centre.site?.atom) return false;
+        camera.place({x:offset.x,y:offset.y,site:camera.centre.site},camera.middle,zoom);
+        return true;
+      };
+    }
+  };
+  return {...parent,address,globe:{...parent.globe,relative,absolute:p=>parent.globe.absolute(source(p))},
     navigation,stage,inspect,context,labelPoints,labelAt,atomic:{view,paint:paintAtom}};
 }
 

@@ -98,7 +98,10 @@ function forestFloor(leaf) {
   }
   const extent={min:world(0,0),max:world(1536,1024)};
   const overview=(w,h)=>unit*Math.max(Math.min(1160/w,2520/h),Math.min(1536/w,1024/h));
-  return {...leaf,extent,overview,stage,coverage,inspect,labelAt,labelPoints,context,
+  function previewBudget(pixel,point) {
+    if(detail.accelerated(pixel) && inspect(point,-4).topic==='soil') return 1680000;
+  }
+  return {...leaf,extent,overview,stage,coverage,inspect,labelAt,labelPoints,context,previewBudget,
     floor:{art,items,local,unit,airPocket,detail,objects,anchors}};
 }
 

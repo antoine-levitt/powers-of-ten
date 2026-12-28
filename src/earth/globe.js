@@ -167,7 +167,7 @@ function softwareGlobe() {
 function planetRenderer(scene,invalidate,child) {
   const {globe}=scene,{sheet}=globe;
   const abort=new AbortController();
-  const sources=['assets/earth/world.webp','assets/earth/clouds.webp','assets/earth/france.webp'];
+  const sources=['assets/earth/world.webp?v=e8869e6fae3c','assets/earth/clouds.webp?v=0ce6ffb95638','assets/earth/france.webp?v=4d069f80ec1d'];
   const pending=new Map(),active=new Map(),previews=[];
   let gpu,cpu,started=false;
   function preview(i) {
@@ -199,16 +199,6 @@ function planetRenderer(scene,invalidate,child) {
     }
     return preview(i);
   }
-  function landscape(c,v,dpr,p,alpha,moving) {
-    const type=globe.kind(p),region=globe.regional(type,v.pixel);
-    if(region<1) {
-      // A deferred layer may only replace the full background. A late
-      // close-up would otherwise erase the regional layer above it.
-      const model=globe.models[type],view=region ? {...v,defer:null} : v;
-      model.paint?.(c,view,dpr,p,alpha,moving,child);
-    }
-    if(region) globe.land.paint(c,v,dpr,globe.absolute(p),alpha*region,moving);
-  }
   function satellite(c,p,pixel,step) {
     if(!started) {
       started=true;
@@ -222,17 +212,38 @@ function planetRenderer(scene,invalidate,child) {
     const args=[c,maps,globe.angles(p),step/globe.R,haze,detail];
     if(!gpu?.draw(...args)) (cpu??=softwareGlobe())(...args);
   }
+  let clearing;
   function draw(c,v,dpr,moving) {
     const {width:w,height:h}=c.canvas,px=v.pixel/dpr;
     const p={x:v.min.x+px*w/2,y:v.min.y+px*h/2,site:v.site};
-    const mix=globe.blend(p,v.pixel);
+    const {mix,region,model,reference}=v.plan ?? globe.plan(p,v.pixel);
+    if(reference===1) {
+      clearing=null;
+      active.clear();
+      return child.draw(c,v,dpr,false);
+    }
     c.save();c.resetTransform();
     if(mix<1) satellite(c,p,v.pixel,px);
     else active.clear();
-    if(mix) landscape(c,v,dpr,p,mix,moving);
+    // Only the top opaque layer may publish a deferred replacement.
+    if(model && region<1)
+      model.paint(c,region ? {...v,defer:null} : v,dpr,p,mix,moving,child);
+    if(region)
+      globe.land.paint(c,reference ? {...v,defer:null} : v,dpr,globe.absolute(p),mix*region,moving);
+    if(reference) {
+      // The ground illustration and leaf have their own shadows. Fade
+      // them as a single layer over the clearing.
+      clearing??=document.createElement('canvas');
+      if(clearing.width!==w || clearing.height!==h) {clearing.width=w;clearing.height=h;}
+      const layer=clearing.getContext('2d');
+      layer.clearRect(0,0,w,h);
+      child.draw(layer,v,dpr,false);
+      c.globalAlpha=reference;
+      c.drawImage(clearing,0,0);
+    }
     c.restore();
   }
-  draw.satellite=satellite;
+  draw.refine=landscapeRefinement(globe,satellite);
   draw.cancel=()=>{abort.abort();gpu?.cancel();};
   return draw;
 }

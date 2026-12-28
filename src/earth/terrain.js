@@ -18,6 +18,14 @@ const terrain=(()=>{
     return (a+(b-a)*v)/4294967296-.5;
   }
 
+  // Every pass covers the same physical rectangle. Only its sample
+  // spacing changes. Keep this calculation identical on both threads.
+  function bounds(centre,pixel,width,height,spanX,spanY,limit) {
+    const scale=Math.min(1,Math.sqrt(limit/(width*height)));
+    const w=Math.ceil(width*scale),h=Math.ceil(height*scale);
+    return {w,h,pixel,x0:centre.x-spanX/2,y0:centre.y-spanY/2,dx:spanX/w,dy:spanY/h};
+  }
+
   // Composite layers and exports draw synchronously. An opaque surface
   // can keep its preview while it computes the final image in short runs.
   function raster({preview=38000,full=465000,blend=full}={}) {
@@ -27,11 +35,10 @@ const terrain=(()=>{
       canvas??=document.createElement('canvas');
       const g=canvas.getContext('2d');
       function paint(limit,later) {
-        const scale=Math.min(1,Math.sqrt(limit/(width*height)));
-        const w=Math.ceil(width*scale),h=Math.ceil(height*scale);
-        const dx=view.pixel*width/(w*dpr),dy=view.pixel*height/(h*dpr);
-        const x0=centre.x-dx*w*.5,y0=centre.y-dy*h*.5;
-        const row=prepare({x0,y0,dx,dy,w,h,pixel:view.pixel});
+        const resolution=view.pixel/dpr;
+        const area=bounds(centre,view.pixel,width,height,width*resolution,height*resolution,limit);
+        const {w,h,y0,dy}=area;
+        const row=prepare(area);
         // A synchronous comparison may use this canvas between steps.
         // Leave the pending frame in its own buffer until it is complete.
         const image=!later && scratch?.width===w && scratch.height===h ?
@@ -98,5 +105,5 @@ const terrain=(()=>{
     return visible && path;
   }
   const scene=(topic,title,...trail)=>({topic,title,trail,layers:[],illustration:true});
-  return {fraction,clip,ease,hash,noise,raster,mask,scene};
+  return {fraction,clip,ease,hash,noise,bounds,raster,mask,scene,grainPixel:.034e-6};
 })();

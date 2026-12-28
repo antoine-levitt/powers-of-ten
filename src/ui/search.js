@@ -245,7 +245,7 @@ const atlasIndex=(()=>{
 
 // Keep navigation separate from inspection. A blank query has no preferred
 // destinations. Normalise subscripts so a keyboard can enter H2O or O2.
-function setupSearch(open,go) {
+function setupSearch(open,go,parseLink) {
   const box=$('#query'), list=$('#matches'), feedback=$('#search-status');
   const normal=s=>s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'')
     .replace(/[^a-z0-9]+/g,' ').trim();
@@ -253,7 +253,7 @@ function setupSearch(open,go) {
     text:normal([item.name,item.terms].join(' '))}));
   function update() {
     const text=box.value.trim();
-    const location=atlasLocation.parse(text);
+    const location=parseLink(text);
     if(location || /^(?:https?:|#?view\/)/i.test(text)) {
       list.replaceChildren();
       feedback.textContent=location ? '' : 'This location link is invalid or from a different version.';

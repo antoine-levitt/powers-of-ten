@@ -2284,7 +2284,7 @@ test('regional terrain refines across the satellite blend without changing the m
     const output=document.createElement('canvas'),reference=document.createElement('canvas');
     output.width=reference.width=innerWidth*2;
     output.height=reference.height=innerHeight*2;
-    const render=leafRenderer(output,scene);
+    const render=specimens.leaf.renderer(output,scene);
     const ctx=output.getContext('2d'),blit=ctx.drawImage;
     let samples;
     ctx.drawImage=function(src,...args){
@@ -2332,7 +2332,7 @@ test('location links round-trip named and panned views through local and atomic 
     const {scene}=specimens.leaf,errors=[];
     const pick=c=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic;
     function check(c,name) {
-      const link=atlasLocation.link(c),saved=atlasLocation.parse(link);
+      const link=atlasLocation.link(c),saved=atlasLocation.parse(link,scene);
       const restored=saved && atlasLocation.restore(scene,c.w,c.h,saved);
       if(!restored || Math.abs(c.pixel/restored.pixel-1)>1e-8 ||
          c.centre.x!==restored.centre.x || c.centre.y!==restored.centre.y ||
@@ -2349,9 +2349,15 @@ test('location links round-trip named and panned views through local and atomic 
         check(c,entry.topic+' pan');
       }
     }
-    for(const link of ['#view/2/1,1,1','#view/1/-1,0,0','#view/1/1,NaN,0',
+    // A public bookmark from before the scene-specific address codecs.
+    const old='#view/1/0.195,-0.4545829727384947,-0.5483500806061941/tree,64.0204753340795,0.030719306631623405';
+    const saved=atlasLocation.parse(old,scene);
+    const tree=saved && atlasLocation.restore(scene,390,712,saved);
+    if(!tree || scene.context(tree,scene.inspect(tree.centre,scene.stage(tree.pixel,tree.centre))).topic!=='shoot')
+      errors.push(old);
+    for(const link of ['#view/1/1e-300,0,0','#view/2/1,1,1','#view/1/-1,0,0','#view/1/1,NaN,0',
         '#view/1/1,0,0/farm,1e999,0','#view/1/1,0,0/atom,0,0','#view/1/1,0,0/fake,1,2'])
-      if(atlasLocation.parse(link)) errors.push(link);
+      if(atlasLocation.parse(link,scene)) errors.push(link);
     return errors;
   });
   assert.deepEqual(issues,[]);
@@ -2393,9 +2399,9 @@ test('copy a location, open it in search and on another screen, or copy manually
   await page.reload();
   await page.waitForSelector('#atom-key:not([hidden])');
   await page.tap('#copy-location');
-  const saved=await page.evaluate(()=>atlasLocation.parse(window.copied));
-  const original=await page.evaluate(link=>atlasLocation.parse(link),link);
+  const saved=await page.evaluate(()=>atlasLocation.parse(window.copied,specimens.leaf.scene));
+  const original=await page.evaluate(link=>atlasLocation.parse(link,specimens.leaf.scene),link);
   assert.ok(Math.abs(saved.span/original.span-1)<1e-8);
-  assert.deepEqual(saved.offset,original.offset);
+  assert.deepEqual(saved.frames,original.frames);
   assert.deepEqual(errors,[]);
 });

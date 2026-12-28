@@ -177,12 +177,12 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
         draw(draft,padded,dpr*factor,trace,true);
         draftBounds=progressive?padded:null;
       };
-      cached={frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel,progressive};
+      cached={initial:viewport,frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel,progressive};
       if(!progressive) prepare();
       else {
         const job=cached;
         job.prepare=prepare;
-        job.cancel=refine.start(padded,width*(1+2*margin),height*(1+2*margin),(image,overlay)=>{
+        job.cancel=refine.start(padded,width*(1+2*margin),height*(1+2*margin),(image,overlay,final)=>{
           if(job!==cached) return;
           if(!image) {
             // The worker failed to load. Repaint the current crop with
@@ -190,7 +190,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
             return render(job.latest,dpr,false,trace);
           }
           // Never replace a detailed crop with a coarser first pass.
-          if(crop(detail,bounds,2) && detail.width/(bounds.max.x-bounds.min.x)>image.width/(padded.max.x-padded.min.x)) return;
+          if(!final && crop(detail,bounds,2) && detail.width/(bounds.max.x-bounds.min.x)>image.width/(padded.max.x-padded.min.x)) return;
           detail??=document.createElement('canvas');
           detail.width=image.width;
           detail.height=image.height;
@@ -208,10 +208,18 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     present();
     // Work belongs to this image, not to an individual gesture frame.
     // Small pans and zooms change only the crop, even while it sharpens.
-    if(cached.cancel) return;
+    const worker=!!cached.cancel;
+    if(worker && cached.pixel===pixel) {
+      const first=cached.initial.min;
+      if((first.x===min.x && first.y===min.y) || !refine.reproject?.(viewport)) return;
+    }
+    // A crop is useful in motion, but it may contain a different
+    // level of detail or a projection centred on a previous position.
+    // Once idle, keep the old image visible while resolving this view.
     pending=setTimeout(()=>{
       discard();
-      draw(output,{...viewport,defer,hasPreview:true},dpr,trace);
+      if(worker) render(viewport,dpr,false,trace);
+      else draw(output,{...viewport,defer,hasPreview:true},dpr,trace);
     },75);
   }
   render.drawTo=draw;

@@ -442,7 +442,7 @@ test('a zoom can accept a sharper crop while moving and rejects late landscapes'
     return target;
   }
   const {interactiveRenderer}=vm.runInNewContext(drawing+'\n;({interactiveRenderer})',{
-    document:{createElement:canvas},clearTimeout
+    document:{createElement:canvas},setTimeout,clearTimeout
   });
   const refine={accepts:v=>v.pixel>.01,start(v,w,h,show){
     const job={v,show};
@@ -578,4 +578,104 @@ test('open water stays uniform until the swell resolves and both terrain preview
     if(pixel>=16) assert.equal(colors.size,1);
     else assert.ok(colors.size>4);
   }
+});
+
+test('after a small zoom the final worker frame uses the requested physical scale',()=>{
+  let timer;
+  const jobs=[],shown=[];
+  const surface=()=>{
+    const element={width:400,height:300};
+    const ctx={resetTransform(){},putImageData(image){element.label=image.label;},
+      drawImage(source){shown.push(source.label);}};
+    element.getContext=()=>ctx;
+    return element;
+  };
+  const make=vm.runInNewContext(drawing+'\n;interactiveRenderer',{
+    document:{createElement:surface},
+    setTimeout(fn){timer=fn;return 1;},clearTimeout(){timer=null;}
+  });
+  const refine={accepts:()=>true,start(v,w,h,show){
+    const job={pixel:v.pixel,send:(label,final)=>show({width:800,height:600,label},null,final)};
+    jobs.push(job);
+    return ()=>job.cancelled=true;
+  },stop(){}};
+  const render=make(surface(),()=>{},()=>true,{reuse:true,refine});
+  const zoom=pixel=>render({pixel,min:{x:-200*pixel,y:-150*pixel},max:{x:200*pixel,y:150*pixel}},1,true);
+  zoom(1);
+  jobs[0].send('initial',true);
+  zoom(1.02);
+  zoom(1.04);
+  assert.equal(jobs.length,1);
+  assert.equal(shown.at(-1),'initial');
+  timer();
+  assert.equal(jobs[0].cancelled,true);
+  assert.equal(jobs[1].pixel,1.04);
+  // Zooming out means the previous frame has more samples per metre.
+  // Its scale is still wrong, so the new final pass must replace it.
+  jobs[1].send('preview',false);
+  assert.equal(shown.at(-1),'initial');
+  jobs[1].send('settled',true);
+  jobs[0].send('obsolete',true);
+  assert.equal(shown.at(-1),'settled');
+  assert.equal(timer,null);
+  render.cancel();
+});
+
+test('map passes increase in resolution and cover exactly the same world rectangle',()=>{
+  const {quality,bounds}=vm.runInNewContext(landscapes+'\n;({quality:mapQuality,bounds:terrain.bounds})');
+  for(const [w,h] of [[120,180],[390,712],[780,1424],[1920,1080],[3200,1800]]) {
+    for(const pixel of [250,20,.1,.005]) {
+      const centre={x:13456,y:-3638},sx=pixel*w,sy=pixel*h;
+      let previous=0;
+      for(const {limit} of quality.passes(pixel,w,h)) {
+        const area=bounds(centre,pixel,w,h,sx,sy,limit);
+        assert.ok(area.w*area.h>previous);
+        previous=area.w*area.h;
+        assert.ok(Math.abs(area.x0+area.dx*area.w/2-centre.x)<1e-8);
+        assert.ok(Math.abs(area.y0+area.dy*area.h/2-centre.y)<1e-8);
+        assert.ok(Math.abs(area.dx*area.w-sx)<1e-8);
+        assert.ok(Math.abs(area.dy*area.h-sy)<1e-8);
+      }
+      assert.ok(previous>=Math.min(w*h,quality.full));
+    }
+  }
+});
+
+test('each landscape has a drawing at every scale and only complete maps go to the worker',()=>{
+  const {onEarth,landscapeViews}=makeEarth;
+  const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
+    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0}}}});
+  const {globe}=scene,visited=new Set();
+  const anchors=landscapeViews.map(([name,,lon,lat,,,east=0])=>{
+    const p=globe.position(lon,lat);
+    return [name,{x:p.x+east,y:p.y}];
+  });
+  anchors.push(['reference',globe.origin],['fixed tree',{x:globe.tree.x,y:globe.tree.y}]);
+  for(const [name,target] of anchors) {
+    const c=new Camera(scene);c.resize(390,712);
+    for(let n=0;n<=110;n++) {
+      const px=10**(4-n*.145);
+      c.place(target,c.middle,Math.log10(c.base/px));
+      const {mix,region,model,reference,worker,raster,frame}=globe.plan(c.centre,c.pixel);
+      const note=name+' at '+px;
+      for(const opacity of [mix,region,reference]) assert.ok(opacity>=0 && opacity<=1,note);
+      assert.ok(frame,note);
+      if(worker) assert.ok(!c.centre.site && !reference && raster && region===1 && mix>0,note);
+      if(mix && reference<1) {
+        assert.ok(model,note);
+        visited.add(model);
+        if(region<1) assert.equal(typeof model.paint,'function',note);
+      }
+      if(c.pixel>=100 && mix) assert.equal(region,1,note);
+      if(c.centre.site) {
+        const frames=scene.address.encode(c.centre);
+        const restore=scene.address.decode(c.pixel*390,frames);
+        const other=new Camera(scene);other.resize(390,712);
+        assert.ok(restore(other,c.z),note);
+        assert.deepEqual(scene.address.encode(other.centre),frames,note);
+      }
+    }
+  }
+  for(const [type,model] of Object.entries(globe.models))
+    assert.ok(visited.has(model),'Add an example for '+type);
 });

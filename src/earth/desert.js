@@ -358,8 +358,8 @@ function sandSea(reference,absolute,detail) {
     };
   }
   function paint(c,viewport,dpr,p,alpha,moving) {
-    if(viewport.pixel>=.034e-6) raster(c,viewport,dpr,location(p),alpha,moving,prepare);
+    if(viewport.pixel>=terrain.grainPixel) raster(c,viewport,dpr,location(p),alpha,moving,prepare);
     if(viewport.pixel<.13e-6) paintQuartz(c,viewport,dpr,p);
   }
-  return {context,inspect,labels,paint,surface,paintQuartz,grain,pitch,spacingAt,coords,crystalPoint,closePixel:1.6,maxLabelPixel:8,raster:true};
+  return {context,inspect,labels,paint,surface,paintQuartz,grain,pitch,spacingAt,coords,crystalPoint,closePixel:1.6,maxLabelPixel:8,raster:px=>px>=terrain.grainPixel};
 }
