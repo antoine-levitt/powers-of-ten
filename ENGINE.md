@@ -116,13 +116,14 @@ Use a repeated, filtered tile for a homogeneous material. Use a generated
 field for a feature with a meaningful position, such as a crest. Use a
 clip where two materials meet. Generate only what is visible.
 
-For opaque regional views the camera crops the last usable image
+For regional views the camera crops the last usable image
 while `land-worker.js` starts the next pass. It draws a synchronous
 preview of roughly 24,500 samples only when the old image no longer
 covers the viewport or would be stretched too far.
 
-At map scales the worker first sends a 36,000-pixel preview. Both
-previews approximate land cover within blocks whose corners agree.
+Between 0.04 and 24 metres per CSS pixel the worker first sends a
+36,000-pixel preview. Both previews approximate land cover within
+blocks whose corners agree.
 Mixed blocks get individual samples. Small features may appear only
 in the following passes, which evaluate each pixel independently.
 Those passes can reach 92,000, 420,000 and 1,650,000 pixels including
@@ -133,7 +134,11 @@ the viewport. A new job can replace an older one between batches of rows.
 
 The standalone build embeds the worker and its dependencies as a blob.
 If workers are unavailable the renderer can still sharpen a settled view.
-Transparent blends, close specimens and exports use the main thread.
+During the satellite transition the worker can still draw the terrain
+while its opacity is at least 25%. The main thread adds the satellite
+image to each complete pass at the complementary opacity. This avoids
+stretching a low-resolution terrain preview through the transition.
+Other blends, close specimens and exports use the main thread.
 
 ## Checks for another scene
 
@@ -194,6 +199,12 @@ restrict it. Each stop saves a PNG and records the enclosing scene, point
 topic and trail in `frames.json`. A changed topic or trail fails the run,
 as does a mean absolute difference above 0.5 per RGBA channel on the
 0–255 scale. Inspect both images when the change is intentional.
+
+The `coast` route crosses the satellite blend in both directions. The
+`swell` and `dunes` routes cover the intervals between the map and the
+first visible waves and dunes. Compare stops on either side of a change
+of renderer. At the same scale a flat ocean is intentional, while a
+flat city or a missing dune crest calls for investigation.
 
 Use the same browser and machine for both builds. This checks settled
 Canvas drawings, including a reversal and pan in the forest. The browser

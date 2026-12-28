@@ -73,16 +73,15 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     v+=.41*noise(x/6400+52,y/6400)+.09*noise(x/830,y/830);
     const i=Math.floor(u-.5),j=Math.floor(v-.5);
     const a=cover(i,j),b=cover(i+1,j),c=cover(i,j+1),d=cover(i+1,j+1);
+    if(!(a|b|c|d)) return out.kind=0;
     let kind=a;
     const relief=noise(x/1800,y/1800)+.45*noise(x/490,y/490)+.21*noise(x/110,y/110);
     out.relief=relief;
-    out.coast=0;
     if(a!==b || a!==c || a!==d) {
       const fx=u-i-.5,fy=v-j-.5;
       const weight=k=>mix(mix(+(a===k),+(b===k),fx),mix(+(c===k),+(d===k),fx),fy);
       const wet=weight(0);
       const boundary=.5+.18*relief+.026*noise(x/52,y/52);
-      out.coast=clip(1-Math.abs(wet-boundary)*4);
       kind=wet>boundary ? 0 : weight(3)>.47 ? 3 : weight(2)>boundary ? 2 : 1;
     }
     const tone=light(u,v);
@@ -121,7 +120,7 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     const m=1+(h&3),n=1+((h>>>2)&3);
     const s=u*m/1010,t=v*n/784;
     const code=hash(Math.floor(s)^h,Math.floor(t));
-    q.u=u;q.v=v;q.code=code;
+    q.u=u;q.v=v;q.code=code;q.group=h;
     q.border=Math.min((.5-Math.abs(fraction(s)-.5))*1010/m,(.5-Math.abs(fraction(t)-.5))*784/n);
   }
   const ca=Math.cos(.33),sa=Math.sin(.33),spacing=.4,pitch=.156;
@@ -175,8 +174,12 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     const {w,x0,dx,pixel}=bounds;
     const grid=quick && pixel<24 && pixel>.04 ? previewGrid(bounds) : null;
     const fade=(a,b)=>1-refinement(pixel,a,b);
-    const urban=city.prepare(pixel,fade,mix);
     const plots=fade(65,400),hedges=fade(2,12),furrows=fade(.044,.19),plants=fade(.012,.053);
+    const regional=refinement(pixel,24,160);
+    const parcels=regional*fade(260,850);
+    const urban=city.prepare(pixel,fade,mix,parcels);
+    const dunes=duneField.map(globe,pixel,dx);
+    const sand=fade(12,180);
     const crowns=fade(1,6),leaves=fade(.14,1.9);
     const stands=fade(26,140)*(1-crowns);
     const resolveCrowns=crowns && (!grid || dx<6);
@@ -208,10 +211,11 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
           x=point.x;y=point.y;
         }
         const type=grid?grid(i,j,x,y,q):sample(x,y,q);
-        let r,g,b,l=q.relief*31;
+        let r,g,b,l=q.relief*(31-18*regional);
         if(type===0) {
-          const shore=q.coast;
-          const wave=noise((x+y*.22)/6700,y/2600)+.45*noise(x/600,y/270);
+          // Open water has no terrain shading. Only add the waves
+          // large enough to resolve at the current scale.
+          l=0;
           let glint=0;
           for(const {length,weight,cs,sn} of waves) {
             const u=(cs*x+sn*y)/length,v=(cs*y-sn*x)/length;
@@ -222,8 +226,8 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
             l+=weight*((ridge-.375)*(25+wind*29)+25*bend);
             glint+=weight*ridge**5*clip(wind*5-.66);
           }
-          r=18+18*shore+133*glint;g=80+86*shore+17*swell+102*glint;
-          b=117+60*shore+12*swell+80*glint;l+=14*wave;
+          r=18+133*glint;g=80+17*swell+102*glint;
+          b=117+12*swell+80*glint;
         } else if(type===5) {
           // Long wind-sculpted ridges, shaded on their downwind side.
           let slope=0;
@@ -253,9 +257,11 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
             r=mix(r,76+179*z,ice);g=mix(g,124+131*z,ice);b=mix(b,162+93*z,ice);
           }
         } else if(type===2) {
-          const stripe=(x*.8+y*.6)/820+.85*noise(x/2900,y/2300);
-          r=214;g=165;b=98;
-          l+=13*Math.sin(6.28*stripe)*plots+9*noise(x/320,y/260);
+          const shade=dunes(x,y);
+          const light=shade*(38+70*sand);
+          r=214-4*sand+light;g=165-30*sand+light;
+          b=98-26*sand+light*.64;
+          l=q.relief*9*(1-sand);
         } else if(type===4) {
           // Different subdivisions, planting directions and crop colours
           // within each kilometre-scale group of fields.
@@ -263,6 +269,14 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
           const {u,v,code,border}=q;
           const crop=crops[code%10];
           r=mix(166,crop[0],plots);g=mix(158,crop[1],plots);b=mix(79,crop[2],plots);
+          // Show the larger groups of fields until their divisions
+          // are wide enough for the individual crop colours.
+          if(parcels) {
+            const group=crops[q.group%10];
+            r+=parcels*.49*(group[0]-166);
+            g+=parcels*.49*(group[1]-158);
+            b+=parcels*.49*(group[2]-79);
+          }
           const along=code&32?u:v,across=code&32?v:u;
           l+=plots*7*noise(u/23,v/34);
           l+=hedges*8*Math.sin(along*.42);
@@ -292,6 +306,7 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
           const warmth=clip((q.tone-3)*.14+noise(x/2700,y/2700)*.62);
           r=37+warmth*49;g=83+warmth*33;b=53-warmth*13;
           l+=noise(x/3500,y/3500)*32;
+          if(parcels) l+=parcels*12*(clip(.5+q.relief*6)-.5);
           // Map-scale differences between stands. Break the boundaries
           // into smaller clumps, then hand the shading to actual crowns.
           if(plots) {
@@ -367,13 +382,13 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
   return {kind,paint,planting,prepare,stalk};
 }
 
-// A single worker owns one overscanned landscape at a time. Only an
-// opaque, unadorned map can replace the whole image on completion.
-function landscapeRefinement(globe) {
+// A single worker owns one overscanned landscape at a time.
+function landscapeRefinement(globe,satellite) {
   let worker,failed=false,receive,sequence=0;
   function accepts(v) {
-    if(failed || !window.Worker || v.site || v.pixel<.003 || v.pixel>140) return false;
+    if(failed || !window.Worker || v.site || v.pixel<.003) return false;
     const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};
+    if(globe.blend(p,v.pixel)<.25) return false;
     const kind=globe.kind(p);
     return globe.regional(kind,v.pixel)===1 || kind==='snow';
   }
@@ -390,7 +405,7 @@ function landscapeRefinement(globe) {
   }
   function start(v,width,height,show) {
     if(!worker) {
-      const url='src/earth/land-worker.js?v=48';
+      const url='src/earth/land-worker.js?v=49';
       try {
         worker=new Worker(url);
         worker.onerror=fail;
@@ -407,7 +422,16 @@ function landscapeRefinement(globe) {
     }
     const {min,max,pixel}=v;
     const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2};
-    receive=show;
+    // Both layers are opaque. Drawing the satellite image last with
+    // complementary opacity preserves the blend on every worker pass.
+    const alpha=1-globe.blend(centre,pixel);
+    const overlay=alpha ? ctx=>{
+      ctx.save();
+      ctx.globalAlpha=alpha;
+      satellite(ctx,centre,pixel,(max.x-min.x)/ctx.canvas.width);
+      ctx.restore();
+    } : null;
+    receive=image=>show(image,overlay);
     worker.postMessage({id:++sequence,centre,width,height,pixel,spanX:max.x-min.x,spanY:max.y-min.y});
     return ()=>{
       receive=null;

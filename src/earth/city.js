@@ -41,7 +41,7 @@ function cityScene(globe,absolute,detail) {
   }
   const avenue=globe.position(...citySite);
   const ax=Math.cos(.307),ay=-Math.sin(.307);
-  function prepare(pixel,fade,mix) {
+  function prepare(pixel,fade,mix,parcels) {
     const blocks=fade(8,50),houses=fade(2.5,15),detail=fade(.35,4),districts=fade(95,530);
     const markings=fade(.06,.68),slabs=fade(.018,.19),finish=fade(.0008,.014);
     return (x,y,q,l)=>{
@@ -52,7 +52,8 @@ function cityScene(globe,absolute,detail) {
       r=173;g=156;b=137;
       const distance=Math.min((.5-Math.abs(fraction(X/1056)-.5))*1056,
         (.5-Math.abs(fraction(Y/970)-.5))*970);
-      l=l*.5+q.density*48+districts*((district>>>27)-13)+blocks*((h&31)-15);
+      l=l*.5+q.density*(48-22*parcels)+districts*((district>>>27)-13)+blocks*((h&31)-15);
+      l+=parcels*((district>>>27)-15)*.65;
       if(distance<24+pixel) l-=districts*clip((24+pixel*.5-distance)/pixel)*Math.min(47,850/pixel);
       if(district%4===0) {r-=19*districts;b+=12*districts;}
       if(edge<5.4) {

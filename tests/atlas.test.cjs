@@ -558,3 +558,24 @@ test('neutral atoms preserve shell populations, charge and nucleon counts',()=>{
     assert.deepEqual([...rings.values()],[...isotopes[symbol][2]]);
   }
 });
+
+test('open water stays uniform until the swell resolves and both terrain previews agree',()=>{
+  const {globe}=makeEarth.onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
+    views:{magnesium:()=>({target:{x:.023,y:.031}})}});
+  const centre=globe.position(-36,38);
+  const w=64,h=8;
+  function sample(pixel,quick) {
+    const bounds={pixel,w,h,x0:centre.x-w*pixel/2,y0:centre.y-h*pixel/2,dx:pixel,dy:pixel};
+    const row=globe.land.prepare(bounds,centre,quick);
+    const data=new Uint8ClampedArray(w*h*4);
+    for(let j=0;j<h;j++) row(data,j,bounds.y0+(j+.5)*pixel);
+    return new Uint32Array(data.buffer);
+  }
+  for(const pixel of [600,250,141,139,32,16,5,1,.1]) {
+    const data=sample(pixel,false);
+    assert.deepEqual(sample(pixel,true),data);
+    const colors=new Set(data);
+    if(pixel>=16) assert.equal(colors.size,1);
+    else assert.ok(colors.size>4);
+  }
+});

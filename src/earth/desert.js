@@ -1,15 +1,12 @@
 // A dry sand sea. Coordinates are metres on the atlas's local plane.
 // The large ridges, wind ripples and grains are sampled at the same
 // position even when the camera changes its numerical origin.
-function sandSea(reference,absolute,detail) {
+// The map worker and the ground view share one relief model. At
+// ground level we interpolate phase on a mesh before shading the crest.
+const duneField=(()=>{
+  const {noise,ease,clip,fraction}=terrain;
   const wind={x:.8,y:.6};
-  const pitch=.000225; // One seed per square, equivalent circle about 254 µm.
-  const dune=100,ripple=.10;
-  const {fraction,clip,ease,hash,noise,scene}=terrain;
-  function location(p) {
-    const q=absolute(p);
-    return {x:q.x-reference.x,y:q.y-reference.y};
-  }
+  const ridge=2350,dune=100,ripple=.10;
   // The integer contours of phase are crests. Distort across the wind
   // more than along it, so the slopes vary without reversing direction.
   function phase(u,v,spacing) {
@@ -18,6 +15,43 @@ function sandSea(reference,absolute,detail) {
       +.22*noise(x*.48+81,y*.86)+.05*noise(x*.94,y*2.7)+.018*noise(x*2,y*6+5);
     return x-.33+1.46*noise(x*.18+12,y*.45-2)+.37*noise(x*.4-21,y*1.25+72)
       +.062*noise(x*.75,y*3.7)+.013*noise(x*2+9,y*9-5);
+  }
+  function amplitude(u,v,spacing) {
+    return .8+.79*noise(u/spacing*.26+3,v/spacing*.39-11)
+      +.36*noise(u/spacing*.64,v/spacing*1.1);
+  }
+  function profile(t,amp,sharp) {
+    const shade=t<.18 ? -.59-.53*t :
+      t<.34 ? -.685+.675*ease((t-.18)/.16) :
+      -.01+.54*ease((t-.34)/.66);
+    const lip=clip((t-.94)/.06);
+    const brink=clip(.5-(t>.5?t-1:t)*sharp);
+    const filtered=Math.abs(t-.5)>.5-.5/sharp ? -.59+1.29*brink : shade+lip*.16;
+    return filtered*amp+.27*(amp-.78);
+  }
+  function map(globe,pixel,dx) {
+    const origin=reference(globe),hills=refinement(dune/pixel,4,14);
+    const broad=refinement(ridge/pixel,2,9)*(1-hills*.75);
+    function band(u,v,s) {
+      return profile(fraction(phase(u,v,s)),amplitude(u,v,s),s/(dx*1.2));
+    }
+    return (x,y)=>{
+      x-=origin.x;y-=origin.y;
+      const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
+      return broad*band(u,v,ridge)+(hills ? hills*band(u,v,dune) : 0);
+    };
+  }
+  const reference=globe=>globe.position(4,24);
+  return {reference,map,wind,ridge,dune,ripple,phase,amplitude,profile};
+})();
+
+function sandSea(reference,absolute,detail) {
+  const {wind,ridge,dune,ripple,phase,amplitude,profile}=duneField;
+  const pitch=.000225; // One seed per square, equivalent circle about 254 µm.
+  const {fraction,clip,ease,hash,noise,scene}=terrain;
+  function location(p) {
+    const q=absolute(p);
+    return {x:q.x-reference.x,y:q.y-reference.y};
   }
   function coords(p,spacing) {
     const {x,y}=location(p);
@@ -238,8 +272,7 @@ function sandSea(reference,absolute,detail) {
         const x=x0+i*dx*w/nx;
         const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
         phases[k]=phase(u,v,spacing)-base;
-        strength[k]=.8+.79*noise(u/spacing*.26+3,v/spacing*.39-11)
-          +.36*noise(u/spacing*.64,v/spacing*1.1);
+        strength[k]=amplitude(u,v,spacing);
       }
     }
     const sx=nx/w,sy=ny/h;
@@ -261,13 +294,7 @@ function sandSea(reference,absolute,detail) {
         const rise=t<.35?1-t/.35:(t-.35)/.65;
         return (.63*ease(rise)-.315+.12*clip((rise-.86)/.14))*amp*amount;
       }
-      const shade=t<.18 ? -.59-.53*t :
-        t<.34 ? -.685+.675*ease((t-.18)/.16) :
-        -.01+.54*ease((t-.34)/.66);
-      const lip=clip((t-.94)/.06);
-      const brink=clip(.5-(t>.5?t-1:t)*sharp);
-      const filtered=Math.abs(t-.5)>.5-.5/sharp ? -.59+1.29*brink : shade+lip*.16;
-      return amount*(filtered*amp+.27*(amp-.78));
+      return amount*profile(t,amp,sharp);
     };
   }
   // A beach can use these grains without also inheriting wind ripples.
@@ -277,7 +304,7 @@ function sandSea(reference,absolute,detail) {
     const stones=refinement(pitch/pixel,.7,4);
     const quartz=refinement(1/pixel,3e5,14e6);
     const bands=beach ? [] : [
-      [2350,1-hills*.75],[dune,hills*(1-waves*.72)],[ripple,waves*(1-stones*.5)]
+      [ridge,1-hills*.75],[dune,hills*(1-waves*.72)],[ripple,waves*(1-stones*.5)]
     ].map(([s,a])=>relief(x0,y0,dx,dy,w,h,s,a)).filter(Boolean);
     const cell={};
     const step=2**Math.ceil(Math.log2(dx));

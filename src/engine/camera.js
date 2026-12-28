@@ -182,7 +182,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
       else {
         const job=cached;
         job.prepare=prepare;
-        job.cancel=refine.start(padded,width*(1+2*margin),height*(1+2*margin),image=>{
+        job.cancel=refine.start(padded,width*(1+2*margin),height*(1+2*margin),(image,overlay)=>{
           if(job!==cached) return;
           if(!image) {
             // The worker failed to load. Repaint the current crop with
@@ -194,7 +194,9 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
           detail??=document.createElement('canvas');
           detail.width=image.width;
           detail.height=image.height;
-          detail.getContext('2d').putImageData(image,0,0);
+          const ctx=detail.getContext('2d');
+          ctx.putImageData(image,0,0);
+          overlay?.(ctx);
           bounds=padded;
           present();
         });

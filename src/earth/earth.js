@@ -247,7 +247,7 @@ function onEarth(leaf,sheet) {
   // determines when to offer a regional label instead of local detail.
   const {scene:illustration}=terrain;
   const detail=leaf.floor?.detail;
-  const dunes=sandSea(globe.position(4,24),absolute,detail);
+  const dunes=sandSea(duneField.reference(globe),absolute,detail);
   const wood=illustration('woodland','Forest','Earth');
   const canopy=illustration('canopy','Forest canopy','Earth','Forest');
   const farm=illustration('farm','Farmland','Earth');

@@ -129,7 +129,10 @@ function softwareGlobe() {
   return (c,images,angle,k,haze,alpha)=>{
     const [earth,cloud,region]=images.map(pixels);
     const {width,height}=c.canvas;
-    const scale=Math.min(1,Math.sqrt(650000/(width*height)));
+    // During terrain refinement only the low-frequency satellite colour
+    // remains. Keep its software pass within the main-thread budget.
+    const limit=c.globalAlpha<1 ? 105000 : 650000;
+    const scale=Math.min(1,Math.sqrt(limit/(width*height)));
     const w=canvas.width=Math.ceil(width*scale),h=canvas.height=Math.ceil(height*scale);
     const frame=ctx.createImageData(w,h),out=frame.data;
     const cs=Math.cos(angle.lat),sn=Math.sin(angle.lat),pi=Math.PI;
@@ -206,30 +209,30 @@ function planetRenderer(scene,invalidate,child) {
     }
     if(region) globe.land.paint(c,v,dpr,globe.absolute(p),alpha*region,moving);
   }
+  function satellite(c,p,pixel,step) {
+    if(!started) {
+      started=true;
+      if(new URLSearchParams(location.search).get('renderer')!=='canvas') gpu=globePass();
+    }
+    const haze=refinement(pixel,1100,12500);
+    const detail=1-refinement(pixel,1000,6200);
+    const maps=[image(0,true),image(1,haze>0),image(2,detail>0 && globe.distance(p)<4900000)];
+    if(!haze) active.delete(1);
+    if(!detail) active.delete(2);
+    const args=[c,maps,globe.angles(p),step/globe.R,haze,detail];
+    if(!gpu?.draw(...args)) (cpu??=softwareGlobe())(...args);
+  }
   function draw(c,v,dpr,moving) {
     const {width:w,height:h}=c.canvas,px=v.pixel/dpr;
     const p={x:v.min.x+px*w/2,y:v.min.y+px*h/2,site:v.site};
     const mix=globe.blend(p,v.pixel);
-    const needed=new Set();
     c.save();c.resetTransform();
-    if(mix<1) {
-      if(!started) {
-        started=true;
-        if(new URLSearchParams(location.search).get('renderer')!=='canvas') gpu=globePass();
-      }
-      const haze=refinement(v.pixel,1100,12500);
-      const detail=1-refinement(v.pixel,1000,6200);
-      needed.add(0);
-      if(haze) needed.add(1);
-      if(detail) needed.add(2);
-      const maps=[image(0,true),image(1,haze>0),image(2,detail>0 && globe.distance(p)<4900000)];
-      const args=[c,maps,globe.angles(p),px/globe.R,haze,detail];
-      if(!gpu?.draw(...args)) (cpu??=softwareGlobe())(...args);
-    }
+    if(mix<1) satellite(c,p,v.pixel,px);
+    else active.clear();
     if(mix) landscape(c,v,dpr,p,mix,moving);
-    for(const id of active.keys()) if(!needed.has(id)) active.delete(id);
     c.restore();
   }
+  draw.satellite=satellite;
   draw.cancel=()=>{abort.abort();gpu?.cancel();};
   return draw;
 }

@@ -643,7 +643,7 @@ node --test tests/atlas.test.cjs tests/browser.test.cjs
 
 Set `ATLAS_URL` to a running copy of the atlas to test the hosted files instead.
 
-For a visual comparison of eight journeys, see the
+For visual comparisons across scales, see the
 [frame capture instructions](ENGINE.md#comparing-two-builds).
 
 On Linux, `node sizing/measure.cjs` serves the viewer on loopback and

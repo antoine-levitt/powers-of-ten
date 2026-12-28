@@ -2268,3 +2268,53 @@ test('guard cell vesicles show molecular detail beside the walls and in rotated 
   });
   assert.deepEqual(results,[]);
 });
+
+test('regional terrain refines across the satellite blend without changing the map colours',
+  {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:712},deviceScaleFactor:2,isMobile:true});
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const results=await page.evaluate(async()=>{
+    const {scene}=specimens.leaf,camera=new Camera(scene);
+    camera.resize(innerWidth,innerHeight);
+    const output=document.createElement('canvas'),reference=document.createElement('canvas');
+    output.width=reference.width=innerWidth*2;
+    output.height=reference.height=innerHeight*2;
+    const render=leafRenderer(output,scene);
+    const ctx=output.getContext('2d'),blit=ctx.drawImage;
+    let samples;
+    ctx.drawImage=function(src,...args){
+      samples=src.width*src.height;
+      return blit.call(this,src,...args);
+    };
+    // Compare broad colour, independent of fine sampling near edges.
+    const thumb=document.createElement('canvas');
+    thumb.width=24;thumb.height=42;
+    const g=thumb.getContext('2d',{willReadFrequently:true});
+    function colours(image) {
+      g.drawImage(image,0,0,24,42);
+      return g.getImageData(0,0,24,42).data;
+    }
+    const results=[];
+    for(const pixel of [120,250,470]) {
+      camera.place(scene.globe.position(3.35,36.86),camera.middle,Math.log10(camera.base/pixel));
+      samples=0;
+      render(camera.viewport,2,true);
+      const start=performance.now();
+      while(samples<1000000 && performance.now()-start<4500)
+        await new Promise(resolve=>setTimeout(resolve,30));
+      render.drawTo(reference.getContext('2d'),camera.viewport,2);
+      const a=colours(output),b=colours(reference);
+      const error=a.reduce((sum,v,i)=>sum+Math.abs(v-b[i]),0)/a.length;
+      results.push({pixel,samples,error});
+    }
+    render.cancel();
+    return results;
+  });
+  for(const r of results) {
+    assert.ok(r.samples>=1000000,JSON.stringify(r));
+    assert.ok(r.error<5,JSON.stringify(r));
+  }
+});

@@ -770,7 +770,7 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     return 420000;
   }
-  const refine=scene.globe && landscapeRefinement(scene.globe);
+  const refine=scene.globe && landscapeRefinement(scene.globe,planet.satellite);
   const render=interactiveRenderer(canvas,draw,v=>!v.site?.atom && (v.pixel<9e-6 || usesRaster(v)),{reuse:true,budget,refine});
   const cancel=render.cancel;
   render.cancel=()=>{
