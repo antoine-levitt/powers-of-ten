@@ -2,6 +2,10 @@
 
 **[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map) · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf)
 
+All contributions are welcome. [Open an issue](https://github.com/antoine-levitt/powers-of-ten/issues)
+to report a bug, suggest a scientific correction or share an idea. Pull requests
+for text, illustrations and code are welcome too.
+
 The atlas opens over a forest in northern France. Zoom at the centre
 or press **+** repeatedly to follow a single point from Earth to the
 magnesium in a chlorophyll molecule, then keep going to its nucleus.
