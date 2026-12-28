@@ -84,7 +84,7 @@ function cytoplasmLayer() {
         ((p.cs*u+p.sn*v)/p.a)**2+((p.cs*v-p.sn*u)/p.b)**2<=1) hit=p;
     });
     if(!hit) {
-      const x=point.x*1e9%size,y=point.y*1e9%size;
+      const x=repeatOffset(point.x*1e9,size),y=repeatOffset(point.y*1e9,size);
       for(let i=network.length-1;i>=0;i--) {
         const {topic,title,path,width,centre}=network[i];
         const contains=d=>{

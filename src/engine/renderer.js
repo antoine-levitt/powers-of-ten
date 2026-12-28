@@ -25,13 +25,19 @@ function atlasRenderer(canvas,scene,invalidate) {
     cancelWarm();
     const approaching=v.pixel<lastPixel;
     lastPixel=v.pixel;
-    if(v.site?.atom || v.site?.space) return interactive(v,dpr,moving);
-    const {min,max,site,pixel}=v;
-    const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2,site};
-    const plan=scene.globe.plan(centre,pixel);
-    interactive({...v,plan,centre,frame:v.frame ?? plan.frame},dpr,moving);
-    if(!approaching || !window.requestIdleCallback) return;
-    const next=plan.model?.anticipate?.(pixel,centre);
+    if(v.site?.atom) return interactive(v,dpr,moving);
+    // Keep at most one suggestion from this frame. No work queue, and
+    // a deferred redraw cannot enqueue work for a view we've left.
+    let next;
+    const ahead=approaching && window.requestIdleCallback ? task=>{next ||= task;} : undefined;
+    if(v.site?.space) interactive({...v,ahead},dpr,moving);
+    else {
+      const {min,max,site,pixel}=v;
+      const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2,site};
+      const plan=scene.globe.plan(centre,pixel);
+      interactive({...v,plan,centre,ahead,frame:v.frame ?? plan.frame},dpr,moving);
+      ahead?.(plan.model?.anticipate?.(pixel,centre));
+    }
     if(next) pending=window.requestIdleCallback(function step(deadline) {
       pending=null;
       if(deadline.timeRemaining()>=9 && next()) pending=window.requestIdleCallback(step);

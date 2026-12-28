@@ -75,7 +75,7 @@ function spaceRenderer(globe,planet,invalidate) {
   // Continue the same generator when a pan cancels the last frame's
   // time slice. Only one non-Earth disc can fill the screen at a time.
   const textures=new Map();
-  function texture(b,size,defer) {
+  function texture(b,size,defer,ahead) {
     const generate=n=>b===worlds.moon?lunarDisc(n):planetDisc(b,n);
     const resolution=b===worlds.moon?960:768;
     const sample=textures.get(b) ?? {};
@@ -89,23 +89,33 @@ function spaceRenderer(globe,planet,invalidate) {
     }
     const detail=size>112;
     if(!sample.image && (!detail || defer)) sample.image=finish(generate(128));
-    if(detail && !sample.full) {
-      sample.job??=generate(resolution);
-      if(defer && invalidate) defer(()=>{
+    if(!sample.full && (detail || (ahead && size>24))) {
+      // The same generator can start early, continue on a gesture, or
+      // finish synchronously when exporting. Idle work never repaints.
+      function advance() {
         if(sample.full) return true;
+        sample.job??=generate(resolution);
         const result=sample.job.next();
         if(!result.done) return false;
-        sample.image=result.value;
-        sample.full=true;
+        sample.full=result.value;
         sample.job=null;
+        return true;
+      }
+      if(!detail) ahead(()=>{
+        const end=performance.now()+4;
+        do { if(advance()) return false; } while(performance.now()<end);
+        return true;
+      });
+      else if(defer && invalidate) defer(()=>{
+        if(!advance()) return false;
         invalidate();
         return true;
       });
-      else {
-        sample.image=finish(sample.job);
-        sample.full=true;
-        sample.job=null;
-      }
+      else sample.full=finish(sample.job ?? generate(resolution));
+    }
+    if(detail && sample.full) {
+      sample.job=null;
+      return sample.full(size);
     }
     return sample.image(size);
   }
@@ -171,7 +181,7 @@ function spaceRenderer(globe,planet,invalidate) {
       const saturn=b===worlds.saturn;
       if(r<1e6 && cx+r*1.08>0 && cy+r*1.08>0 && cx-r*1.08<w && cy-r*1.08<h) {
         const a=b===worlds.earth?r*1.08:r;
-        const source=b===worlds.earth?disc(v.site.facing,2*a)(2*a):texture(b,2*a,v.defer);
+        const source=b===worlds.earth?disc(v.site.facing,2*a)(2*a):texture(b,2*a,v.defer,v.ahead);
         g.drawImage(source,cx-a,cy-a,2*a,2*a);
         interiors.draw(g,b,v.site.span,cx,cy,r);
       }

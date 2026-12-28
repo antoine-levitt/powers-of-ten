@@ -96,21 +96,26 @@ function waterRenderer(water,background) {
       }
     });
   }
+  function prepare() {
+    if(sample) return;
+    const tile=document.createElement('canvas');
+    tile.width=1152;tile.height=Math.round(tile.width*water.height/water.size);
+    paint(tile.getContext('2d'),0,0,water.size,water.height,tile.width/water.size,0);
+    sample=filteredImage(tile);
+  }
   return (ctx,viewport,dpr)=>{
     const res=1e-9/viewport.pixel;
-    if(res<1) return;
+    if(res<1) {
+      if(!sample && res>1/3) viewport.ahead?.(prepare);
+      return;
+    }
     const k=res*dpr,x=viewport.min.x*1e9,y=viewport.min.y*1e9;
     const w=ctx.canvas.width,h=ctx.canvas.height;
     const opacity=refinement(res,1,16);
     ctx.save();ctx.resetTransform();
     ctx.fillStyle=background;ctx.globalAlpha=opacity;ctx.fillRect(0,0,w,h);
     if(k<320 && res<160) {
-      if(!sample) {
-        const tile=document.createElement('canvas');
-        tile.width=1152;tile.height=Math.round(tile.width*water.height/water.size);
-        paint(tile.getContext('2d'),0,0,water.size,water.height,tile.width/water.size,0);
-        sample=filteredImage(tile);
-      }
+      prepare();
       const tile=sample(water.size*k);
       const pattern=ctx.createPattern(tile,'repeat'),s=water.size*k/tile.width;
       pattern.setTransform(new DOMMatrix([s,0,0,water.height*k/tile.height,-(x%water.size)*k,-(y%water.height)*k]));

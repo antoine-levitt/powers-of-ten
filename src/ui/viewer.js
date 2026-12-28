@@ -938,7 +938,10 @@ function sceneTrail(scene,current,sample) {
     if(current.trail) path=current.trail;
     else if(index>=0) path=earthViews.slice(0,index).map(row=>row[1]);
     else if(topic==='forest') path=['Earth','Forest'];
-    else if(sample.ground) path=[current.groundParent ?? 'Forest floor',sample.origin,...sample.lineage.map(h=>h.title)];
+    else if(sample.ground) {
+      path=[current.groundParent ?? 'Forest floor',sample.origin,...sample.lineage.map(h=>h.title)];
+      if(sample.organelle) path.push(sample.organelle);
+    }
     else {
       path=[current.leafParent ?? 'Forest floor','Leaf'];
       if(topic==='blade') path.pop();

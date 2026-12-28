@@ -2,23 +2,26 @@
 // Tile in specimen space so the threads and hairs stay put during zoom.
 function picnicMaterials() {
   const tiles=new Map();
-  function pattern(c,key,mm,pixels,draw) {
+  // Filter whole repeats before shrinking the weave, veins or hair.
+  // Keep the period in millimetres identical at every sampling level.
+  function pattern(c,key,mm,pixels,draw,k) {
     if(!tiles.has(key)) {
       const tile=document.createElement('canvas');
       tile.width=tile.height=pixels;
       const g=tile.getContext('2d');
       g.scale(pixels/mm,pixels/mm);
-      draw(g,mm);
-      const paint=c.createPattern(tile,'repeat');
-      paint.setTransform(new DOMMatrix().scale(mm/pixels));
-      tiles.set(key,paint);
+      draw(g,mm,pixels/mm);
+      tiles.set(key,filteredImage(tile));
     }
-    return tiles.get(key);
+    const image=tiles.get(key)(mm*k);
+    const paint=c.createPattern(image,'repeat');
+    paint.setTransform(new DOMMatrix().scale(mm/image.width));
+    return paint;
   }
 
   // Transparent shadows and highlights retain the colour of the garment.
-  function weave(g,size,twill) {
-    const pitch=size/8,spacing=pitch>.5?.028:.056;
+  function weave(g,size,twill,count) {
+    const pitch=size/count,spacing=pitch>.5?.028:.056;
     g.scale(pitch,pitch);
     function thread(vertical,top,i,j) {
       g.save();
@@ -43,7 +46,7 @@ function picnicMaterials() {
       if(!top) {g.fillStyle='#29160785';g.fillRect(-.5,-.5,1,1);}
       g.restore();
     }
-    for(let i=0;i<8;i++) for(let j=0;j<8;j++) {
+    for(let i=0;i<count;i++) for(let j=0;j<count;j++) {
       const above=warpAbove(i,j,twill);
       // The centre of each crossing belongs to one continuous yarn.
       g.fillStyle='#190d06cc';g.fillRect(i,j,1,1);
@@ -76,7 +79,7 @@ function picnicMaterials() {
       }
     }
   }
-  function lawn(g,s,view) {
+  function lawn(g,s,k,view) {
     g.fillStyle='#426032';g.fillRect(0,0,s,s);
     for(let i=0;i<760;i++) {
       const h=terrain.hash(i,22),x=s*(h&65535)/65536,y=s*(h>>>16)/65536;
@@ -93,9 +96,14 @@ function picnicMaterials() {
         g.fillStyle='#28381980';g.translate(.7,1.3);g.fill(blade);g.translate(-.7,-1.3);
         g.globalAlpha=.48+.52*i/760;
         g.fillStyle=['#7fa045','#638240','#8fa840','#91b252','#618331','#b3c95c'][h%6];g.fill(blade);
-        g.clip(blade);
-        for(let j=-3;j<=3;j++) {
+        // Keep the midrib in the stamp. Finer veins only resolve in
+        // the close-up, which visits just the blades in the viewport.
+        const veins=refinement(k,5,14),alpha=g.globalAlpha;
+        if(veins) g.clip(blade);
+        const count=veins?3:0;
+        for(let j=-count;j<=count;j++) {
           const a=j*width/4;
+          g.globalAlpha=j?alpha*veins:alpha;
           g.beginPath();g.moveTo(a,0);g.bezierCurveTo(curve*.25+a,-length*.32,curve+a,-length*.83,curve,-length);
           g.lineWidth=j?.067:.21;g.strokeStyle=j<0?'#36491d66':'#f3fc9299';g.stroke();
         }
@@ -110,14 +118,14 @@ function picnicMaterials() {
     if(k>24000) return;
     if(topic==='grass' && Math.abs(a.x)+r<650 && Math.abs(a.y)+r<1060) return;
     if(topic==='hair' && (a.y-r> -630 || Math.abs(a.x)>180+r)) return;
-    if(topic==='denim' && (a.y+r< -155 || a.y-r>760)) return;
+    if(topic==='denim' && (a.y+r< -155 || a.y-r>760 || a.x+r< -245 || a.x-r>340)) return;
     if(topic==='fabric' && (a.y+r< -695 || a.y-r> -45)) return;
 
     if(topic==='grass') {
       if(k<.23) return;
       c.globalAlpha=refinement(k,.23,1.2);
       const s=193;
-      if(k>7 && r<s) {
+      if(k>5 && r<s) {
         // Use the very same paths as the overview tile once the veins
         // are wide enough to see. Clip each repeat at the tile boundary.
         c.save();c.clip(path);
@@ -125,21 +133,21 @@ function picnicMaterials() {
           for(let y=Math.floor((a.y-r)/s)*s;y<a.y+r;y+=s) {
             c.save();c.translate(x,y);
             c.beginPath();c.rect(0,0,s,s);c.clip();
-            lawn(c,s,{x:a.x-x,y:a.y-y,r});
+            lawn(c,s,k,{x:a.x-x,y:a.y-y,r});
             c.restore();
           }
         c.restore();return;
       }
-      c.fillStyle=pattern(c,'grass',s,960,lawn);
+      c.fillStyle=pattern(c,'grass',s,768,lawn,k);
     } else if(topic==='hair') {
       if(k<8) return;
       c.globalAlpha=refinement(k,8,65);
-      c.fillStyle=pattern(c,'hair',1.56,1344,strands);
+      c.fillStyle=pattern(c,'hair',1.56,1344,strands,k);
     } else if(topic==='blanket' || topic==='fabric' || topic==='denim') {
       if(k<1.6) return;
-      const twill=topic==='denim';
+      const twill=topic==='denim',count=twill?4:2;
       c.globalAlpha=refinement(k,1.6,13);
-      c.fillStyle=pattern(c,topic,8000*cottonPitch(topic),576,(g,s)=>weave(g,s,twill));
+      c.fillStyle=pattern(c,topic,count*1000*cottonPitch(topic),count*72,(g,s)=>weave(g,s,twill,count),k);
     } else return;
     if(layer.fill) c.fill(path);
     if(layer.stroke) {

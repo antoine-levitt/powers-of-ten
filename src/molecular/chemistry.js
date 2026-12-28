@@ -128,7 +128,7 @@ function cellFluid(kind) {
   }
   function inspect(point,level,host) {
     if(level<3) return host;
-    const x=point.x*1e9%size,y=point.y*1e9%size;
+    const x=repeatOffset(point.x*1e9,size),y=repeatOffset(point.y*1e9,size);
     for(const p of particles) {
       if(level===3 && p.r<1 || (x-p.x)**2+(y-p.y)**2>p.r**2) continue;
       const hit={...host,title:p.title,topic:p.topic,host:host.title,hostTopic:host.topic,

@@ -1,3 +1,9 @@
+// A specimen can sit on either side of the world origin. Canvas repeats
+// in both directions, so inspection must also return a positive tile offset.
+function repeatOffset(x,size) {
+  return x-size*Math.floor(x/size);
+}
+
 // A refinement is specified in CSS pixels per physical unit. A phone
 // and a laptop at the same field width see the same anatomy. Only the
 // choice of raster samples below depends on the backing buffer.

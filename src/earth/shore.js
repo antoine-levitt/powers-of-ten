@@ -358,7 +358,7 @@ function openWater(detail,stage) {
     const wash=c.createLinearGradient(0,0,w,h);
     wash.addColorStop(0,'#30889b');wash.addColorStop(1,'#0e526c');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
-    if(px<1e-9) drawWater(c,{...v,acceptWater:fits},dpr);
+    if(px<3e-9) drawWater(c,{...v,acceptWater:fits},dpr);
     for(const a of circles) {
       const x=(a.x-v.min.x)/step,y=(a.y-v.min.y)/step,r=a.r/step;
       if(r<.6 || x+r<0 || y+r<0 || x-r>w || y-r>h) continue;

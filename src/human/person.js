@@ -132,6 +132,7 @@ function picnicScene(leaf) {
     const cloth=px<33e-6 && part(p);
     const grass=cloth==='grass' && detailOpacity(detail.fields.grass.pitch*1e-6,px);
     const cells=()=>detail.paint('grass',c,v,dpr,child.section);
+    if(cloth==='grass' && !grass) v.ahead?.(detail.anticipate('grass',px));
     if(grass===1) return cells();
     if(textile(cloth) && px<=1.2e-7) return cotton.paint(c,p,cloth,px,dpr);
     const opening=r<.03 && finger(p)?.opening;

@@ -361,5 +361,6 @@ function sandSea(reference,absolute,detail) {
     if(viewport.pixel>=terrain.grainPixel) raster(c,viewport,dpr,location(p),alpha,moving,prepare);
     if(viewport.pixel<.13e-6) paintQuartz(c,viewport,dpr,p);
   }
-  return {context,inspect,labels,paint,surface,paintQuartz,grain,pitch,spacingAt,coords,crystalPoint,closePixel:1.6,maxLabelPixel:8,raster:px=>px>=terrain.grainPixel};
+  return {context,inspect,labels,paint,surface,paintQuartz,grain,pitch,spacingAt,coords,crystalPoint,
+    anticipate:px=>detail.anticipate('silicaSteps',px),closePixel:1.6,maxLabelPixel:8,raster:px=>px>=terrain.grainPixel};
 }

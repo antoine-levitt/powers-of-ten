@@ -406,10 +406,11 @@ function youngTree(site,relative,leaf,mode='tree') {
   let warmedFloor=false;
   function warm() {
     if(!tree) {prepare();return true;}
-    for(let i=0;i<3;i++) {
+    const count=crop?varieties.length:3;
+    for(let i=0;i<count;i++) {
       if(!varieties[i]) {variety(i);return true;}
       if(!crowns.get(varieties[i]).image) {
-        crownImage(varieties[i]).leaves(128);
+        crownImage(varieties[i]).leaves(crownSamples/8);
         return true;
       }
     }
@@ -544,7 +545,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     const max={x:x+width*step/2,y:y+height*step/2};
     const g=scratch.getContext('2d');
     surfaceAngle.set(g,o.pose.phi);
-    draw(g,{min,max,pixel:v.pixel,hideCoverage:v.hideCoverage},dpr*scale);
+    draw(g,{min,max,pixel:v.pixel,hideCoverage:v.hideCoverage,ahead:v.ahead},dpr*scale);
     c.setTransform(cs/scale,sn/scale,-sn/scale,cs/scale,w/2,h/2);
     c.drawImage(scratch,-width/2,-height/2);
   }
@@ -604,6 +605,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     const p=local(point),{width:w,height:h}=c.canvas;
     c.save();c.resetTransform();c.globalAlpha=1;
     if(v.pixel>=3.5e-6) {
+      v.ahead?.(floor.detail.anticipate('soil',v.pixel));
       if(alpha===1) macro(c,p,v.pixel/dpr,v.pixel,w,h,transition);
       else {
         wide??=document.createElement('canvas');

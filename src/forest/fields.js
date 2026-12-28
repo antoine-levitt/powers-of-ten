@@ -4,7 +4,7 @@
 function forestFields(leaf) {
   const tau=Math.PI*2;
   const fields={}, probe=document.createElement('canvas').getContext('2d');
-  const mod=(a,n)=>a-n*Math.floor(a/n);
+  const mod=repeatOffset;
   const title=forestNames;
   const host=(topic,layers)=>({topic,title:title[topic],layers});
   const polygon=samplePolygon,random=sampleRandom;
@@ -98,11 +98,17 @@ function forestFields(leaf) {
         c.restore();
       }
       if(list==='plastids') {
-        const stacks=new Path2D();
-        for(let i=-2;i<=2;i++) for(let j=-1;j<=1;j++)
-          stacks.addPath(oval(i*a*.33,j*b*.46,.22,.12));
+        let stacks;
         commands.push((g,k)=>{
           if(k<1.5) return;
+          if(!stacks) {
+            stacks=new Path2D();
+            for(let i=-2;i<=2;i++) for(let j=-1;j<=1;j++) {
+              const x=i*a*.33,y=j*b*.46;
+              stacks.moveTo(x+.22,y);
+              stacks.ellipse(x,y,.22,.12,0,0,tau);
+            }
+          }
           g.save();g.clip(p);g.translate(x,y);g.rotate(t);
           g.fillStyle='#22562a99';g.fill(stacks);g.restore();
         });
@@ -196,6 +202,13 @@ function forestFields(leaf) {
       && probe.isPointInPath(path,x,y-r) && probe.isPointInPath(path,x,y+r)?1:0;
   }
   const opacity=(field,pixel)=>field ? (field.opacity?.(pixel) ?? detailOpacity(field.pitch*1e-6,pixel)) : 0;
+  // Use the child's own visibility rule a little ahead of the camera.
+  // Only prepare its small overview, in the same bounded cache as a draw.
+  function anticipate(key,pixel) {
+    const field=fields[key];
+    if(!field?.get || tiles.has(key) || opacity(field,pixel) || !opacity(field,pixel/3)) return;
+    return ()=>{field.get().sample(64);};
+  }
   let gapsLayer;
   function paint(key,c,viewport,dpr,section) {
     const v={...viewport,min:local(viewport.min)};
@@ -237,7 +250,7 @@ function forestFields(leaf) {
     // nested repeat only visits the portion inside its parent tile.
     function draw(key,x0=-w/(2*k),y0=-h/(2*k),x1=-x0,y1=-y0,pose) {
       const field=fields[key],alpha=opacity(field,v.pixel);
-      if(!alpha) return;
+      if(!alpha) return v.ahead?.(anticipate(key,v.pixel));
       if(key==='clod' && accelerated(v.pixel) && composite.draw(c,v,dpr)) return;
       if(field.paint) {
         c.save();field.paint(c,v,dpr,alpha);c.restore();
@@ -279,7 +292,13 @@ function forestFields(leaf) {
           w/2-k*(x*cs-y*sn),h/2-k*(x*sn+y*cs)]));
         c.save();c.globalAlpha=blend;c.fillStyle=pattern;c.fillRect(0,0,w,h);c.restore();
       }
-      if(!layers.some(z=>opacity(fields[z.next],v.pixel))) return base();
+      if(!layers.some(z=>opacity(fields[z.next],v.pixel))) {
+        if(v.ahead && layers.length) {
+          const child=layers.findLast(z=>!z.path || probe.isPointInPath(z.path,x,y));
+          if(child) v.ahead(anticipate(child.next,v.pixel));
+        }
+        return base();
+      }
       const single=left===right && top===bottom;
       if(!single) base();
       const repeats=(right-left+1)*(bottom-top+1);
@@ -355,5 +374,5 @@ function forestFields(leaf) {
   // Anchor the living needle sample to a carbon in the nearest wax repeat.
   const needle=atomicSite(fields.waxChain,(1.11039+shift)*1e9,(4e-6+shift)*1e9);
   const soilOpacity=pixel=>opacity(fields.soil,pixel);
-  return {inspect,paint,fields,silicon,outcrop,needle,composite,accelerated,soilOpacity,get resident(){return tiles.size;}};
+  return {inspect,paint,anticipate,fields,silicon,outcrop,needle,composite,accelerated,soilOpacity,get resident(){return tiles.size;}};
 }

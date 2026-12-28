@@ -138,21 +138,29 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     }
     c.drawImage(stamps.get(key),-10,-13,20,26);
   }
+  function tile(site) {
+    const key=site.style*3+(site.lane?2:Number(site.crossing));
+    if(stamps.has(key)) return stamps.get(key);
+    const stamp=document.createElement('canvas');
+    const s=14;
+    stamp.width=lot.w*s;stamp.height=lot.h*s;
+    const g=stamp.getContext('2d');
+    g.setTransform(s,0,0,s,-lot.x*s,-lot.y*s);
+    drawBlock(g,false,1/s,lot,site);
+    // Include the picnic on neighbouring lawns at street scale.
+    visitor.paint(g,{pixel:1/s},1,{x:lot.x+lot.w/2,y:lot.y+lot.h/2});
+    stamps.set(key,stamp);
+    return stamp;
+  }
+  function anticipate(px,p) {
+    // The central parcel and its neighbours often share a house drawing.
+    if(px>=.24 && px<.72) return ()=>{
+      const site=city.lot(p);
+      if(site.occupied) tile(site);
+    };
+    if(px>=.019 && px<.057 && p.site?.kind==='block' && surface(p)==='garden') return tree.warm;
+  }
   function street(c,p,area,k,alpha,map,distant) {
-    function tile(site) {
-      const key=site.style*3+(site.lane?2:Number(site.crossing));
-      if(stamps.has(key)) return stamps.get(key);
-      const stamp=document.createElement('canvas');
-      const s=14;
-      stamp.width=lot.w*s;stamp.height=lot.h*s;
-      const g=stamp.getContext('2d');
-      g.setTransform(s,0,0,s,-lot.x*s,-lot.y*s);
-      drawBlock(g,false,1/s,lot,site);
-      // Include the picnic on neighbouring lawns at street scale.
-      visitor.paint(g,{pixel:1/s},1,{x:lot.x+lot.w/2,y:lot.y+lot.h/2});
-      stamps.set(key,stamp);
-      return stamp;
-    }
     const {width:w,height:h}=city;
     const lots=[];
     let regional=false;
@@ -297,7 +305,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       c.moveTo(-1.32,t);c.bezierCurveTo(-.5,t+.009*Math.sin(i*.08),.3,t+.004,.92,t);c.stroke();
     }
   }
-  return {frame,local,surface,objects,context,inspect,paint,labels,labelAt,minSpan:p=>p.site.occupied?visitor.minSpan(p):0,maxLabelPixel:.09,
+  return {frame,local,surface,objects,context,inspect,paint,anticipate,labels,labelAt,minSpan:p=>p.site.occupied?visitor.minSpan(p):0,maxLabelPixel:.09,
     localLabels:true,raster:px=>px>.0001};
 }
 

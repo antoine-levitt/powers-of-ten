@@ -1550,17 +1550,34 @@ test('a waterline keeps liquid and crystal on screen with measurements in both m
   assert.ok(Object.values(status.counts).every(n=>n>20),JSON.stringify(status.counts));
 });
 
-test('idle preparation stops on reversal and draws the same forest as a direct zoom',
+test('a moss chloroplast west of the origin labels its proteins in the stroma',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:720},hasTouch:true,isMobile:true});
+  await page.goto(atlasURL+'#view/1/5.04139599566583e-8,-1.3466922071700451,-0.1437607045218033/grove,-9193187.103800649,159021.27718806054');
+  await page.waitForSelector('#labels text:text-is("Rubisco")',{timeout:6000});
+  assert.equal(await page.textContent('#ancestry + span'),'Stroma');
+  assert.match(await page.textContent('#ancestry'),/Moss leaf.*Chloroplast/);
+  const names=await page.locator('#labels text').allTextContents();
+  assert.ok(names.includes('ATP') && names.includes('Water · H₂O'));
+  const label=await page.locator('#labels text:text-is("Rubisco")').boundingBox();
+  await page.touchscreen.tap(label.x+4,label.y+5);
+  await page.waitForSelector('#inspect:not([hidden])',{timeout:2000});
+  assert.match(await page.textContent('#material'),/Rubisco/);
+});
+
+test('idle preparation stops on reversal and preserves the same forest, crops and meadow',
   {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:712}});
-  async function visit(warm) {
-    await page.goto(atlasURL+'?warm='+warm+'#leaf');
+  async function visit(warm,topic) {
+    await page.goto(atlasURL+'?warm='+warm+topic+'#leaf');
     await page.waitForSelector('#loading',{state:'hidden'});
-    return page.evaluate(warm=>{
+    return page.evaluate(([warm,topic])=>{
       const {scene,draw}=specimens.leaf,c=new Camera(scene);c.resize(390,712);
-      const {target}=atlasIndex.find(e=>e.topic==='needleleaf').view(scene,c);
+      const {target}=atlasIndex.find(e=>e.topic===topic).view(scene,c);
       const place=px=>c.place(target,c.middle,Math.log10(c.base/px));
       if(warm) {
         let task,steps=0;
@@ -1572,7 +1589,7 @@ test('idle preparation stops on reversal and draws the same forest as a direct z
         place(.12);draw(c.viewport,1,true);
         if(task) throw Error('Still preparing after reversing');
         place(.08);draw(c.viewport,1,true);
-        while(task && steps++<20) {
+        while(task && steps++<24) {
           const fn=task;task=null;
           fn({timeRemaining:()=>25});
         }
@@ -1585,9 +1602,10 @@ test('idle preparation stops on reversal and draws the same forest as a direct z
         const data=g.getImageData(0,0,c.w,c.h).data;
         return Array.from(data.filter((_,i)=>i%1009===0));
       });
-    },warm);
+    },[warm,topic]);
   }
-  assert.deepEqual(await visit(true),await visit(false));
+  for(const topic of ['needleleaf','farm','meadow'])
+    assert.deepEqual(await visit(true,topic),await visit(false,topic),topic);
 });
 
 test('forest composition and microscopic plant samples survive restoring a ground address',

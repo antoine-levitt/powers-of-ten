@@ -140,7 +140,7 @@ function rockOutcrop(leaf,land,absolute) {
     if(raster(v.pixel)) land.paint(c,v,dpr,absolute(p),1,moving,minerals);
     else minerals();
   }
-  return {paint,context,inspect,raster,maxLabelPixel:pitch,mapAbove:2*pitch};
+  return {paint,context,inspect,raster,maxLabelPixel:pitch,mapAbove:2*pitch,anticipate:px=>detail.anticipate('pebble',px)};
 }
 
 function snowfield(land,absolute) {
@@ -362,18 +362,19 @@ function onEarth(leaf,sheet) {
     {...hit,trail:hit.trail.map(title=>title==='City'?road.title:title)} : hit;
   const city=cityScene(globe,absolute,detail);
   const land=landscapes(globe,terrainAt,globe.position(...fieldSite),crop.stalk,city);
+  const approachingStand=px=>px<.21 && px>=earthScale.stand;
   const models={
     wood:{mapOnly:true,
-      anticipate:(px,p)=>px<.21 && px>=earthScale.stand && models[land.forestType(p)].warm,
+      anticipate:(px,p)=>approachingStand(px) && models[land.forestType(p)].warm,
       context:(px,p)=>{
         if(px>=.32) return wood;
         const type=p && land.forestType(absolute(p));
         return type==='conifer'?needleleaf:type==='evergreen'?evergreen:canopy;
       }
     },
-    wild:{mapOnly:true,context:()=>wild},
+    wild:{mapOnly:true,context:()=>wild,anticipate:px=>approachingStand(px) && models.meadow.warm},
     meadow:stand(youngTree(null,relative,leaf,'meadow'),land,absolute,{wild}),
-    farm:{mapOnly:true,context:()=>farm},
+    farm:{mapOnly:true,context:()=>farm,anticipate:px=>approachingStand(px) && models.crop.warm},
     city,
     road:{
       closePixel:city.closePixel,maxLabelPixel:city.maxLabelPixel,paint:city.paint,
@@ -392,6 +393,7 @@ function onEarth(leaf,sheet) {
   };
   models.meadow.site=()=>standSite('wild',globe.position(...meadowSite));
   const block=models.block=neighbourhoodBlock(land,city,models.tree,crop,leaf,absolute);
+  city.anticipate=block.anticipate;
   function regional(model,px) {
     if(model.mapOnly || px>=model.mapAbove) return 1;
     const low=model.closePixel;
