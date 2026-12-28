@@ -1,0 +1,125 @@
+// A projected patch of air sacs, in µm. Each shared edge has one
+// capillary. The same outlines clip the blood and identify the air.
+function lungSample(blood) {
+  const size=1200,step=size/6;
+  const gas=makeAir(true),drawGas=airRenderer(gas);
+  const oxygen=gas.molecules.find(m=>m.gas.symbol==='O').atoms[0];
+  const sac=terrain.scene('alveolus','Alveolus','Lung');
+  const vessel=terrain.scene('capillary','Capillary','Lung','Alveolus');
+  const lumen=new Path2D();
+  const lobes=[],rows=[];
+  // Place the red cells along each edge once, in single file. Keep
+  // the central cell fixed when varying the spacing elsewhere.
+  function row(a,b) {
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+    const n=Math.max(1,Math.round(len/10.2) | 1);
+    const angle=Math.atan2(dy,dx);
+    for(let i=0;i<n;i++) {
+      const shift=i===(n-1)/2 ? 0 : .075*Math.sin(5.1*i+angle);
+      const t=(i+.5+shift)/n;
+      rows.push({x:a.x+t*dx,y:a.y+t*dy,a:angle,r:3.88,b:3.1+.51*Math.sin(13*i+angle)});
+    }
+  }
+  function nearby(q,r,visit) {
+    const u=repeatOffset(q.x,size),v=repeatOffset(q.y,size);
+    for(const d of rows) if(Math.abs(d.x-u)<r+4 && Math.abs(d.y-v)<r+4)
+      visit({...d,x:d.x+(q.x-u),y:d.y+(q.y-v)});
+  }
+  // Stagger the cells. Neighbours refer to the same displaced corner.
+  function corner(i,j) {
+    const h=terrain.hash(repeatOffset(i,12),repeatOffset(j,36));
+    const x=i*100,y=j*step/6;
+    if(!(i%12) && [2,34].includes(repeatOffset(j,36))) return {x,y};
+    return {x:x+(h%57-28),y:y+((h>>>10)%41-20)};
+  }
+  for(let j=-2;j<=8;j++) for(let i=-4+(j&1);i<=14;i+=2) {
+    const m=6*j;
+    const pts=[[i,m-2],[i+1,m-4],[i+2,m-2],[i+2,m+2],[i+1,m+4],[i,m+2]].map(a=>corner(...a));
+    const x=(i+1)*100,y=m*step/6;
+    for(let k=0;k<3;k++) row(pts[k],pts[k+1]);
+    function outline(scale) {
+      const path=new Path2D();
+      const points=pts.map(p=>({x:x+(p.x-x)*scale,y:y+(p.y-y)*scale}));
+      const last=points.at(-1),first=points[0];
+      path.moveTo((last.x+first.x)/2,(last.y+first.y)/2);
+      for(let j=0;j<points.length;j++) {
+        const a=points[(j+5)%6],b=points[j],d=points[(j+1)%6];
+        path.lineTo(.9*b.x+.1*a.x,.9*b.y+.1*a.y);
+        path.quadraticCurveTo(b.x,b.y,.9*b.x+.1*d.x,.9*b.y+.1*d.y);
+      }
+      path.closePath();return path;
+    }
+    const edge=outline(1);
+    lumen.addPath(outline(.95));
+    lobes.push({edge,x,y});
+  }
+  // Even-odd fill leaves a vascular mesh around the air spaces.
+  lumen.rect(-250,-250,size+500,size+500);
+  const pen=document.createElement('canvas').getContext('2d');
+  const um=p=>({x:repeatOffset(p.x*1e6,size),y:repeatOffset(p.y*1e6,size)});
+  function capillary(p) {
+    const q=um(p);
+    return pen.isPointInPath(lumen,q.x,q.y,'evenodd');
+  }
+  const sample=sampledDrawing(1200,(g,n)=>{
+    g.scale(n/size,n/size);
+    for(const {edge,x,y} of lobes) {
+      const shade=g.createRadialGradient(x+8,y,8,x,y,124);
+      shade.addColorStop(0,'#2b3345');shade.addColorStop(.63,'#563743');
+      shade.addColorStop(.84,'#af5a59');shade.addColorStop(1,'#e69b88');
+      g.fillStyle=shade;g.fill(edge);
+      g.strokeStyle='#ecb59c';g.lineWidth=17;g.lineJoin='round';g.stroke(edge);
+    }
+    g.fillStyle='#aa3543';g.fill(lumen,'evenodd');
+  });
+  const airPoint=p=>({x:p.x-.0001+oxygen.x*1e-9,y:p.y+oxygen.y*1e-9});
+  function inspect(p,px) {
+    if(capillary(p)) return blood.inspect(p,px,vessel,nearby);
+    return px<gas.pickPixel?gas.inspect(airPoint(p),4,sac.title,sac.topic):sac;
+  }
+  function context(p,span) {
+    if(capillary(p)) return blood.context(p,span,vessel,nearby);
+    return span<4e-6 ? {...sac,note:'Air space'} : sac;
+  }
+  // A low-contrast wash breaks up regularity at the scale of several
+  // air sacs. It has no separate anatomy or hit target.
+  const wash=sampledDrawing(384,(g,n)=>{
+    const rand=sampleRandom(632);
+    for(let i=0;i<480;i++) {
+      const x=rand()*n,y=rand()*n,r=n*(.013+.09*rand());
+      for(const u of [x,x<n/2?x+n:x-n]) for(const v of [y,y<n/2?y+n:y-n]) {
+        if(u< -r || u>n+r || v< -r || v>n+r) continue;
+        const tint=g.createRadialGradient(u,v,0,u,v,r);
+        tint.addColorStop(0,i%3?'#7c293e47':'#ffce9699');tint.addColorStop(1,'#963e4600');
+        g.fillStyle=tint;g.fillRect(u-r,v-r,2*r,2*r);
+      }
+    }
+  });
+  function paint(c,p,px,dpr) {
+    c.save();c.resetTransform();
+    const k=1e-6*dpr/px,q=um(p),{width:w,height:h}=c.canvas;
+    const r=Math.hypot(w,h)/(2*k);
+    if(px>1.2e-6) {
+      c.globalAlpha=refinement(1e-6/px,.02,.07)*(1-refinement(1e-6/px,.23,.8));
+      tissuePattern(c,wash,6600,k,{x:p.x*1e6,y:p.y*1e6});
+    }
+    c.globalAlpha=refinement(1e-6/px,.029,.4);
+    tissuePattern(c,sample,size,k,q);
+    if(px<4e-6) {
+      if(px<.5e-6) {
+        const a=airPoint(p);
+        drawGas(c,{min:{x:a.x-w*.5*px/dpr,y:a.y-h*.5*px/dpr},pixel:px},dpr);
+      }
+      // The visible portion of a microscopic view fits inside the
+      // margin around the repeat. Farther out use the full texture.
+      if(r<235) {
+        c.globalAlpha=1-refinement(r,75,235);
+        c.setTransform(k,0,0,k,w/2-q.x*k,h/2-q.y*k);
+        c.clip(lumen,'evenodd');
+        blood.paint(c,p,px,dpr,nearby);
+      }
+    }
+    c.restore();
+  }
+  return {inspect,context,paint,capillary,inside:p=>blood.inside(p,nearby)};
+}

@@ -1,0 +1,170 @@
+// The same blood sample fills a coronary vessel and the small vessels
+// alongside an air sac. Local coordinates are relative to a red cell.
+function bloodSample() {
+  const tau=Math.PI*2;
+  const cell=terrain.scene('redCell','Red blood cell','Blood');
+  const hb=terrain.scene('haemoglobin','Haemoglobin','Blood','Red blood cell');
+  const haem=terrain.scene('haem','Haem','Red blood cell','Haemoglobin');
+  const plasma=terrain.scene('plasma','Blood plasma','Blood');
+  // Keep the search point fixed. Pack neighbours across the seam
+  // so a pan into the next repeat never cuts a cell or a protein.
+  function packing(size,gap,count,seed,origin) {
+    const rand=sampleRandom(seed),list=[{...origin,a:0,r:3.85,b:3.7}];
+    const wrap=x=>x-size*Math.round(x/size);
+    for(let i=0;i<2400 && list.length<count;i++) {
+      const x=rand()*size,y=rand()*size;
+      if(list.some(d=>wrap(d.x-x)**2+wrap(d.y-y)**2<gap**2)) continue;
+      list.push({x,y,a:tau*rand(),r:3.58+rand()*.4,b:2.52+rand()*1.14});
+    }
+    return (q,r,visit)=>{
+      const reach=r+4;
+      for(const d of list) {
+        const x=q.x+wrap(d.x-q.x),y=q.y+wrap(d.y-q.y);
+        if(reach<size/2) {
+          if(Math.abs(x-q.x)<=reach && Math.abs(y-q.y)<=reach) visit({...d,x,y});
+          continue;
+        }
+        // Overview tiles and wide screens can contain several periods.
+        for(let i=Math.ceil((q.x-x-reach)/size);i<=(q.x-x+reach)/size;i++)
+          for(let j=Math.ceil((q.y-y-reach)/size);j<=(q.y-y+reach)/size;j++)
+            visit({...d,x:x+i*size,y:y+j*size});
+      }
+    };
+  }
+  const nearby=packing(80,8,66,21,{x:0,y:0});
+  function inside(q,visit=nearby) {
+    let found=false;
+    visit(q,0,d=>{
+      const x=q.x-d.x,y=q.y-d.y,c=Math.cos(d.a),s=Math.sin(d.a);
+      if(((x*c+y*s)/d.r)**2+((y*c-x*s)/d.b)**2<=1) found=true;
+    });
+    return found;
+  }
+  function paintDisc(c,d) {
+    c.save();c.translate(d.x,d.y);c.rotate(d.a);c.scale(d.r,d.b);
+    const g=c.createRadialGradient(-.06,-.07,0,0,0,1);
+    for(const [t,col] of [[0,'#ffb188'],[.32,'#ef8966'],[.58,'#b32833'],[.8,'#de4240'],[.94,'#ce2928'],[1,'#771e32']])
+      g.addColorStop(t,col);
+    c.beginPath();c.arc(0,0,1,0,tau);c.fillStyle=g;c.fill();
+    c.beginPath();c.arc(0,0,.83,3.54,4.87);c.strokeStyle='#ffcf9985';c.lineWidth=.09;c.stroke();
+    c.restore();
+  }
+  const cells=sampledDrawing(768,(c,n)=>{
+    c.scale(n/80,n/80);nearby({x:40,y:40},40,d=>paintDisc(c,d));
+  });
+
+  // One measured projection per molecule. Vary the orientation
+  // around its centre, keeping the iron search point at the origin.
+  let atoms,protein;
+  const centre={x:-1.3,y:-.2},period=7.6;
+  function prepare() {
+    if(atoms) return;
+    atoms=[];
+    const bytes=Uint8Array.from(atob(haemoglobinData),ch=>ch.charCodeAt(0));
+    const data=new DataView(bytes.buffer);
+    for(let i=0;i<bytes.length;i+=5) {
+      const code=bytes[i+4],el=['C','N','O','S','Fe'][code&7];
+      atoms.push({x:data.getInt16(i,true)*.001,y:data.getInt16(i+2,true)*.001,el,group:code>>3});
+    }
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+    canvas.width=canvas.height=512;
+    g.scale(512/period,512/period);
+    g.translate(period/2-centre.x,period/2-centre.y);
+    const colours=['#ffad78','#e86550','#cb4044','#943352','#fff49d','#60d5ed'];
+    for(const {x,y,group} of atoms)
+      chemistry.sphere(g,x,y,group>=4?.104:.142,colours[group],group>=4?'#a27330':'#642335');
+    protein=filteredImage(canvas);
+  }
+  const field=8*period,proteins=packing(field,6.35,57,38,centre);
+  const tile=sampledDrawing(768,(c,n)=>{
+    const size=field;
+    c.scale(n/size,n/size);
+    proteins({x:size/2,y:size/2},size/2,d=>{
+      c.save();c.translate(d.x,d.y);c.rotate(d.a);
+      c.drawImage(protein(n/8),-period/2,-period/2,period,period);c.restore();
+    });
+  });
+  const point=(p,scale)=>({x:p.x*scale,y:p.y*scale});
+  function inspect(p,px,host,visit) {
+    if(px>1.8e-6 || (visit && px>.68e-6)) return host;
+    if(!inside(point(p,1e6),visit)) return plasma;
+    if(px>3e-9) return cell;
+    if(px>48e-12) return hb;
+    prepare();
+    const q=point(p,1e9);
+    let hit=hb;
+    proteins(q,0,d=>{
+      const cs=Math.cos(d.a),sn=Math.sin(d.a);
+      const x=(q.x-d.x)*cs+(q.y-d.y)*sn+centre.x,y=(q.y-d.y)*cs-(q.x-d.x)*sn+centre.y;
+      for(let i=atoms.length-1;i>=0;i--) {
+        const a=atoms[i],dx=a.x-x,dy=a.y-y;
+        if(dx*dx+dy*dy>.069**2) continue;
+        const parent=a.group>=4?haem:hb;
+        hit=px>3.5e-12 ? parent :
+          chemistry.identify(a.el,parent,atomOffset(dx*cs-dy*sn,dx*sn+dy*cs));
+        break;
+      }
+    });
+    return hit;
+  }
+  function context(p,span,host,visit) {
+    if(span>.000065) return host;
+    if(!inside(point(p,1e6),visit)) return plasma;
+    if(span>5.5e-7) return {...cell,trail:[host.title,'Blood']};
+    if(span<3.6e-9 && inspect(p,6e-12,host,visit)===haem) return haem;
+    return hb;
+  }
+  function paint(c,p,px,dpr,visit=nearby) {
+    const {width:w,height:h}=c.canvas;
+    const k=1e-6*dpr/px,q=point(p,1e6),radius=Math.hypot(w,h)/(2*k);
+    c.save();c.resetTransform();
+    const opacity=c.globalAlpha;
+    c.globalAlpha*=refinement(1e-6/px,.032,.27);
+    c.fillStyle='#edb27b';c.fillRect(0,0,w,h);
+    if(k<8 && visit===nearby) {
+      tissuePattern(c,cells,80,k,q);c.restore();return;
+    }
+    c.globalAlpha=opacity;
+    c.setTransform(k,0,0,k,w/2-q.x*k,h/2-q.y*k);
+    visit(q,radius,d=>paintDisc(c,d));
+    if(px<12e-9) {
+      const path=new Path2D();
+      visit(q,radius,d=>{
+        const ring=new Path2D();ring.ellipse(d.x,d.y,d.r,d.b,d.a,0,tau);
+        path.addPath(ring);
+      });
+      c.clip(path);c.resetTransform();
+      prepare();
+      const a=point(p,1e9),s=k*.001,t=refinement(1e-9/px,.085,.86);
+      c.globalAlpha=t;c.fillStyle='#35172a';c.fillRect(0,0,w,h);
+      if(s<22) tissuePattern(c,tile,field,s,a);
+      else {
+        const r=Math.hypot(w,h)/(2*s)+.07,alpha=refinement(1e-9/px,32,140);
+        proteins(a,r,d=>{
+          c.save();c.translate(w/2+(d.x-a.x)*s,h/2+(d.y-a.y)*s);
+          c.scale(s,s);c.rotate(d.a);
+          if(alpha<1) {
+            c.globalAlpha=1-alpha;c.drawImage(protein(period*s),-period/2,-period/2,period,period);
+          }
+          if(alpha) {
+            c.globalAlpha=alpha;c.translate(-centre.x,-centre.y);
+            const cs=Math.cos(d.a),sn=Math.sin(d.a);
+            const x=(a.x-d.x)*cs+(a.y-d.y)*sn+centre.x,y=(a.y-d.y)*cs-(a.x-d.x)*sn+centre.y;
+            for(const atom of atoms) if(Math.abs(x-atom.x)<r && Math.abs(y-atom.y)<r)
+              chemistry.atom(c,atom.x,atom.y,atom.el,s);
+          }
+          c.restore();
+        });
+      }
+    }
+    c.restore();
+  }
+  return {inspect,context,paint,inside:(p,visit)=>inside(point(p,1e6),visit)};
+}
+
+function tissuePattern(c,image,size,k,q) {
+  const tile=image(size*k),pat=c.createPattern(tile,'repeat');
+  const scale=size*k/tile.width;
+  pat.setTransform(new DOMMatrix([scale,0,0,scale,c.canvas.width/2-q.x%size*k,c.canvas.height/2-q.y%size*k]));
+  c.fillStyle=pat;c.fillRect(0,0,c.canvas.width,c.canvas.height);
+}

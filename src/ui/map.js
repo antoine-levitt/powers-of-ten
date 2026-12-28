@@ -14,15 +14,27 @@ const atlasBranches=[
       earthMoon:'earth moon',earth:'europe woodland wild farm city road desert outcrop shore sea snow',europe:'france',
       woodland:'canopy needleleaf evergreen',evergreen:'@saplings @litter',needleleaf:'@cone @needle @saplings',wild:'meadow',meadow:'@grass ladybird @blade @soil',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',road:'@concrete',cropRows:'@blade',
-      city:'street paving garden house',house:'roof room',room:'table @wood @fabric',table:'pot @wood',pot:'@blade @soil',street:'@concrete',paving:'@concrete',garden:'person blanket grass @saplings',blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
+      city:'street paving garden house',house:'roof room',room:'table @wood @fabric',table:'pot @wood',pot:'@blade @soil',street:'@concrete',paving:'@concrete',garden:'@person @blanket grass @saplings',
       grass:'grassCell',grassCell:'@primaryWall @chloroplast @nucleus @mitochondrion @cytoplasm',
-      person:'hand handBack hair skin denim @fabric',handBack:'fingernail @skin',hand:'fingerprint @skin',
-      fingerprint:'sweatPore @corneocyte',sweatPore:'@water',skin:'corneocyte',corneocyte:'filament',
-      fingernail:'nailCell',nailCell:'@filament',hair:'cortex',cortex:'@filament',filament:'keratin',keratin:'@atom',
       desert:'dune',dune:'ripple',ripple:'duneGrain',duneGrain:'@quartz',
       outcrop:'@quartz @hematite @rockCrack',
       shore:'waterline pool',waterline:'contact',contact:'@water @quartz',pool:'@water',
       sea:'bubble @water @quartz',bubble:'airWater',airWater:'@water @outside',snow:'@iceCrystal'
+    }
+  },
+  {
+    title:'Human body & textiles',colour:'#963d4b',
+    roots:'person blanket',
+    limits:'The chest shows the heart and lungs from the front. The air sacs, blood and haemoglobin are representative samples. The other body regions show surface materials.',
+    children:{
+      blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
+      person:'heart lung trachea hand handBack hair skin denim @fabric',
+      heart:'coronary',coronary:'redCell plasma',lung:'alveolus',trachea:'@lung',
+      alveolus:'capillary @gasO @gasCO2',capillary:'@redCell @plasma',
+      redCell:'haemoglobin',haemoglobin:'haem',haem:'@atom @gasO',
+      handBack:'fingernail @skin',hand:'fingerprint @skin',
+      fingerprint:'sweatPore @corneocyte',sweatPore:'@water',skin:'corneocyte',corneocyte:'filament',
+      fingernail:'nailCell',nailCell:'@filament',hair:'cortex',cortex:'@filament',filament:'keratin',keratin:'@atom'
     }
   },
   {

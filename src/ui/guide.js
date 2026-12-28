@@ -5,10 +5,11 @@ const fieldGuide=(()=>{
   spaceGuide(add);
   earthGuide(add);
   atomGuide(add);
+  chestGuide(add);
   const ridges=['Fingerprint ridges and grip · PNAS','https://pmc.ncbi.nlm.nih.gov/articles/PMC7749313/'];
   add('person','A person 1.75 metres tall measures 1,750 millimetres from head to heel. An adult hand is about a tenth of that length.',
     'Melanin gives skin much of its colour and absorbs ultraviolet radiation. Over many generations, populations living under intense ultraviolet light, often near the equator, generally evolved darker skin. People move, and skin tones vary widely within a city.',
-    'The figures share a pose and size. We vary skin tone between households. The examples do not describe the population of any particular place.',
+    'The adults share a height and an example of chest anatomy. Their poses, builds, hair, clothes and skin tones vary independently of the location. The examples do not represent local populations.',
     ['Human skin color variation · Smithsonian','https://humanorigins.si.edu/evidence/genetics/human-skin-color-variation']);
   add('blanket','A blanket separates the body from damp grass and slows heat loss to the ground.',
     'Air trapped between fibres conducts heat slowly. Compressing a blanket squeezes out some of this air and reduces the insulation.',
@@ -531,6 +532,16 @@ const fieldGuide=(()=>{
 function fieldArticle(hit) {
   if(hit.article) return hit.article;
   const entry=fieldGuide.get(hit.topic);
+  if(hit.hostTopic==='haem' || hit.hostTopic==='haemoglobin') {
+    const parent=fieldGuide.get(hit.hostTopic);
+    const short=hit.topic==='atomFe' ? 'This iron atom sits in a haem group. It can bind one molecule of oxygen.' :
+      hit.title.split(' · ')[0]+' is one of the elements in this projection of oxygenated haemoglobin.';
+    return {...parent,short};
+  }
+  if(hit.gasTopic==='alveolus') {
+    const sac=fieldGuide.get('alveolus');
+    return {...entry,more:sac.more,model:sac.model,sources:sac.sources};
+  }
   if(hit.topic==='atomO' && hit.hostTopic==='ironOxide') return {
     ...fieldGuide.get('ironOxide'),
     short:'In hematite, oxygen and iron form a crystal. There are three oxygen atoms for every two iron atoms.'

@@ -1,17 +1,28 @@
 // Fixed overhead view, in millimetres. Body, clothing and hands are
 // layered paths. The topmost filled path also owns the point under it.
-// The same paths serve every illustration. Colour is chosen per
-// household, independently of the latitude and the building style.
+// Pose, clothing and features vary independently of the regional map.
+// Keep the upward-facing hand and chest in the same local coordinates.
 const skinTones=[
   {skin:'#734331',shade:'#432625',light:'#955d44',palm:'#bc805f',ridge:'#d89972'},
   {skin:'#e7ae89',shade:'#aa654b',light:'#fac7a3',palm:'#f8bc99',ridge:'#ffdbb3'},
   {skin:'#96573a',shade:'#5e3229',light:'#bc7950',palm:'#cd8a61',ridge:'#eca77b'},
   {skin:'#be744f',shade:'#854432',light:'#dd9568',palm:'#dd9568',ridge:'#f4b184'}
 ];
-function restingFigure() {
+function figureId(site) {
+  const code=site?.code??0;
+  return ((code>>>5)^(code>>>15)^15)&15;
+}
+function restingFigure(id=0) {
+  const woman=!!(id&1),pose=(id>>1)%4,longHair=woman?pose!==3:pose===2;
+  const sleeves=[['#d98927','#ad551f','#f0ac40'],['#357c80','#1c505c','#67b4a1'],
+    ['#b74647','#7b293e','#e77955'],['#705279','#483657','#9f80a0']];
   const layers=[];
   let topic='grass';
   function shape(d,fill,stroke,width=1) {
+    // Move each trouser leg at knee and ankle. Coordinates of the
+    // seams and the cuffs follow the same bend as the silhouette.
+    if(topic==='denim' && pose) d=d.replace(/(-?\d+) (-?\d+)/g,(_,x,y)=>
+      (+x+shift(+x,+y))+' '+y);
     const path=typeof d==='string'?new Path2D(d):d;
     layers.push({path,fill,stroke,width,topic});
     return path;
@@ -48,8 +59,14 @@ function restingFigure() {
   topic='person';
   const skin='skin',shade='shade',light='light',line='#573125';
   const jeans='#27516a',deep='#143547',seam='#6990a1';
-  const ochre='#d98927',fold='#ad551f',sun='#f0ac40';
-  const hair='#392a2e';
+  const [ochre,fold,sun]=sleeves[(id^(id>>2))&3];
+  const hair=['#392a2e','#5c3726','#312429','#6b5650'][id>>2];
+  function shift(x,y) {
+    const t=Math.max(0,Math.min(1,y/700));
+    const ankle=(x<0?[0,52,-98,-55]:[0,-198,-104,41])[pose];
+    const knee=(x<0?[0,41,-71,62]:[0,-64,51,-53])[pose];
+    return t*ankle+4*t*(1-t)*knee;
+  }
   topic='denim';
   // Legs and shoes. Offset ankles and a bent knee break the symmetry.
   shape('M-164 -151 Q-199 -60 -181 34 L-221 305 Q-237 367 -214 429 L-172 753 L-51 741 L-58 403 Q-60 334 -44 292 L-6 55 L96 333 L214 717 L330 672 L238 286 L173 1 Q152 -97 128 -143Z',jeans,deep,8);
@@ -72,17 +89,18 @@ function restingFigure() {
       const path=new Path2D();path.addPath(layer.path,m);layer.path=path;
     }
   }
-  shoe(-129,722,19);shoe(275,682,-34);
+  shoe(-129+shift(-1,722),722,[19,3,33,12][pose]);shoe(275+shift(1,682),682,[-34,-7,-13,-22][pose]);
   topic='fabric';
   // Shirt and the arm extending along the right edge of the blanket.
   shape('M97 -611 Q192 -626 226 -529 L336 -344 Q361 -300 379 -201 L436 -86 L353 -51 Q302 -126 270 -218 L219 -304 L135 -441Z',ochre,'#7e4129',7);
   shape('M193 -464 L285 -313 L323 -311 L291 -283 L326 -275 L306 -257 L371 -85 L349 -81 L229 -284Z',fold);
   pen('M223 -483 L304 -346 M351 -231 L403 -112',sun,14);
-  shape('M142 -119 Q158 -238 142 -308 L176 -520 Q185 -598 108 -636 L32 -661 L-108 -661 L-202 -612 Q-248 -568 -214 -472 Q-187 -372 -183 -253 L-192 -102 Q-22 -62 150 -110Z',ochre,'#84472b',7);
+  if(woman) shape('M158 -114 Q110 -250 136 -336 Q182 -459 159 -544 Q145 -610 65 -649 L32 -661 L-108 -661 L-198 -606 Q-247 -537 -195 -392 Q-155 -281 -207 -111 Q-17 -47 158 -114Z',ochre,fold,7);
+  else shape('M142 -119 Q158 -238 142 -308 L176 -520 Q185 -598 108 -636 L32 -661 L-108 -661 L-202 -612 Q-248 -568 -214 -472 Q-187 -372 -183 -253 L-192 -102 Q-22 -62 150 -110Z',ochre,'#84472b',7);
   shape('M-185 -518 Q-106 -419 -132 -364 L-71 -334 L42 -342 L-124 -251 L-44 -217 Q-97 -196 -152 -191 L-134 -114 L-189 -129Z',fold);
-  shape('M100 -602 L166 -524 L124 -306 L139 -192 L87 -135 L109 -219 L68 -190 L103 -339Z','#be6724');
+  shape('M100 -602 L166 -524 L124 -306 L139 -192 L87 -135 L109 -219 L68 -190 L103 -339Z',fold);
   shape('M-83 -524 Q9 -509 85 -582 L49 -457 L-72 -451Z M-103 -151 L10 -169 L104 -154 L-52 -124Z',sun);
-  pen('M-185 -120 Q-20 -89 138 -127 M-151 -185 Q-21 -178 56 -205 M24 -272 L118 -327 M-188 -552 L-158 -452','#944722',5);
+  pen('M-185 -120 Q-20 -89 138 -127 M-151 -185 Q-21 -178 56 -205 M24 -272 L118 -327 M-188 -552 L-158 -452',fold,5);
   shape('M-142 -633 Q-44 -457 62 -645 L22 -682 L-96 -685Z','#713728');
   topic='person';
   shape('M-105 -741 L-115 -638 Q-42 -550 32 -644 L19 -730Z',skin);
@@ -91,16 +109,25 @@ function restingFigure() {
   // Head, ears, hair and cast shadows, turned slightly to one side.
   const head=layers.length;
   topic='hair';
+  if(longHair) {
+    shape('M-28 -861 Q-174 -867 -154 -713 Q-143 -671 -223 -643 Q-150 -591 -80 -656 L37 -675 Q72 -606 163 -646 Q82 -683 80 -746 Q97 -864 -28 -861Z',hair);
+    for(let i=0;i<6;i++) pen('M'+(-121-i*5)+' -781 q18 114 -53 132','#ae775b80',3);
+  }
+  if(woman && pose===3) oval(26,-849,65,57,hair);
   oval(-33,-758,102,115,hair);
   for(let i=0;i<19;i++) oval(-33+Math.cos(i*.32)*83,-774+Math.sin(i*.32)*83,23+5*Math.sin(i),23,hair);
   topic='person';
   oval(-112,-738,17,28,skin,-.29);oval(45,-739,16,26,skin,.18);
-  shape('M-112 -803 Q-56 -865 31 -803 Q57 -760 31 -703 L1 -666 Q-27 -636 -59 -657 L-100 -709Z',skin,line,3);
+  if(woman) shape('M-110 -803 Q-56 -865 31 -803 Q48 -749 18 -699 Q-14 -648 -41 -659 Q-81 -665 -103 -716Z',skin,line,3);
+  else shape('M-112 -803 Q-56 -865 31 -803 Q57 -760 31 -703 L1 -666 Q-27 -636 -59 -657 L-100 -709Z',skin,line,3);
   shape('M-95 -744 Q-83 -776 -87 -794 L-36 -816 L14 -799 L18 -776 L-17 -751 L-41 -717 L-74 -699Z',light);
-  shape('M24 -785 Q30 -740 4 -694 L-38 -656 Q6 -648 31 -704 L43 -767Z',shade);
+  if(!woman) shape('M24 -785 Q30 -740 4 -694 L-38 -656 Q6 -648 31 -704 L43 -767Z',shade);
   topic='hair';
   shape('M-112 -740 L-132 -804 L-86 -854 Q14 -888 52 -813 L42 -740 L13 -791 Q-38 -812 -80 -796 L-98 -761Z',hair);
-  for(let i=0;i<14;i++){
+  if(longHair) {
+    shape('M-128 -734 Q-159 -870 -36 -861 Q82 -856 54 -723 Q32 -785 -11 -821 Q-42 -785 -99 -781Z',hair);
+    for(let j=0;j<4;j++) pen('M-12 -826 q-47 '+(23+j*7)+' -103 '+(18+j*10),'#c18a6788',3);
+  } else for(let i=0;i<14;i++){
     const x=-119+i*12,y=-805-18*Math.sin(i*.24)+5*Math.sin(i*9);
     oval(x,y,16,22,i%3?'#3c2b2c':'#493137',.35);
   }
@@ -111,15 +138,30 @@ function restingFigure() {
   shape('M-37 -754 L-50 -716 L-27 -711 L-24 -722Z',shade);
   pen('M-47 -713 Q-38 -709 -29 -713 M-58 -690 Q-35 -682 -15 -694',shade,4);
   pen('M-46 -681 Q-34 -678 -25 -683','#e69b78',4);
-  const turn=new DOMMatrix().translate(-34,-746).rotate(-9).translate(34,746);
+  if(woman) pen('M-58 -692 Q-36 -686 -15 -694','#993e42',6);
+  if(id&8) {
+    for(const x of [-74,1]) {
+      const rim=new Path2D();rim.ellipse(x,-745,30,21,0,0,Math.PI*2);
+      shape(rim,null,'#2c3039',3);
+    }
+    pen('M-44 -746 Q-38 -755 -29 -746','#2c3039',3);
+  }
+  const turn=new DOMMatrix().translate(-34,-746).rotate([-9,12,-16,4][pose]).translate(34,746);
   for(const layer of layers.slice(head)) {
     const path=new Path2D();path.addPath(layer.path,turn);layer.path=path;
   }
   topic='fabric';
   // Opposite arm rests across the body.
-  shape('M-185 -608 Q-243 -595 -255 -504 L-320 -315 Q-351 -217 -256 -212 L-92 -250 L-103 -347 L-202 -339 L-163 -477',ochre,'#7c3d21',7);
-  shape('M-182 -445 L-212 -324 L-282 -306 L-234 -354 L-203 -483Z M-315 -262 L-265 -240 L-114 -283 L-110 -253 L-256 -215Z',fold);
-  pen('M-222 -521 L-287 -339 M-256 -281 L-148 -303',sun,19);
+  const angle=[0,43,91,128][pose];
+  if(angle) {
+    shape('M-185 -608 Q-243 -595 -255 -504 L-331 -310 Q-344 -240 -278 -223 Q-212 -214 -206 -304 L-163 -477',ochre,fold,7);
+    pen('M-222 -521 L-295 -313',sun,15);
+  }
+  const arm=layers.length;
+  if(angle) shape('M-283 -340 Q-348 -277 -276 -220 L-92 -250 L-103 -347Z',ochre,fold,7);
+  else shape('M-185 -608 Q-243 -595 -255 -504 L-320 -315 Q-351 -217 -256 -212 L-92 -250 L-103 -347 L-202 -339 L-163 -477',ochre,'#7c3d21',7);
+  if(!angle) shape('M-182 -445 L-212 -324 L-282 -306 L-234 -354 L-203 -483Z M-315 -262 L-265 -240 L-114 -283 L-110 -253 L-256 -215Z',fold);
+  pen('M-256 -281 L-148 -303',sun,19);
   topic='handBack';
   shape('M-149 -339 L-76 -338 L-22 -379 Q-12 -385 -8 -374 L-30 -341 L47 -358 Q67 -360 57 -343 L6 -328 L73 -338 Q94 -333 74 -319 L19 -309 L73 -311 Q84 -307 75 -297 L14 -288 L53 -287 Q69 -282 55 -271 L-68 -263 L-141 -277Z',skin,shade,4);
   pen('M-46 -327 L-12 -346 M-36 -308 L22 -320 M-32 -292 L8 -299',light,6);
@@ -139,8 +181,14 @@ function restingFigure() {
     }
   }
   topic='fabric';
-  shape('M-183 -353 L-127 -355 L-110 -249 L-162 -239Z M324 -115 L414 -155 L434 -95 L350 -57Z','#d98027',fold,6);
-  pen('M-138 -341 L-121 -265 M349 -80 L417 -111','#ffd37b',5);
+  shape('M-183 -353 L-127 -355 L-110 -249 L-162 -239Z',ochre,fold,6);
+  pen('M-138 -341 L-121 -265',sun,5);
+  const elbow=new DOMMatrix().translate(-270,-283).rotate(angle).translate(270,283);
+  for(const layer of layers.slice(arm)) {
+    const path=new Path2D();path.addPath(layer.path,elbow);layer.path=path;
+  }
+  shape('M324 -115 L414 -155 L434 -95 L350 -57Z',ochre,fold,6);
+  pen('M349 -80 L417 -111',sun,5);
   topic='hand';
   // Palm facing the viewer. Keep one outline for painting and picking.
   const palm=shape('M366 -64 L382 -24 Q381 -10 371 12 L355 67 C351 80 365 83 369 72 L386 33 L379 85 C377 100 393 101 395 88 L400 34 L401 97 C401 111 418 112 418 97 L420 34 L426 87 C428 102 445 101 443 86 L437 22 Q437 10 443 5 L469 29 C480 39 491 28 482 17 L456 -19 Q440 -44 424 -56 L408 -86Z','palm',shade,1.3);
@@ -155,5 +203,5 @@ function restingFigure() {
       pen('M'+(u-5)+' '+v+'q5 1.8 10 -0.5 M'+(u-3)+' '+(v-1.6)+'l6 -.35',shade,.64);
     }
   }
-  return {layers,palm};
+  return {layers,palm,elbow,turn,woman};
 }

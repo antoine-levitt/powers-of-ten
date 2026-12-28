@@ -8,6 +8,14 @@ I checked selected facts or specimen identities for 54 of the 119 references, so
 
 The [Earth data notes](../assets/earth/SOURCES.md) give the image credits, cloud composite, map processing and land-cover rules. The [molecular extraction scripts](../tools) distinguish measured structures from ideal chemical components. The [model notes](../README.md#what-is-measured) give the dimensions and projection choices for the leaf.
 
+## Heart, lung and blood additions after the catalogue review
+
+- [Heart anatomy](https://www.nhlbi.nih.gov/health/heart/anatomy) and [blood flow](https://www.nhlbi.nih.gov/health/heart/blood-flow), NHLBI. The surface arteries supply the heart muscle. The illustration omits internal chambers.
+- [The respiratory system](https://www.nhlbi.nih.gov/health/lungs/respiratory-system), NHLBI, and [gas exchange](https://openstax.org/books/anatomy-and-physiology-2e/pages/22-4-gas-exchange), OpenStax. The alveolar gas sample uses approximate proportions at body temperature.
+- [Bioengineering the Blood-gas Barrier](https://pmc.ncbi.nlm.nih.gov/articles/PMC7366783/). Representative air sac size and capillary network. The flat mesh is invented.
+- [Blood composition](https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood) and [erythrocytes](https://openstax.org/books/anatomy-and-physiology-2e/pages/18-3-erythrocytes), OpenStax. Red cell size, shape and haemoglobin content.
+- [Human oxyhaemoglobin, PDB 2DN1](https://www.rcsb.org/structure/2DN1). The [extraction script](../tools/extract_haemoglobin.py) applies both transformations from biological assembly 1, retains the haem groups and bound O₂, and projects the tetramer onto the xy plane. The four haem sites are given drawing priority. The shell model is a separate neutral-atom example.
+
 ## Additional evidence used in the checks
 
 These are supporting or alternate records for the same claims. They are separate from the count of guide URLs.

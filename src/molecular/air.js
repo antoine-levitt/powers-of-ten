@@ -1,8 +1,8 @@
 // A frozen projection of a 20 nm slice of humid air. Distances here are in nm.
 // Reuse each sample for drawing and inspection, including across tile edges.
-function makeAir() {
+function makeAir(alveolar=false) {
   const size=96, depth=20;
-  const density=101325/(1.380649e-23*293.15)*1e-27;
+  const density=101325/(1.380649e-23*(alveolar?310.15:293.15))*1e-27;
   const gases=[
     {name:'Nitrogen · N₂',symbol:'N',bond:.10977,r:.064,colors:['#efffff','#5dbdf3','#2652a3','#102554']},
     {name:'Oxygen · O₂',symbol:'O',bond:.12075,r:.061,colors:['#fff3cf','#ff7052','#c0292a','#70182e']},
@@ -12,7 +12,7 @@ function makeAir() {
   const rand=()=> (seed=(1664525*seed+1013904223)>>>0)/4294967296;
   const count=Math.round(size*size*depth*density);
   const molecules=Array.from({length:count},()=>{
-    const p=rand(), gas=gases[p<.78?0:p<.99?1:2];
+    const p=rand(), gas=gases[p<(alveolar?.84:.78)?0:p<.99?1:2];
     const x=rand()*size,y=rand()*size,theta=2*Math.PI*rand();
     const length=.5*gas.bond*Math.sqrt(1-(2*rand()-1)**2);
     const dx=Math.cos(theta)*length, dy=Math.sin(theta)*length;
@@ -25,11 +25,13 @@ function makeAir() {
   const hydrogen={symbol:'H',r:.035,colors:['#ffffff','#fffbe7','#bdc8d1','#546978']};
   const co2={name:'Carbon dioxide · CO₂',symbol:'CO2',atoms:3};
   const vapour={name:'Water vapour · H₂O',symbol:'H2O',atoms:3};
-  for(let i=37;i<count;i+=91) {
-    const m=molecules[i],{x,y}=m.atoms[0];
+  // An alveolar sample contains more water vapour and carbon dioxide.
+  // Replace roughly 11.5% of the starting nitrogen/oxygen mixture.
+  for(let i=37;i<count;i+=alveolar?8.7:91) {
+    const m=molecules[Math.floor(i)],{x,y}=m.atoms[0];
     const theta=rand()*Math.PI*2;
     const site=(a,r,style)=>({x:x+r*Math.cos(a),y:y+r*Math.sin(a),style});
-    if(i===37 || i===37+91*24) {
+    if(alveolar ? rand()<.46 : i===37 || i===37+91*24) {
       m.gas=co2;
       m.atoms=[site(theta,.116,gases[1]),site(theta+Math.PI,.116,gases[1]),{x,y,style:carbon}];
     } else {
@@ -84,7 +86,7 @@ function makeAir() {
 }
 const air=makeAir();
 
-function airRenderer() {
+function airRenderer(airSample=air) {
   const sprites=new Map();
   function sprite(gas) {
     if(sprites.has(gas)) return sprites.get(gas);
@@ -101,7 +103,7 @@ function airRenderer() {
     return image;
   }
   function particles(g,x,y,w,h,k,labels) {
-    air.visit(x,y,w,h,(_,u,v,gas)=>{
+    airSample.visit(x,y,w,h,(_,u,v,gas)=>{
       const r=gas.r*k;
       g.drawImage(sprite(gas),u*k-r,v*k-r,r*2,r*2);
       if(labels>0) {
@@ -130,14 +132,14 @@ function airRenderer() {
       if(k<20) {
         if(!sample) {
           const tile=document.createElement('canvas');
-          tile.width=tile.height=air.size*16;
-          particles(tile.getContext('2d'),0,0,air.size,air.size,16,0);
+          tile.width=tile.height=airSample.size*16;
+          particles(tile.getContext('2d'),0,0,airSample.size,airSample.size,16,0);
           sample=filteredImage(tile);
         }
-        const img=sample(air.size*k);
+        const img=sample(airSample.size*k);
         const pattern=ctx.createPattern(img,'repeat');
-        const ratio=air.size*k/img.width;
-        pattern.setTransform(new DOMMatrix([ratio,0,0,ratio,-(x%air.size)*k,-(y%air.size)*k]));
+        const ratio=airSample.size*k/img.width;
+        pattern.setTransform(new DOMMatrix([ratio,0,0,ratio,-(x%airSample.size)*k,-(y%airSample.size)*k]));
         ctx.globalAlpha=Math.min(1,(res-1)/5);
         ctx.fillStyle=pattern;
         ctx.fillRect(0,0,w,h);

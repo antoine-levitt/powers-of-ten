@@ -2871,7 +2871,8 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
       const site=globe.models.block.frame(24,q);
       for(const [x,y] of [[-6,0],[1,5],[0,6.5],[11,2],[13,1],[18,1]]) {
         const map=urban.landmark({x:q.x+x,y:q.y+y},.21).topic;
-        if(map!==globe.models.block.surface({x,y,site})) throw Error('Parcel mismatch at '+[x,y,q.style]);
+        const key=globe.models.block.surface({x,y,site});
+        if(map!==(key==='extension'?'roof':key)) throw Error('Parcel mismatch at '+[x,y,q.style]);
       }
     }
     if(plans.size<4 || lanes.size!==2) throw Error('Missing house or street variation');
@@ -2881,6 +2882,11 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
       for(let i=1;i<=12 && count<2;i++) {
         const q=urban.lot({x:p.x+i*urban.width,y:p.y+urban.height});
         if(!q.occupied || globe.kind(q)!=='city') continue;
+        if(q.plan.hall) {
+          if(at(q,12/c.w)[0]!=='roof' || globe.models.block.minSpan(c.centre)<.5)
+            throw Error('A warehouse opened into a home');
+          continue;
+        }
         count++;
         if(urban.landmark(q,.21).topic!=='roof' || at(q,24/c.w)[0]!=='roof' ||
            at(c.centre,12/c.w)[1]!=='room') throw Error('Roof disagrees with room');
@@ -3383,5 +3389,78 @@ test('the universe zoom preserves Earth and opens distant landmarks at the right
     return failures;
   });
   assert.deepEqual(issues,[]);
+  assert.deepEqual(errors,[]);
+});
+
+test('chest cutaways, moving hands and both sides of the air–blood boundary follow the same person',
+  {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:766},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4800);
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(atlasURL+'#leaf/locate-heart');
+  await page.waitForSelector('#stage span:text-is("Heart")');
+  const label=await page.waitForSelector('#labels.visible text:text-is("Coronary artery")');
+  const box=await label.boundingBox();
+  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  await page.waitForFunction(()=>document.querySelector('#material').textContent==='Coronary artery');
+  const routes=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {city,block}=scene.globe.models;
+    const canvas=document.createElement('canvas');
+    canvas.width=390;canvas.height=766;c.resize(390,766);
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const start=key=>atlasIndex.find(e=>e.topic===key).view(scene,c).target;
+    const zoom=span=>Math.log10(c.base*c.w/span);
+    const current=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    const poses=new Set(),people=new Set(),styles=new Set();
+    for(let i=-45;i<=45;i++) for(let j=-38;j<=38;j++) {
+      const lot=city.lot({x:city.origin.x+30*i,y:city.origin.y+26*j});
+      if(!lot.occupied || scene.globe.kind(lot)!=='city') continue;
+      styles.add(lot.style);
+      if(lot.plan.hall || poses.has(figureId(lot))) continue;
+      const site=block.frame(.18,lot);
+      poses.add(figureId(site));
+      people.add(restingFigure(figureId(site)).woman);
+      const hand=Array.from(block.labels({centre:{site},pixel:.0002}))
+        [humanViews.findIndex(row=>row[0]==='fingernail')];
+      const topics=[hand,{...coronaryPoint,site},{...lungPoint,site}].map(p=>block.inspect(p,.0002).topic);
+      if(topics.join('/')!=='fingernail/coronary/lung') throw Error('Pose '+figureId(site)+' '+topics);
+    }
+    const result={poses:poses.size,people:people.size,forms:[...styles].filter(i=>i>=8).length};
+    for(const [key,atom] of [['heart','Iron-56'],['lung','Iron-56'],['alveolus','Oxygen-16']]) {
+      c.place(start(key),c.middle,zoom(2.8));
+      const names=[];
+      for(const span of [.35,.2,.04,.001,.00055,.00013,.000022,1e-6,1e-7,13e-9,2.4e-9,1e-9,1e-11,1e-14]) {
+        c.move(c.centre,c.middle,zoom(span));
+        const hit=current();
+        names.push(scene.context(c,hit).topic);
+        if(span===1e-9 && atom==='Iron-56' && (hit.topic!=='atomFe' || !fieldArticle(hit).short.includes('haem')))
+          throw Error('Wrong iron site '+hit.title);
+        draw.drawTo(g,c.viewport,1);
+        const [r,green,b,a]=g.getImageData(195,383,1,1).data;
+        if(!a || r+green+b===0) throw Error('Blank '+key+' '+span);
+        if(span===.00013 && atom==='Iron-56' && !(r>green+45 && r>b+45))
+          throw Error('Missing red cell '+[key,r,green,b]);
+      }
+      const copy=atlasLocation.restore(scene,1280,720,atlasLocation.parse(atlasLocation.link(c),scene));
+      if(copy.centre.site.atom?.name!==atom) throw Error('Lost '+atom+' on '+key+' '+names);
+      c.move(c.centre,c.middle,zoom(.000022));
+      result[key]=[...new Set(names),current().topic];
+    }
+    return result;
+  });
+  assert.equal(routes.poses,16);
+  assert.equal(routes.people,2);
+  assert.equal(routes.forms,6);
+  assert.ok(routes.heart.includes('coronary'));
+  assert.ok(routes.lung.includes('capillary'));
+  for(const key of ['heart','lung']) {
+    assert.ok(routes[key].includes('haemoglobin'));
+    assert.equal(routes[key].at(-1),'redCell');
+  }
+  assert.equal(routes.alveolus.at(-1),'alveolus');
   assert.deepEqual(errors,[]);
 });
