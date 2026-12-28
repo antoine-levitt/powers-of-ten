@@ -165,11 +165,14 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
     return draw;
   },1024);
 
-  tile('soil',-3,14,4000,({c,size,zone,fill,stroke,radial})=>{
+  // Reveal the grains around ten pixels per grain spacing. The fine
+  // outlines are much smaller than the objects the labels refer to.
+  const soilSize=4000,soilCount=9;
+  tile('soil',-3,soilSize/soilCount/10,soilSize,({c,size,zone,fill,stroke,radial})=>{
     c.fillStyle='#261d29';c.fillRect(0,0,size,size);
     zone('poreSpace','pores');
     const grainsOfSand=[],clumps=[];
-    grains(size,9,({x,y,t,r,path})=>{
+    grains(size,soilCount,({x,y,t,r,path})=>{
       const sand=t<.23,p=path(.64+t*.34);
       fill(p,sand?radial(x,y,r,'#efd5a2','#bb9d79','#473639'):
         radial(x,y,r,'#a76c47','#724531','#39262b'));

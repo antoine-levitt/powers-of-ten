@@ -803,6 +803,31 @@ test('dense woodland and leaf views bound the number of submitted paths and patt
   }
 });
 
+test('a shared field view shows the soil features named by the inspector',
+  {skip:!chromium && 'requires playwright-core',timeout:13000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await page.goto(atlasURL+'#view/1/0.012599615784032007,0.2594725280342939,-0.3551344133448842/farm,-4596751.127508874,9678334.964450842');
+  await page.waitForSelector('#labels.visible text:text-is("Sand grain")',{timeout:5000});
+  const means=await page.evaluate(()=>{
+    const {scene}=specimens.leaf;
+    const c=atlasLocation.restore(scene,innerWidth,innerHeight,atlasLocation.parse(location.hash,scene));
+    const g=document.querySelector('#view').getContext('2d');
+    const data=g.getImageData(0,0,c.w,c.h).data;
+    const samples={sand:[],aggregate:[],poreSpace:[]};
+    // Compare material classes across the view. A flat patch with correct
+    // labels passes a picking-only test, as does a shifted drawing.
+    for(let y=8;y<c.h;y+=13) for(let x=8;x<c.w;x+=11) {
+      const p=c.world({x:x+.5,y:y+.5});
+      const {topic}=scene.inspect(p,scene.stage(c.pixel,p));
+      samples[topic]?.push(data[(y*c.w+x)*4]);
+    }
+    return Object.fromEntries(Object.entries(samples).map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length]));
+  });
+  assert.ok(means.sand>means.aggregate+15 && means.aggregate>means.poreSpace+15,JSON.stringify(means));
+});
+
 test('woodland landmarks stay connected to their hosts and soil pores only mask their interiors',
   {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});

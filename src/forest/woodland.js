@@ -59,7 +59,8 @@ function forestFloor(leaf) {
     const root={topic,title,ground:true,layers:[]};
     return detail.inspect(field??topic,point,level,root);
   }
-  const stage=pixel=>pixel>42e-6 ? -4 : leaf.stage(pixel);
+  // The ground can be picked in detail once it dominates the drawing.
+  const stage=pixel=>detail.soilOpacity(pixel)<.5 ? -4 : leaf.stage(pixel);
   function context(camera,sample) {
     const forest={title:'Forest floor',topic:'forest'};
     if(camera.z<-.16) return forest;
@@ -75,7 +76,7 @@ function forestFloor(leaf) {
   }
   function labelAt(point,pixel,gaps,anchor) {
     if(blade.contains(point)) {
-      if(anchor?.context==='Forest floor' && pixel>42e-6) {
+      if(anchor?.context==='Forest floor' && stage(pixel)===-4) {
         anchor.detail={title:'Leaf',topic:'blade',layers:[]};
         return 'Leaf';
       }

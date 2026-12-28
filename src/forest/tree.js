@@ -256,7 +256,7 @@ function youngTree(site,relative,leaf,crop=false) {
         return {...parent,observation:'Cone length · '+((o.bottom-o.top)/10).toFixed(1)+' cm',
           measure:{axis,start:(o.top-v)*.001,end:(o.bottom-v)*.001,offset:u*.001}};
       }
-    } else if(px>42e-6) return parent;
+    } else if(level< -3) return parent;
     return {...floor.detail.inspect(o?.field==='cone'?'bundles':o?.field??'soil',q,level,parent),illustration:true};
   }
   function context(px,point,span,sample) {
@@ -394,6 +394,13 @@ function youngTree(site,relative,leaf,crop=false) {
     const size=period*k/paper.width;
     pattern.setTransform(new DOMMatrix([size,0,0,size,w/2-(p.x%period)*k,h/2-(p.y%period)*k]));
     c.resetTransform();c.fillStyle=pattern;c.fillRect(0,0,w,h);
+    // Resolve the ground before adding pebbles, litter and plants. The
+    // soil field owns its fade independently of the leaf tissue overlay.
+    const grains=floor.detail.soilOpacity(pixel);
+    if(grains) {
+      const min={x:p.x-w/(2*k),y:p.y-h/(2*k)};
+      floor.detail.paint('soil',c,{min,pixel},k*pixel);
+    }
     if(pixel>.0018) {
       // The distant floor repeats the same objects as the close view.
       if(!overview) {
@@ -408,6 +415,8 @@ function youngTree(site,relative,leaf,crop=false) {
     } else drawGround(c,p,k,w,h,real);
     c.resetTransform();
     c.fillStyle='rgba(240,219,168,'+(.74*far)+')';c.fillRect(0,0,w,h);
+    if(grains===1) return;
+    c.globalAlpha*=1-grains;
     const x=w/2+(.01-p.x)*k,y=h/2+(.2-p.y)*k;
     const shade=c.createRadialGradient(x,y,.12*k,x,y,1.31*k);
     shade.addColorStop(0,'#49352260');shade.addColorStop(.7,'#70513237');shade.addColorStop(1,'#71543500');
@@ -475,7 +484,7 @@ function youngTree(site,relative,leaf,crop=false) {
     }
     tiles(p,a,b,q=>{for(const o of ground) add(o,q);});
     plants(p,a,b,(list,q)=>{for(const o of list) add(o,q);});
-    if(!layers[0]?.full) floor.detail.paint('soil',c,view,dpr,child.section);
+    if(!base && !layers[0]?.full) floor.detail.paint('soil',c,view,dpr,child.section);
     for(const {o,q,full} of layers) {
       c.save();
       const isLeaf=o.field==='blade';

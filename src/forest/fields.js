@@ -271,5 +271,6 @@ function forestFields(leaf) {
   const accelerated=pixel=>composite.status==='ready' && pixel>=.3e-6 && pixel<=1.1e-6;
   const focus=fields.silicon.focus;
   const silicon={x:focus.x-shift,y:focus.y-shift};
-  return {inspect,paint,fields,silicon,composite,accelerated,get resident(){return tiles.size;}};
+  const soilOpacity=pixel=>opacity(fields.soil,pixel);
+  return {inspect,paint,fields,silicon,composite,accelerated,soilOpacity,get resident(){return tiles.size;}};
 }
