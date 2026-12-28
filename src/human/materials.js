@@ -136,8 +136,10 @@ function picnicMaterials() {
     // At high magnification, avoid generating or painting a textile
     // behind a fingertip or an entire lawn underneath the blanket.
     if(k>24000) return;
-    if(topic==='grass' && Math.abs(a.x)+r<650 && Math.abs(a.y)+r<1060) return;
-    if(layer.body) a={x:(a.x-layer.body.x)/layer.body.scale,y:(a.y-layer.body.y)/layer.body.scale};
+    if(layer.body) {
+      a={x:(a.x-layer.body.x)/layer.body.scale,y:(a.y-layer.body.y)/layer.body.scale};
+      r/=layer.body.scale;
+    }
     if(topic==='hair' && (a.y-r> -558 || Math.abs(a.x)>255+r)) return;
     if(topic==='denim' && (a.y+r< -155 || a.y-r>760 || a.x+r< -395 || a.x-r>410)) return;
     if(topic==='fabric' && (a.y+r< -695 || a.y-r>115 && a.y+r<580)) return;

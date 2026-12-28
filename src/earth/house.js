@@ -99,14 +99,14 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     if(site && site.kind!=='block') return;
     const x=anchor.x-dx,y=anchor.y-dy;
     if(site?.occupied && x>=-10 && x<20 && y>=-13 && y<13)
-      return {x,y,site:frame(span,site)};
+      return visitor.select({x,y,site:frame(span,site)});
     const point=absolute({x,y,site});
     if(land.kind(point)!=='city') return;
     const origin=city.lot(point);
     // The street does not change renderer when the adjoining house
     // gives way to a park. Green ground still enters the tree model.
     if(!origin.occupied && city.habitat(point)==='garden') return;
-    return {x:x+((site?.x??0)-origin.x),y:y+((site?.y??0)-origin.y),site:frame(span,origin)};
+    return visitor.select({x:x+((site?.x??0)-origin.x),y:y+((site?.y??0)-origin.y),site:frame(span,origin)});
   }
   const objects={
     roof:scene('roof','Roof','City','House'),
@@ -119,6 +119,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     street:scene('street','Street','Earth','City')
   };
   function surface(p) {
+    if(p.site.diagram?.opacity>=.5) return 'picnic';
     if(!p.site.occupied || !within(lot,p)) return;
     if(!p.site.plan.hall && visitor.inside(p)) return 'picnic';
     const key=city.parcel(p.site,p.x,p.y);
@@ -254,7 +255,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     if(!picnics.has(key)) {
       const tile=document.createElement('canvas');
       tile.width=Math.round(b.w/.05);tile.height=56;
-      visitor.paint(tile.getContext('2d'),{pixel:.05},1,{x:b.x+b.w/2,y:picnic.y,site});
+      visitor.paint(tile.getContext('2d'),{pixel:.05},1,{x:b.x+b.w/2,y:b.y+b.h/2,site});
       picnics.set(key,tile);
     }
     c.drawImage(picnics.get(key),b.x,b.y,b.w,b.h);
@@ -301,6 +302,11 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     c.restore();
   }
   function paint(c,v,dpr,p,alpha,moving,child) {
+    const {diagram}=p.site;
+    if(!diagram || diagram.opacity<1) paintGarden(c,v,dpr,p,alpha,moving,child);
+    if(diagram) visitor.paintPlate(c,v,dpr,p);
+  }
+  function paintGarden(c,v,dpr,p,alpha,moving,child) {
     const px=v.pixel,k=dpr/px,w=c.canvas.width,h=c.canvas.height;
     const area=box(p.x-w/(2*k),p.y-h/(2*k),w/k,h/k);
     const lawn=visitor.box(p.site);
@@ -801,14 +807,33 @@ function drawWing(c,plan,[x,y,w,h]) {
       for(let j=0;j<5;j++) box(w-2.08,v+.38+.17*j,.85,.063,'#96a4a2');
     }
   } else {
-    box(0,0,w,h*.48,'#ffb66571');box(0,h*.5,w,h*.5,'#64272f65');
-    for(let i=0;i<w;i+=.28) box(i,0,.048,h,'#ffde9888');
-    for(let j=0;j<h;j+=.26) box(0,j,w,.04,'#5d332974');
-    box(0,h*.5,w,.19,'#794137');box(0,h*.5-.08,w,.13,'#f9bb79');
-    for(let i=.8;i<w-1.35;i+=3.2) {
-      box(i+.14,h*.17+.16,1.27,h*.2,'#633931');box(i,h*.17,1.27,h*.2,'#f5d3a6');
-      box(i+.09,h*.17+.1,1.09,h*.2-.2,'#50717e');
+    // Hip roofs. Keep the ridge parallel to the long side of a wing.
+    c.save();
+    const rotated=h>w;
+    if(rotated) {c.translate(w,0);c.rotate(Math.PI/2);[w,h]=[h,w];}
+    const m=h/2,inset=Math.min(w*.38,m);
+    box(0,0,w,m,'#ffd39757');box(0,m,w,m,'#4e283754');
+    for(let i=0;i<w;i+=.28) box(i,0,.03,h,'#ffde9840');
+    for(let j=0;j<h;j+=.26) box(0,j,w,.04,'#5d332953');
+    for(const sign of [-1,1]) {
+      const end=sign===1?0:w;
+      c.beginPath();c.moveTo(end,0);c.lineTo(end+sign*inset,m);c.lineTo(end,h);
+      c.fillStyle=sign===1?'#ffe5ab38':'#4a1f2e54';c.fill();
+      c.strokeStyle='#ffddb7aa';c.lineWidth=.12;c.stroke();
     }
+    box(inset,m-.11,w-2*inset,.22,'#77413a');
+    box(inset,m-.11,w-2*inset,.09,'#f9d29d');
+    if(h>4) {
+      for(let i=inset+.5;i<w-inset-1.2;i+=4.2) {
+        box(i+.13,m+.65,1.15,.85,'#462d2c');box(i,m+.52,1.15,.85,'#f9ddad');
+        box(i+.08,m+.6,.99,.69,'#42606d');box(i+.54,m+.58,.06,.73,'#fce5cc');
+      }
+      box(w-inset-.28,m-.83,.78,.85,'#50353688');
+      box(w-inset-.56,m-1.17,.73,.77,'#f4cb9c');
+      box(w-inset-.42,m-1.03,.45,.49,'#54342e');
+    }
+    c.restore();
+    if(rotated) [w,h]=[h,w];
   }
   c.lineWidth=.21;c.strokeStyle='#443d3f';c.strokeRect(0,0,w,h);
   c.restore();

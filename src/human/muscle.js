@@ -1,6 +1,7 @@
 // A longitudinal specimen from the ventricular wall. Use the same
 // 2.2 µm repeat for the bands, the Z discs and the filament ends.
-function cardiacMuscle(scenes) {
+function cardiacMuscle(scenes,blood) {
+  for(const key of microKeys) scenes[key].trail=['Heart','Heart muscle'];
   scenes.cardiomyocyte.trail=['Heart','Heart muscle'];
   scenes.myofibril.trail=['Heart muscle','Cardiac muscle cell'];
   scenes.sarcomere.trail=['Cardiac muscle cell','Myofibril'];
@@ -9,8 +10,8 @@ function cardiacMuscle(scenes) {
     const random=sampleRandom(74);
     c.scale(n/396,n/396);
     c.fillStyle='#ffcf99';c.fillRect(0,0,396,396);
-    for(let i=0;i<18;i++) {
-      const y=i*22,offset=random()*99;
+    for(let i=0;i<396/row;i++) {
+      const y=i*row,offset=random()*99;
       const edge=x=>y+2.6*Math.sin(x*Math.PI/99+i);
       for(let j=0;j<4;j++) {
         const x=offset+j*99,top=edge(x),bottom=edge(x+99);
@@ -47,6 +48,76 @@ function cardiacMuscle(scenes) {
       }
     }
   });
+  // Longitudinal section, in µm. A capillary fits between adjacent
+  // muscle fibres. Shorter paths across the section feed and drain it.
+  const row=33,half=row/2,step=320;
+  const trunk=(i,y)=>step*(i-.5)+13*Math.sin(y/103+i*3.1)+5*Math.sin(y/53);
+  const mid=(j,x)=>j*row+half+1.55*Math.sin(x/69+j*1.9);
+  const radius=i=>i%2?34:25;
+  const kind=i=>i%2?'venule':'arteriole';
+  const capPoint=q=>({x:q.x,y:q.y-half*1e-6});
+  // Both trunk anchors differ by whole repeats of the 80 µm cell
+  // sample. Give their central red cells the same protein origin too.
+  const trunkPoint=(q,i=Math.floor(q.x*1e6/step)+1)=>({x:q.x-step*(i-.5)*1e-6,y:q.y});
+  function vessel(q,margin=0) {
+    const x=q.x*1e6,y=q.y*1e6,i=Math.floor(x/step)+1;
+    if(Math.abs(x-trunk(i,y))+margin<radius(i)) return kind(i);
+    if(Math.abs(y-mid(Math.floor(y/row),x))+margin<4) return 'cardiacCapillary';
+  }
+  // The blood renderer accepts a local iterator. Use a single file of
+  // cells in the capillaries and the usual packed sample in larger tubes.
+  function file(q,r,visit) {
+    const d=r+6;
+    for(let j=Math.ceil((q.y-d)/row);j<=(q.y+d)/row;j++) {
+      const offset=3*Math.sin(j*23);
+      for(let i=Math.ceil((q.x-offset-d)/11);i<=(q.x-offset+d)/11;i++) {
+        const x=i*11+offset+1.17*Math.sin(i*17+j*31);
+        visit({x,y:mid(j,x)-half,a:0,r:3.85,b:3.4});
+      }
+    }
+  }
+  function vessels(c,q,px,dpr) {
+    const k=1e-6*dpr/px,scale=1e-6/px;
+    if(scale<=.14) return;
+    const {width:w,height:h}=c.canvas;
+    const x=q.x*1e6,y=q.y*1e6,rx=w/(2*k),ry=h/(2*k);
+    const left=x-rx,right=x+rx,top=y-ry,bottom=y+ry;
+    // Build both sides of each visible ribbon from the same functions
+    // as the picker. Subtract the origin before scaling at high zoom.
+    function ribbon(path,f,start,end,r,vertical) {
+      const n=Math.max(1,Math.ceil((end-start)/16));
+      for(const sign of [-1,1]) for(let i=0;i<=n;i++) {
+        const t=start+(end-start)*(sign<0?i:n-i)/n;
+        const u=f(t)+sign*r;
+        path.lineTo(vertical?u-x:t-x,vertical?t-y:u-y);
+      }
+      path.closePath();
+    }
+    function draw(path,edge,colour,bloodPoint,visit) {
+      c.save();c.setTransform(k,0,0,k,w/2,h/2);
+      c.globalAlpha=visit?refinement(scale,.2,.44):refinement(scale,.14,.37);
+      c.strokeStyle=edge;c.lineWidth=visit?2.5:8;c.stroke(path);
+      c.fillStyle=colour;c.fill(path);
+      if(scale>.84) {
+        c.clip(path);c.globalAlpha=refinement(scale,.84,3.8);
+        blood.paint(c,bloodPoint,px,dpr,visit);
+      }
+      c.restore();
+    }
+    if(scale>.2) {
+      const path=new Path2D();
+      for(let j=Math.ceil((top-half-6)/row);j<=(bottom-half+6)/row;j++) {
+        const sub=new Path2D();
+        ribbon(sub,u=>mid(j,u),left-3,right+3,4,false);path.addPath(sub);
+      }
+      draw(path,'#70334a','#a34759',capPoint(q),file);
+    }
+    for(let i=Math.ceil((left-57)/step+.5);i<=(right+57)/step+.5;i++) {
+      const path=new Path2D();
+      ribbon(path,u=>trunk(i,u),top-6,bottom+6,radius(i),true);
+      draw(path,i%2?'#4f3658':'#7a2039',i%2?'#675381':'#b51c30',trunkPoint(q,i));
+    }
+  }
   const wrap=(t,period)=>t-period*Math.round(t/period);
   const actinPoint=q=>({x:q.x+.082e-9,y:q.y+.928e-9});
   function filament(q) {
@@ -56,6 +127,14 @@ function cardiacMuscle(scenes) {
     return 'sarcomere';
   }
   function inspect(q,span,px,context) {
+    if(span>.0025 || px>4e-6) return scenes.myocardium;
+    const key=vessel(q);
+    if(key) {
+      const narrow=key==='cardiacCapillary',point=narrow?capPoint(q):trunkPoint(q),visit=narrow?file:undefined;
+      if(context && span>(narrow?.00024:.0011)) return scenes.myocardium;
+      if(px>1e-6) return scenes[key];
+      return context ? blood.context(point,span,scenes[key],visit) : blood.inspect(point,px,scenes[key],visit);
+    }
     if(span>(context ? .00031 : .0019)) return scenes.myocardium;
     if(span>(context?24e-6:63e-6)) return scenes.cardiomyocyte;
     if(span>(context?4e-6:12e-6)) return scenes.myofibril;
@@ -114,6 +193,14 @@ function cardiacMuscle(scenes) {
   }
   function paint(c,q,px,dpr) {
     const k=1e-6/px,point={x:q.x*1e6,y:q.y*1e6};
+    // When the whole frame fits inside one lumen, skip the muscle,
+    // filament texture and clipping paths underneath it.
+    const margin=.6*Math.hypot(c.canvas.width,c.canvas.height)/(k*dpr);
+    if(margin<34) {
+      const key=vessel(q,margin);
+      if(key==='cardiacCapillary') return blood.paint(c,capPoint(q),px,dpr,file);
+      if(key) return blood.paint(c,trunkPoint(q),px,dpr);
+    }
     c.save();c.resetTransform();
     if(k<14) {
       c.globalAlpha=refinement(k,.038,.39);
@@ -127,7 +214,14 @@ function cardiacMuscle(scenes) {
       c.globalAlpha=refinement(k,82,240);
       filaments(c,q,px,dpr);
     }
+    vessels(c,q,px,dpr);
     c.restore();
   }
-  return {paint,inspect,minSpan:q=>filament(q)==='thinFilament'?0:5e-8};
+  function minSpan(q) {
+    const key=vessel(q);
+    if(key==='cardiacCapillary') return blood.inside(capPoint(q),file)?0:6e-6;
+    if(key) return blood.inside(trunkPoint(q))?0:6e-6;
+    return filament(q)==='thinFilament'?0:5e-8;
+  }
+  return {paint,inspect,minSpan};
 }

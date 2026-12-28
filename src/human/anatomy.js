@@ -1,0 +1,213 @@
+// Millimetres in the same frontal projection as the clothed figure.
+// Keep the teaching plate, label anchors and hit regions together.
+const anatomyViews=[
+  ['anatomy','Human anatomy',-25,-18,1.14,'person organ systems human body'],
+  ['brain','Brain',-67,-808,.25,'nervous system cerebral cortex'],
+  ['spinalCord','Spinal cord',-53,-647,.143,'nervous system spine nerves'],
+  ['armArtery','Arm artery',-267,-307,.22,'brachial artery circulation'],
+  ['armVein','Arm vein',291,-308,.22,'veins circulation'],
+  ['oesophagus','Oesophagus',-25,-639,.13,'esophagus food pipe digestion'],
+  ['diaphragm','Diaphragm',-119,-378,.32,'breathing muscle'],
+  ['liver','Liver',-107,-341,.24,'bile digestion metabolism'],
+  ['stomach','Stomach',37,-322,.192,'digestion acid'],
+  ['kidney','Kidney',93,-270,.152,'kidneys urine filtration'],
+  ['smallIntestine','Small intestine',-35,-171,.2,'digestion gut absorption'],
+  ['colon','Large intestine',52,-172,.24,'colon gut digestion'],
+  ['bladder','Bladder',-31,-44,.158,'urinary system urine'],
+  ['quadriceps','Quadriceps',-131,152,.46,'thigh skeletal muscle leg'],
+  ['femur','Femur',125,149,.48,'thigh bone skeleton leg'],
+  ['knee','Knee',174,323,.22,'patella joint kneecap'],
+  ['tibia','Tibia',229,518,.41,'shin bone fibula leg skeleton']
+];
+const bodyKeys=new Set(anatomyViews.map(row=>row[0]));
+function anatomyPlate() {
+  const layers=[],pen=document.createElement('canvas').getContext('2d');
+  const ink='#6d3940',edge='#779894',skin='#c8dbd2',ivory='#fff4d5',bone='#8d7059';
+  const add=(topic,d,fill,stroke,width=3)=>layers.push({topic,path:new Path2D(d),fill,stroke,width});
+  const line=(key,d,col,w)=>add(key,d,null,col,w);
+  const mark=(d,col,w)=>line(null,d,col,w);
+  const tube=(key,d,col,w,rim=ink)=>{
+    line(key,d,rim,w+4);line(key,d,col,w);mark(d,'#fff5ce4c',w*.45);
+  };
+  // Body outline, with the two hands following the poses on the blanket.
+  add('anatomy',`M-97 -698 L-99 -657 Q-116 -642 -194 -614 Q-225 -606 -250 -515
+    L-317 -314 Q-341 -254 -352 -101 L-375 -6 Q-388 42 -379 42 L-353 6
+    L-361 51 Q-362 69 -349 60 L-334 10 L-340 47 Q-336 65 -327 45 L-314 6
+    Q-311 54 -303 34 L-289 -40 Q-262 -62 -274 -75 L-294 -99 Q-239 -224 -230 -279
+    L-192 -438 Q-181 -343 -200 -236 Q-217 -161 -186 -76 Q-179 -40 -199 118
+    Q-229 285 -199 352 C-219 452 -164 564 -156 697 Q-180 741 -176 801
+    Q-173 849 -99 824 L-78 781 L-95 688 Q-60 442 -95 358 Q-59 235 -38 52
+    Q-30 20 -7 48 L122 328 Q126 447 241 678 L240 758 Q286 822 345 772
+    L292 646 Q280 504 220 314 Q188 156 155 -35 Q174 -167 139 -255
+    Q120 -369 139 -471 L231 -295 Q268 -216 364 -61 L378 -17 L356 66
+    Q358 85 369 69 L391 23 L380 86 Q389 104 396 81 L405 28 L403 98
+    Q411 115 418 97 L419 31 L429 89 Q441 104 443 80 L436 0 L472 30
+    Q493 33 481 15 L425 -61 Q378 -236 322 -323 L198 -548 Q171 -613 114 -623
+    L31 -655 L26 -698 Z`,skin,edge,4);
+  // Long tract, shoulder girdle and the great vessels behind the viscera.
+  tube('spinalCord','M-46 -779 Q-58 -650 -49 -582 L-46 -257','#f3c363',12,'#8e6344');
+  for(let i=0;i<6;i++) mark('M-54 '+(-670+i*13)+' q-16 0 -29 11 m39 -11 q16 0 25 11','#b28b4d',3);
+  const red='#bb3440',blue='#356c98';
+  tube('anatomy','M9 -536 Q28 -492 -5 -384 L-12 -144 M-12 -144 Q21 -61 91 -12 M-12 -144 L-111 -10',red,12);
+  tube('anatomy','M-52 -494 Q-44 -423 -39 -140 L-109 -37 M-39 -140 L83 -24',blue,10);
+  for(const s of [-1,1]) {
+    const x=s<0?-267:275,tip=s<0?-331:398;
+    const vessel=(a)=>`M${a?8:-51} -544 Q${s*69} ${a?-659:-633} ${s*174} -574
+      Q${s*212} -463 ${x+(a?0:16)} -308`;
+    for(const a of [false,true]) {
+      const col=a?red:blue,key=a?'armArtery':'armVein';
+      tube(key,vessel(a),col,9,a?'#802e3b':'#304c6a');
+      for(const sign of [-1,1]) {
+        const d=`M${x+(a?0:16)} -308 Q${x+sign*18+15+s*30} -224 ${tip+sign*16+(a?0:10)} -55 L${tip+sign*18} 0`;
+        line(key,d,col,6);
+        for(const offset of [-9,7]) line(key,`M${tip+sign*18} 0 l${offset+s*5} ${36+s*18}`,col,3);
+      }
+    }
+  }
+  mark('M-58 -594 Q-121 -625 -184 -592 M-12 -594 Q57 -626 134 -596','#9b9479',12);
+  mark('M-58 -594 Q-121 -625 -184 -592 M-12 -594 Q57 -626 134 -596',ivory,8);
+  // Head, two cerebral hemispheres and suggested surface folds.
+  add('anatomy','M-117 -745 Q-138 -861 -47 -871 Q61 -881 48 -741 Q39 -704 0 -675 Q-41 -646 -93 -700Z','#ebdfc8',edge);
+  mark('M-99 -736 q12 9 27 1 M-3 -735 q11 6 25 -2 M-40 -736 l-7 24 10 2 M-56 -692 q17 5 31 -2','#876c5d',3);
+  for(const s of [-1,1]) {
+    const d='M-38 -764 C-55 -753 -89 -761 -104 -776 Q-121 -786 -110 -808 Q-112 -839 -84 -843 Q-70 -866 -49 -857 C-29 -856 -43 -796 -38 -764Z';
+    const base=layers.length;
+    add('brain',d,'#d58c86',ink,3.8);
+    mark('M-96 -802 q-10 -25 16 -28 q25 1 11 18 q-14 17 6 23 q17 5 11 19 M-92 -819 q-6 15 10 23 q10 6 -1 19 M-80 -839 q17 4 25 -5 M-54 -829 q9 15 -2 23 M-103 -789 l10 5','#944d57',4);
+    mark('M-105 -808 Q-104 -839 -81 -837 M-71 -845 Q-59 -855 -51 -850 M-62 -810 Q-72 -798 -56 -796 M-99 -796 Q-83 -792 -89 -780','#f7bd9e',4);
+    if(s>0) for(const layer of layers.slice(base)) {
+      const p=new Path2D();p.addPath(layer.path,new DOMMatrix([-1,0,0,1,-74,0]));layer.path=p;
+    }
+  }
+  // The kidneys sit behind the gut. The ureters meet the bladder.
+  for(const s of [-1,1]) {
+    const x=s<0?-150:93,y=s<0?-258:-270;
+    tube('bladder',`M${x} ${y} Q${x} -143 ${-31+20*s} -49`,'#f8d590',5,'#aa7852');
+    add('kidney',`M${x} ${y-50} c${46*s} -4 ${39*s} 111 0 101 c${-35*s} -9 ${-25*s} -30 ${-13*s} -45 c${8*s} -23 ${-30*s} -45 ${13*s} -56Z`,'#9b4252',ink);
+    mark(`M${x+8*s} ${y-37} q${20*s} 25 ${2*s} 71`,'#dc7770',7);
+  }
+  add('bladder','M-39 -4 L-39 -15 C-101 -42 -53 -88 -29 -77 C10 -82 25 -34 -24 -15 L-24 -4Z','#e7ac5d','#8a543e');
+  mark('M-56 -47 q5 -21 29 -21','#ffdf9a',5);
+  tube('colon','M-32 -81 C-33 -109 49 -65 52 -146 L51 -231 Q50 -264 13 -245 Q-53 -218 -105 -239 Q-135 -247 -128 -198 L-123 -121','#bb6357',30);
+  tube('smallIntestine','M-24 -282 C-82 -252 40 -248 19 -204 Q14 -195 -73 -199 C-114 -202 -112 -158 -79 -161 L0 -171 C35 -175 33 -134 5 -134 Q-67 -136 -83 -127 Q-114 -110 -123 -132','#ea9472',20);
+  for(let i=0;i<6;i++) mark(`M-141 ${-222+i*18} q14 5 28 0 M39 ${-226+i*18} q11 6 24 1`,'#893e43',3);
+  for(let i=0;i<7;i++) mark(`M${-104+i*20} ${-251+9*Math.sin(i/2)} q-6 11 0 23`,'#8f434b',3);
+  tube('oesophagus','M-27 -648 Q-26 -409 11 -349','#d79971',15);
+  add('stomach','M2 -361 Q17 -347 32 -362 C89 -389 98 -267 25 -267 Q-28 -254 -46 -278 L-35 -297 Q25 -272 2 -361Z','#df8074',ink,4);
+  mark('M41 -349 C70 -363 77 -287 27 -281','#ffc197',7);
+  add('liver','M-172 -353 Q-126 -416 38 -368 Q22 -329 -39 -322 Q-86 -317 -147 -283 Q-177 -276 -172 -353Z','#913c43','#622c36',4);
+  mark('M-152 -346 Q-130 -379 -75 -373','#c76356',9);
+  mark('M-44 -373 Q-57 -353 -41 -322','#682b33',3);
+  tube('diaphragm','M-173 -359 Q-114 -397 -36 -380 Q53 -395 105 -361','#cf6253',10);
+  // The facing legs expose complementary layers, as in a wall chart.
+  const bundles=[
+    ['M-153 -55 Q-240 74 -149 329 Q-123 214 -153 -55Z','#9e3443'],
+    ['M-66 -35 Q-21 167 -121 328 Q-147 264 -66 -35Z','#ac4046'],
+    ['M-112 -47 Q-198 89 -134 312 Q-57 96 -112 -47Z','#cb5048'],
+    ['M-176 386 Q-204 486 -125 680 Q-117 451 -176 386Z','#a73c43'],
+    ['M-134 372 Q-61 415 -123 686 Q-163 451 -134 372Z','#c65348']
+  ];
+  for(const [i,[path,col]] of bundles.entries()) {
+    add(i<3?'quadriceps':'anatomy',path,col,ink);
+    const x=[-159,-66,-112,-176,-134][i],y=i<3?-12:407;
+    for(let j=-1;j<2;j++) mark(`M${x+4*j} ${y} Q${[-195,-61,-144,-178,-107][i]+12*j} ${y+106} ${(i<3?-135:-126)+4*j} ${i<3?293:616}`,'#ffb38088',3);
+  }
+  tube('knee','M-135 301 L-139 383',ivory,19,bone);
+  add('knee','M-161 332 Q-139 312 -115 332 L-138 365Z',ivory,bone);
+  mark('M-125 629 L-123 724',ivory,17);
+  for(let i=0;i<5;i++) {
+    const x=-166+16*i,y=787+12*Math.sin(.71*i);
+    tube('anatomy',`M${-139+i*7} 718 L${x} ${y}`,'#f3d09f',6,'#a08762');
+    tube('anatomy',`M${x} ${y+12} l1 9`,ivory,7,bone);
+  }
+  add('femur','M50 -32 C18 -31 26 -91 65 -72 L84 -52 Q110 -77 116 -41 C99 31 155 247 197 285 Q214 319 177 303 Q124 333 141 289 Q156 246 82 -8Z',ivory,bone,4);
+  mark('M97 -24 Q112 106 174 276','#e1b987',6);
+  tube('tibia','M203 353 L281 657',ivory,12,bone);
+  add('tibia','M141 340 Q174 328 204 341 Q189 393 256 602 L274 657 Q257 676 240 661 Q211 460 141 340Z',ivory,bone,4);
+  mark('M173 368 L247 634','#e4bc88',6);
+  add('knee','M141 315 Q164 295 199 309 Q206 343 176 351 Q150 351 141 315Z',ivory,bone,4);
+  for(let j=0;j<5;j++) {
+    const x=269+j*14;
+    tube('anatomy',`M${250+j*6} 681 L${x} ${752+6*Math.sin(j)}`,ivory,7,bone);
+    tube('anatomy',`M${x+3} ${768+6*Math.sin(j)} l3 9`,ivory,7,bone);
+  }
+  pen.lineCap=pen.lineJoin='round';
+  function at(x,y) {
+    for(let i=layers.length-1;i>=0;i--) {
+      const {topic,path,fill,width}=layers[i];
+      if(!topic) continue;
+      pen.lineWidth=Math.max(width,11);
+      if(fill?pen.isPointInPath(path,x,y):pen.isPointInStroke(path,x,y)) return topic;
+    }
+  }
+  function paint(c) {
+    for(const {path,fill,stroke,width} of layers) {
+      if(fill) {c.fillStyle=fill;c.fill(path);}
+      if(stroke) {c.strokeStyle=stroke;c.lineWidth=width;c.stroke(path);}
+    }
+  }
+  return {at,paint};
+}
+
+function anatomyGuide(add) {
+  const anatomy=['Organ systems · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/1-2-structural-organization-of-the-human-body'];
+  const gut=['Digestion · NIDDK','https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works'];
+  const nerves=['Central nervous system · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/13-2-the-central-nervous-system'];
+  const leg=['Bones of the lower limb · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/8-4-bones-of-the-lower-limb'];
+  const knee=['Knee anatomy · AAOS','https://orthoinfo.aaos.org/en/diseases--conditions/common-knee-injuries/'];
+  const urine=['Urinary tract · NIDDK','https://www.niddk.nih.gov/health-information/urologic-diseases/urinary-tract-how-it-works'];
+  const vessels=['Blood vessels · OpenStax','https://openstax.org/books/anatomy-and-physiology/pages/20-1-structure-and-function-of-blood-vessels'];
+  const sides='Both legs contain bones, muscles, blood vessels and nerves. We expose muscle on one side and bone on the other.';
+  const arms='We enlarge a few vessels and omit most branches. Blue indicates blood with less oxygen. All human blood is red.';
+  add('anatomy','The heart pumps blood through the lungs and the rest of the body. Blood carries oxygen from the lungs and nutrients from the gut to cells in every organ.',
+    'Several organs share the work of removing waste. The lungs release carbon dioxide, the liver converts toxic ammonia to urea and the kidneys remove urea from the blood.',
+    'The person faces you, so their left is on your right. We combine structures at different depths and leave out the ribs and most connective tissue. '+sides,anatomy,urine);
+  add('brain','The brain combines information from the senses, coordinates movement and supports memory, thought and emotion.',
+    'The two halves of the cerebrum exchange signals through a broad band of nerve fibres. Folds allow a large area of the outer layer, the cerebral cortex, to fit inside the skull.',
+    'The diagram exposes the front of the cerebrum. The folds are illustrative. Deeper structures and the skull are omitted.',nerves);
+  add('spinalCord','The spinal cord carries signals between the brain and the body. It also coordinates some reflexes.',
+    'A reflex can start in the spinal cord before you become aware of the stimulus. For example, a painful stimulus can trigger muscles that pull a hand away.',
+    'The spinal cord runs inside the spine, behind the windpipe. The diagram shifts it to one side to separate them and shows only a few nerves.',nerves);
+  add('armArtery','Arteries carry blood away from the heart. Blood reaching the arm supplies oxygen to muscles, skin and other tissues.',
+    'Near the elbow the main artery divides into two branches. Smaller branches lead to capillaries where oxygen and nutrients move from blood into surrounding tissue.',arms,vessels);
+  add('armVein','Veins carry blood back towards the heart. In the arm they collect blood that has given up some of its oxygen.',
+    'As nearby muscles contract, they squeeze the veins. Valves in many veins limit backward flow, helping move blood towards the heart.',arms,vessels);
+  add('diaphragm','The diaphragm is a sheet of muscle between the chest and abdomen. It contracts and moves down as you breathe in.',
+    'The movement increases the volume of the chest. The lungs expand, the pressure inside them falls and air flows in. Relaxation helps air flow back out.',
+    'The curved band represents the edge of a broad dome seen from the front. We omit the openings for the oesophagus and large vessels.',
+    ['Breathing · NHLBI','https://www.nhlbi.nih.gov/health/lungs/respiratory-system']);
+  add('oesophagus','The oesophagus carries swallowed food and liquids from the throat to the stomach.',
+    'Waves of muscle contraction move food along the tube. A ring of muscle at its lower end normally limits the movement of stomach contents back towards the throat.',
+    'It passes behind the windpipe and heart. We separate the tubes in the neck to show both.',gut);
+  add('liver','The liver processes nutrients from the gut, stores sugar as glycogen and makes bile, which helps digest fats.',
+    'Much of the blood leaving the intestines passes through the liver before returning to the heart. Liver cells can store some nutrients and release them later as demand changes.',
+    'The broad right lobe partly covers the stomach. We omit the gallbladder and the network of bile ducts.',gut);
+  add('stomach','The stomach stores a meal and mixes it with acid and enzymes that begin breaking down proteins.',
+    'A layer of mucus protects the stomach lining. Muscular contractions move small portions of the mixture into the first part of the small intestine.',
+    'The shape and size of the stomach change as it fills and empties. Its outlet and the start of the intestine are simplified.',gut);
+  add('smallIntestine','Most digestion and nutrient absorption take place in the small intestine.',
+    'Tiny projections called villi increase the surface available for absorption. Sugars and amino acids enter blood vessels. Many fats first enter vessels of the lymphatic system.',
+    'Several metres of intestine normally fold into the abdomen. We shorten the tube to a few loops and omit the pancreas.',gut);
+  add('colon','The large intestine absorbs water from what remains after digestion. The remaining material forms stool.',
+    'Bacteria in the colon break down some of the fibre that human digestive enzymes cannot digest. Cells lining the colon use some of the resulting molecules for energy.',
+    'The colon forms most of the large intestine. Its bends are simplified. We omit the appendix and the end of the rectum.',gut);
+  add('kidney','The kidneys filter blood and adjust how much water and salt leave the body in urine.',
+    'Each kidney contains about a million filtering units called nephrons. Small molecules pass into a fluid that flows along a tubule. Most water and useful substances return to the blood.',
+    'The kidneys lie near the back of the abdomen, partly behind other organs. We move them apart to expose their outlines.',urine,
+    ['How the kidneys work · NIDDK','https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work']);
+  add('bladder','The bladder is a hollow muscular organ that stores urine arriving from the kidneys through two tubes called ureters.',
+    'The bladder wall stretches as urine collects. When the bladder empties, its muscular wall contracts and urine leaves through the urethra.',
+    'The diagram shows a partly filled bladder and shortens the urethra. Other pelvic organs are omitted.',urine);
+  add('quadriceps','Four muscles at the front of the thigh form the quadriceps. They straighten the knee.',
+    'Their pull reaches the shin bone through a tendon, the kneecap and a ligament. These muscles also control how quickly the knee bends when you walk down stairs.',
+    'One of the four muscles lies beneath the others. '+sides,leg,knee);
+  add('femur','The femur is the thigh bone. It carries loads between the hip and knee.',
+    'The rounded head fits into a socket in the pelvis. The broad lower end spreads forces across the knee joint.',
+    'We omit the hip socket and the surrounding muscles. '+sides,leg,knee);
+  add('knee','The knee joins the thigh bone to the shin bone. The kneecap helps the thigh muscles straighten the leg.',
+    'Smooth cartilage covers the ends of the bones. Two pads of cartilage called menisci help distribute the load. Ligaments limit unwanted movement.',
+    'We show the joint from the front and omit most of the ligaments and cartilage. '+sides,leg,knee);
+  add('tibia','The tibia is the larger of the two lower leg bones. It carries most of the load from the knee to the ankle.',
+    'The thinner bone, the fibula, provides attachment points for muscles. Its lower end forms the bump on the outside of the ankle.',
+    'The two bones are shown together. The ankle and foot bones are simplified. '+sides,leg,knee);
+}

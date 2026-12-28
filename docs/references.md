@@ -8,7 +8,15 @@ I checked selected facts or specimen identities for 54 of the 119 references, so
 
 The [Earth data notes](../assets/earth/SOURCES.md) give the image credits, cloud composite, map processing and land-cover rules. The [molecular extraction scripts](../tools) distinguish measured structures from ideal chemical components. The [model notes](../README.md#what-is-measured) give the dimensions and projection choices for the leaf.
 
-## Heart, lung and blood additions after the catalogue review
+## Human anatomy
+
+- [Organ systems](https://openstax.org/books/anatomy-and-physiology-2e/pages/1-2-structural-organization-of-the-human-body) and [anatomical terminology](https://openstax.org/books/anatomy-and-physiology-2e/pages/1-6-anatomical-terminology), OpenStax. The front view combines depths, omits the ribs and uses a common outline for different ages and builds.
+- [Central nervous system](https://openstax.org/books/anatomy-and-physiology-2e/pages/13-2-the-central-nervous-system), OpenStax. The spinal cord is shifted sideways in the neck. The folds on the cerebrum are schematic.
+- [Digestion](https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works), [urinary tract](https://www.niddk.nih.gov/health-information/urologic-diseases/urinary-tract-how-it-works) and [kidney function](https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work), NIDDK. The drawing shortens the intestine and moves the kidneys outwards for visibility.
+- [Lower limb](https://openstax.org/books/anatomy-and-physiology-2e/pages/8-4-bones-of-the-lower-limb), OpenStax, and [knee anatomy](https://orthoinfo.aaos.org/en/diseases--conditions/common-knee-injuries/), AAOS. The two legs expose different layers. The hip socket, ligaments and most foot bones are omitted.
+- [Blood vessels](https://openstax.org/books/anatomy-and-physiology/pages/20-1-structure-and-function-of-blood-vessels), OpenStax, and [human coronary microvasculature](https://pmc.ncbi.nlm.nih.gov/articles/PMC7960576/). The heart wall uses an illustrative repeating arrangement of arterioles, capillaries and venules. The close view shows an 8 µm channel with red cells in single file. It omits the vessel lining and deformation of cells.
+
+## Heart, lung and blood
 
 - [Heart anatomy](https://www.nhlbi.nih.gov/health/heart/anatomy) and [blood flow](https://www.nhlbi.nih.gov/health/heart/blood-flow), NHLBI. The cutaway follows the four chambers, four valves and major vessels. The arrows combine phases of the cardiac cycle. One surface artery remains visible over the cutaway.
 - [Heart anatomy, OpenStax](https://openstax.org/books/anatomy-and-physiology/pages/19-1-heart-anatomy). Valve attachments, ventricular wall thickness and circulation. Chamber shapes, valve profiles and vessel lengths are schematic.

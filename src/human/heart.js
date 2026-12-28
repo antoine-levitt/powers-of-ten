@@ -3,7 +3,10 @@
 function heartPlate() {
   const shape=d=>new Path2D(d);
   const wall=shape('M-38 -55 C-69 -60 -76 -27 -56 -3 C-43 16 -21 38 28 55 Q60 68 54 37 C52 -1 30 -42 9 -53 Q-8 -64 -38 -55Z');
-  const coronary=shape('M-11 -48 C-22 -30 1 -13 1 1 C1 24 27 28 33 48');
+  const join={x:1,y:1},coronary=new Path2D();
+  coronary.moveTo(-11,-48);
+  coronary.bezierCurveTo(-22,-30,1,-13,join.x,join.y);
+  coronary.bezierCurveTo(1,24,27,28,33,48);
   const branches=shape('M-10 -27 Q-43 -24 -55 -6 M1 1 Q-22 4 -26 12 M5 14 Q14 6 31 9 M-11 -47 Q8 -29 31 -27');
   const blue=['#302f54','#304f78','#689fbc','#9fd2ce'];
   const red=['#6c1f3a','#9f263c','#da4a42','#ff9973'];
@@ -44,7 +47,7 @@ function heartPlate() {
   ].map(([key,d])=>[key,shape(d)]);
   const pen=document.createElement('canvas').getContext('2d');
   pen.lineCap=pen.lineJoin='round';
-  const open=span=>1-refinement(span,.23,.49);
+  const open=span=>1-refinement(span,.254,.347);
   function at(x,y,span) {
     y+=450;
     if(x< -141 || x>92 || y< -112 || y>60) return;
@@ -55,7 +58,9 @@ function heartPlate() {
     }
     if(onHeart) {
       pen.lineWidth=2.8;
-      if(pen.isPointInStroke(coronary,x,y)) return 'coronary';
+      // Chromium can miss a sub-nanometre strip across the shared
+      // endpoint of two cubics. The round join contains this disc.
+      if((x-join.x)**2+(y-join.y)**2<1.4**2 || pen.isPointInStroke(coronary,x,y)) return 'coronary';
       if(open(span)<.5) return 'heart';
       for(let i=inside.length-1;i>=0;i--)
         if(pen.isPointInPath(inside[i][2],x,y)) return inside[i][0];
@@ -94,17 +99,30 @@ function heartPlate() {
       const y=-52+7*i;
       line(shape('M-66 '+y+'q42 -25 131 0'),'#62193431',1.8);
     }
+    if(alpha) {
+      // The exposed muscle is a much lighter cut surface than the
+      // intact heart. Keep its relief distinct from the blood inside.
+      c.save();c.globalAlpha*=alpha;
+      const cut=c.createLinearGradient(-18,-45,10,37);
+      cut.addColorStop(0,'#ef8c63');cut.addColorStop(.63,'#ffb37e');cut.addColorStop(1,'#da6150');
+      fill(wall,cut);
+      for(let y=-70;y<85;y+=3.8) line(shape('M-69 '+y+'q53 -22 130 21'),'#8b2a426b',.85);
+      line(wall,'#8e3739',2.4);
+      c.restore();
+    }
     if(detail) detail('myocardium');
     if(alpha) {
       c.save();c.globalAlpha*=alpha;
       for(const entry of inside) {
-        line(entry[2],'#ffbc88',4.5);
+        line(entry[2],'#ffe4a9',5.3);
         cavity(entry);
       }
       c.restore();
     }
     if(alpha<1) {
       c.save();c.globalAlpha*=1-alpha;
+      const vein=shape('M-17 -53 Q-31 -32 -6 0 Q-3 15 23 43 M-7 -2 Q13 -3 26 -18 M-3 12 Q-24 0 -43 4');
+      line(vein,'#641e3a',3.3);line(vein,'#86709a',2.1);
       line(branches,'#681b32',4);line(branches,'#f6ba83',3.3);line(branches,'#cd4740',2);
       c.restore();
     }

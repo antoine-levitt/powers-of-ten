@@ -3392,7 +3392,7 @@ test('the universe zoom preserves Earth and opens distant landmarks at the right
   assert.deepEqual(errors,[]);
 });
 
-test('chest cutaways, moving hands and both sides of the air–blood boundary follow the same person',
+test('chest cutaways, hands and both sides of the air–blood boundary follow the same person',
   {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -3426,7 +3426,8 @@ test('chest cutaways, moving hands and both sides of the air–blood boundary fo
       people.add(restingFigure(figureId(site)).woman);
       const hand=Array.from(block.labels({centre:{site},pixel:.0002}))
         [humanViews.findIndex(row=>row[0]==='fingernail')];
-      const topics=[hand,{...coronaryPoint,site},{...lungPoint,site}].map(p=>block.inspect(p,.0002).topic);
+      const located=point=>({x:point.x+site.plan.dx,y:point.y+site.plan.dy,site});
+      const topics=[hand,located(coronaryPoint),located(lungPoint)].map(p=>block.inspect(p,.0002).topic);
       if(topics.join('/')!=='fingernail/coronary/lung') throw Error('Pose '+figureId(site)+' '+topics);
     }
     const result={poses:poses.size,people:people.size,forms:[...styles].filter(i=>i>=8).length};
@@ -3482,7 +3483,7 @@ test('street layouts, household anatomy and muscle samples agree across scales',
     const canvas=document.createElement('canvas');
     canvas.width=390;canvas.height=766;c.resize(390,766);
     const g=canvas.getContext('2d',{willReadFrequently:true});
-    const homes=new Set(),sizes=new Set(),streets=new Set(),variants=new Set();
+    const homes=new Set(),sizes=new Set(),streets=new Set(),variants=new Set(),locations=new Set();
     const figures=picnicFigures();
     for(let i=-21;i<=21;i++) for(let j=-20;j<=20;j++) {
       const lot=city.lot({x:city.origin.x+30*i,y:city.origin.y+26*j});
@@ -3497,6 +3498,17 @@ test('street layouts, household anatomy and muscle samples agree across scales',
         const far=city.landmark({x:lot.x+x,y:lot.y+y},.21).topic;
         const near=block.surface({x,y,site});
         if(far!==(near==='extension'?'roof':near)) throw Error('Street/lot disagreement '+[x,y,far,near]);
+      }
+      const {dx,dy,plantings}=lot.plan;
+      locations.add(dx+','+dy);
+      const left=picnic.x+dx-1.05,right=left+2.1+picnicWidth(site)*.001;
+      const top=picnic.y+dy-1.41,bottom=top+2.82;
+      for(const x of [left,right]) for(const y of [top,bottom]) {
+        if(city.parcel(lot,x,y)!=='garden') throw Error('Picnic outside lawn '+[lot.style,x,y]);
+      }
+      for(const [x,y,r] of plantings) {
+        if(Math.hypot(Math.max(left-x,x-right,0),Math.max(top-y,y-bottom,0))<r)
+          throw Error('Tree over picnic '+[lot.style,x,y]);
       }
       variants.add(lot.plan.plantings.length);
       sizes.add((4-lot.plan.left)*(4+lot.plan.end));
@@ -3514,6 +3526,7 @@ test('street layouts, household anatomy and muscle samples agree across scales',
         if(block.inspect(finger,1e-6).topic!=='sweatPore') throw Error('Misplaced fingertip');
       }
     }
+    if(locations.size<4) throw Error('Missing blanket positions');
     if(homes.size!==picnicGroups.length || streets.size<3 || variants.size<4 || sizes.size<5)
       throw Error('Missing layout variety '+[homes.size,streets.size,variants.size,sizes.size]);
     const start=key=>atlasIndex.find(e=>e.topic===key).view(scene,c).target;
@@ -3544,4 +3557,74 @@ test('street layouts, household anatomy and muscle samples agree across scales',
     if(restored.centre.site.atom?.name!=='Carbon-12') throw Error('Lost actin carbon');
   });
   assert.deepEqual(errors,[]);
+});
+
+test('front view follows one sleeper and separates heart capillaries from muscle',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:766},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4800);
+  await page.goto(atlasURL+'#leaf/locate-anatomy');
+  const label=await page.waitForSelector('#labels.visible text:text-is("Brain")');
+  const box=await label.boundingBox();
+  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  await page.waitForFunction(()=>document.querySelector('#material').textContent==='Brain');
+  await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const canvas=document.createElement('canvas');
+    canvas.width=390;canvas.height=766;c.resize(390,766);
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const start=key=>atlasIndex.find(e=>e.topic===key).view(scene,c).target;
+    const zoom=span=>Math.log10(c.base*c.w/span);
+    const current=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    const {block}=scene.globe.models;
+    const site=block.frame(1.1);
+    const members=picnicFigures()(site).people;
+    for(const member of members) {
+      const centre=member.point(picnic);
+      c.place({...centre,site},c.middle,zoom(1.12*member.scale));
+      const frame=c.centre.site;
+      if(frame.diagram?.body.x!==member.x) throw Error('Wrong diagram owner');
+      for(const [topic,,x,y] of anatomyViews.slice(1)) {
+        const p={...member.point(onPicnic(x,y)),site:frame};
+        const actual=block.inspect(p,c.pixel).topic;
+        if(actual!==topic) throw Error('Anatomy label '+[topic,actual,member.scale]);
+      }
+    }
+    for(const key of ['brain','stomach','quadriceps','femur']) {
+      c.place(start(key),c.middle,zoom(.42));
+      c.move(c.centre,c.middle,zoom(1e-8));
+      if(current().topic!==key || c.pixel*c.w<.06) throw Error('Missing organ stop '+key);
+    }
+    for(const key of microKeys) {
+      c.place(start(key),c.middle,zoom(.00012));
+      const host=scene.context(c,current()).topic;
+      if(host!==key) throw Error('Wrong vessel '+[key,host]);
+      for(const [span,topic] of [[22e-6,'redCell'],[13e-9,'haemoglobin'],[1e-9,'atomFe']]) {
+        c.move(c.centre,c.middle,zoom(span));
+        const hit=current();
+        if((topic==='haemoglobin'?scene.context(c,hit):hit).topic!==topic)
+          throw Error('Wrong blood sample '+[key,span,hit.topic]);
+        draw.drawTo(g,c.viewport,1);
+        const [r,green,b,a]=g.getImageData(195,383,1,1).data;
+        if(!a || r+green+b===0 || span===22e-6 && r<green+45) throw Error('Missing blood '+key);
+      }
+    }
+    c.place(start('haemoglobin'),c.middle,zoom(13e-9));
+    for(let i=-16;i<=16;i++) for(let j=-12;j<=12;j++) {
+      const probe=c.world({x:c.middle.x+10*i,y:c.middle.y+3*j});
+      const hit=scene.inspect(probe,scene.stage(c.pixel,c.centre));
+      if(!['haem','haemoglobin','redCell'].includes(hit.topic))
+        throw Error('Tissue leaking through blood at coronary join '+[i,j,hit.topic]);
+    }
+    // Count actual paints instead of depending on browser speed.
+    const blood=bloodSample();
+    canvas.width=1366;canvas.height=768;
+    const drawImage=g.drawImage.bind(g);
+    let count=0;
+    g.drawImage=(...args)=>{count++;drawImage(...args);};
+    blood.paint(g,{x:0,y:0},21e-9/768,1);
+    if(!count || count>250) throw Error('Expected cached haemoglobin images, drew '+count);
+  });
 });

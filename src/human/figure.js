@@ -1,6 +1,6 @@
 // Fixed overhead view, in millimetres. Body, clothing and hands are
 // layered paths. The topmost filled path also owns the point under it.
-// Pose, clothing and features vary independently of the regional map.
+// Hair, clothing and features vary independently of the regional map.
 // Keep the upward-facing hand and chest in the same local coordinates.
 const skinTones=[
   {skin:'#734331',shade:'#432625',light:'#955d44',palm:'#bc805f',ridge:'#d89972'},
@@ -12,6 +12,7 @@ function figureId(site) {
   const code=site?.code??0;
   return ((code>>>5)^(code>>>15)^15)&15;
 }
+const armAngle=108;
 function restingFigure(id=0,child=false) {
   const woman=!!(id&1),pose=(id>>1)%4,longHair=woman?pose!==3:pose===2;
   const sleeves=[['#d98927','#ad551f','#f0ac40'],['#357c80','#1c505c','#67b4a1'],
@@ -19,10 +20,6 @@ function restingFigure(id=0,child=false) {
   const layers=[];
   let topic='grass';
   function shape(d,fill,stroke,width=1) {
-    // Move each trouser leg at knee and ankle. Coordinates of the
-    // seams and the cuffs follow the same bend as the silhouette.
-    if(topic==='denim' && pose) d=d.replace(/(-?\d+) (-?\d+)/g,(_,x,y)=>
-      (+x+shift(+x,+y))+' '+y);
     const path=typeof d==='string'?new Path2D(d):d;
     layers.push({path,fill,stroke,width,topic});
     return path;
@@ -62,14 +59,7 @@ function restingFigure(id=0,child=false) {
   const jeans='#27516a',deep='#143547',seam='#6990a1';
   const [ochre,fold,sun]=sleeves[(id^(id>>2))&3];
   const hair=['#392a2e','#5c3726','#312429','#6b5650'][id>>2];
-  function shift(x,y) {
-    const t=Math.max(0,Math.min(1,y/700));
-    const ankle=(x<0?[0,52,-98,-55]:[0,-198,-104,41])[pose];
-    const knee=(x<0?[0,41,-71,62]:[0,-64,51,-53])[pose];
-    return t*ankle+4*t*(1-t)*knee;
-  }
   topic='denim';
-  // Legs and shoes. Offset ankles and a bent knee break the symmetry.
   shape('M-164 -151 Q-199 -60 -181 34 L-221 305 Q-237 367 -214 429 L-172 753 L-51 741 L-58 403 Q-60 334 -44 292 L-6 55 L96 333 L214 717 L330 672 L238 286 L173 1 Q152 -97 128 -143Z',jeans,deep,8);
   shape('M-169 -95 Q-134 -32 -51 -60 L1 5 L-56 318 L-86 405 L-69 718 L-102 722 L-124 399 L-93 346 L-166 387 L-100 327 L-67 13 Q-137 -4 -169 -95Z','#1a4059');
   shape('M10 15 L146 315 L110 286 L173 394 L209 382 L162 362 L258 681 L219 691 L97 335Z',deep);
@@ -90,7 +80,7 @@ function restingFigure(id=0,child=false) {
       const path=new Path2D();path.addPath(layer.path,m);layer.path=path;
     }
   }
-  shoe(-129+shift(-1,722),722,[19,3,33,12][pose]);shoe(275+shift(1,682),682,[-34,-7,-13,-22][pose]);
+  shoe(-129,722,19);shoe(275,682,-34);
   topic='fabric';
   // Shirt and the arm extending along the right edge of the blanket.
   shape('M97 -611 Q192 -626 226 -529 L336 -344 Q361 -300 379 -201 L436 -86 L353 -51 Q302 -126 270 -218 L219 -304 L135 -441Z',ochre,'#7e4129',7);
@@ -152,16 +142,11 @@ function restingFigure(id=0,child=false) {
     const path=new Path2D();path.addPath(layer.path,turn);layer.path=path;
   }
   topic='fabric';
-  // Opposite arm rests across the body.
-  const angle=[0,43,91,128][pose];
-  if(angle) {
-    shape('M-185 -608 Q-243 -595 -255 -504 L-331 -310 Q-344 -240 -278 -223 Q-212 -214 -206 -304 L-163 -477',ochre,fold,7);
-    pen('M-222 -521 L-295 -313',sun,15);
-  }
+  // The hand rests beside the hip, clear of the abdomen.
+  shape('M-185 -608 Q-243 -595 -255 -504 L-331 -310 Q-344 -240 -278 -223 Q-212 -214 -206 -304 L-163 -477',ochre,fold,7);
+  pen('M-222 -521 L-295 -313',sun,15);
   const arm=layers.length;
-  if(angle) shape('M-283 -340 Q-348 -277 -276 -220 L-92 -250 L-103 -347Z',ochre,fold,7);
-  else shape('M-185 -608 Q-243 -595 -255 -504 L-320 -315 Q-351 -217 -256 -212 L-92 -250 L-103 -347 L-202 -339 L-163 -477',ochre,'#7c3d21',7);
-  if(!angle) shape('M-182 -445 L-212 -324 L-282 -306 L-234 -354 L-203 -483Z M-315 -262 L-265 -240 L-114 -283 L-110 -253 L-256 -215Z',fold);
+  shape('M-283 -340 Q-348 -277 -276 -220 L-92 -250 L-103 -347Z',ochre,fold,7);
   pen('M-256 -281 L-148 -303',sun,19);
   topic='handBack';
   shape('M-149 -339 L-76 -338 L-22 -379 Q-12 -385 -8 -374 L-30 -341 L47 -358 Q67 -360 57 -343 L6 -328 L73 -338 Q94 -333 74 -319 L19 -309 L73 -311 Q84 -307 75 -297 L14 -288 L53 -287 Q69 -282 55 -271 L-68 -263 L-141 -277Z',skin,shade,4);
@@ -184,7 +169,7 @@ function restingFigure(id=0,child=false) {
   topic='fabric';
   shape('M-183 -353 L-127 -355 L-110 -249 L-162 -239Z',ochre,fold,6);
   pen('M-138 -341 L-121 -265',sun,5);
-  const elbow=new DOMMatrix().translate(-270,-283).rotate(angle).translate(270,283);
+  const elbow=new DOMMatrix().translate(-270,-283).rotate(armAngle).translate(270,283);
   for(const layer of layers.slice(arm)) {
     const path=new Path2D();path.addPath(layer.path,elbow);layer.path=path;
   }
@@ -204,7 +189,7 @@ function restingFigure(id=0,child=false) {
       pen('M'+(u-5)+' '+v+'q5 1.8 10 -0.5 M'+(u-3)+' '+(v-1.6)+'l6 -.35',shade,.64);
     }
   }
-  return {layers,bedding,palm,elbow,turn,woman};
+  return {layers,bedding,palm,turn,woman};
 }
 
 // Offsets are in mm from the first adult. The same transform places
@@ -233,24 +218,25 @@ function picnicFigures() {
   }
   return site=>{
     const id=figureId(site),index=groupIndex(site),tone=(site?.code??0)>>>30;
-    const key=(id*8+index)*4+tone;
+    const {dx=0,dy=0}=site?.plan??{};
+    const key=[id,index,tone,dx,dy].join('/');
     if(groups.has(key)) return groups.get(key);
-    const people=[person(id,0,0,1,tone)];
+    const people=[person(id,dx*1000,dy*1000,1,tone)];
     picnicGroups[index].forEach(([x,y,s],i)=>{
       const next=(id+[7,10,5][i])%16;
       const shade=i===0 && s>.8 && (id&2) ? (tone+1)%4 : tone;
-      people.push(person(next,x,y,s,shade));
+      people.push(person(next,x+dx*1000,y+dy*1000,s,shade));
     });
     const main=people[0].art,extra=picnicWidth(site);
     const layers=main.layers.slice(0,main.bedding).map(layer=>{
-      if(!extra) return layer;
+      if(!extra && !dx && !dy) return layer;
       const width=layer.topic==='grass'?2100:1300;
-      return transformed(layer,new DOMMatrix().translate(extra/2,0).scale(1+extra/width,1));
+      return transformed(layer,new DOMMatrix().translate(dx*1000+extra/2,dy*1000).scale(1+extra/width,1));
     });
     for(const body of people) {
       const {art,transform}=body;
       for(const layer of art.layers.slice(art.bedding))
-        layers.push(body.x?transformed(layer,transform,body):{...layer,body});
+        layers.push(body.x || body.y?transformed(layer,transform,body):{...layer,body});
     }
     const group={layers,people};
     if(groups.size>=10) groups.delete(groups.keys().next().value);

@@ -85,7 +85,7 @@ function cityScene(globe,absolute,detail) {
     // Insets around the specimen room form different street frontages.
     // These rectangles are also used by the close view and the picker.
     {left:-8,end:4,roof:[169,84,53],use:'Courtyard block',storeys:4,
-      wings:[[-8,4,17.4,5.5],[4,-7.8,5.4,8.8],[-8,-9.6,17.4,1.8]]},
+      wings:[[-8,4,17.4,5.5],[4,-7.8,5.4,8.8],[-8,-9.8,17.4,2],[-8,-7.8,2.6,3.8]]},
     {left:-6.2,end:4,roof:[190,136,90],use:'Attached houses',storeys:2,
       wings:[[4,-4,5.7,5],[-8,4,9,4.7],[1,4,8.7,5.6]]},
     {left:-8,end:7.8,roof:[106,139,153],flat:true,use:'Residential tower',storeys:18,
@@ -103,9 +103,18 @@ function cityScene(globe,absolute,detail) {
     const variable=style<8;
     const left=variable?[p.left,-5.6,-7.95,-6.5][i]:p.left;
     const end=variable?[p.end,4,7.95,6][i]:p.end;
-    const plantings=trees.filter(([x,y])=>!(y>4 && x<4 && end>4) &&
-      !p.wings?.some(([u,v,w,h])=>x>=u && x<=u+w && y>=v && y<=v+h));
-    return {...p,left,end,plantings,variant:i};
+    // Reserve enough lawn for the widest blanket, including the
+    // feathered edge. Offsets are relative to the searchable specimen.
+    const clear=(x,y,w,h)=>!p.wings?.some(([u,v,a,b])=>x<u+a && x+w>u && y<v+b && y+h>v);
+    const candidates=[[-3.72,.24],[7.42,11.82],[0,0],[1.71,-.25]];
+    const [dx,dy]=candidates.slice(i).concat(candidates.slice(0,i)).find(([x,y])=>
+      clear(x-3.15,y-7.46,4.61,2.82))??[0,0];
+    const plantings=trees.filter(([x,y,r])=>!(y>4 && x<4 && end>4) &&
+      clear(x,y,.01,.01) && Math.hypot(Math.max(dx-3.15-x,x-dx-1.46,0),
+        Math.max(dy-7.46-y,y-dy+4.64,0))>r);
+    const palette=[[169,101,72],[160,127,99],[153,109,84],[129,121,113]];
+    const roof=style===8 || style===9?palette[i]:p.roof;
+    return {...p,left,end,plantings,variant:i,dx,dy,roof};
   }));
   // Main routes stay continuous. Infill streets appear more often
   // in dense districts. Only the broad regional palette uses geography.
@@ -126,7 +135,7 @@ function cityScene(globe,absolute,detail) {
     // Change the mix at neighbourhood scale, with a little infill.
     if(form===1 || form===6) return [0,1,3,6,7][(code>>>10)%5];
     if(code%8 && h%9) {
-      if(form===0) return h%4 ? 8 : 9;
+      if(form===0) return code%3 ? 8 : 9;
       if(form===2) return code%3 ? 9 : 13;
       if(form===3) return code%5 ? 11 : 4;
       if(form===4) return h%5 ? 12 : 5;
@@ -179,8 +188,7 @@ function cityScene(globe,absolute,detail) {
     const park=green || Math.abs(cut)===2 || code%9===0 || (district%3===0 && code%5===0) ||
       (form===6 && code%3===0);
     const occupied=!park && code%13!==0;
-    q.suburb=form===1 || form===6;
-    const suburban=q.suburb && col%4!==0 && !green;
+    const suburban=(form===1 || form===6) && col%4!==0 && !green;
     const i=row&3;
     q.court=suburban ? (col&1 ? h&16 ? i-4 : i+1 : 4) : 0;
     q.park=park;
@@ -190,7 +198,13 @@ function cityScene(globe,absolute,detail) {
     const walk=col%4!==0 && (green || form===6 && (col&1)===0 || (col&1)===1 && (form===0 || form===3 || form===4 || form===5));
     q.lane=lane || suburban;q.walk=walk;
     q.avenue=q.lane || walk;
-    const style=architecture(district,h,code,row,form);
+    // A block shares its streets. Let the building mix carry across
+    // those boundaries instead of tinting a whole square district.
+    const quarter=hash(Math.floor((col+.34*row)/5),Math.floor((row-.25*col)/7))%7;
+    // Preserve the furnished search address at (0,0).
+    const local=col===0 && row===0 || code%4===0;
+    const style=architecture(district,h,code,row,local?form:code%4===1?(code>>>9)%7:quarter);
+    q.suburb=style<8 && (suburban || code%3!==0);
     q.plan=variants[style][(code>>>8)&3];
     q.style=style;q.code=code;
     q.col=col;q.row=row;q.occupied=occupied;
@@ -236,7 +250,7 @@ function cityScene(globe,absolute,detail) {
     const markings=fade(.06,.68),slabs=fade(.018,.19),finish=fade(.0008,.014);
     return (x,y,q,l)=>{
       let r,g,b;
-      // A district sets the density, block size and roof type.
+      // A district sets the density and street layout.
       block(x,y,q,!blocks);
       const {X,Y,district,h,u,v,U,V,edge,px,py,length,surface}=q;
       r=173;g=156;b=137;
@@ -244,36 +258,36 @@ function cityScene(globe,absolute,detail) {
       // axes visible as the smaller lanes resolve between them.
       const distance=Math.min(toJoint(X/960)*960,toJoint(Y/936)*936);
       const arterial=Math.min(toJoint(X/120)*120,toJoint(Y/104)*104);
-      l=l*.5+q.density*(48-22*parcels)+districts*((district>>>27)-13)+blocks*((h&31)-15);
-      l+=parcels*((district>>>27)-15)*.65;
+      l=l*.38+q.density*(42-18*parcels);
+      l+=districts*12*noise(X/380,Y/340)+blocks*5*noise(X/80,Y/95);
       const boulevard=clip(.5+(12-distance)/pixel)*Math.min(1,28/pixel);
       const avenueLine=clip(.5+(5-arterial)/pixel)*Math.min(1,12/pixel);
       l-=districts*(1-detail)*(1-.72*blocks)*Math.max(boulevard*48,avenueLine*37);
-      if(district%4===0) {r-=19*districts;b+=12*districts;}
-      if(h%11===1) l-=districts*12;
+      if(!houses && district%4===0) {r-=4*districts;b+=3*districts;}
+      if(!blocks && h%11===1) l-=districts*5;
       if(!blocks) {
         q.r=r;q.g=g;q.b=b;q.light=l;
         return;
       }
       const oblique=q.diagonal && Math.abs(V-diagonalY(q.diagonal,U));
       if(surface==='street') {
-        r-=blocks*86;g-=blocks*68;b-=blocks*46;
+        r-=blocks*79;g-=blocks*60;b-=blocks*37;
         l+=blocks*(arterial<5?-6:9)*(1-detail);
         // The two halves of a junction are unmarked asphalt.
         const junction=q.cross && Math.abs(V)>=10 && !q.walk && street(q.lane,U);
         if(!(q.diagonal && oblique<5.3) && !junction && edge<.4 && (q.horizontal || !q.lane)) l+=detail*48;
       } else if(q.park) {
-        r-=blocks*80;g-=blocks*24;b-=blocks*67;
+        r-=blocks*69;g-=blocks*26;b-=blocks*57;
         l+=houses*43*noise(u/6,v/6);
       } else if(houses) {
         if(surface==='garden') {
-          r-=houses*65;g-=houses*17;b-=houses*69;
+          r-=houses*50;g-=houses*14;b-=houses*52;
           l+=houses*45*noise(u/4,v/5);
         } else if(surface==='roof' || surface==='extension') {
           const {roof,end}=q.plan;
           r=mix(r,roof[0],houses);g=mix(g,roof[1],houses);b=mix(b,roof[2],houses);
           if(q.plan.hall) l+=houses*(fraction((U+8.5)/3.4)<.22?-53:16);
-          else if(surface==='extension') l+=houses*(fraction((V+8)/4)<.5?12:-14);
+          else if(surface==='extension') l+=houses*(fraction((V+8)/4)<.5?8:-10);
           else if(!q.plan.flat) {
             const ridge=9+(end-4)*.875;
             l+=houses*(py<ridge?22:-18);
@@ -302,7 +316,7 @@ function cityScene(globe,absolute,detail) {
         }
       }
       if(q.occupied && q.style>=10 && q.style<=11 && surface!=='roof' && surface!=='extension')
-        l-=houses*(q.style===10?52:24)*clip((U+8)/2)*clip((V+4)/3);
+        l-=houses*(q.style===10?22:12)*clip((U+8)/2)*clip((V+4)/3);
       if(markings) {
         if(q.court && U>=10 && !q.cross) l+=markings*15;
         else if(q.diagonal && oblique<5.3) {

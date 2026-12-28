@@ -55,7 +55,7 @@ function bloodSample() {
 
   // One measured projection per molecule. Vary the orientation
   // around its centre, keeping the iron search point at the origin.
-  let atoms,protein;
+  let atoms,protein,atomicImage;
   const centre={x:-1.3,y:-.2},period=7.6;
   function prepare() {
     if(atoms) return;
@@ -74,6 +74,17 @@ function bloodSample() {
     for(const {x,y,group} of atoms)
       chemistry.sphere(g,x,y,group>=4?.104:.142,colours[group],group>=4?'#a27330':'#642335');
     protein=filteredImage(canvas);
+  }
+  // The projection, including the depth order of overlapping atoms,
+  // is the same in every copy. Rasterise it once before applying the
+  // molecule's angle and blend the complete images as units.
+  function elementImage() {
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+    canvas.width=canvas.height=1536;
+    g.scale(canvas.width/period,canvas.height/period);
+    g.translate(period/2-centre.x,period/2-centre.y);
+    for(const a of atoms) chemistry.atom(g,a.x,a.y,a.el,0);
+    return filteredImage(canvas);
   }
   const field=8*period,proteins=packing(field,6.35,57,38,centre);
   const tile=sampledDrawing(768,(c,n)=>{
@@ -147,11 +158,22 @@ function bloodSample() {
             c.globalAlpha=1-alpha;c.drawImage(protein(period*s),-period/2,-period/2,period,period);
           }
           if(alpha) {
-            c.globalAlpha=alpha;c.translate(-centre.x,-centre.y);
-            const cs=Math.cos(d.a),sn=Math.sin(d.a);
-            const x=(a.x-d.x)*cs+(a.y-d.y)*sn+centre.x,y=(a.y-d.y)*cs-(a.x-d.x)*sn+centre.y;
-            for(const atom of atoms) if(Math.abs(x-atom.x)<r && Math.abs(y-atom.y)<r)
-              chemistry.atom(c,atom.x,atom.y,atom.el,s);
+            c.globalAlpha=alpha;
+            if(s*.069<=13) {
+              atomicImage??=elementImage();
+              c.drawImage(atomicImage(period*s),-period/2,-period/2,period,period);
+            } else {
+              // At symbol scale preserve upright letters and exact atom
+              // outlines. Cull in screen axes, including rotated copies.
+              c.translate(-centre.x,-centre.y);
+              const cs=Math.cos(d.a),sn=Math.sin(d.a);
+              const x=a.x-d.x,y=a.y-d.y,rx=w/(2*s)+.07,ry=h/(2*s)+.07;
+              for(const atom of atoms) {
+                const dx=atom.x-centre.x,dy=atom.y-centre.y;
+                if(Math.abs(cs*dx-sn*dy-x)<=rx && Math.abs(sn*dx+cs*dy-y)<=ry)
+                  chemistry.atom(c,atom.x,atom.y,atom.el,s);
+              }
+            }
           }
           c.restore();
         });
