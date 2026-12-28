@@ -10,7 +10,7 @@ const server = http.createServer((request,response)=>{
     response.setHeader('content-type','text/html');
     return response.end('<meta name="viewport" content="width=device-width">');
   }
-  const publicFile=file==='index.html' || /^(?:earth\/)?[a-z0-9-]+\.(js|css|webp|png)$/.test(file);
+  const publicFile=file==='index.html' || /^(?:src|assets)\/[a-z]+\/[a-z0-9-]+\.(js|css|webp)$/.test(file);
   if(!publicFile || !fs.existsSync(file)) {
     response.writeHead(404);
     return response.end();

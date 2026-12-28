@@ -284,7 +284,7 @@ function landscapeRefinement(globe) {
   }
   function start(v,width,height,show) {
     if(!worker) {
-      const url='land-worker.js?v=44';
+      const url='src/earth/land-worker.js?v=44';
       try {
         worker=new Worker(url);
         worker.onerror=fail;

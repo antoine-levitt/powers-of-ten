@@ -91,7 +91,7 @@ The default drawing frame is the tangent plane. A different projection
 can supply `viewport(camera)` with `min`, `max`, `pixel`, `site` and a
 `frame` key. Change the key whenever translation and scaling of the last
 preview would give an incorrect image. The renderer must draw in the
-same projection. The rotated camera test in `atlas.test.cjs` exercises
+same projection. The rotated camera test in `tests/atlas.test.cjs` exercises
 the coordinate contract independently of a particular illustration.
 
 ## Reusing an entire specimen
@@ -177,9 +177,9 @@ before changing the renderer, then the last two after the change.
 
 ```sh
 python3 bundle.py
-node journeys.cjs /tmp/atlas-before
+node tests/journeys.cjs /tmp/atlas-before
 python3 bundle.py
-node journeys.cjs /tmp/atlas-after-check /tmp/atlas-before
+node tests/journeys.cjs /tmp/atlas-after-check /tmp/atlas-before
 ```
 
 Append route names such as `city ocean` to the comparison command to

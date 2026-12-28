@@ -36,10 +36,10 @@ const specimens = {
     label:'Earth, from space to atomic nuclei',
     async make(signal) {
       const [preview,sheet]=await Promise.all([
-        loadImage('epidermis-preview.webp?v=44',signal),
-        loadImage('earth/overview.webp?v=44',signal)
+        loadImage('assets/leaf/epidermis-preview.webp?v=44',signal),
+        loadImage('assets/earth/overview.webp?v=44',signal)
       ]);
-      return withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=44'}}),sheet));
+      return withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp',tissue:'assets/leaf/tissue.webp?v=44'}}),sheet));
     },
     renderer:leafRenderer
   }

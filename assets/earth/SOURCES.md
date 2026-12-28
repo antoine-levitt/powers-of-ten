@@ -1,6 +1,6 @@
 # Earth imagery
 
-All filenames below are relative to `earth/`. The client loads the files
+All filenames below are relative to `assets/earth/`. The client loads the files
 from this repository. It makes no requests to external map services.
 
 ## Satellite views
@@ -35,12 +35,12 @@ public-domain data at 1:10 million scale. Download and unpack
 [lakes](https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_lakes.zip)
 and [urban areas](https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_urban_areas.zip)
 to one directory. With NumPy, Pillow and pyshp installed, run
-`python3 earth/cover.py /path/to/directory` from the repository root.
+`python3 tools/cover.py /path/to/directory` from the repository root.
 The original shapefiles stay outside Git.
 
 Open water includes lakes. Urban areas override land and water at this
 resolution. A rough colour test on the Blue Marble land pixels selects
-desert. To regenerate `tones.js`, run `python3 earth/tones.py` with
+desert. To regenerate `tones.js`, run `python3 tools/tones.py` with
 Pillow and NumPy. It reduces the local September Blue Marble image to
 1080 × 540 brightness samples and reserves a code for bright, nearly
 white ground. A run-length code skips dark blue water. The browser
@@ -48,7 +48,7 @@ uses these values and latitude to suggest forests, farmland and snow.
 This is a drawing rule. It cannot identify land use or seasonal snow.
 Small islands, cities and coasts can easily land in the wrong category.
 
-The [sandy shore](../README.md#sandy-shore) takes its origin from
+The [sandy shore](../../README.md#sandy-shore) takes its origin from
 the intersection of the Natural Earth land polygon with latitude
 25° S on the Atlantic coast of Namibia, near 14.8294° E. A local
 window extends 13.5 km north and south and 7.2 km to either side
@@ -59,7 +59,7 @@ the shading, foam or individual grains. Background on
 and [sea foam](https://oceanservice.noaa.gov/facts/seafoam.html) comes
 from NOAA.
 
-The [desert](../README.md#procedural-desert) and town use procedural
+The [desert](../../README.md#procedural-desert) and town use procedural
 geometry. Their earlier texture sheets and prompts are preserved in
 revision `e6a2b2d`.
 

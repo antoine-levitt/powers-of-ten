@@ -1,10 +1,10 @@
-// Optional integration checks. Run with node --test browser.test.cjs
+// Optional integration checks. Run with node --test tests/browser.test.cjs
 // with playwright-core available and CHROME pointing at Chromium or Chrome.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 // The site opens on Earth. Each test chooses its own initial view.
-const atlasURL=(process.env.ATLAS_URL || pathToFileURL(__dirname+'/atlas.html').href).split('#')[0];
+const atlasURL=(process.env.ATLAS_URL || pathToFileURL(__dirname+'/../atlas.html').href).split('#')[0];
 let chromium;
 try { ({chromium}=require('playwright-core')); }
 catch(error) { if(error.code!=='MODULE_NOT_FOUND') throw error; }

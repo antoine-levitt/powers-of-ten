@@ -27,7 +27,7 @@ async function run(browser) {
   const page=await browser.newPage({viewport:{width:390,height:720},reducedMotion:'reduce'});
   const errors=[],frames={};
   page.on('pageerror',e=>errors.push(e.message.slice(0,200)));
-  const url=pathToFileURL(path.join(__dirname,'atlas.html')).href;
+  const url=pathToFileURL(path.join(__dirname,'../atlas.html')).href;
   await page.goto(url+'?renderer=canvas#leaf');
   await page.waitForSelector('#loading',{state:'hidden',timeout:8000});
   await page.evaluate(()=>{

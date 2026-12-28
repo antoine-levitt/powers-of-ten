@@ -1,4 +1,4 @@
-"""Extract the drawing data. Run python3 extract_lhcii.py path/to/1RWT.pdb
+"""Extract the drawing data. Run python3 tools/extract_lhcii.py path/to/1RWT.pdb
 with https://files.rcsb.org/download/1RWT.pdb to regenerate lhcii-data.js.
 The static viewer needs only the small JS file. Coordinates in ångströms.
 """
@@ -38,6 +38,6 @@ def extract(path):
 
 if __name__ == "__main__":
     data = extract(Path(sys.argv[1]))
-    Path(__file__).with_name("lhcii-data.js").write_text(
+    (Path(__file__).resolve().parents[1] / "assets/molecules/lhcii-data.js").write_text(
         "// PDB 1RWT, chain A. Liu et al. (2004). See extract_lhcii.py.\n"
         "const lhciiData=" + json.dumps(data,separators=(",",":")) + ";\n")

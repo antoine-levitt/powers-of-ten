@@ -1,10 +1,10 @@
-// Run with node --test atlas.test.cjs. Only the models are needed here.
+// Run with node --test tests/atlas.test.cjs. Only the models are needed here.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = ['camera.js','detail.js','air.js','water.js','polymer.js','cloth.js','regions.js','lhcii-data.js','antenna.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const source = ['src/engine/camera.js','src/engine/detail.js','src/molecular/air.js','src/molecular/water.js','archive/polymer.js','archive/cloth.js','src/engine/regions.js','assets/molecules/lhcii-data.js','src/molecular/antenna.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
 const {Camera,cloth,air,water,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,water,cloth:makeCloth(),placement,modelCoverage,antennaField})');
 const at = (u,v) => cloth.inspect({
   x:(cloth.origin.x+u)*cloth.width/cloth.columns,
@@ -224,11 +224,11 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
   }
 });
 
-const drawing=['camera.js','detail.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
-const landscapes=['terrain.js','landscape.js','earth/tones.js','desert.js','shore.js','tree.js','city.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
-const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+
+const drawing=['src/engine/camera.js','src/engine/detail.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const landscapes=['src/earth/terrain.js','src/earth/landscape.js','assets/earth/tones.js','src/earth/desert.js','src/earth/shore.js','src/forest/tree.js','src/earth/city.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/../src/earth/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
-  coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/earth/cover.js','utf8')+'\n;coverRuns')});
+  coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/../assets/earth/cover.js','utf8')+'\n;coverRuns')});
 
 test('a rotated scene projects gestures and both measurement ends in its own frame',()=>{
   const scene={width:10,height:10,focus:5,navigation:()=>({
@@ -535,7 +535,7 @@ test('the material mask skips empty and covering spans and closes disjoint outli
 });
 
 test('neutral atoms preserve shell populations, charge and nucleon counts',()=>{
-  const models=fs.readFileSync(__dirname+'/atoms.js','utf8');
+  const models=fs.readFileSync(__dirname+'/../src/molecular/atoms.js','utf8');
   const {referenceAtom,isotopes}=vm.runInNewContext(models+'\n;({referenceAtom,isotopes})');
   for(const [symbol,Z] of Object.entries({H:1,C:6,N:7,O:8,Mg:12,Si:14,P:15,S:16,Cl:17,Ar:18,K:19,Fe:26})) {
     const atom=referenceAtom(symbol);

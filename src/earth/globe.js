@@ -164,7 +164,7 @@ function softwareGlobe() {
 function planetRenderer(scene,invalidate,child) {
   const {globe}=scene,{sheet}=globe;
   const abort=new AbortController();
-  const sources=['earth/world.webp','earth/clouds.webp','earth/france.webp'];
+  const sources=['assets/earth/world.webp','assets/earth/clouds.webp','assets/earth/france.webp'];
   const pending=new Map(),active=new Map(),previews=[];
   let gpu,cpu,started=false;
   function preview(i) {

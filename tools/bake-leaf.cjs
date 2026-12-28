@@ -7,7 +7,7 @@ const {pathToFileURL}=require('node:url');
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   try {
     const page=await browser.newPage();
-    await page.goto(pathToFileURL(__dirname+'/index.html').href+'#cloth');
+    await page.goto(pathToFileURL(__dirname+'/../index.html').href+'#leaf');
     if(!process.argv.includes('--preview-only')) {
       const data=await page.evaluate(()=>{
         const model=makeLeaf();
@@ -15,7 +15,7 @@ const {pathToFileURL}=require('node:url');
         return {relief:relief.toDataURL('image/webp',.7),tissue:tissue.toDataURL('image/webp',.48)};
       });
       for(const [name,url] of Object.entries(data))
-        writeFileSync(__dirname+'/'+name+'.webp',Buffer.from(url.split(',')[1],'base64'));
+        writeFileSync(__dirname+'/../assets/leaf/'+name+'.webp',Buffer.from(url.split(',')[1],'base64'));
     }
     // A single low-resolution sheet keeps both zoom transitions usable
     // while the requested full-size repeat is still in flight.
@@ -31,7 +31,7 @@ const {pathToFileURL}=require('node:url');
         ctx.drawImage(image,0,i*528,624,528);
       }
       return c.toDataURL('image/webp',.65);
-    },['relief','tissue'].map(name=>'data:image/webp;base64,'+readFileSync(__dirname+'/'+name+'.webp','base64')));
-    writeFileSync(__dirname+'/epidermis-preview.webp',Buffer.from(preview.split(',')[1],'base64'));
+    },['relief','tissue'].map(name=>'data:image/webp;base64,'+readFileSync(__dirname+'/../assets/leaf/'+name+'.webp','base64')));
+    writeFileSync(__dirname+'/../assets/leaf/epidermis-preview.webp',Buffer.from(preview.split(',')[1],'base64'));
   } finally {await browser.close();}
 })();

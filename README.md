@@ -79,6 +79,15 @@ The generated bundle and reference PDFs stay outside Git.
 
 See [Adding a landscape](ENGINE.md) for the rendering and inspection conventions.
 
+## Repository layout
+
+- `index.html` loads the scripts in dependency order. `bundle.py` uses that same list for offline builds.
+- `src/engine/` contains the camera, drawing and geometry helpers. `src/ui/` contains the viewer, labels, search and guide.
+- `src/earth/`, `src/forest/`, `src/leaf/` and `src/molecular/` contain the models and their renderers.
+- `assets/` holds map data, satellite images, leaf previews and molecular coordinates. `tools/` contains their generators.
+- `tests/` contains unit tests, browser checks and visual comparisons. `sizing/` contains performance measurements.
+- `archive/` preserves code from the cloth and print prototypes. The site loads neither prototype.
+
 ## One viewpoint
 
 Keep the viewpoint fixed as you pan and zoom. Different instances can face
@@ -88,7 +97,7 @@ cell. Some structures will remain hidden from this viewpoint.
 ## Earth
 
 The [globe](https://antoine-levitt.github.io/powers-of-ten/#leaf/earth)
-uses [NASA satellite imagery](earth/SOURCES.md). The same land-cover
+uses [NASA satellite imagery](assets/earth/SOURCES.md). The same land-cover
 rules apply around the starting point south of Paris and elsewhere on Earth.
 Zoom into the [canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-canopy)
 to follow a young tree down to a single leaf.
@@ -100,7 +109,7 @@ A [snowfield](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-snow)
 shows the transition from wind ridges to individual grains.
 
 Natural Earth supplies coarse outlines of water and urban areas.
-`earth/tones.py` extracts a brightness signal from the same Blue Marble
+`tools/tones.py` extracts a brightness signal from the same Blue Marble
 image used on the globe. `landscape.js` combines these inputs with latitude
 and procedural variation. Field boundaries, tree crowns, snow, streets and
 buildings are invented. The colour rules can mistake grass for crops and
@@ -251,7 +260,7 @@ Named URLs such as
 [`#leaf/stoma`](https://antoine-levitt.github.io/powers-of-ten/#leaf/stoma)
 still work as bookmarks.
 
-![Four fields centred on the same point in one chloroplast](leaf-preview.jpg)
+![Four fields centred on the same point in one chloroplast](docs/leaf-preview.jpg)
 
 ### Water in the leaf
 
@@ -314,7 +323,7 @@ Projection can shorten bonds or hide atoms. Hydrogen atoms are omitted.
 
 The small coordinate file is part of the checkout. To regenerate it, download
 [1RWT.pdb](https://files.rcsb.org/download/1RWT.pdb) and run
-`python3 extract_lhcii.py /path/to/1RWT.pdb`. No download is needed at runtime.
+`python3 tools/extract_lhcii.py /path/to/1RWT.pdb`. No download is needed at runtime.
 
 ### Inside a nucleus
 
@@ -334,7 +343,7 @@ The paths and linker DNA between cores are illustrative. Short runs of
 nucleosomes repeat in an 864 nm square. This represents one plane of
 chromatin and makes no prediction about how particular genes fold.
 Regenerate the small coordinate file with
-`python3 extract_nucleosome.py /path/to/9K42.pdb` using
+`python3 tools/extract_nucleosome.py /path/to/9K42.pdb` using
 [9K42.pdb](https://files.rcsb.org/download/9K42.pdb).
 
 ### Atomic detail
@@ -358,7 +367,7 @@ A sample cannot tell you where a particular atom occurs in the whole object.
 To regenerate `sites.js`, put the [RCSB downloads](https://www.rcsb.org/docs/programmatic-access/file-download-services)
 `1rwt.pdb`, `9k42.pdb`, `1BMF.pdb.gz`, `8RUC.pdb.gz`, `3J8A.cif.gz`,
 `9H3G.cif.gz` and the component files `GLC.cif`, `ATP.cif`, `ADA.cif` and `NAG.cif` in
-one directory. Run `python3 extract_sites.py /path/to/directory`.
+one directory. Run `python3 tools/extract_sites.py /path/to/directory`.
 Only the compact projection belongs in the checkout.
 
 ### Missing detail
@@ -589,7 +598,7 @@ explain the change. The comparison measures consistency, not accuracy.
   At very high magnification a stroke covering the whole field can be
   replaced by a local fill. Atoms and labels use the same positions at
   every sampling rate.
-- After changing the cell geometry or colours, run `node bake-leaf.cjs`
+- After changing the cell geometry or colours, run `node tools/bake-leaf.cjs`
   to rebuild the preview, `relief.webp` and `tissue.webp` from the paths used at
   high zoom. This needs the browser test dependencies below. Run
   `python3 bundle.py` afterwards to refresh the standalone viewer.
@@ -611,9 +620,9 @@ and repeat with `RENDERER=canvas`. These settings deliberately raise
 the preview pixel budget for the benchmark. In the viewer, append
 `?renderer=canvas` before the hash to disable the WebGL pass.
 
-Run `node --test atlas.test.cjs` to check the weave, crystal, air, chlorophyll, coverage and camera
+Run `node --test tests/atlas.test.cjs` to check the weave, crystal, air, chlorophyll, coverage and camera
 without a browser. No packages are required. After bundling, run
-`node --test browser.test.cjs` for the optional integration checks. These
+`node --test tests/browser.test.cjs` for the optional integration checks. These
 use `playwright-core` and Chrome. Set `CHROME` to the browser executable if
 it lives elsewhere than `/usr/bin/google-chrome`. Without `playwright-core`
 the browser checks are skipped. To run them without installing packages in
@@ -624,7 +633,7 @@ tools=$(mktemp -d)
 npm install --prefix "$tools" playwright-core
 export NODE_PATH="$tools/node_modules"
 python3 bundle.py
-node --test atlas.test.cjs browser.test.cjs
+node --test tests/atlas.test.cjs tests/browser.test.cjs
 ```
 
 Set `ATLAS_URL` to a running copy of the atlas to test the hosted files instead.
