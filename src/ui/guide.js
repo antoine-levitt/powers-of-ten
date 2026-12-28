@@ -16,6 +16,11 @@ const fieldGuide=(()=>{
   add('fabric','Woven fabric consists of two sets of threads that cross each other. Each thread is a bundle of fibres.',
     'The loom holds one set of threads, the warp, under tension. The weft passes across the warp. In a plain weave, a weft thread passes alternately over and under successive warp threads.',
     'The blanket and shirt share a plain weave. We show the twist of the fibres, with regular spacing and no loose ends.',weaving);
+  add('cotton','A cotton fibre is a single elongated cell that grows from the surface of a cotton seed. Most of the mature fibre is cellulose.',
+    'As the cell grows, it deposits layers of cellulose in its wall. The hollow fibre flattens and twists as it dries. Spinning many fibres together makes a stronger yarn.',
+    'We use cotton for the blanket, shirt and denim. The close view follows the uppermost thread into one sample of its wall. The bundles are schematic. At molecular scale we show an ordered sheet of cellulose and omit dyes and less ordered regions.',
+    ['Cotton fibre development · CottonWorks','https://cottonworks.com/wp-content/uploads/2017/11/3-Secondary_Wall_Development.pdf'],
+    ['Cellulose Iβ · Nishiyama et al.','https://doi.org/10.1021/ja0257319']);
   add('denim','The diagonal lines in denim come from the way the threads cross in a twill weave.',
     'In many blue jeans the warp threads are dyed with indigo and the weft threads are left pale. More of the blue threads show on the outside than on the inside.',
     'In this example each blue thread passes over three pale threads and under one. The next blue thread repeats this pattern one crossing further along.',weaving);

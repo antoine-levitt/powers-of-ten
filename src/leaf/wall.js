@@ -1,7 +1,8 @@
 // One sheet of a cellulose Iβ crystallite. Coordinates are in nm. The
 // origin chain in Nishiyama et al. (2002), DOI 10.1021/ja0257319.s001,
 // projected onto b,c. A screw operation makes the next glucose residue.
-function celluloseModel() {
+function celluloseModel(cottonAngle) {
+  const cotton=cottonAngle!==undefined;
   const pitch=.8201, step=1.038/2;
   const gamma=96.55*Math.PI/180;
   const sites=[
@@ -25,8 +26,9 @@ function celluloseModel() {
   }
   const matrix=[family(-.43,6.6,2,true),family(1.13,7.3,1,true)];
   const seam=[...matrix,family(.24,4.6,3,true),family(-1.26,5.1,4,true)];
-  const wall=[...matrix,family(-.88,18.3,7),family(.32,14.7,5)];
+  const wall=cotton?[family(cottonAngle,fibre,0)]:[...matrix,family(-.88,18.3,7),family(.32,14.7,5)];
   function curve(f,i,x) {
+    if(cotton) return i*f.spacing;
     const t=(i-8*Math.floor(i/8))*34.167+f.phase;
     const a=2*Math.PI*x/f.period;
     const wave=f.pectin ? 1.35*Math.sin(a*3+t)+.48*Math.sin(a*8-t) :
@@ -79,14 +81,14 @@ function celluloseModel() {
       }
     });
     const layers=[...host.layers.slice(-1),{name:host.title,color:middle?'#b57537':'#43816b'}];
-    if(!hit) return water.inspect(point,level,host);
+    if(!hit) return cotton?host:water.inspect(point,level,host);
     if(hit.topic==='celluloseC' || hit.topic==='celluloseO') {
       layers.shift();
       layers.push({name:'Cellulose chain',color:'#1e746e'});
     }
     return {...hit,layers,wall:host.title,wallTopic:host.topic};
   }
-  return {sites,bonds,fibre,pitch,step,orientation,chainOffset,curve,visit,inspect};
+  return {cotton,sites,bonds,fibre,pitch,step,orientation,chainOffset,curve,visit,inspect};
 }
 
 function wallRenderer(model) {
@@ -175,7 +177,7 @@ function wallRenderer(model) {
     if(wood) {
       g.fillStyle='#ae7040';g.fillRect(0,0,w,h);
       g.save();wood(g);g.restore();
-    } else drawWater(g,viewport,dpr);
+    } else if(!model.cotton) drawWater(g,viewport,dpr);
     const atoms=refinement(res,12,39);
     const pectin=refinement(res,.5,2);
     function cached(f) {

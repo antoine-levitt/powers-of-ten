@@ -18,7 +18,7 @@ function picnicMaterials() {
 
   // Transparent shadows and highlights retain the colour of the garment.
   function weave(g,size,twill) {
-    const pitch=size/8;
+    const pitch=size/8,spacing=pitch>.5?.028:.056;
     g.scale(pitch,pitch);
     function thread(vertical,top,i,j) {
       g.save();
@@ -34,18 +34,17 @@ function picnicMaterials() {
       if(twill && !vertical) {
         g.fillStyle='#ffefd399';g.fillRect(-.5,-.5,1,1);
       }
-      const seed=terrain.hash(i,twill && vertical?0:j);
-      for(let f=-13;f<=13;f++) {
-        const y=f*.056+(seed%13)*.002;
-        g.beginPath();g.moveTo(-.5,y-.224);g.quadraticCurveTo(.12,y+.03,.5,y+.224);
-        g.lineWidth=.016;
+      for(let f=-25;f<=25;f++) {
+        const y=f*spacing;
+        g.beginPath();g.moveTo(-.5,y-.224);g.lineTo(.5,y+.224);
+        g.lineWidth=.3*spacing;
         g.strokeStyle=f%3?'#3f210f4a':'#ffffed99';g.stroke();
       }
       if(!top) {g.fillStyle='#29160785';g.fillRect(-.5,-.5,1,1);}
       g.restore();
     }
     for(let i=0;i<8;i++) for(let j=0;j<8;j++) {
-      const above=twill?((i-j)&3)!==0:(i+j)%2===0;
+      const above=warpAbove(i,j,twill);
       // The centre of each crossing belongs to one continuous yarn.
       g.fillStyle='#190d06cc';g.fillRect(i,j,1,1);
       thread(!above,false,i,j);
@@ -140,7 +139,7 @@ function picnicMaterials() {
       if(k<1.6) return;
       const twill=topic==='denim';
       c.globalAlpha=refinement(k,1.6,13);
-      c.fillStyle=pattern(c,topic,topic==='blanket'?5.6:3.2,576,(g,s)=>weave(g,s,twill));
+      c.fillStyle=pattern(c,topic,8000*cottonPitch(topic),576,(g,s)=>weave(g,s,twill));
     } else return;
     if(layer.fill) c.fill(path);
     if(layer.stroke) {

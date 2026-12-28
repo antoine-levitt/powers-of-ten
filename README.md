@@ -34,7 +34,8 @@ on the table has leaves you can follow down to atoms. All houses share one floor
 
 A [person in the garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
 is lying on a [woven blanket](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fabric).
-Compare its weave with [denim](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-denim),
+Zoom through a [cotton fibre](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cotton)
+to see a cellulose chain and the carbon atoms in it. Compare the weave with [denim](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-denim),
 or zoom in on the [grass](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-grass),
 [hair](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-hair)
 and [fingernails](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fingernail).

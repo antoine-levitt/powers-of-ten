@@ -14,7 +14,7 @@ const atlasBranches=[
       earthMoon:'earth moon',earth:'europe woodland wild farm city desert shore sea snow',europe:'france',
       woodland:'canopy',wild:'@saplings',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
-      city:'street paving garden house',house:'roof room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',paving:'@concrete',garden:'person blanket grass @saplings',blanket:'fabric',
+      city:'street paving garden house',house:'roof room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',paving:'@concrete',garden:'person blanket grass @saplings',blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       person:'hand handBack hair denim @fabric',handBack:'fingernail',hand:'fingerprint',fingerprint:'sweatPore corneocyte',sweatPore:'@water',
       desert:'dune',dune:'ripple',ripple:'duneGrain',duneGrain:'@quartz',
       shore:'waterline pool',waterline:'contact',contact:'@water @quartz',pool:'@water',

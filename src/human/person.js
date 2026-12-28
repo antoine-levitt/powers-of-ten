@@ -10,8 +10,9 @@ const humanViews=[
   ['person','Person',picnic,1.58,'human adult body picnic garden'],
   ['blanket','Picnic blanket',{x:picnic.x-.49,y:picnic.y+.2},.44,'garden fabric'],
   ['grass','Grass',onPicnic(-845,135),.09,'lawn turf blades garden'],
-  ['fabric','Woven fabric',onPicnic(-490,200),.008,'cloth weave cotton blanket thread yarn warp weft'],
-  ['denim','Denim',onPicnic(-123,146),.006,'jeans trousers cloth twill fabric'],
+  ['fabric','Woven fabric',onPicnic(-489.65,200.55),.008,'cloth weave cotton blanket thread yarn warp weft'],
+  ['cotton','Cotton fibre',onPicnic(-489.65,200.55),.000088,'cellulose cotton fiber yarn weave'],
+  ['denim','Denim',onPicnic(-123,146.2),.006,'jeans trousers cloth twill fabric'],
   ['hair','Hair',onPicnic(-51,-838),.0014,'head hair strands cuticle keratin'],
   ['handBack','Back of hand',onPicnic(-15,-304),.225,'fingers nails knuckles right hand'],
   ['fingernail','Fingernail',onPicnic(68,-327),.039,'finger nail keratin'],
@@ -22,9 +23,9 @@ const humanViews=[
 ];
 function picnicScene() {
   const scenes={};
-  const material=picnicMaterials();
+  const material=picnicMaterials(),cotton=cottonSample();
   const trail={person:['City','Garden'],blanket:['City','Garden'],hand:['Garden','Person'],
-      grass:['City','Garden'],fabric:['Garden','Picnic blanket'],denim:['Garden','Person'],hair:['Garden','Person'],
+      cotton:['Woven fabric','Yarn'],grass:['City','Garden'],fabric:['Garden','Picnic blanket'],denim:['Garden','Person'],hair:['Garden','Person'],
       handBack:['Garden','Person'],fingernail:['Person','Back of hand'],
       fingerprint:['Person','Hand'],sweatPore:['Hand','Fingerprint'],corneocyte:['Hand','Fingerprint']};
   for(const [key,title] of humanViews) {
@@ -76,8 +77,9 @@ function picnicScene() {
       return water.inspect(molecule(p,finger(p).opening),px<water.pickPixel?5:px<.2e-9?4:3,liquid);
     }
     if(key==='grass') return scenes.grass;
+    if(textile(key) && px<2.8e-7) return cotton.inspect(p,key,px);
     if(key==='blanket' && px<.000084) return scenes.fabric;
-    if(key==='fabric') return {...scenes.fabric,trail:['Garden','Person']};
+    if(key==='fabric' && px<=.0066) return {...scenes.fabric,trail:['Garden','Person']};
     if(key==='person') {
       const start=picnic.y-p.y-.88;
       return {...scenes.person,observation:'Head to heel · about 1.75 m',
@@ -98,6 +100,7 @@ function picnicScene() {
   function context(p,span,px) {
     const key=part(p);
     if(key==='grass' || key==='person') return scenes[key];
+    if(textile(key) && span<.00017) return cotton.context(p,key,span);
     if(key==='blanket') return span<.032?scenes.fabric:scenes.blanket;
     if(key==='fabric' && span<.53) return {...scenes.fabric,trail:['Garden','Person']};
     if(span>.53) return scenes.person;
@@ -112,11 +115,13 @@ function picnicScene() {
   function minSpan(p) {
     if(!inside(p)) return 0;
     return {hand:.035,handBack:.032,fingernail:.013,hair:.00014,grass:.009,
-      blanket:.0007,fabric:.00055,denim:.00055,person:.24,fingerprint:.000052,sweatPore:0}[part(p)];
+      blanket:0,fabric:0,denim:0,person:.24,fingerprint:.000052,sweatPore:0}[part(p)];
   }
   function paint(c,v,dpr,p) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
+    const cloth=px<4.6e-7 && part(p);
+    if(textile(cloth) && px<=1.2e-7) return cotton.paint(c,p,cloth,px,dpr);
     const opening=r<.03 && finger(p)?.opening;
     if(opening && .001*r+Math.hypot(p.x-opening.x,p.y-opening.y)<opening.r*.5) {
       c.fillStyle='#426977';c.fillRect(0,0,w,h);
@@ -152,6 +157,7 @@ function picnicScene() {
       }
     }
     c.restore();
+    if(textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
   }
   // Show the next recognisable feature without pointing through the
   // subject at distant vegetation or clothing.

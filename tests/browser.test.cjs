@@ -2758,6 +2758,21 @@ test('all five fingertips retain their sweat pore, water molecule and nucleus af
       for(let i=0;i<rgb.length;i+=28) colours.add(rgb[i]+rgb[i+1]*256+rgb[i+2]*65536);
       if(colours.size<5) throw Error('Missing close-up on '+topic);
     }
+    for(const id of ['fabric','denim','cotton']) {
+      const {target}=atlasIndex.find(e=>e.topic===id).view(scene,c);
+      const route=[step(target,90e-6)];
+      for(const span of [200e-9,11e-9,2e-9,420e-12,11e-15]) {
+        c.move(c.centre,c.middle,Math.log10(c.base*c.w/span));
+        route.push(topic(c));centre();
+      }
+      if(route.join('/')!=='cotton/cellulose/glucan/glucan/atom/atomicNucleus')
+        throw Error('Cloth descent '+id+' '+route);
+      const copy=atlasLocation.restore(scene,1280,720,atlasLocation.parse(atlasLocation.link(c),scene));
+      if(copy.centre.site.atom?.name!=='Carbon-12') throw Error('Missing cotton carbon');
+    }
+    const gap=onPicnic(-490,200.2);
+    if(step({...gap,site:scene.globe.models.block.frame(.01)},4e-6)!=='outside')
+      throw Error('Space between threads is not air');
     const tests=[];
     for(const {point} of fingerTips) {
       const topics=[step({...point,site:scene.globe.models.block.frame(.19)},.19)];
