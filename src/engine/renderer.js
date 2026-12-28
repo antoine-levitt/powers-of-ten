@@ -3,7 +3,7 @@
 function atlasRenderer(canvas,scene,invalidate) {
   const leaf=leafArtwork(scene,invalidate);
   const planet=planetRenderer(scene,invalidate,leaf);
-  function draw(ctx,v,dpr,trace,moving) {
+  function draw(ctx,v,dpr,moving) {
     if(v.site?.atom) return scene.atomic.paint(ctx,v,dpr,moving,draw);
     planet(ctx,v,dpr,moving);
   }
@@ -12,12 +12,12 @@ function atlasRenderer(canvas,scene,invalidate) {
   }
   const preview=v=>!v.site?.atom && (v.pixel<9e-6 || v.plan.raster);
   const interactive=interactiveRenderer(canvas,draw,preview,{reuse:true,budget,refine:planet.refine});
-  function render(v,dpr,moving,trace) {
-    if(v.site?.atom) return interactive(v,dpr,moving,trace);
+  function render(v,dpr,moving) {
+    if(v.site?.atom) return interactive(v,dpr,moving);
     const {min,max,site,pixel}=v;
     const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2,site};
     const plan=scene.globe.plan(centre,pixel);
-    interactive({...v,plan,centre,frame:v.frame ?? plan.frame},dpr,moving,trace);
+    interactive({...v,plan,centre,frame:v.frame ?? plan.frame},dpr,moving);
   }
   render.drawTo=draw;
   render.cancel=()=>{

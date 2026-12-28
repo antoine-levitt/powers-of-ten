@@ -36,10 +36,22 @@ const atlasIndex=(()=>{
   });
   for(const [topic,name,lon,lat,pixel,terms,east=0] of landscapeViews) entries.push({
     id:'leaf',topic,name,terms,enclosing:true,planet:true,
-    view(scene) {
+    view(scene,camera) {
       const target=scene.globe.position(lon,lat);
       target.x+=east;
-      return {target,pixel};
+      const span=cityViews.some(row=>row[0]===topic) && pixel*432;
+      return {target,pixel:span && camera ? span/Math.min(camera.w,camera.h) : pixel};
+    }
+  });
+  for(const [topic,name,span,x,y,terms] of [
+    ['house','House',24,2,0,'home city block building roof cutaway'],
+    ['room','Living room',12,-.75,.65,'house interior cutaway doorway'],
+    ['table','Wooden table',3,-.38,0,'furniture dining room wood'],
+    ['pot','Potted plant',.46,0,0,'houseplant flowerpot potting soil']
+  ]) entries.push({id:'leaf',topic,name,terms,enclosing:true,planet:true,
+    view(scene,camera) {
+      const site=scene.globe.models.block.frame(topic!=='house');
+      return {target:{x,y,site},pixel:span/Math.min(camera.w,camera.h)};
     }
   });
   const terms={cone:'conifer pinecone',needle:'pine needles',pebble:'rock stone',twig:'wood branch',

@@ -16,6 +16,24 @@ function cityScene(globe,absolute,detail) {
   const roofs=[[209,146,102],[191,107,76],[219,208,184],[233,187,127],[151,167,173],[177,180,167]];
   // Drawing, labels and the descent to a material share the same lot.
   function block(x,y,q) {
+    // A regular grid around the illustrated house. The same kerbs,
+    // paths and roof edges continue through the regional raster.
+    const east=x-avenue.x-62,south=y-avenue.y;
+    if(Math.abs(east)<45 && Math.abs(south)<65) {
+      const col=Math.floor((east+15)/30),row=Math.floor((south+13)/26);
+      const u=east-col*30,v=south-row*26;
+      const code=hash(col,row);
+      q.U=(u+15)*132/30;q.V=(v+13)*97/26;
+      q.X=east+500;q.Y=south+500;q.district=1;q.h=1;q.u=east;q.v=south;
+      q.edge=5.4*Math.min((15-Math.abs(u))/5,(13-Math.abs(v))/3);
+      q.code=code;q.px=u+6.6;q.py=v*1.75+9;q.length=10.6;
+      q.surface=q.edge<5.4?'street':
+        u>=-5.6 && u<4 && v>=-4 && v<4?'roof':
+        u>=-8 && u<10 && Math.abs(v)<8 && !(u>=4 && v>=1 && v<2.2) &&
+        !(col===1 && row===0)?'garden':'paving';
+      if(col===1 && row===0 && u<0) q.surface=q.edge<5.4?'street':'paving';
+      return;
+    }
     const X=.953*x-.302*y+92*noise(x/870,y/870)+1700*noise(x/5200,y/5200);
     const Y=.953*y+.302*x+120*noise(x/1100,y/1100)+1400*noise(x/5300+37,y/5300);
     const A=Math.floor(X/1056),D=Math.floor(Y/970),district=hash(A,D);
@@ -122,11 +140,20 @@ function cityScene(globe,absolute,detail) {
   };
   function citySurface(p) {return surfaces[urban(absolute(p))];}
   const surfacePixel=.00054,aggregatePixel=85e-6;
-  function context(px,p) {
-    if(px<.14e-9) return illustration('silica','Silicon–oxygen network','Concrete','Quartz');
-    if(px<.000002) return illustration('quartz','Quartz','City','Concrete');
-    if(px<surfacePixel) return concrete;
-    return px<.035?citySurface(p):city;
+  function context(px,p,span=450*px,hit) {
+    if(span>16) return city;
+    if(span>=.2) return citySurface(p);
+    if(span>.001) return concrete;
+    // The mineral model records which side of a crack or inclusion
+    // the centre occupies. A high magnification alone says nothing about it.
+    const route=[...(hit?.lineage ?? []),hit].filter(Boolean);
+    const has=topic=>route.some(entry=>entry.topic===topic);
+    if(has('inclusion') && span<8e-6) return span<1e-7 ?
+      illustration('water','Water · H₂O','Quartz','Fluid inclusion') :
+      illustration('inclusion','Fluid inclusion','Concrete','Quartz');
+    if(has('rockCrack') && span<2e-6) return illustration('rockCrack','Crack in rock','Concrete','Quartz');
+    if(span<60e-9) return illustration('silica','Silicon–oxygen network','Concrete','Quartz');
+    return has('quartz') ? illustration('quartz','Quartz','City','Concrete') : concrete;
   }
   function inspect(p,px,level) {
     if(px>surfacePixel) return px<1?citySurface(p):city;

@@ -50,7 +50,9 @@ const specimens = {
 // inside it. Only probe neighbours when a name could actually change.
 function enclosingScene(camera,sample,previous) {
   const {scene,pixel,centre}=camera;
-  const next=scene.context(camera,sample);
+  const model=scene.context(camera,sample);
+  // Retain a whole caption during boundary hysteresis, including its parents.
+  const next={...model,caption:sceneTrail(scene,model,sample)};
   if(centre.site?.atom || previous?.atomic) return next;
   if(!previous || previous.topic===next.topic) return next;
   const r=.055*pixel*Math.min(camera.w,camera.h);
@@ -64,7 +66,7 @@ function enclosingScene(camera,sample,previous) {
 }
 
 function start() {
-  let scene, render, camera, trace, availableTrace;
+  let scene, render, camera;
   const coverageKey=$('#coverage-key');
   const labels=labelOverlay($('#labels'),coverageKey);
   try {
@@ -229,7 +231,7 @@ function start() {
       const moving = !!lastCentre && (!animating || !!animation);
       const viewport=camera.viewport;
       viewport.hideCoverage=coverageKey.getAttribute('aria-pressed')!=='true';
-      render(viewport,dpr,moving,trace);
+      render(viewport,dpr,moving);
       lastCentre = camera.centre;
     }
     const atMolecule=Math.abs(camera.z-scene.maxZoom)<.001;
@@ -240,9 +242,7 @@ function start() {
       selected=scene.globe.relative(selected,camera.centre.site);
     const level=scene.stage?.(camera.pixel,selected ?? camera.centre) ?? 0;
     if(selected && level!==inspectedLevel) {
-      const wasTracing=!!trace?.stop;
       describe(level);
-      if (wasTracing && availableTrace?.stop) setTrace(availableTrace);
     }
     if(atMolecule && !Object.hasOwn(isotopes,atomSymbol(inspectedDetail??{}))) $('#closer').hidden=true;
     ruler();
@@ -250,7 +250,7 @@ function start() {
       const {x,y} = camera.screen(selected);
       const outside = x<0 || y<0 || x>camera.w || y>camera.h;
       $('#pin').hidden = outside;
-      if (outside && !trace) clearPoint();
+      if (outside) clearPoint();
       else {
         const diameter=pinRadius ? 2*pinRadius/camera.pixel+8 : 26;
         $('#pin').style.setProperty('--diameter',Math.max(26,diameter)+'px');
@@ -283,9 +283,15 @@ function start() {
       key.querySelector('span').textContent=counts;
       key.querySelector('button').hidden=distance(centre,centre.site.focus)<camera.pixel*centre.site.short*.14;
     }
+    const block=scene.globe.models.block;
+    roof.hidden=!block.visible(camera);
+    if(!roof.hidden) {
+      roof.setAttribute('aria-pressed',String(!!centre.site.open));
+      roof.textContent=centre.site.open?'Replace roof':'Lift roof';
+    }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
-    const trail=sceneTrail(scene,context,sample);
+    const trail=context.caption;
     if($('#ancestry').textContent!==trail) $('#ancestry').textContent=trail;
     if($('#stage span').textContent!==context.title) $('#stage span').textContent=context.title;
     const target=$('#pin').hidden ? sample : inspectedDetail;
@@ -293,27 +299,12 @@ function start() {
     if(pointButton.title!==target.title) pointButton.title=target.title;
     const pointName=($('#pin').hidden ? 'Inspect centre · ' : 'Inspect pin · ')+target.title;
     if($('#point span').textContent!==pointName) $('#point span').textContent=pointName;
-    if(trace || !$('#loading').hidden) labels.clear();
+    if(!$('#loading').hidden) labels.clear();
     else labels.update(scene,camera,inspector,$('#pin'),context?.title,!!animation,selectedLabel);
   }
 
-  function setTrace(value) {
-    if (trace !== value) {
-      trace = value;
-      lastCentre = null;
-      redraw();
-    }
-    const button = $('#trace');
-    button.hidden = !availableTrace;
-    button.setAttribute('aria-pressed',!!trace);
-    button.textContent = trace ? (trace.stop ?? 'Stop tracing') : availableTrace?.label;
-  }
-  $('#trace').onclick = () => setTrace(trace ? null : availableTrace);
-
   function clearPoint() {
-    availableTrace = null;
     $('#read-more').onclick = null;
-    setTrace(null);
     selectedLabel?.group.classList.remove('selected');
     selectedLabel = selected = inspectedDetail = null;
     showMeasure();
@@ -360,15 +351,13 @@ function start() {
     $('#description').textContent=entry.short;
     $('#read-more').onclick=()=>read(result);
     pinRadius=result.pinRadius;
-    availableTrace = result.trace;
-    setTrace(null);
     const [unit,label]=scene.width<.001 ? [1e-6,'µm'] : [1e-3,'mm'];
     const places=Math.max(2,Math.ceil(Math.log10(unit/camera.pixel)));
     const element=isotopes[atomSymbol(result)];
     if(selected.site?.atom) $('#position').textContent=result.observation;
     else if(element) $('#position').textContent=element[0]+' · atomic number '+element[2].reduce((n,k)=>n+k);
     else if(result.measure && result.observation) $('#position').textContent=result.observation;
-    else if(scene.globe && level<=-5) {
+    else if(level?.pixel!==undefined) {
       const {lat,lon}=scene.globe.angles(scene.globe.absolute(selected));
       const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
       $('#position').textContent=result.illustration?(result.observation ?? 'Illustrative sample'):angle(lat,'N','S')+'  '+angle(lon,'E','W');
@@ -432,6 +421,14 @@ function start() {
     clearPoint();
     camera.place({...camera.centre.site.focus,site:camera.centre.site},camera.middle,camera.z);
     redraw();
+  };
+  const roof=$('#roof');
+  roof.onclick=()=>{
+    interrupt();clearPoint();
+    const p=camera.centre;
+    const site=scene.globe.models.block.frame(!p.site.open);
+    camera.place({...p,site},camera.middle,camera.z);
+    context=null;labels.clear();redraw();
   };
   $('#home').onclick = reset;
   $('#inspect .close').onclick = clearPoint;
@@ -586,9 +583,7 @@ function start() {
     clearTimeout(hold);
     const touch=e.pointerType==='touch';
     if(touch || compact.matches) {
-      // A canvas tap only dismisses details. Keep an explicit trace alive
-      // while panning along a thread.
-      if(selected && !trace) clearPoint();
+      if(selected) clearPoint();
       else inspector.hidden=true;
     }
     view.setPointerCapture(e.pointerId);
@@ -873,7 +868,11 @@ function sceneTrail(scene,current,sample) {
       if(topic==='blade') path.pop();
       else if(!['surface','lower','midrib','petiole','vein','outside'].includes(topic)) {
         path.push('Epidermis');
-        if(topic!=='stoma' && sample.layers[0]?.name==='Guard cell') path.push('Guard cell');
+        if(topic==='stoma') return path.slice(-2).join('  ›  ');
+        const tissue=sample.layers[0]?.name;
+        if(tissue==='Guard cell') path.push('Stoma','Guard cell');
+        if(topic==='guard' || topic==='pavement' || topic==='elongated')
+          return path.slice(0,tissue==='Guard cell'?-1:undefined).slice(-2).join('  ›  ');
         if(sample.organelle) path.push(sample.organelle);
         else if(sample.cytoplasm) path.push('Cytoplasm');
         else if(sample.wall) path.push(sample.wall);
@@ -882,10 +881,7 @@ function sceneTrail(scene,current,sample) {
         if(sample.pigmentName) path.push('LHCII protein');
       }
     }
-  } else if(scene.polymer) {
-    path=['Woven cloth','Yarn','Polyethylene fibre','Fibril bundle','Microfibril','Polyethylene chain'];
-    if(!path.includes(title)) path=['Woven cloth'];
-  } else if(title!=='Ink on paper') path=['Ink on paper'];
+  }
   const at=path.indexOf(title);
   if(at>=0) path.length=at;
   return [...new Set(path)].slice(-2).join('  ›  ');

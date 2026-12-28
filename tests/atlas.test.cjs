@@ -224,8 +224,8 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
   }
 });
 
-const drawing=['src/engine/camera.js','src/engine/detail.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
-const landscapes=['src/earth/terrain.js','src/earth/landscape.js','assets/earth/tones.js','src/earth/desert.js','src/earth/shore.js','src/forest/tree.js','src/earth/city.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const drawing=['src/engine/camera.js','src/engine/interactive.js','src/engine/detail.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const landscapes=['src/earth/terrain.js','src/earth/landscape.js','assets/earth/tones.js','src/earth/desert.js','src/earth/shore.js','src/forest/tree.js','src/earth/city.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/../src/earth/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
   coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/../assets/earth/cover.js','utf8')+'\n;coverRuns')});
@@ -404,7 +404,7 @@ test('a later gesture cancels pending terrain rows without publishing a partial 
     document:{createElement:canvas},performance:{now:()=>time++},
     setTimeout(fn){timers.set(++tick,fn);return tick;},clearTimeout:id=>timers.delete(id)
   });
-  const render=interactiveRenderer(output,(c,v,dpr,trace,moving)=>{
+  const render=interactiveRenderer(output,(c,v,dpr,moving)=>{
     raster(c,v,dpr,v.min,1,moving,({w})=>(data,j)=>{
       data.fill(v.min.x+j%2,4*j*w,4*(j+1)*w);
     });

@@ -106,7 +106,9 @@ function forestFields(leaf) {
     while(fields[branch] && level>=fields[branch].level) {
       const field=fields[branch];
       if(field.inspect) {
-        hit=field.inspect(point,level,hit);
+        const enclosing=hit;
+        hit=field.inspect(point,level,enclosing);
+        if(hit.topic!==enclosing.topic) lineage.push({title:enclosing.title,topic:enclosing.topic});
         break;
       }
       const {size,zones,parts}=field.get(),phase=field.phase;

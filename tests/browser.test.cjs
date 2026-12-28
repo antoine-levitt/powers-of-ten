@@ -2430,3 +2430,59 @@ test('copy a location, open it in search and on another screen, or copy manually
   assert.deepEqual(saved.frames,original.frames);
   assert.deepEqual(errors,[]);
 });
+
+test('city boundaries, enclosure and a reversible roof agree across visits',
+  {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:432,height:768},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4800);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-house');
+  await page.waitForSelector('#stage span:text-is("House")');
+  await page.tap('#roof');
+  await page.waitForSelector('#stage span:text-is("Living room")');
+  await page.tap('#roof');
+  await page.waitForSelector('#stage span:text-is("House")');
+  const results=await page.evaluate(()=>{
+    const {scene}=specimens.leaf;
+    const c=new Camera(scene);c.resize(432,768);
+    const get=topic=>atlasIndex.find(e=>e.topic===topic).view(scene,c);
+    const at=(target,pixel)=>{
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      const where=scene.context(c,hit);
+      return [hit.topic,where.topic,sceneTrail(scene,where,hit)];
+    };
+    const city=scene.globe.position(-74,40.71);
+    const street=at({...city,x:city.x+74},.019);
+    const garden=at({...city,x:city.x+71},.019);
+    const fromGarden=at(c.world({x:c.middle.x+3/.019,y:c.middle.y}),.019);
+    const route=[-.8,2,3.8,6,12,6,3.8,2,-.8].map(x=>
+      at({site:scene.globe.models.block.frame(true),x,y:x===-.8?0:1.55},.005)[0]);
+    const pot=get('pot').target;
+    const leaf=at(pot,c.base*10**-scene.maxZoom);
+    const link=atlasLocation.parse(atlasLocation.link(c),scene);
+    const restored=atlasLocation.restore(scene,1240,880,link);
+    const reopened=scene.inspect(restored.centre,scene.stage(restored.pixel,restored.centre));
+    const stoma=at(scene.views.magnesium().target,30e-6/432);
+    const saved=atlasLocation.parse('#view/1/2.160000000000001e-8,-0.24998099986971326,-0.24995099937458548/city,-5651587.548672442,858424.8644153004',scene);
+    const water=atlasLocation.restore(scene,432,768,saved);
+    const inclusion=at(water.centre,water.pixel);
+    const roof=[432,920].map(w=>{c.resize(w,1600);return at(get('roof').target,.35/w)[1];});
+    return {street,garden,fromGarden,route,leaf,reopened:reopened.topic,open:restored.centre.site.open,stoma,inclusion,roof};
+  });
+  assert.equal(results.garden[1],'garden');
+  assert.equal(results.street[1],'street');
+  assert.deepEqual(results.street,results.fromGarden);
+  assert.deepEqual(results.route,['table','room','paving','paving','street','paving','paving','room','table']);
+  assert.equal(results.leaf[0],'pigmentMg');
+  assert.equal(results.reopened,'pigmentMg');
+  assert.equal(results.open,true);
+  assert.equal(results.stoma[1],'stoma');
+  assert.doesNotMatch(results.stoma[2],/Chloroplast/);
+  assert.equal(results.inclusion[1],'water',JSON.stringify(results.inclusion));
+  assert.deepEqual(results.roof,['roof','roof']);
+  assert.deepEqual(errors,[]);
+});

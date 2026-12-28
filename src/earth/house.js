@@ -1,0 +1,299 @@
+// One illustrative block, in metres relative to the leaf on the table.
+// An address stores the cutaway choice in the local frame. No shared
+// mutable switch is needed between search, capture and live cameras.
+function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
+  const centre=globe.position(...citySite);
+  const closed={x:centre.x+62,y:centre.y,kind:'block',focus:{x:0,y:0}};
+  const open={...closed,open:true};
+  const frame=on=>on?open:closed;
+  const detail=leaf.floor?.detail;
+  const box=(x,y,w,h)=>({x,y,w,h});
+  const lot=box(-9,-10,29,20),house=box(-5.6,-4,9.6,8),room=box(-5.32,-3.72,9.04,7.44);
+  const door=box(3.7,1,.33,1.2),road=box(10,-10,10,20);
+  const beds=[box(4,-8,6,9),box(4,2.2,6,5.8),box(-8,-8,12,4),box(-8,4,12,4),box(-8,-4,2.4,8)];
+  const table=box(-1.32,-.5,2.24,1);
+  const pot={...crop.stalk,r:.119};
+  const within=(b,p)=>p.x>=b.x && p.x<b.x+b.w && p.y>=b.y && p.y<b.y+b.h;
+  const overlap=(a,b)=>a.x+a.w>b.x && b.x+b.w>a.x && a.y+a.h>b.y && b.y+b.h>a.y;
+  const covers=(a,b)=>within(a,b) && b.x+b.w<=a.x+a.w && b.y+b.h<=a.y+a.h;
+  const garden={habitat:'garden'},single={habitat:'pot',single:true};
+  const plantPoint=p=>({x:p.x,y:p.y,site:single});
+  const gardenPoint=p=>({x:p.x-6,y:p.y+2,site:garden});
+  function local(p) {
+    if(p.site?.kind==='block') return p;
+    const q=absolute(p);
+    return {x:q.x-closed.x,y:q.y-closed.y};
+  }
+  function nearby(q,px) {
+    const d=Math.min(80,px*860);
+    return px<.24 && q.x>=-9-d && q.x<20+d && Math.abs(q.y)<12+d;
+  }
+  const scene=terrain.scene;
+  const objects={
+    house:scene('house','House','City','Residential block'),
+    room:scene('room','Living room','City','House'),
+    table:scene('table','Wooden table','House','Living room'),
+    pot:scene('pot','Potted plant','Living room','Wooden table'),
+    paving:scene('paving','Concrete paving','City','Residential block'),
+    garden:scene('garden','Garden','City','Residential block'),
+    street:scene('street','Street','Earth','City')
+  };
+  function surface(p) {
+    if(!within(lot,p)) return;
+    if(within(house,p)) {
+      if(!p.site.open) return 'house';
+      if(within(door,p)) return 'paving';
+      if(within(table,p)) return Math.hypot(p.x-pot.x,p.y-pot.y)<pot.r?'pot':'table';
+      return 'room';
+    }
+    if(within(road,p)) return 'street';
+    return beds.some(b=>within(b,p))?'garden':'paving';
+  }
+  function inspect(p,px,level) {
+    const key=surface(p);
+    if(!key) return city.inspect(p,px,level);
+    if(key==='pot' && px<.00052) return crop.inspect(plantPoint(p),px,level);
+    if(key==='garden' && px<.005) return tree.inspect(gardenPoint(p),px,level);
+    if(key==='table') return px>1.3e-6 ? objects.table :
+      detail.inspect('wood',p,level,objects.table);
+    if(px<.00054 && key!=='pot' && key!=='garden') return city.inspect(p,px,level);
+    return objects[key];
+  }
+  function context(px,p,span,hit) {
+    const key=surface(p);
+    if(!key || span>36) return city.context(px,p,span,hit);
+    if(key==='pot') {
+      if(span>.55) return span>4?objects.room:objects.table;
+      if(span>.09) return objects.pot;
+      return {...crop.context(px,plantPoint(p),span,hit),leafParent:'Potted plant',groundParent:'Plant pot'};
+    }
+    if(key==='table') {
+      if(span>4) return objects.room;
+      if(span<.001) return scene('wood','Wood','Living room','Wooden table');
+    } else if(key==='garden') {
+      if(span<2.1) return tree.context(px,gardenPoint(p),span,hit);
+    } else if(span<.2) return city.context(px,p,span,hit);
+    return objects[key];
+  }
+  function* labels(c) {
+    const site=c.centre.site;
+    for(const [x,y] of [[0,0],[-.83,.21],[-2.2,2],[6,-2],[6,1.6],[13,-1]])
+      yield {x,y,site};
+  }
+  const labelAt=(p,px,gaps,anchor)=>{
+    const hit=inspect(p,px,leaf.stage(px));
+    if(hit.title===anchor?.context) return;
+    if(anchor) anchor.detail=hit;
+    return hit.title;
+  };
+  function paint(c,v,dpr,p,alpha,moving,child) {
+    const px=v.pixel,k=dpr/px,w=c.canvas.width,h=c.canvas.height;
+    const area=box(p.x-w/(2*k),p.y-h/(2*k),w/k,h/k);
+    const outer=absolute(p);
+    const normal=()=>c.setTransform(k,0,0,k,-area.x*k,-area.y*k);
+    const clip=b=>{
+      if(!covers(b,area)) {
+        normal();c.beginPath();c.rect(b.x,b.y,b.w,b.h);c.clip();c.resetTransform();
+      }
+    };
+    const close=1-refinement(px,.00021,.00147);
+    const vector=1-refinement(px,.08,.24);
+    const map=()=>{
+      if(close) city.paint(c,v,dpr);
+      if(close<1) land.paint(c,{...v,defer:null},dpr,outer,1-close,moving);
+    };
+    if(vector<1 || !covers(lot,area)) map();
+    if(!overlap(lot,area)) return;
+    const on=p.site.open;
+    const inBed=beds.some(b=>covers(b,area));
+    const r=Math.hypot(area.w,area.h)/2;
+    const potDistance=Math.hypot(p.x-pot.x,p.y-pot.y);
+    const potVisible=on && potDistance<pot.r+r;
+    const inPot=potVisible && potDistance+r<pot.r;
+    const tableVisible=on && overlap(table,area);
+    // At high magnification cull complete layers before building any
+    // large paths. All surfaces use the original block axes.
+    if(close===1 && !inBed && !inPot && !(on && covers(table,area))) city.paint(c,v,dpr);
+    if(close<1) {
+      c.save();normal();
+      c.globalAlpha=vector*(1-close);
+      drawBlock(c,on,px,area,overlap);
+      c.restore();
+      if(close) {
+        const g=buffer(w,h);
+        city.paint(g,v,dpr);
+        c.save();clip(lot);c.globalAlpha=close;c.drawImage(g.canvas,0,0);c.restore();
+      }
+    }
+    if(px<.019 && beds.some(b=>overlap(b,area))) {
+      c.save();
+      if(!inBed) {
+        normal();c.beginPath();
+        for(const b of beds) if(overlap(b,area)) c.rect(b.x,b.y,b.w,b.h);
+        c.clip();c.resetTransform();
+      }
+      const q=gardenPoint(p);
+      const blend=1-refinement(px,.004,.019);
+      if(blend<1) {
+        const g=buffer(w,h);
+        g.drawImage(c.canvas,0,0);
+        tree.paint(g,{...v,defer:null},dpr,q,1,moving,child);
+        c.globalAlpha=blend;c.drawImage(g.canvas,0,0);
+      } else tree.paint(c,{...v,defer:null},dpr,q,1,moving,child);
+      c.restore();
+    }
+    if(!tableVisible || px>.006) return;
+    if(!inPot) {
+      c.save();clip(table);
+      if(close) {
+        c.globalAlpha=close;
+        timber(c,area,k,w,h);
+        c.globalAlpha=1;
+        detail.paint('wood',c,v,dpr,child.section);
+      }
+      if(potVisible) {
+        normal();c.fillStyle='#883f28';c.beginPath();c.arc(pot.x,pot.y,.136,0,Math.PI*2);c.fill();
+        c.strokeStyle='#edaf71';c.lineWidth=.009;c.stroke();
+      }
+      c.restore();
+    }
+    if(potVisible) {
+      c.save();
+      if(!inPot) {
+        normal();c.beginPath();c.arc(pot.x,pot.y,pot.r,0,Math.PI*2);c.clip();c.resetTransform();
+      }
+      crop.paint(c,{...v,defer:null},dpr,plantPoint(p),1,moving,child);
+      c.restore();
+    }
+  }
+  let layer;
+  function buffer(w,h) {
+    layer??=document.createElement('canvas');
+    if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
+    return layer.getContext('2d');
+  }
+  function timber(c,a,k,w,h) {
+    c.fillStyle='#be8149';c.fillRect(0,0,w,h);
+    if(k>2e6) return;
+    c.setTransform(k,0,0,k,-a.x*k,-a.y*k);
+    c.lineWidth=.0006;
+    for(let i=Math.floor(a.y*340)-2;i<a.y*340+h/k*340+3;i++) {
+      const t=i/340;
+      c.strokeStyle=i%4?'#95522245':'#ffe6ad7a';c.beginPath();
+      c.moveTo(-1.32,t);c.bezierCurveTo(-.5,t+.009*Math.sin(i*.08),.3,t+.004,.92,t);c.stroke();
+    }
+  }
+  return {frame,local,nearby,objects,context,inspect,paint,labels,labelAt,maxLabelPixel:.09,
+    localLabels:true,raster:px=>px>.0001,
+    visible:c=>c.centre.site?.kind==='block' && c.pixel*Math.min(c.w,c.h)>.4 &&
+      c.pixel*Math.min(c.w,c.h)<65 && overlap(house,box(c.viewport.min.x,c.viewport.min.y,c.w*c.pixel,c.h*c.pixel))};
+}
+
+// Building plan in the same metres as the footprints used for picking.
+function drawBlock(c,open,px,area,overlap) {
+  const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
+  const disc=(x,y,r,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
+  const line=(x,y,u,v,d,color)=>{
+    c.strokeStyle=color;c.lineWidth=d;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
+  };
+  const rect=(x,y,w,h,fill,edge,d)=>{
+    box(x,y,w,h,fill);c.lineWidth=d;c.strokeStyle=edge;c.strokeRect(x,y,w,h);
+  };
+  const roof=(x,y,w,h)=>{
+    box(x+.36,y+.52,w,h,'#503a3290');
+    box(x,y,w,h,'#693e33');
+    c.save();c.beginPath();c.rect(x+.06,y+.06,w-.12,h-.12);c.clip();
+    for(let i=0;i<Math.ceil(h/.25);i++) {
+      const row=y+i*.25;
+      for(let j=0;j<w/.34+1;j++) {
+        const col=x+j*.34-(i%2)*.17;
+        box(col,row,.34,.25,i<h*2?'#a95435':'#763b30');
+        box(col,row,.312,.219,(i+2*j)%5?(i<h*2?'#db8352':'#b75f42'):(i<h*2?'#e5925a':'#c96a44'));
+        box(col+.025,row,.036,.219,'#ffb87780');
+      }
+    }
+    c.restore();
+    box(x,y+h/2-.095,w,.21,'#78382a');box(x,y+h/2-.1,w,.14,'#f1ac6d');
+    box(x+.88,y+1.06,.87,.82,'#65332399');
+    rect(x+.7,y+.82,.66,.62,'#422f29','#edc596',.109);
+  };
+  c.save();
+  c.beginPath();c.rect(-9,-10,29,20);c.clip();
+  box(-9,-12,29,24,'#c7b9a2');
+  // Staggered joints run through the doorway to the path.
+  for(let i=-30;i<30;i++) {
+    if(i*.4<area.y-.41 || i*.4>area.y+area.h) continue;
+    for(let j=-15;j<=17;j++) {
+      const x=j*.6-(i&1)*.3,y=i*.4;
+      if(x<area.x-.6 || x>area.x+area.w) continue;
+      box(x,y,.6,.4,'#a19887');box(x+.009,y+.009,.58,.38,['#d6cbb7','#e4dac7','#ded3bf'][terrain.hash(i,j)%3]);
+      box(x+.01,y+.012,.575,.012,'#f5eddb');
+    }
+  }
+  box(10,-12,10,24,'#626568');box(10,-12,.2,24,'#d7cdb5');box(10.2,-12,.1,24,'#44444a');
+  for(let i=-12;i<12;i+=4) box(14.94,i,.12,2.1,'#eee5c3');
+  for(let i=0;i<10;i++) box(10.7+i*.89,6.65,.51,2.8,'#e7e4d9');
+  box(-8,-8,18,16,'#7f9957');
+  for(let i=0;i<620;i++) {
+    const h=terrain.hash(i,41);
+    disc(-7.93+17.83*(h&65535)/65536,-7.95+15.85*(h>>>16)/65536,.03+(h%13)*.009,
+      i%3?'#a8b96266':'#44693560');
+  }
+  for(let i=0;i<10;i++) {
+    box(4+i*.6,1,.6,1.2,'#aea486');
+    for(let j=0;j<3;j++) box(4.015+i*.6,1.015+.4*j,.567,.369,'#e1cfad');
+  }
+  for(const [x,y,r] of [[7.35,-4.83,2.06],[-4.5,6.3,1.32],[8,5.25,1.42],[-6.3,-6.2,1.29],[1,-6.6,.91]]) {
+    disc(x+.35,y+.42,r,'#33432a88');
+    for(let j=0;j<42;j++){
+      const a=j*2.39,b=Math.sqrt(j/42)*r*.79;
+      disc(x+Math.sin(a)*b,y+Math.cos(a)*b,r*(.27+.11*Math.cos(4*a)),
+        ['#355f41','#527840','#699045','#779846','#8ba651'][Math.max(0,Math.min(4,Math.floor(2-b*(Math.sin(a)+Math.cos(a))/r*1.6+j%2)))]);
+    }
+  }
+  if(!open) roof(-5.6,-4,9.6,8);
+  else {
+    box(-5.6,-4,9.6,8,'#534139');
+    box(-5.54,-3.94,9.48,7.88,'#f7e9be');
+    box(-5.35,-3.75,9.1,7.5,'#564237');
+    box(-5.32,-3.72,9.04,7.44,'#be8759');
+    for(let i=0;i<31;i++){
+      const y=-3.72+.24*i;
+      box(-5.32,y,9.04,.225,['#deb887','#d6ae81','#dfbb91','#edcb95'][terrain.hash(20,i)%4]);
+      for(let j=0;j<4;j++) box(-5.3+j*2.48+(i%3)*.65,y,.012,.23,'#ba8b5b');
+    }
+    box(3.7,1,.32,1.2,'#e8cfa6');
+    line(3.73,2.18,2.7,1.66,.08,'#84552c');
+    for(const x of [-4.8,-1.62,1.58]){
+      rect(x,-3.97,1.65,.23,'#91c7ca','#725141',.043);
+      line(x,-3.85,x+1.65,-3.85,.035,'#f2fcff');
+      box(x+.8,-3.96,.052,.23,'#725141');
+    }
+    // Shelves, a reading rug and a sofa.
+    rect(-5.21,-3.37,.48,4.8,'#73442f','#613a26',.06);
+    for(let i=0;i<56;i++) box(-5.15,-3.29+i*.082,.28+.06*Math.sin(i),.071,
+      ['#b77840','#6b9390','#edcd8c','#9e4f32','#54697f'][terrain.hash(i,73)%5]);
+    rect(-4.37,-2.16,2.45,4.47,'#bd6743','#9b462e',.05);
+    rect(-4.17,-1.96,2.05,4.07,'#b9543b','#f4c27c',.06);
+    for(let i=0;i<8;i++) for(let j=0;j<4;j++){
+      c.save();c.translate(-3.89+j*.5,-1.7+i*.5);c.rotate(Math.PI/4);
+      box(-.115,-.115,.23,.23,(i+j)%2?'#e7ae65':'#f1d0a4');c.restore();
+    }
+    box(-4.37,-1.25,1.05,2.88,'#542c2790');
+    rect(-4.5,-1.42,1.04,2.85,'#376b66','#294d49',.052);
+    for(let i=0;i<3;i++) rect(-4.24,-1.23+i*.82,.73,.794,'#76a996','#426e63',.035);
+    rect(-4.39,-1.12,.43,.48,'#edd195','#b79058',.024);
+    for(const x of [-.84,.42]) for(const dir of [-1,1]) {
+      rect(x-.22,dir*.77-.22,.44,.44,'#90563c','#5b382b',.025);
+      box(x-.2,dir*.77-.2,.4,.4,'#66938b');box(x-.25,dir*.99-.04,.5,.08,'#493531');
+    }
+    box(-1.21,-.37,2.24,1,'#49332480');
+    rect(-1.32,-.5,2.24,1,'#bc7e49','#714327',.039);
+    for(let i=0;i<9;i++) box(-1.3,-.47+i*.106,2.2,.009,'#935831');
+    if(px>.006) {
+      disc(0,0,.137,'#cf7747');disc(0,0,.116,'#663d27');
+      for(let i=0;i<9;i++) disc(.05*Math.cos(i*.7),.05*Math.sin(i*.7),.034,i%2?'#668c38':'#a3b746');
+    }
+  }
+  c.restore();
+}

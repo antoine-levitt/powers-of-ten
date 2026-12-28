@@ -193,6 +193,7 @@ function onEarth(leaf,sheet) {
   const stands={wood:'grove',farm:'farm',garden:'garden'};
   const sites={
     tree:()=>tree,shore:()=>shore,
+    block:()=>block.frame(false),room:()=>block.frame(true),
     wood:p=>materialSite('wood',p),city:p=>materialSite('city',p),
     desert:p=>materialSite('desert',p),sea:p=>materialSite('sea',p),snow:p=>materialSite('snow',p)
   };
@@ -202,7 +203,7 @@ function onEarth(leaf,sheet) {
       const frames=[{x,y}];
       if(site) {
         const {x,y}=site.landing ?? site;
-        const type=stands[site.habitat] ?? site.kind;
+        const type=site.open ? 'room' : stands[site.habitat] ?? site.kind;
         frames.push({type,x,y});
       }
       return frames;
@@ -225,6 +226,14 @@ function onEarth(leaf,sheet) {
     return models[region].habitat?.(p) ?? region;
   }
   function place(anchor,dx,dy,px,current) {
+    if(px<.24) {
+      const q=block.local(anchor);
+      if(block.nearby({x:q.x-dx,y:q.y-dy},px)) {
+        const site=anchor.site?.kind==='block'?anchor.site:block.frame(current?.open);
+        return {x:q.x-dx,y:q.y-dy,site};
+      }
+    }
+    if(anchor.site?.kind==='block') anchor=absolute(anchor);
     // Anchor a specimen while it is still invisible. Its branches can
     // then resolve in the same position throughout a zoom or a reversal.
     // A continuous pinch can still carry its original world-space
@@ -276,7 +285,7 @@ function onEarth(leaf,sheet) {
       const next=t ? globe.offset(absolute(point),dx,dy,true,t) :
         place(point,dx,dy,px,centre.site ?? lastPlot);
       // Retain one stand through a short excursion above the canopy.
-      if(next.site?.habitat) lastPlot=next.site;
+      if(next.site?.habitat || next.site?.kind==='block') lastPlot=next.site;
       else if(lastPlot) {
         const p=absolute(next);
         if(t || Math.hypot(p.x-lastPlot.x,p.y-lastPlot.y)>100) lastPlot=null;
@@ -313,6 +322,7 @@ function onEarth(leaf,sheet) {
     tree:stand(youngTree(tree,relative,leaf),land,absolute,{canopy,garden:city.garden}),
     crop:stand(crop,land,absolute,{crop:true})
   };
+  const block=models.block=neighbourhoodBlock(globe,land,city,models.tree,crop,leaf,absolute);
   function regional(model,px) {
     if(model.mapOnly || px>=model.mapAbove) return 1;
     const low=model.closePixel;
@@ -347,10 +357,10 @@ function onEarth(leaf,sheet) {
     if(span>1800000 || r>630000 || y>49.9 || y<43.6 || x< -1.6 || x>6) return 1;
     return 2;
   }
-  const stage=(px,p=origin)=>local(p,px) ? leaf.stage(px,p) : -5-px;
+  const stage=(px,p=origin)=>local(p,px) ? leaf.stage(px,p) : {pixel:px};
   function inspect(p,level=0) {
-    if(level>-5) return leaf.inspect(p,level);
-    const px=-level-5;
+    if(typeof level==='number') return leaf.inspect(p,level);
+    const px=level.pixel;
     if(terrainOpacity(px)<.5) return regions[region(absolute(p),px*640)];
     const model=models[kind(p,px)];
     return model.inspect ? model.inspect(p,px,leaf.stage?.(px)) : model.context(px,p);

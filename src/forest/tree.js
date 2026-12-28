@@ -106,6 +106,7 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   function plants(p,a,b,visit) {
     if(!crop) return grove(p,a,b,visit);
+    if(p.site?.single) return visit(tree,p);
     const {cs,sn,pitch,spacing,i,j}=p.site.rows;
     const u=p.x*cs+p.y*sn,v=p.y*cs-p.x*sn;
     const w=a+.11,h=b+.11;
@@ -193,6 +194,7 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   const visible=(o,p,w,h)=>Math.abs(o.x-p.x)<=w+o.radius && Math.abs(o.y-p.y)<=h+o.radius;
   function tiles(p,w,h,visit) {
+    if(p.site?.single) return;
     const r=period/2+.24;
     for(let i=Math.ceil((p.x-w-r)/period);i<=(p.x+w+r)/period;i++)
       for(let j=Math.ceil((p.y-h-r)/period);j<=(p.y+h+r)/period;j++)
@@ -544,7 +546,7 @@ function stand(plant,land,absolute,{canopy,garden,crop=false}) {
   function context(px,p,span,sample) {
     if(crop && (px>overview || span>.14)) return rows;
     if(p.site?.habitat==='garden') {
-      if(px>canopyPixel) return garden;
+      if(span>5.8) return garden;
       if(px>overview) return {...saplings,trail:['City','Garden']};
       const view=plant.context(px,p,span,sample);
       return view.trail ? {...view,trail:view.trail.map(name=>name==='Forest'?'Garden':name)} : view;

@@ -190,6 +190,11 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     const grid=quick && mapQuality.grid(pixel) ? previewGrid(bounds) : null;
     const fade=(a,b)=>1-refinement(pixel,a,b);
     const plots=fade(65,400),hedges=fade(2,12),furrows=fade(.044,.19),plants=fade(.012,.053);
+    // Below two samples per period, use the mean canopy coverage
+    // (area of the clipped linear row profile) instead of aliasing stripes.
+    const sampling=Math.max(dx,bounds.dy ?? dx);
+    const rowContrast=refinement(spacing/sampling,2,4);
+    const meanRow=(1.13-.5)/1.35;
     const regional=refinement(pixel,24,160);
     const parcels=regional*fade(260,850);
     const urban=city.prepare(pixel,fade,mix,parcels);
@@ -215,9 +220,9 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     const shoots=fade(.06,.56),tips=fade(.008,.075);
     // Resolve groups before single leaves. Fade both according to the
     // actual raster spacing so a coarse moving preview cannot sparkle.
-    const spacing=Math.max(dx,pixel*.55);
-    const detail=(1-refinement(spacing,.035,.115))*refinement(pixel,.005,.015);
-    const groups=.76*(1-refinement(spacing,.116,.34))*refinement(pixel,.04,.13);
+    const canopyStep=Math.max(dx,pixel*.55);
+    const detail=(1-refinement(canopyStep,.035,.115))*refinement(pixel,.005,.015);
+    const groups=.76*(1-refinement(canopyStep,.116,.34))*refinement(pixel,.04,.13);
     return (data,j,rowY)=>{
       for(let i=0,k=j*w*4;i<w;i++,k+=4) {
         let x=x0+(i+.5)*dx,y=rowY;
@@ -303,7 +308,7 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
             const acrossRow=(q.j-j)*spacing+q.sn*dx-q.cs*dy;
             const strip=2*Math.abs(q.j-j);
             const tuft=clip(1.55-480*(a*a+acrossRow*acrossRow))*distantPlant;
-            const canopy=mix(clip(1.13-strip*1.35),tuft,plants);
+            const canopy=mix(meanRow,mix(clip(1.13-strip*1.35),tuft,plants),rowContrast);
             r=mix(r,147-70*canopy,furrows);
             g=mix(g,104+46*canopy,furrows);
             b=mix(b,67-15*canopy,furrows);

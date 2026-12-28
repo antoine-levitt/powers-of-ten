@@ -5,12 +5,12 @@ const atlasBranches=[
   {
     title:'Earth & landscapes',colour:'#245d82',
     roots:'earth',
-    limits:'The map invents local detail. Streets and roofs lead to concrete. Buildings have no interiors. Snow skips the ice lattice.',
+    limits:'The map invents local detail. Streets and roofs lead to concrete. One house has a removable roof. Snow skips the ice lattice.',
     children:{
       earth:'europe woodland farm city desert shore sea snow',europe:'france',
       woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
-      city:'street roof paving garden',street:'@concrete',roof:'@concrete',paving:'@concrete',garden:'@saplings',
+      city:'street roof paving garden house',house:'room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',roof:'@concrete',paving:'@concrete',garden:'@saplings',
       desert:'dune',dune:'ripple',ripple:'duneGrain',duneGrain:'@quartz',
       shore:'waterline pool',waterline:'contact',contact:'@water @quartz',pool:'@water',
       sea:'bubble @water',bubble:'airWater',airWater:'@water',snow:'@water'

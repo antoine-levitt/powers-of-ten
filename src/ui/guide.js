@@ -4,6 +4,18 @@ const fieldGuide=(()=>{
   const topics=new Map();
   earthGuide(add);
   atomGuide(add);
+  add('house','The roof, walls and floor separate the inside of a house from the weather outside.',
+    'The walls carry the weight of the roof down to the foundations. A beam above a doorway transfers the load to the wall on either side.',
+    'This invented block contains one house with a removable roof. We show only the ground floor. The roof tiles and floor lead to representative samples of concrete.');
+  add('room','A doorway connects this room to the garden path and the street.',
+    'The windows admit daylight. A plant near a window uses light energy to make sugars from water and carbon dioxide.',
+    'Lifting the roof keeps the floor plan at the same scale. The table and plant have internal detail. The other furniture is shown only in outline and shares the underlying floor sample.');
+  add('table','The grain of a wooden tabletop follows the long cells that once ran along a tree trunk.',
+    'In a living conifer, many of these cells carry water upwards. Their thick walls also help the trunk resist bending.',
+    'The tabletop is about 2.2 metres long. We use a longitudinal view of softwood and leave out varnish and glue.');
+  add('pot','A potted plant has a limited volume of soil from which to draw water and minerals.',
+    'Roots need oxygen as well as water. Air enters through gaps between the soil particles when excess water drains away.',
+    'The rosette uses the same leaf model as the field crops. Roots and the bottom of the pot are hidden.');
   function add(id,short,more,model,...sources) {
     if(topics.has(id)) throw new Error('Duplicate guide topic '+id);
     topics.set(id,{short,more,model,sources});
