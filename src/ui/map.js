@@ -3,8 +3,8 @@
 // related close-ups, including jumps between representative specimens.
 const atlasBranches=[
   {
-    title:'Solar System & Earth',colour:'#245d82',
-    roots:'solar universe',
+    title:'Universe, Solar System & Earth',colour:'#245d82',
+    roots:'universe solar',
     limits:'The map invents local detail. Streets lead to concrete. Houses share a floor plan and their roofs fade on approach. Ice shows one layer of the crystal.',
     children:{
       universe:'web',web:'localGroup virgo',localGroup:'milkyWay andromeda',
@@ -22,7 +22,7 @@ const atlasBranches=[
       desert:'dune',dune:'ripple',ripple:'duneGrain',duneGrain:'@quartz',
       outcrop:'@quartz @hematite @rockCrack',
       shore:'waterline pool',waterline:'contact',contact:'@water @quartz',pool:'@water',
-      sea:'bubble @water',bubble:'airWater',airWater:'@water',snow:'@iceCrystal'
+      sea:'bubble @water @quartz',bubble:'airWater',airWater:'@water @outside',snow:'@iceCrystal'
     }
   },
   {
@@ -31,11 +31,12 @@ const atlasBranches=[
     limits:'The forest reuses a few temperate plants. Cone scales have no seeds, and the trees have no roots.',
     children:{
       tree:'shoot litter',shoot:'@blade',litter:'@forest',forest:'cone needle acorn twig moss @lichen @soil @pebble @blade',
-      cone:'coneScale',coneScale:'woodFibre sclereid',woodFibre:'lumenWood @woodWall',
-      needle:'needleCell sunken wax',acorn:'cup shell cotyledon',cotyledon:'reserveCell',
-      reserveCell:'starch',starch:'amylopectin',amylopectin:'starchUnit',
-      twig:'wood cork',wood:'tracheid',tracheid:'pit woodWall',woodWall:'lignin @cellulose',
-      cork:'corkCell',corkCell:'suberin',moss:'mossLeaf',mossLeaf:'costa mossCell'
+      cone:'coneScale',coneScale:'woodFibre sclereid',woodFibre:'@woodWall @pit',sclereid:'lumenWood @woodWall',lumenWood:'@outside',
+      needle:'needleCell sunken wax',needleCell:'@wax',sunken:'@wax @stoma',acorn:'cup shell cotyledon',cotyledon:'reserveCell',
+      reserveCell:'starch',starch:'amylopectin',amylopectin:'starchUnit',starchUnit:'@glucose @atom',
+      twig:'wood cork',wood:'tracheid',tracheid:'pit woodWall @outside',pit:'@cellulose',woodWall:'lignin @cellulose',
+      cork:'corkCell',corkCell:'suberin @outside',moss:'mossLeaf',mossLeaf:'costa mossCell',
+      mossCell:'@primaryWall @chloroplast @cytoplasm'
     }
   },
   {
@@ -43,26 +44,28 @@ const atlasBranches=[
     roots:'lichen soil pebble concrete',
     limits:'Soil shows a few organisms. The rock sample uses quartz and hematite. Concrete omits the chemistry of the cement paste.',
     children:{
-      lichen:'lobe',lobe:'alga hypha',hypha:'fungalWall',fungalWall:'chitin',chitin:'chitinSugar',
-      soil:'aggregate poreSpace sand film',sand:'@quartz',film:'bacterium @water',
-      bacterium:'bacterialWall bacterialRNA nucleoid',
-      pebble:'rockCrack quartz hematite',concrete:'@quartz',
+      lichen:'lobe',lobe:'alga hypha',alga:'@chloroplast',hypha:'fungalWall @nucleus @mitochondrion @vacuole',fungalWall:'chitin',chitin:'chitinSugar',chitinSugar:'@atom',
+      soil:'aggregate poreSpace sand film',poreSpace:'@outside @water',sand:'@quartz',film:'bacterium @water',
+      bacterium:'bacterialWall bacterialRNA nucleoid',bacterialRNA:'@rRNA',nucleoid:'@dna',
+      pebble:'rockCrack quartz hematite',rockCrack:'@outside',concrete:'@quartz',
       quartz:'inclusion etchPit steps silica',inclusion:'@water',silica:'atomSi',atomSi:'@atom',
       hematite:'ironOxide',ironOxide:'atomFe',atomFe:'@atom'
     }
   },
   {
     title:'Leaf & plant cell',colour:'#116856',
-    roots:'blade lower primaryWall cytoplasm vacuole',
+    roots:'blade primaryWall cytoplasm vacuole',
     limits:'The view follows the lower epidermis. It leaves out the inner leaf tissue and the vessels inside the veins.',
     children:{
-      blade:'midrib vein petiole surface @outside',midrib:'@elongated',petiole:'@elongated',
-      surface:'cuticle @lower',lower:'elongated pavement stoma adjoining',
-      stoma:'pore guard',pore:'poreWall @outside',guard:'guardWall @chloroplast @cytoplasm',
+      blade:'midrib vein petiole surface @outside @grassCell',midrib:'@elongated',petiole:'@elongated',
+      surface:'cuticle lower',lower:'elongated pavement stoma adjoining',elongated:'@primaryWall',
+      stoma:'pore guard',pore:'poreWall @outside',guard:'guardWall @membrane @cytoplasm @nucleus @vacuole @chloroplast',
+      guardWall:'@primaryWall',poreWall:'@guardWall',
       pavement:'@primaryWall membrane @cytoplasm @vacuole @nucleus',adjoining:'middle @primaryWall',
-      primaryWall:'cellulose pectin',cellulose:'glucan',glucan:'celluloseC celluloseO',celluloseC:'@atom',
-      cytoplasm:'cytosol actin er golgi vesicle ribosome @mitochondrion',ribosome:'largeSubunit smallSubunit',
-      vacuole:'tonoplast glucose potassium chloride @water'
+      primaryWall:'cellulose pectin',cellulose:'glucan',glucan:'celluloseC celluloseO',pectin:'@atom',celluloseC:'@atom',celluloseO:'@atom',middle:'@pectin',
+      cytoplasm:'cytosol actin er golgi vesicle ribosome @mitochondrion',cytosol:'@water',actin:'@atom',
+      ribosome:'largeSubunit smallSubunit @rRNA',
+      vacuole:'tonoplast glucose potassium chloride @water',glucose:'@atom',potassium:'@atom',chloride:'@atom'
     }
   },
   {
@@ -70,13 +73,16 @@ const atlasBranches=[
     roots:'nucleus mitochondrion chloroplast',
     limits:'The internal layouts are schematic. Selected molecules use measured coordinates. The model omits motion and reactions.',
     children:{
-      nucleus:'nuclearEnvelope nucleoplasm nucleolus chromatin',nuclearEnvelope:'nuclearPore',
-      nucleolus:'precursor rRNA',chromatin:'linker nucleosome',
-      nucleosome:'histone dna pair atomC atomN atomO atomP atomS',atomC:'@atom',
-      mitochondrion:'mitoEnvelope crista matrix',crista:'synthase',matrix:'atp @water',
-      chloroplast:'plastidEnvelope stroma bridge granum',stroma:'rubisco @atp',
-      granum:'stromalGap lumen thylakoid',thylakoid:'antenna',
-      antenna:'chlorophylla chlorophyllb',chlorophylla:'pigmentMg pigmentC pigmentN pigmentO',pigmentMg:'@atom'
+      nucleus:'nuclearEnvelope nucleoplasm nucleolus chromatin',nuclearEnvelope:'nuclearPore',nucleoplasm:'@water',
+      nucleolus:'precursor rRNA',precursor:'@rRNA',rRNA:'@atom',chromatin:'linker nucleosome',linker:'@dna',
+      nucleosome:'histone dna',histone:'atomS @atomC @atomN @atomO',dna:'pair atomP atomC atomN atomO',
+      atomC:'@atom',atomN:'@atom',atomO:'@atom',atomP:'@atom',atomS:'@atom',
+      mitochondrion:'mitoEnvelope crista matrix',crista:'synthase',synthase:'@atp @atom',matrix:'atp @water',atp:'@atom',
+      chloroplast:'plastidEnvelope stroma bridge granum',stroma:'rubisco @atp @water',rubisco:'@atom',
+      granum:'stromalGap lumen thylakoid',stromalGap:'@stroma',lumen:'@water',thylakoid:'antenna',
+      antenna:'chlorophylla chlorophyllb',chlorophylla:'pigmentMg pigmentC pigmentN pigmentO',
+      chlorophyllb:'@pigmentMg @pigmentC @pigmentN @pigmentO',
+      pigmentMg:'@atom',pigmentC:'@atom',pigmentN:'@atom',pigmentO:'@atom'
     }
   },
   {
@@ -84,7 +90,8 @@ const atlasBranches=[
     roots:'outside water atom',
     limits:'The rings show electron counts. They omit the electronic density and chemical bonding. The view ends at protons and neutrons.',
     children:{
-      outside:'gasN gasO gasAr gasCO2 gasH2O betweenGas',water:'waterH waterO',
+      outside:'gasN gasO gasAr gasCO2 gasH2O betweenGas',
+      gasN:'@atom',gasO:'@atom',gasAr:'@atom',gasCO2:'@atom',gasH2O:'@water',water:'waterH waterO',
       waterH:'@atom',waterO:'@atom',atom:'electron atomicNucleus',atomicNucleus:'proton neutron'
     }
   }

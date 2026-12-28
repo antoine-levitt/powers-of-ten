@@ -94,15 +94,15 @@ function solarGuide(add) {
   const orbits=['Orbital elements · JPL','https://ssd.jpl.nasa.gov/planets/approx_pos.html'];
   const sizes=['Planetary sizes · JPL','https://ssd.jpl.nasa.gov/planets/phys_par.html'];
   add('solar','The Sun and the objects that orbit it form the Solar System. The eight planets occupy only a tiny fraction of the space between them.',
-    'One astronomical unit (au) is about 150 million kilometres, the average distance between Earth and the Sun. Neptune is about 30 au from the Sun. Smaller bodies orbit far beyond it.',
+    'One astronomical unit (au) is about 150 million kilometres, roughly the average distance between Earth and the Sun. Neptune is about 30 au from the Sun. Smaller bodies orbit far beyond it.',
     'Distances and disc sizes share a scale. Coloured dots mark bodies too small to see. Circles replace elliptical orbits, with radii set to their semimajor axes. The angles are chosen for clarity. The moons shown are Earth’s Moon and Jupiter’s four largest satellites.',orbits,sizes);
   add('inner','Mercury, Venus, Earth and Mars are the four rocky planets closest to the Sun.',
     'All four have solid surfaces and metal cores. The much larger planets farther out have deep envelopes of gas. The main asteroid belt lies between Mars and Jupiter.',
     'Each orbit is drawn as a circle. The angular positions are invented. Dots mark planets that would otherwise be smaller than a pixel.',orbits,sizes);
   for(const [topic,[short,more,model]] of Object.entries(spaceFacts)) {
     const b=worlds[topic];
-    const diameter=(2*Math.round(b.r/1000)).toLocaleString('en');
-    const scale='Diameter about '+diameter+' km.'+(b.au?' Orbital radius in this model, '+b.au+' au.':'');
+    const diameter=Math.round(2*b.r/1000).toLocaleString('en');
+    const scale='Mean diameter about '+diameter+' km.'+(b.au?' Orbital radius in this model, '+b.au+' au.':'');
     add(topic,short,more,scale+' '+model+' '+interiors.caveat,
       [b.title+' facts · NASA','https://science.nasa.gov/'+topic+'/facts/'],...(b.au?[sizes]:[]));
   }

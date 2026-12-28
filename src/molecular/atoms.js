@@ -360,7 +360,7 @@ function atomGuide(add) {
     'The dots count electrons. Their sizes and positions are illustrative. An electron in an atom has no definite track around the nucleus.',shells,hydrogen);
   add('atomicNucleus','The nucleus contains nearly all the mass of an atom. Protons and neutrons are bound together by the nuclear force.',
     'Isotopes of an element have the same number of protons and different numbers of neutrons. The number after the element name counts both kinds of particle. Ordinary hydrogen has a single proton and no neutron.',
-    'One femtometre (fm) is one thousandth of a picometre (pm). We estimate nuclear radii in fm as 1.2 times the cube root of the particle count, using the charge radius of about 0.84 fm for a lone proton. The flat diagram keeps every particle visible. Positions and individual sizes are schematic.',nuclei,protonSize);
+    'One femtometre (fm) is one thousandth of a picometre (pm). For nuclei with several particles we estimate the radius in fm as 1.2 times the cube root of their number. For a lone proton we use a different measure, its root mean square charge radius of about 0.84 fm. The flat diagram keeps every particle visible. Positions and individual sizes are schematic.',nuclei,protonSize);
   add('proton','Each proton carries a positive charge equal in magnitude to the negative charge of one electron.',
     'The number of protons is the atomic number. Changing that number changes the element. A proton contains two up quarks and one down quark as well as gluons and short-lived quark–antiquark pairs.',
     'Colour and the p⁺ symbol identify protons. The spheres mark particle counts and have no sharp physical boundary.',nuclei);

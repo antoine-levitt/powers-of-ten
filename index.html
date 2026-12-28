@@ -50,32 +50,32 @@
   <script defer src="src/human/keratin.js?v=23dd0a38e25e"></script>
   <script defer src="src/human/person.js?v=0bc786fffd2e"></script>
   <script defer src="src/earth/house.js?v=934d14b082b0"></script>
-  <script defer src="src/earth/earth.js?v=8665770116ff"></script>
-  <script defer src="src/earth/refinement.js?v=b4d5c7d033ef"></script>
+  <script defer src="src/earth/earth.js?v=9782554afb11"></script>
+  <script defer src="src/earth/refinement.js?v=25675bff0e2c"></script>
   <script defer src="src/earth/globe.js?v=e66b1d878bd6"></script>
   <script defer src="src/forest/woodland.js?v=ea48fdde42b8"></script>
   <script defer src="src/leaf/epidermis.js?v=35c2f9ddb77c"></script>
   <script defer src="src/ui/labels.js?v=6eebcbd1a62b"></script>
-  <script defer src="src/forest/forest-guide.js?v=d097451fda09"></script>
-  <script defer src="src/molecular/atoms.js?v=8b78f167f88a"></script>
-  <script defer src="src/space/bodies.js?v=05cc35564278"></script>
+  <script defer src="src/forest/forest-guide.js?v=6ab706199879"></script>
+  <script defer src="src/molecular/atoms.js?v=9e05a93ba151"></script>
+  <script defer src="src/space/bodies.js?v=b1396ff2bdb9"></script>
   <script defer src="src/space/rings.js?v=a582ac5a588f"></script>
   <script defer src="src/space/interiors.js?v=9e7c3880a155"></script>
-  <script defer src="src/space/cosmos.js?v=cc47125eb5e4"></script>
+  <script defer src="src/space/cosmos.js?v=f0c2ddcbd9f6"></script>
   <script defer src="src/space/deep-sky.js?v=a994cdeb32b6"></script>
   <script defer src="src/space/system.js?v=cb2f54b76459"></script>
   <script defer src="src/space/discs.js?v=1c4dd674da25"></script>
   <script defer src="src/space/draw.js?v=bd230d2103d9"></script>
-  <script defer src="src/ui/guide.js?v=8b4446025838"></script>
+  <script defer src="src/ui/guide.js?v=c678783dc7a7"></script>
   <script defer src="src/ui/search.js?v=e63553fb48f7"></script>
-  <script defer src="src/ui/map.js?v=b29d3e2acf19"></script>
+  <script defer src="src/ui/map.js?v=5757ff879558"></script>
   <script defer src="src/engine/renderer.js?v=d67242fb3852"></script>
-  <script defer src="src/ui/viewer.js?v=4806d6554ec6"></script>
+  <script defer src="src/ui/viewer.js?v=e3bcb674a6ea"></script>
   <script defer src="src/engine/continuity.js?v=263c25607717"></script>
 </head>
 <body>
   <main id="atlas" inert>
-  <canvas id="view" aria-label="Powers of Ten, from the Solar System to atomic nuclei" tabindex="0"></canvas>
+  <canvas id="view" aria-label="Powers of Ten, from the observable universe to atomic nuclei" tabindex="0"></canvas>
   <div id="shade"></div>
   <div id="link-status" class="surface" role="status"></div>
   <div id="glide-report" hidden></div>
@@ -182,7 +182,7 @@
     <section id="atlas-map" hidden>
       <small>Powers of Ten · <span class="total"></span></small>
       <h2 id="map-title">Atlas tree</h2>
-      <p>Open a branch with <strong>+</strong> or select a name to visit an example. <strong>↗</strong> leads to a shared branch. The notes describe what each model leaves out.</p>
+      <p>Open a branch with <strong>+</strong> or select a name to visit an example. <strong>↗</strong> leads to a shared branch. Some links switch to a different specimen or location. The notes explain what the models leave out.</p>
       <div class="tree-tools">
         <button class="expand">Expand all</button>
         <select aria-label="Jump to an atlas branch"><option value="">Jump to…</option></select>
@@ -191,13 +191,13 @@
     </section>
     <section id="guide" hidden>
       <small>Powers of Ten</small>
-      <h2 id="guide-title">From the Solar System to atomic nuclei</h2>
+      <h2 id="guide-title">From the observable universe to atomic nuclei</h2>
       <a class="open-map" href="#map">Browse the atlas tree</a>
       <p>Imagine enlarging a leaf until a single cell, 30 micrometres across, fills a 10 cm screen. At that scale a 6 cm leaf would be 200 metres long.</p>
       <p>The atlas helps you build a sense of size by following one place across many scales. Each time you zoom in tenfold, you see a tenth of the width and a hundredth of the area.</p>
       <p>All contributions are welcome. Visit <a href="https://github.com/antoine-levitt/powers-of-ten" target="_blank" rel="noopener">Powers of Ten on GitHub</a> to share ideas, illustrations or code. You can also <a href="https://github.com/antoine-levitt/powers-of-ten/issues" target="_blank" rel="noopener">report a bug or suggest a correction</a>.</p>
       <h3>How far apart are the planets?</h3>
-      <p>Zoom out from Earth to see the planets in their orbits. One astronomical unit (au) is about 150 million kilometres, the average distance from Earth to the Sun. The coloured markers make tiny planets visible. Their discs appear at the same scale as the distances when you zoom in.</p>
+      <p>Zoom out from Earth to see the planets in their orbits. One astronomical unit (au) is about 150 million kilometres, roughly the average distance from Earth to the Sun. The coloured markers make tiny planets visible. Their discs appear at the same scale as the distances when you zoom in.</p>
       <h3>Where does the map end?</h3>
       <p>Satellite images and maps give way to invented landscapes. A tree can stand for a whole forest. Its position, the shapes of its leaves and the cells inside them are examples. You can compare their sizes, but you can’t use the atlas to identify a tree at a particular address.</p>
       <h3>What would a microscope see?</h3>

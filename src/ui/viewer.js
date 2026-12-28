@@ -33,7 +33,7 @@ async function loadImage(src,signal) {
 }
 const specimens = {
   leaf: {
-    label:'Powers of Ten, from the Solar System to atomic nuclei',
+    label:'Powers of Ten, from the observable universe to atomic nuclei',
     async make(signal) {
       const [thumbnail,sheet]=await Promise.all([
         loadImage('assets/leaf/thumbnail.webp?v=0f90ebcfad76',signal),

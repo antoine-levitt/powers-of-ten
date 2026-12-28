@@ -90,11 +90,11 @@ function forestGuide(add) {
   add('wood',
     'Wood is the tissue that carries water through a woody stem and helps support its weight.',
     'As a stem thickens it adds new wood just under the bark. The dimensions of the cells formed during a growing season often vary, producing visible growth rings.',
-    'The twig has patches of exposed wood. The example uses conifer wood and omits growth rings.',wood);
+    'The twig and the wooden table share a sample of dry conifer wood. The microscopic model omits growth rings.',wood);
   add('tracheid',
     'A tracheid is a long cell that carries water in wood. At maturity the cell is hollow and its thick walls help support the stem.',
     'Water passes between neighbouring tracheids through thin regions of the walls called pits. In conifers, tracheids account for most of the wood.',
-    'These cells are shortened to show their tapered ends. Their cavities contain air in this dry twig.',wood);
+    'These cells are shortened to show their tapered ends. Their cavities contain air in this sample of dry wood.',wood);
   add('pit',
     'A bordered pit is a thin region of the cell wall where water can pass from one wood cell to another.',
     'The thick surrounding wall arches over a membrane. In many conifers the centre of this membrane can move against the opening and limit the spread of air between cells.',
@@ -162,20 +162,20 @@ function forestGuide(add) {
   add('bacterialRNA',
     'Bacterial ribosomes make proteins by linking amino acids in the order specified by messenger RNA.',
     'Bacterial ribosomes differ in size and structure from the ribosomes in the cytoplasm of plant cells. The basic chemistry of protein synthesis is shared.',
-    'The shapes are simplified. The finest detail uses a small sample of plant ribosomal RNA to illustrate the material.',bacteria);
+    'The shapes are simplified. The finest detail uses a small sample of plant ribosomal RNA to illustrate the material.',bacteria,['Plant RNA sample · PDB 9H3G','https://www.rcsb.org/structure/9H3G']);
   add('nucleoid',
     'The nucleoid is the region of a bacterial cell that contains most of its DNA. It has no surrounding membrane.',
     'A bacterial chromosome can be hundreds of times longer than the cell. Coiling and folding help the chromosome fit inside.',
-    'Curved bands represent bundles of folded DNA. The lines within a band suggest how strands run alongside one another. Their number and arrangement are illustrative. Atomic detail repeats a small DNA sample from a plant nucleosome.',bacteria);
+    'Curved bands represent bundles of folded DNA. The lines within a band suggest how strands run alongside one another. Their number and arrangement are illustrative. The close-up reuses a short stretch of laboratory DNA from a nucleosome experiment. The surrounding histones belong to the separate plant example.',bacteria,['DNA sample · PDB 9K42','https://www.rcsb.org/structure/9K42']);
 
   const stone=['Quartz and iron minerals in sandstone','https://www.nps.gov/zion/learn/nature/navajo-colors.htm'];
   const quartz=['Quartz crystal coordinates · Carnegie Mellon','https://som.web.cmu.edu/structures/S097-alpha-quartz.html'];
   const hematite=['Refinement of hematite crystal structure','https://stacks.cdc.gov/view/cdc/237276/cdc_237276_DS1.pdf'];
   const steps=['Dissolution of quartz surfaces','https://www.pnnl.gov/publications/defect-distribution-and-dissolution-morphologies-low-index-surfaces-alpha-quartz'];
   add('sand',
-    'A sand grain is a small fragment of rock or mineral. This example is quartz.',
+    'Sand can consist of grains of rock or mineral, fragments of shells or a mixture of these. This grain is quartz.',
     'Sand describes a range of particle sizes. Quartz often survives weathering and transport better than neighbouring minerals, so many sands contain large amounts of it.',
-    'All the sand grains in this patch of soil use the same quartz model.',soil);
+    'All the sand grains in this patch of soil use the same quartz model.',soil,['Origins of sand · NOAA','https://oceanservice.noaa.gov/facts/sand.html']);
   add('quartz',
     'Quartz is a crystalline form of silicon dioxide. Each silicon atom is surrounded by four oxygen atoms.',
     'Quartz is hard and weathers slowly. A single grain may pass through several cycles of erosion, transport and burial.',
@@ -213,7 +213,7 @@ function forestGuide(add) {
     'In quartz, the four oxygen atoms around a silicon atom lie near the corners of a tetrahedron. Many other minerals contain the same basic arrangement.',
     'The position is projected from the quartz crystal structure. The sphere size and colour are illustrative.',quartz);
   add('atomFe',
-    'Iron is a metal. In hematite, it occurs as iron ions with a charge of +3.',
-    'Two such iron ions balance the charge of three oxide ions, each with a charge of −2. The resulting crystal is electrically neutral.',
-    'The positions are projected from the crystal structure of hematite. The spheres do not represent the distribution of electrons.',hematite);
+    'In hematite, iron has an oxidation state of +3. This number describes how chemists count electrons in the compound.',
+    'The formula is Fe₂O₃. Counting each iron as +3 and each oxygen as −2 gives a total of zero, as expected for a neutral crystal.',
+    'The positions are projected from the crystal structure of hematite. The shell diagram shows an isolated, neutral iron atom. It leaves out the bonds in the crystal.',hematite,['Oxidation state · IUPAC','https://goldbook.iupac.org/terms/view/O04365/1000']);
 }

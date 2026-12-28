@@ -506,7 +506,7 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
   assert.deepEqual(errors,[]);
 });
 
-test('legacy prototype links return to Earth and search only offers Earth subjects',
+test('legacy links return to Earth and cloth search finds the current cotton example',
   {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -530,10 +530,14 @@ test('legacy prototype links return to Earth and search only offers Earth subjec
   assert.equal(await page.locator('#sources a').count(),2);
   await page.keyboard.press('Escape');
   await page.click('#search');
-  for(const term of ['Woven cloth','Cyan ink']) {
-    await page.fill('#query',term);
-    assert.equal(await page.locator('#matches button').count(),0);
-  }
+  await page.fill('#query','Woven cloth');
+  assert.deepEqual(await page.locator('#matches button').allTextContents(),['Woven fabric']);
+  await page.click('#matches button');
+  await page.waitForFunction(()=>location.hash==='#leaf/locate-fabric');
+  await page.keyboard.press('Escape');
+  await page.click('#search');
+  await page.fill('#query','Cyan ink');
+  assert.equal(await page.locator('#matches button').count(),0);
   assert.deepEqual(errors,[]);
 });
 
@@ -2356,6 +2360,17 @@ test('atlas tree covers the search index once and follows shared branches',
     }
     for(const ref of root.querySelectorAll('.shared')) {
       if(!root.querySelector('[data-topic="'+ref.dataset.target+'"]')) errors.push(ref.textContent);
+    }
+    // Distinguish the specimen at a branch from a shared example elsewhere.
+    for(const [parent,child] of [['sclereid','lumenWood'],['dna','pair'],['dna','atomP'],['histone','atomS']]) {
+      const row=root.querySelector('[data-topic="'+parent+'"]').closest('li');
+      if(!row.querySelector(':scope > ul > li > div > [data-topic="'+child+'"]')) errors.push([parent,child]);
+    }
+    for(const [topic,article] of fieldGuide) {
+      if(!root.querySelector('[data-topic="'+topic+'"]')) errors.push(topic);
+      for(const [label,url] of article.sources) {
+        if(!label || !url.startsWith('https://')) errors.push([topic,url]);
+      }
     }
     if(root.scrollWidth>root.clientWidth) errors.push('horizontal overflow');
     return [...errors,...topics];

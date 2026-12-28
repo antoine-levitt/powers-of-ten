@@ -551,8 +551,8 @@ function earthGuide(add) {
   const model='The same rules generate forests worldwide. Its individual trees, rocks and leaves are invented.';
   const example='The map guides the choice of landscape. Individual features and materials are invented.';
   add('tree','The crown of a tree consists of its branches and leaves. Each fork spreads the leaves over a wider area.',
-    'Wood carries water from the roots towards the leaves. A separate tissue just beneath the outer bark carries sugars from the leaves to growing and storage tissues.',
-    'This invented young tree has a deliberately open crown. Branches spread in a plane, with fewer overlapping leaves than on many trees. The silhouette and branching pattern are illustrative.');
+    'The outer part of the wood, called sapwood, carries water from the roots towards the leaves. The phloem in the inner bark carries sugars to growing and storage tissues.',
+    'This invented young tree has a deliberately open crown. Branches spread in a plane, with fewer overlapping leaves than on many trees. The silhouette and branching pattern are illustrative.',['Stem tissues · OpenStax','https://openstax.org/books/biology-2e/pages/30-2-stems']);
   add('shoot','A shoot consists of a stem and the leaves and buds it bears. A leaf joins the stem at a point called a node.',
     'A bud at the tip can extend the shoot. Buds at the nodes can grow into side branches. The arrangement of leaves around the stem affects how much light they receive.',
     'The leaves alternate along each shoot. Their undersides face the viewer so that the pores are accessible from above. Each uses the same leaf anatomy. The measurement runs from the base of the stalk to the tip.');
@@ -578,7 +578,7 @@ function earthGuide(add) {
     'The O–H bond length and the spacing of the quartz crystal come from experimental measurements. Both drawings use the same length scale. The quartz is projected onto a plane and the water is a single layer. We omit salt, the chemistry of the surface and the way nearby water molecules rearrange. The boundary only separates the two drawings.');
   add('sea','The ocean surface moves as winds transfer energy to the water.',
     'A wave can travel a long distance while individual water molecules move only a little with each passing crest. Salt dissolves in seawater as electrically charged particles called ions.',
-    example+' The molecular view shows pure water. A cluster of bubbles and suspended quartz fragments has been arranged to show a range of sizes. Their spacing and abundance are invented. Dissolved salt is omitted.');
+    example+' The molecular view shows pure water. A cluster of bubbles and suspended quartz fragments has been arranged to show a range of sizes. Their spacing and abundance are invented. Dissolved salt is omitted.',['Anatomy of a wave · NOAA','https://www.noaa.gov/jetstream/ocean/waves/jetstream-max-anatomy-of-wave']);
   add('bubble','A bubble is a pocket of gas surrounded by liquid. Breaking waves trap air in seawater.',
     'A bubble can rise because the water it displaces weighs more than the gas inside it. Gas can also dissolve into the surrounding liquid.',
     'The model shows round bubbles of several sizes near a breaking wave. The bright rim represents reflected light. The measurement spans the full diameter.');
@@ -638,12 +638,12 @@ function earthGuide(add) {
     example+' The satellite survey distinguishes needleleaf and evergreen broadleaf forests. For other woodland we show an example of a mixed forest. The individual trees and their locations are invented.');
   add('earth','Earth is a rocky planet with oceans of liquid water and a thin atmosphere.',
     'Most of the light that reaches us from Earth is sunlight reflected by clouds, land and water. Clouds can hide large areas of the surface. Satellite images taken on different days can be combined to fill the gaps.',
-    map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. The 2024 MODIS land-cover survey places forests, fields, cities and other regions. Each sample represents several kilometres. Bare ground opens into rock or sand. Local details are invented.',marble,modis);
+    map+' NASA’s September 2004 Blue Marble and the cloud layer are separate composites. The clouds fade on approach. The 2024 MODIS land-cover survey places forests, fields, cities and other regions. Each sample represents several kilometres. Bare ground opens into rock or sand. Local details are invented.',marble,modis);
   add('europe','Europe occupies the western part of the Eurasian landmass, between the Arctic Ocean and the Mediterranean.',
     'Ocean currents carry heat from the tropics into the North Atlantic. Winds from the Atlantic tend to make winters milder in western Europe than inland at similar latitudes.',map,marble);
   add('france','Metropolitan France extends from the English Channel to the Mediterranean, with the Atlantic to the west.',
     'The Alps and the Pyrenees form two high mountain belts. Farther north, the Seine crosses a low basin on its way from Burgundy to the English Channel.',
-    'The regional view uses imagery from NASA GIBS. Shading represents the relief of the land. No political boundaries are drawn.',marble);
+    'The regional view uses NASA’s Blue Marble composite for September 2004. Shading represents the relief of the land. No political boundaries are drawn.',marble);
   add('canopy','The canopy is the layer formed by the crowns of neighbouring trees.',
     'Leaves near the top intercept much of the sunlight. When a tree falls, a small opening can change the light and temperature on the forest floor for years.',model);
 

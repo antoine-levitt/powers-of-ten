@@ -96,10 +96,10 @@ const cosmos=(()=>{
 })();
 
 function cosmosGuide(add) {
-  const scale=['Distances in an expanding universe · University of Illinois','https://van.physics.illinois.edu/ask/listing/16659'];
+  const scale=['Size of the observable universe · Open University','https://www.open.edu/openlearn/mod/oucontent/view.php?id=72547&section=2.1&tip=linktip'];
   const web=['Large-scale structures · NASA','https://science.nasa.gov/universe/galaxies/large-scale-structures/'];
   const galaxy=['The Milky Way · NASA','https://starchild.gsfc.nasa.gov/docs/StarChild/universe_level2/milky_way.html'];
-  const stars=['Proxima Centauri · NASA','https://science.nasa.gov/asset/hubble/proxima-centauri/'];
+  const stars=['Proxima Centauri · NASA','https://science.nasa.gov/image-article/apod-2016-january-18-proxima-centauri-the-closest-star/'];
   const cloud=['Oort cloud · NASA','https://science.nasa.gov/solar-system/oort-cloud/facts/'];
   const model='The distances from the Sun are rounded. Directions are chosen to separate the labels. Points of light are enlarged.';
   add('universe','Light has had a finite time to reach us. The region we can observe today spans roughly 93 billion light-years.',
@@ -133,7 +133,7 @@ function cosmosGuide(add) {
     'The two Voyager spacecraft crossed its outer boundary, the heliopause, at roughly 120 times Earth’s distance from the Sun. Even beyond that boundary, many icy bodies orbit the Sun.',
     'The blue glow marks the reach of the solar wind. We round off the boundary, which changes shape and is invisible to the eye.',
     ['Voyager fact sheet · NASA','https://science.nasa.gov/mission/voyager/fact-sheet/']);
-  add('nearby','Even the nearest stars are several light-years apart. A light-year is the distance light travels in a year, about 9.46 trillion kilometres.',
+  add('nearby','The Sun’s nearest stellar neighbour is about 4.24 light-years away. Stars in a binary system can be much closer together. A light-year is the distance light travels in a year, about 9.46 trillion kilometres.',
     'A spacecraft that could cross the distance from Earth to the Sun in a day would still need more than seven centuries to reach Proxima Centauri.',
     model+' The dashed ring marks the Solar System. Star brightness is illustrative. Only selected nearby stars are placed individually. The faint background is generated.',stars);
   add('proxima','Proxima Centauri is the closest star to the Sun, about 4.24 light-years away.',
@@ -143,9 +143,9 @@ function cosmosGuide(add) {
     ['Barnard’s star · NASA','https://science.nasa.gov/universe/exoplanets/discovery-alert-four-little-planets-one-big-step/']);
   add('oort','The Oort cloud is a proposed swarm of icy bodies surrounding the Solar System, possibly extending more than a light-year from the Sun.',
     'Some comets arrive from well above or below the plane of the planets. A distant, roughly spherical reservoir could explain those orbits. Passing stars can disturb them.',
-    'The cloud has never been imaged as a whole. We project a sparse sample onto the map. The inner and outer distances are uncertain and the dots are greatly enlarged.',cloud);
+    'The cloud’s existence is inferred from comet orbits. We project a sparse sample onto the map. The inner and outer distances are uncertain and the dots are greatly enlarged.',cloud);
   add('kuiper','The Kuiper belt contains icy bodies orbiting beyond Neptune, including Pluto.',
-    'Much of the belt lies between 30 and 50 astronomical units from the Sun. One astronomical unit is the average Earth–Sun distance.',
+    'Much of the belt lies between 30 and 50 astronomical units from the Sun. One astronomical unit is about 150 million kilometres, close to the average Earth–Sun distance.',
     'The dots illustrate a flattened belt of small bodies. They are enlarged, and their locations are invented.',
     ['Kuiper belt · NASA','https://science.nasa.gov/solar-system/kuiper-belt/facts/']);
 }

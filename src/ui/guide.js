@@ -90,10 +90,13 @@ const fieldGuide=(()=>{
     if(topics.has(id)) throw new Error('Duplicate guide topic '+id);
     topics.set(id,{short,more,model,sources});
   }
+  const eukaryotes=['Eukaryotic cells · OpenStax','https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells'];
+  const osmosis=['Osmosis · OpenStax','https://openstax.org/books/biology-2e/pages/5-2-passive-transport'];
   const leafAtlas=['Cell measurements in Arabidopsis leaves','https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/'];
   const stomata=['Microscope images of stomata','https://propg.ifas.ufl.edu/01-biology/02-cell-types/10-celltypes-stomate.html'];
   const spinach=['Thylakoid structure in spinach','https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/'];
   const lhcii=['Spinach light-harvesting complex · PDB 1RWT','https://www.rcsb.org/structure/1RWT'];
+  const assembly=['Ribosome assembly in plants','https://pmc.ncbi.nlm.nih.gov/articles/PMC6751116/'];
   const ribosome=['Plant ribosome structure · PDB 9H3G','https://www.rcsb.org/structure/9H3G'];
 
   // Enclosing scenes have their own articles. A pin inside one of
@@ -107,7 +110,7 @@ const fieldGuide=(()=>{
     'The wax slows the loss of water. The pores allow gases to move between the air and the spaces inside the leaf.',
     'The model repeats one small patch of cells across most of the blade. The cells over the main vein are longer.');
   add('stoma',
-    'A stoma consists of a pore and the two guard cells that regulate its opening.',
+    'A stoma is a pore in the surface of a leaf. Two guard cells regulate its opening.',
     'Opening the pore lets carbon dioxide enter the leaf for photosynthesis. It also lets water vapour escape. The guard cells adjust the opening as light and water availability change.',
     'The pore stays open. The drawing shows the surface of the leaf and omits the air spaces in the tissue below.',stomata);
   // Forest floor
@@ -148,8 +151,9 @@ const fieldGuide=(()=>{
   // Leaf surface
   add('blade',
     'The blade is the broad part of a leaf. Its large surface lets it absorb sunlight and exchange gases with the air.',
-    'Most photosynthesis takes place in cells just below the surface. They use energy from sunlight to make sugars from carbon dioxide and water. The plant can store these sugars or transport them to growing tissues.',
-    'This example is about 6 cm long. The outline and branching pattern are schematic. The underside faces up to expose the pores. The surface becomes transparent as you zoom in. Deeper layers of the leaf are omitted.');
+    'Most photosynthesis in a broad leaf takes place in a tissue called the mesophyll. Carbon dioxide enters through pores and diffuses through air spaces to these cells. Their chloroplasts use light energy to make sugars from carbon dioxide and water.',
+    'This leaf is about 6 cm long, with its underside facing up. The close-up follows the epidermis and its guard cells. The grass blade gives a separate example of mesophyll.',
+    ['Leaf structure · OpenStax','https://openstax.org/books/biology-2e/pages/30-4-leaves']);
   add('midrib',
     'The midrib is the main vein of a leaf. It supports the blade and connects the smaller veins to the stalk.',
     'A vein contains two transport systems. The xylem supplies water and minerals from the roots. The phloem carries sugars from mature leaves to parts of the plant that use or store them.',
@@ -181,7 +185,7 @@ const fieldGuide=(()=>{
   add('guard',
     'Two guard cells control the opening of a pore in the leaf surface. Changes in water pressure inside the cells alter their shape.',
     'When guard cells accumulate dissolved salts, water enters by osmosis. The pressure rises and the cells curve apart. During drought, a chemical signal can reverse this process and limit water loss.',
-    'The two cells are mirror images with a fixed opening. Their dimensions are based on measurements in Arabidopsis.',leafAtlas);
+    'The two cells are mirror images with a fixed opening. Their dimensions are based on measurements in Arabidopsis.',leafAtlas,osmosis);
   add('pore',
     'A stomatal pore connects the air inside a leaf to the atmosphere. Carbon dioxide enters through it during photosynthesis, while water vapour escapes.',
     'Each gas moves according to its own concentration difference. Photosynthesis lowers the carbon dioxide concentration inside the leaf. Evaporation from moist cell walls keeps the water vapour concentration high.',
@@ -199,7 +203,7 @@ const fieldGuide=(()=>{
   add('adjoining',
     'Each of two neighbouring cells has its own wall. A layer rich in pectin, called the middle lamella, holds the walls together.',
     'When a plant cell divides, a partition forms between the two new cells. Material in this partition becomes the middle lamella. Each cell deposits wall material on its own side.',
-    'Each primary wall is 150 nm thick, based on an average for leaf epidermal cells.',leafAtlas);
+    'We use 150 nm on each side, based on the mean thickness measured in Arabidopsis pavement cells. Wall thickness varies with the cell and its stage of growth.',leafAtlas);
   add('primaryWall',
     'The primary wall is a layer of cellulose fibres and other materials outside the cell membrane. It supports the cell while allowing it to grow.',
     'Water entering a cell increases the pressure against its wall. During growth, proteins loosen connections in the wall so that it can expand under this pressure. The cell adds new material as it grows.',
@@ -207,7 +211,7 @@ const fieldGuide=(()=>{
   add('middle',
     'The middle lamella binds neighbouring plant cells together. It contains pectins, long molecules made of linked sugars.',
     'Calcium ions can join adjacent pectin molecules. Changes in these connections affect how firmly cells adhere to each other. The softening of ripening fruit partly reflects changes in pectin.',
-    'The layer is 34 nm thick. The positions of the pectin chains are illustrative. Calcium ions are omitted.',['Cell adhesion and the middle lamella','https://pmc.ncbi.nlm.nih.gov/articles/PMC10095952/']);
+    'We use a 34 nm layer here. The positions of the pectin chains are illustrative. Calcium ions are omitted.',['Cell adhesion and the middle lamella','https://pmc.ncbi.nlm.nih.gov/articles/PMC10095952/']);
   const celluloseData=['Cellulose Iβ crystal data · Nishiyama et al.','https://doi.org/10.1021/ja0257319.s001'];
   add('cellulose',
     'A cellulose microfibril is a bundle of long molecules that reinforce a plant cell wall. It resists stretching along its length.',
@@ -215,8 +219,9 @@ const fieldGuide=(()=>{
     'Each bundle is about 3 nm wide. The model includes one row of four chains from a larger bundle. The paths of the fibres are illustrative.',['Cellulose microfibrils in plant walls','https://pmc.ncbi.nlm.nih.gov/articles/PMC11480985/']);
   add('glucan',
     'A cellulose chain consists of glucose units joined end to end. Each successive unit is turned through half a turn relative to its neighbour.',
-    'Starch also consists of glucose, but the bonds join the units at a different angle. Human digestive enzymes can break the bonds in starch. Cellulose passes through the small intestine largely intact and contributes to dietary fibre.',
-    'The structure repeats every 1.038 nm along a straight chain. The model bends the chains together along an illustrative fibre path and omits hydrogen atoms.',celluloseData);
+    'Glucose units in cellulose have β links. In starch the same glucose units are joined by α links, with a different orientation at the first carbon atom. Our digestive enzymes can cut the links in starch, while cellulose passes through the small intestine largely intact.',
+    'The structure repeats every 1.038 nm along a straight chain. The model bends the chains together along an illustrative fibre path and omits hydrogen atoms.',celluloseData,
+    ['Starch and cellulose · OpenStax','https://openstax.org/books/biology-2e/pages/3-2-carbohydrates']);
   const celluloseSites='The positions of carbon and oxygen come from a crystal of cellulose Iβ isolated from tunicates, marine animals that also produce cellulose. The model projects one sheet of the crystal onto a plane and omits hydrogen atoms.';
   add('celluloseC',
     'Each glucose unit in cellulose contains six carbon atoms. Five form a ring with one oxygen atom, and the sixth lies outside the ring.',
@@ -229,7 +234,8 @@ const fieldGuide=(()=>{
   add('pectin',
     'Pectins are long molecules made of linked sugars. They retain water in cell walls and help bind neighbouring plant cells together.',
     'One common type of pectin contains a chain of galacturonic acid, a sugar with an acidic group. These groups can carry a negative charge. Positively charged calcium ions can link two chains together.',
-    'The sugar units use a simplified projection of galacturonic acid. Chains are more closely spaced in the middle lamella. Their paths, spacing and lengths are illustrative. Branches and calcium ions are omitted.',['Pectin in plant cell walls','https://pmc.ncbi.nlm.nih.gov/articles/PMC8185244/']);
+    'The sugar units use a simplified projection of galacturonic acid. Chains are more closely spaced in the middle lamella. Their paths, spacing and lengths are illustrative. Branches and calcium ions are omitted.',['Pectin in plant cell walls','https://pmc.ncbi.nlm.nih.gov/articles/PMC8185244/'],
+    ['Galacturonic acid · PDB component ADA','https://www.rcsb.org/ligand/ADA']);
   add('membrane',
     'The plasma membrane separates the contents of the cell from its surroundings and controls which substances cross the boundary.',
     'The membrane consists mainly of two layers of fat-like molecules called lipids. Charged particles cross this barrier through proteins. Some of these proteins use energy to maintain different concentrations on either side.',
@@ -241,15 +247,16 @@ const fieldGuide=(()=>{
   add('vacuole',
     'The vacuole is a fluid-filled compartment that can occupy most of a mature plant cell. It stores dissolved substances and helps maintain pressure inside the cell.',
     'As the vacuole takes up water, the cell contents press against the wall. This pressure gives soft plant tissues much of their stiffness. When water loss exceeds uptake, the pressure falls and leaves wilt.',
-    'The fluid includes water, glucose, potassium and chloride ions. Their concentrations are illustrative. The model omits acids and pigments.');
+    'The fluid includes water, glucose, potassium and chloride ions. Their concentrations are illustrative. The model omits acids and pigments.',eukaryotes);
   add('cytoplasm',
     'The cytoplasm includes the fluid and structures inside the cell membrane, apart from the nucleus. Many of the cell’s chemical reactions take place here.',
     'In mature plant cells, the central vacuole often confines most of the cytoplasm to a thin layer along the wall. Movement within this layer distributes materials around the cell.',
-    'The model includes a selection of organelles, ribosomes and actin filaments. It omits much of the internal membrane network and all motion.');
+    'The model includes a selection of organelles, ribosomes and actin filaments. It omits much of the internal membrane network and all motion.',eukaryotes);
   add('cytosol',
     'The cytosol is the water-based fluid surrounding the organelles. It contains proteins, salts, sugars and many other dissolved substances.',
-    'The first stage of glucose breakdown takes place in the cytosol. A six-carbon glucose molecule splits into two three-carbon molecules, releasing some energy. Mitochondria can use these products to release more.',
-    'The fluid is represented by pure water. The model omits dissolved substances and their effects on water movement.');
+    'In a series of reactions called glycolysis, the cell splits one glucose molecule into two molecules of pyruvate and gains a little ATP. Pyruvate can then enter a mitochondrion.',
+    'The fluid is represented by pure water. The model omits dissolved substances and their effects on water movement.',
+    ['Glycolysis · OpenStax','https://openstax.org/books/biology-2e/pages/7-2-glycolysis']);
   const golgi=['Plant Golgi and endoplasmic reticulum','https://pmc.ncbi.nlm.nih.gov/articles/PMC3622843/'];
   add('er',
     'The endoplasmic reticulum is a network of membranes inside the cell. It makes lipids and helps process proteins.',
@@ -270,13 +277,14 @@ const fieldGuide=(()=>{
   add('actin',
     'Actin proteins assemble into filaments that form part of the cell’s internal framework. These filaments guide the movement of organelles.',
     'Motor proteins called myosins use energy from ATP to move along actin. As they transport material, they can set the surrounding fluid in motion. This circulation is called cytoplasmic streaming.',
-    'The filaments are about 7 nm wide. Their paths are illustrative. The atomic drawing repeats a small sample of actin. It cannot locate a particular atom along the filament.',
+    'The filaments are about 7 nm wide. Their paths are illustrative. The atomic pattern repeats a small sample from a muscle protein complex containing rabbit actin. It illustrates the scale of the atoms in a plant filament.',
     ['Structure of actin filaments','https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/'],
     ['Actin coordinates · PDB 3J8A','https://www.rcsb.org/structure/3J8A']);
   add('ribosome',
     'A ribosome builds proteins by joining amino acids in the order specified by a molecule of messenger RNA.',
-    'The messenger RNA carries a copy of the instructions in a gene. Several ribosomes can read the same molecule at once, each producing a separate copy of the protein.',
-    'Each cytoplasmic ribosome has two subunits. Their shapes and positions are approximate. A small sample of ribosomal RNA repeats at atomic scale. The RNA message and growing protein are omitted.',ribosome);
+    'In the nucleus the cell copies a gene into RNA. After processing, the messenger RNA leaves through a nuclear pore. Several ribosomes can read it at once, each making a copy of the protein.',
+    'The two subunits, 40S and 60S, form an 80S ribosome in the plant cytoplasm. The numbers measure settling rates in a centrifuge, so they do not add like masses. The atomic detail repeats a small sample of its ribosomal RNA. The messenger RNA and growing protein are omitted.',ribosome,assembly,
+    ['Protein synthesis · OpenStax','https://openstax.org/books/biology-2e/pages/15-5-ribosomes-and-protein-synthesis']);
   add('smallSubunit',
     'The small subunit of a ribosome reads the sequence of messenger RNA in groups of three bases, called codons.',
     'A molecule of transfer RNA carries an amino acid and has three bases that can pair with a codon. The small subunit helps check this pairing before the amino acid joins the protein.',
@@ -288,25 +296,26 @@ const fieldGuide=(()=>{
   add('nucleus',
     'The nucleus contains most of the cell’s DNA. The cell controls which genes it uses by regulating which parts of the DNA it copies into RNA.',
     'Nearly all the cells in a leaf carry the same genes. A guard cell and a pavement cell develop different shapes and functions because they use different sets of genes.',
-    'The model includes the nucleolus and short stretches of DNA wrapped around proteins. Their arrangement is illustrative. Whole chromosomes are omitted.');
+    'The model includes the nucleolus and short stretches of DNA wrapped around proteins. Their arrangement is illustrative. Whole chromosomes are omitted.',eukaryotes);
   add('nucleolus',
     'The nucleolus is a region of the nucleus where the cell makes much of its ribosomal RNA and starts assembling ribosomes.',
     'Proteins made in the cytoplasm enter the nucleus and combine with this RNA. The two ribosome subunits leave the nucleus separately and complete their development in the cytoplasm.',
-    'The nucleolus has a distinct outline for clarity. It has no surrounding membrane.');
+    'The nucleolus has a distinct outline for clarity. It has no surrounding membrane.',eukaryotes);
 
   const nucleosomeData=['Arabidopsis nucleosome · PDB 9K42','https://www.rcsb.org/structure/9K42'];
   add('nuclearEnvelope',
     'The nuclear envelope consists of two membranes that separate the nucleus from the cytoplasm.',
     'Pores through both membranes regulate the passage of large molecules. Proteins that help copy DNA enter through these pores, while copies of genetic instructions leave in the form of RNA.',
-    'The boundary represents both membranes and the space between them. The pores are evenly spaced along the perimeter.');
+    'The boundary represents both membranes and the space between them. Pore positions along the perimeter are illustrative.',eukaryotes);
   add('nucleoplasm',
     'The nucleoplasm is the fluid inside the nucleus. It surrounds the DNA and the proteins associated with it.',
     'Before a cell divides, it copies its DNA. The nucleus needs a supply of nucleotides, the molecular units that make up DNA. These can enter from the cytoplasm through pores in the nuclear envelope.',
     'The molecular view includes water. It omits dissolved salts, free nucleotides and most proteins.');
   add('chromatin',
-    'Chromatin consists of DNA and the proteins that organise it within the nucleus. Each chromosome contains a continuous length of DNA.',
+    'Chromatin consists of DNA and the proteins that organise it within the nucleus. Before replication each chromosome has one double-stranded DNA molecule. After replication it has two copies, one in each sister chromatid.',
     'How tightly a region of DNA is packed affects which proteins can reach it. Cells can change the packing around a gene, making it easier or harder to copy its instructions into RNA.',
-    'Short stretches of chromatin repeat across the nucleus. Their positions and spacing are invented. The individual nucleosomes use a measured plant structure.',nucleosomeData);
+    'Short stretches of chromatin repeat across the nucleus. Their positions and spacing are invented. The individual nucleosomes use a measured plant structure.',nucleosomeData,
+    ['Chromosome replication and division · OpenStax','https://openstax.org/books/biology-2e/pages/10-2-the-cell-cycle']);
   add('nucleosome',
     'A nucleosome is a length of DNA wrapped around eight proteins called histones. A single chromosome contains many nucleosomes.',
     'About 147 pairs of DNA bases make nearly two turns around the histones. To read a gene, the cell may have to shift nucleosomes along the DNA or temporarily remove some of the histones.',
@@ -332,23 +341,25 @@ const fieldGuide=(()=>{
   add('mitochondrion',
     'Mitochondria use energy from the breakdown of sugars to produce ATP, a molecule that powers many cellular processes.',
     'Plant cells carry out respiration both day and night. During the day, a leaf can store some of the sugars it makes as starch. At night, it breaks down this starch to supply fuel for respiration.',
-    'The outline and folds of the inner membrane are simplified. In living cells, mitochondria move, change shape and sometimes divide or fuse.');
+    'The outline and folds of the inner membrane are simplified. In living cells, mitochondria move, change shape and sometimes divide or fuse.',eukaryotes);
   add('synthase',
     'ATP synthase is an enzyme that makes ATP. A flow of hydrogen ions through the enzyme powers the reaction.',
     'The ions turn a ring inside the membrane. A shaft attached to this ring rotates inside the head of the enzyme. As the shaft turns, three sites in the head change shape in sequence, joining ADP and phosphate and releasing ATP.',
     'Pairs of heads form rows along the folds. Their shapes and positions are illustrative. The atomic texture repeats a small sample of the enzyme from cattle.',['Mitochondrial ATP synthase head · PDB 1BMF','https://www.rcsb.org/structure/1BMF']);
   add('crista',
     'A crista is a fold in the inner membrane of a mitochondrion. These folds increase the surface available for producing ATP.',
-    'Proteins in the membrane use energy from electrons to pump hydrogen ions out of the central compartment. As the ions flow back through an enzyme called ATP synthase, the enzyme makes ATP.',
-    'Each fold is represented as a single band. The model includes rows of ATP synthase heads and omits the narrow space inside the fold.',['Rows of ATP synthase in mitochondria','https://pubmed.ncbi.nlm.nih.gov/30760595/']);
+    'As electrons pass along a chain of proteins, some of the proteins pump hydrogen ions out of the matrix. At the end of the chain, oxygen combines with electrons and hydrogen ions to form water. The flow of ions back into the matrix through ATP synthase powers ATP production.',
+    'Each fold is represented as a single band. The model includes rows of ATP synthase heads and omits the narrow space inside the fold.',['Rows of ATP synthase in mitochondria','https://pubmed.ncbi.nlm.nih.gov/30760595/'],
+    ['Respiratory chain · OpenStax','https://openstax.org/books/biology-2e/pages/7-4-oxidative-phosphorylation']);
   add('mitoEnvelope',
     'Two membranes surround a mitochondrion. The outer membrane lets many small molecules through. The inner membrane is much more selective.',
     'The inner membrane limits the passage of hydrogen ions. This allows the mitochondrion to maintain a difference in ion concentration across the membrane and use it to produce ATP.',
     'The outer boundary combines both membranes and the space between them. The folds of the inner membrane are modelled separately.');
   add('matrix',
     'The matrix is the fluid inside the inner membrane of a mitochondrion. It contains enzymes that break down products of sugar metabolism.',
-    'A series of reactions called the citric acid cycle releases carbon dioxide in the matrix. It also transfers electrons to molecules that carry them to the inner membrane, where their energy contributes to ATP production.',
-    'The matrix contains water, ATP and selected ions. The model omits mitochondrial DNA and many enzymes.');
+    'Enzymes in the matrix convert pyruvate into acetyl-CoA, which delivers two carbon atoms to the citric acid cycle. The cycle releases carbon dioxide and transfers electrons to carriers that supply the inner membrane.',
+    'The matrix contains water, ATP and selected ions. The model omits mitochondrial DNA and many enzymes.',
+    ['The citric acid cycle · OpenStax','https://openstax.org/books/biology-2e/pages/7-3-oxidation-of-pyruvate-and-the-citric-acid-cycle']);
   add('chloroplast',
     'Chloroplasts carry out photosynthesis. They absorb light and use its energy to make sugars from carbon dioxide and water.',
     'Most photosynthesis in a leaf takes place below the epidermis. Guard cells are unusual among the surface cells because they also contain chloroplasts. These contribute to the energy supply for opening and closing pores.',
@@ -371,16 +382,18 @@ const fieldGuide=(()=>{
     'The lumen is 4.5 nm wide in the stacks. The molecular model includes water and omits the dissolved ions.',spinach);
   add('thylakoid',
     'The thylakoid membrane contains the proteins and pigments that convert light energy into chemical energy.',
-    'When chlorophyll absorbs light, the energy can drive a transfer of electrons. Water supplies replacement electrons and releases oxygen in the process. This reaction is the source of the oxygen produced by plants.',
-    'The membrane is 4 nm thick. The lipid shapes are schematic and only one type of light-harvesting protein is included.',spinach);
+    'In photosystem II, light drives the splitting of water, releasing oxygen. Electrons from water pass along a chain to photosystem I, where light gives them enough energy to help make NADPH. Hydrogen ions build up inside the thylakoid and power ATP production as they flow out.',
+    'The membrane is 4 nm thick in the model. We show a light-harvesting protein and simplified lipids. The reaction centres that transfer electrons and the machinery that splits water are omitted.',spinach,
+    ['Light reactions · OpenStax','https://openstax.org/books/biology-2e/pages/8-2-the-light-dependent-reactions-of-photosynthesis']);
   add('bridge',
     'A stroma lamella is a sheet of thylakoid membrane connecting different stacks in a chloroplast.',
     'These connections make the thylakoids a continuous network. Hydrogen ions released inside one part of the network can move through its interior and reach enzymes in another part.',
     'The connections are flattened strips. Their branching and three-dimensional arrangement are simplified.',spinach);
   add('stroma',
     'The stroma is the fluid surrounding the thylakoids. It contains enzymes that incorporate carbon dioxide into organic molecules.',
-    'An enzyme called Rubisco attaches carbon dioxide to a five-carbon sugar. The product quickly splits into two three-carbon molecules. Further reactions use energy captured from light to produce sugars and regenerate the starting material.',
-    'The model includes water, ATP and a simplified form of Rubisco. The distances between the proteins are illustrative.');
+    'Rubisco attaches carbon dioxide to a five-carbon sugar called RuBP. The product splits in two. In the Calvin cycle, energy from ATP and electrons from NADPH help turn these products into three-carbon sugars. Most regenerate RuBP. The rest can supply the plant with larger sugars.',
+    'The model includes water, ATP and a simplified form of Rubisco. The distances between the proteins are illustrative.',
+    ['Calvin cycle · OpenStax','https://openstax.org/books/biology-2e/pages/8-3-using-light-energy-to-make-organic-molecules']);
   add('antenna',
     'This light-harvesting protein holds chlorophyll molecules in positions that allow them to transfer energy to one another.',
     'Several pigments can supply energy to a single reaction centre, where it drives the transfer of an electron. This arrangement increases the amount of light a reaction centre can use.',
@@ -398,7 +411,7 @@ const fieldGuide=(()=>{
   add('pigmentMg',
     'A magnesium ion sits at the centre of the chlorophyll molecule. Four nitrogen atoms hold it in place.',
     'Magnesium is one of the minerals plants absorb through their roots. A shortage can reduce the amount of chlorophyll in a leaf. Older leaves often turn yellow first as the plant redistributes magnesium to younger tissues.',
-    atom,lhcii);
+    atom+' The diagram inside magnesium shows a neutral atom with 12 electrons. The Mg²⁺ ion has 10.',lhcii);
   add('pigmentN',
     'Four nitrogen atoms in the ring structure of chlorophyll bind the central magnesium ion.',
     'Plants need nitrogen to make both chlorophyll and the proteins that carry out photosynthesis. Roots usually absorb nitrogen in the form of nitrate or ammonium ions. The plant incorporates it into organic molecules before making these pigments and proteins.',
@@ -413,15 +426,15 @@ const fieldGuide=(()=>{
     atom,lhcii);
 
   // Molecules and ions in the cell
-  const solution='The number and distribution of ions are illustrative. Each ion is represented as a charged particle. The model omits the changes in nearby water molecules caused by its charge.';
+  const solution='The number and distribution of ions are illustrative. Each ion is represented as a charged particle. We omit the effect on nearby water. At the next scale the shell diagram switches to the neutral atom, so the electron count changes.';
   add('potassium',
     'A potassium ion is a potassium atom that has lost one electron. Its positive charge affects how it moves across cell membranes.',
     'Guard cells take up potassium ions as a pore opens. Other dissolved particles balance the electrical charge. Water enters by osmosis, and the pressure inside the cells rises.',
-    solution);
+    solution,osmosis);
   add('chloride',
     'A chloride ion forms when a chlorine atom gains an electron. In plant cells it helps balance the positive charge of ions such as potassium.',
     'An increase in the concentration of dissolved salts in a vacuole draws water into it. By moving ions across membranes, the cell can change the pressure it exerts on its wall.',
-    solution);
+    solution,osmosis);
   add('glucose',
     'Glucose is a sugar with six carbon atoms. Cells can break it down to release energy or join many glucose units together to make larger molecules.',
     'Plants store some glucose as starch. They also use glucose to make cellulose, which strengthens cell walls. The way the glucose units are connected determines the properties of each material.',
@@ -431,17 +444,17 @@ const fieldGuide=(()=>{
     'Removing the terminal phosphate in a reaction with water releases energy overall. Proteins can couple this reaction to processes such as pumping ions across a membrane. Cells continually remake ATP from ADP and phosphate.',
     'The model uses idealised atomic positions. It omits hydrogen atoms and the magnesium ion that often binds to ATP.',['ATP · PDB chemical component','https://www.rcsb.org/ligand/ATP']);
   add('rubisco',
-    'Rubisco is the enzyme that incorporates carbon dioxide into a sugar during photosynthesis. It is one of the most abundant proteins in leaves.',
+    'Rubisco is an enzyme that attaches carbon dioxide to an existing sugar molecule. This step brings carbon from the air into the Calvin cycle.',
     'Rubisco can also react with oxygen. The plant must then spend energy recovering some of the carbon, in a process called photorespiration. This becomes more common when carbon dioxide is scarce inside the leaf.',
     'The shape represents a complex of large and small protein subunits. The atomic detail repeats a small sample of spinach Rubisco.',['Rubisco from spinach · PDB 8RUC','https://www.rcsb.org/structure/8RUC']);
   add('precursor',
     'A ribosome precursor is an assembly of RNA and proteins that will become one of the two subunits of a ribosome.',
     'Assembly begins in the nucleolus. Other molecules help fold and trim the RNA, then separate from it. The developing subunit leaves the nucleus through a pore and matures in the cytoplasm.',
-    'The shapes, sizes and clusters are illustrative. They do not identify specific stages of assembly.');
+    'The shapes, sizes and clusters are illustrative. They do not identify specific stages of assembly.',assembly);
   add('rRNA',
     'Ribosomal RNA forms much of the structure of a ribosome. Part of this RNA also catalyses the reaction that joins amino acids.',
-    'The cell copies long stretches of DNA into RNA in the nucleolus. Enzymes cut this RNA into smaller pieces that fold and combine with proteins to form the two ribosomal subunits.',
-    'The folded chains represent regions of ribosomal RNA. The model omits the processing steps and the full sequence.');
+    'In the nucleolus the cell copies specific genes into a long RNA molecule. Enzymes cut it into several of the RNA components of a ribosome. These pieces fold and combine with proteins and other RNA.',
+    'The folded chains represent regions of ribosomal RNA. The atomic sample comes from a mature plant ribosome. The model omits the processing steps and the full sequence.',ribosome,eukaryotes);
   const projection='The atomic positions are projected onto a plane. Hydrogen atoms are omitted. Membrane lipids are schematic. Actin, Rubisco and ribosomal RNA use repeating samples, as do the proteins around nuclear pores.';
   add('atomC',
     'Carbon can form four chemical bonds. This allows carbon atoms to form chains, rings and branches in biological molecules.',
@@ -479,15 +492,16 @@ const fieldGuide=(()=>{
     'Oxygen attracts the shared electrons in both bonds of a water molecule. This gives the oxygen end a slight negative charge.',
     'When salt dissolves, the oxygen ends of nearby water molecules tend to face the positive ions. The hydrogen ends face the negative ions. These attractions help keep the ions separated in solution.',
     waterModel,waterData);
+  const airData=['Atmospheric composition · NOAA','https://www.noaa.gov/jetstream/atmosphere'];
   const airModel='The model projects a 20 nm layer of air onto a plane. It includes nitrogen, oxygen, argon, carbon dioxide and about 1% water vapour at 20 °C and normal atmospheric pressure. The gases have the same proportions inside a pore and outside the leaf. The drawing omits motion and uses symbolic particle sizes.';
   add('outside',
     'Air surrounding a leaf supplies carbon dioxide for photosynthesis and receives water vapour from the leaf.',
     'In still air, a humid layer can build up next to the leaf and slow evaporation. Wind removes some of this layer, which can increase the rate of water loss.',
-    airModel);
+    airModel,airData);
   add('betweenGas',
     'At ordinary atmospheric pressure, the distance between gas molecules is much larger than the molecules themselves.',
     'Gas molecules move in all directions. Their collisions with a surface exert pressure on it. Compressing a gas at constant temperature makes collisions with the walls of its container more frequent, increasing the pressure.',
-    airModel);
+    airModel,airData);
   add('gasN',
     'Nitrogen molecules (N₂) account for about 78% of dry air. Each molecule contains two nitrogen atoms joined by a strong triple bond.',
     'Plants need nitrogen to make proteins and DNA. Most cannot use N₂ directly. Certain bacteria can break the triple bond and convert nitrogen into ammonia, making it available to other organisms.',
@@ -499,15 +513,15 @@ const fieldGuide=(()=>{
   add('gasCO2',
     'A carbon dioxide molecule contains one carbon atom between two oxygen atoms. This gas supplies most of the carbon in a plant.',
     'Inside a chloroplast, the enzyme Rubisco attaches carbon dioxide to a sugar. The carbon can eventually become part of a new leaf, a root or a seed. Respiration returns some of it to the air.',
-    'The model includes two carbon dioxide molecules per repeating sample of air. The molecules lie in the viewing plane.');
+    'The model includes two carbon dioxide molecules per repeating sample of air. The molecules lie in the viewing plane.',airData);
   add('gasH2O',
     'Water vapour consists of individual water molecules moving through the air. In a leaf, water evaporates from moist cell walls into internal air spaces.',
     'Water vapour usually diffuses out of the leaf through its pores. This loss of water, called transpiration, helps draw liquid water up from the roots.',
     'About one particle in a hundred represents water vapour. The humidity is constant throughout the model.',waterData);
   add('gasAr',
     'Argon is a noble gas that makes up just under 1% of dry air. It occurs as individual atoms.',
-    'The outer electron shell of an argon atom is full. As a result, argon rarely forms chemical bonds. Its low reactivity makes it useful for keeping hot metals away from oxygen during welding.',
-    'The proportion of argon is rounded to 1%. Its size and colour are symbolic.');
+    'Argon has eight outer electrons, filling its 3s and 3p subshells. It rarely forms chemical bonds. Its low reactivity makes it useful for keeping hot metals away from oxygen during welding.',
+    'The proportion of argon is rounded to 1%. Its size and colour are symbolic.',['Argon · NIST','https://physics.nist.gov/PhysRefData/Handbook/Tables/argontable1.htm']);
 
   return topics;
 })();
