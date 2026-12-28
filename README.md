@@ -2,6 +2,8 @@
 
 **[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map) · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf)
 
+[Scientific sources by topic](docs/references.md) · [Catalogue review and proposed independent checks](docs/scientific-review.md)
+
 All contributions are welcome. [Open an issue](https://github.com/antoine-levitt/powers-of-ten/issues)
 to report a bug, suggest a scientific correction or share an idea. Pull requests
 for text, illustrations and code are welcome too.
