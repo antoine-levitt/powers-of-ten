@@ -1,6 +1,6 @@
 // Use the very same map projection, sampler and city geometry as the
 // synchronous renderer. The offline build inlines these dependencies.
-importScripts('../engine/detail.js?v=75babad8a541','terrain.js?v=ef958881b9d6','desert.js?v=6e2f3726488b','city.js?v=f5621482bdc6','landscape.js?v=30b03dd6e39b','earth.js?v=ec5322d83120');
+importScripts('../engine/detail.js?v=75babad8a541','terrain.js?v=ef958881b9d6','desert.js?v=6e2f3726488b','city.js?v=f5621482bdc6','landscape.js?v=30b03dd6e39b','earth.js?v=77561c39402b');
 
 let land,job;
 const channel=new MessageChannel();

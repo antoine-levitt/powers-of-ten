@@ -1,13 +1,15 @@
 // An overhead botanical illustration. Positions are metres. Branches
 // and ground objects use local millimetres, blades use their own metres.
-function youngTree(site,relative,leaf,crop=false) {
+function youngTree(site,relative,leaf,mode='tree') {
+  const meadow=mode==='meadow',crop=meadow || mode==='crop';
   const local=p=>p.site?.habitat?p:relative(p,site);
   const {blade,floor}=leaf;
   const {scene}=terrain;
   const crown=scene('tree','Young tree','Forest');
   const shoot=scene('shoot','Leafy shoot','Forest','Young tree');
   const litter=scene('litter','Leaf litter','Forest','Forest floor');
-  const soil=crop?scene('soil','Soil','Earth','Farmland'):scene('soil','Soil','Forest','Leaf litter');
+  const patch=scene('meadow','Grass and low plants','Earth','Open vegetation');
+  const soil=meadow?scene('soil','Soil','Open vegetation','Grass and low plants'):crop?scene('soil','Soil','Earth','Farmland'):scene('soil','Soil','Forest','Leaf litter');
   const tau=Math.PI*2;
   const period=1.28;
   let seed=8731;
@@ -106,6 +108,7 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   function plants(p,a,b,visit) {
     if(!crop) return grove(p,a,b,visit);
+    if(meadow) return meadowPlants(varieties,p,a,b,visit);
     if(p.site?.single) return visit(tree,p);
     const {cs,sn,pitch,spacing,i,j}=p.site.rows;
     const u=p.x*cs+p.y*sn,v=p.y*cs-p.x*sn;
@@ -123,6 +126,7 @@ function youngTree(site,relative,leaf,crop=false) {
   const coneCentre={x:.069,y:-.064};
   function scatter(list) {
     if(crop) {
+      if(meadow) meadowGrass(list,period,rand);
       for(let i=0;i<110;i++) object(list,'pebble',period*(rand()-.5),period*(rand()-.5),2+rand()**3*16);
       return;
     }
@@ -166,6 +170,7 @@ function youngTree(site,relative,leaf,crop=false) {
     probe=document.createElement('canvas').getContext('2d');
     tree=[];ground=[];
     grow(tree);scatter(ground);
+    if(meadow) tree.push(ladybird());
     varieties.push(tree);
     if(crop) {
       for(let i=1;i<12;i++) {
@@ -230,7 +235,7 @@ function youngTree(site,relative,leaf,crop=false) {
     }
     return {x:site.x,y:site.y};
   }
-  const names={cone:'Pine cone',needle:'Pine needle',lichen:'Lichen',twig:'Twig',moss:'Moss',pebble:'Pebble',acorn:'Acorn',cup:'Acorn cup'};
+  const names={ladybird:'Ladybird',grass:'Grass',cone:'Pine cone',needle:'Pine needle',lichen:'Lichen',twig:'Twig',moss:'Moss',pebble:'Pebble',acorn:'Acorn',cup:'Acorn cup'};
   function item(o) {
     if(!o) return soil;
     if(o.field==='twig' && o.width>10) return {...crown,title:'Branch'};
@@ -250,6 +255,7 @@ function youngTree(site,relative,leaf,crop=false) {
       return {...parent,observation:'Leaf length · '+(100*length).toFixed(1)+' cm',
         measure:{axis,start,end:start+length,offset}};
     }
+    if(o?.paint) return parent;
     if(o?.field==='cone') {
       if(px>8e-6) {
         const {u,v}=o.pose.local(p.x,p.y);
@@ -263,25 +269,32 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   function context(px,point,span,sample) {
     const p=local(point);
+    if(meadow && span>.14) return patch;
     if(span>.53 && Math.hypot(p.x,p.y)<1.17) return crown;
     const {o}=pick(p);
     if(span>.53 && o && !o.fallen) return crown;
     if(o?.field==='cone' && span<.13 && span>=.006) return scene('cone','Pine cone','Forest','Leaf litter');
+    if(o?.paint && span<(o.field==='grass'?.065:.032)) return item(o);
+    if(meadow && px>=.00011) return patch;
     if(crop && px>=.00011) return scene('cropRows','Crop rows','Earth','Farmland');
     if(px>=.00011) return o && !o.fallen ? shoot : litter;
     if(!sample) sample=inspect(point,px,leaf.stage(px));
     if(o?.field==='blade') {
       const parent=leaf.context({pixel:px,w:span/px,h:span/px,z:0},sample);
-      return {...parent,leafParent:o.fallen?'Leaf litter':crop?'Farmland':'Leafy shoot',illustration:true};
+      return {...parent,leafParent:o.fallen?'Leaf litter':meadow?'Grass and low plants':crop?'Farmland':'Leafy shoot',illustration:true};
     }
     if(sample.ground) {
       const parent=leaf.context({pixel:px,w:span/px,h:span/px,z:0},sample);
-      return {...parent,groundParent:crop?'Farmland':'Leaf litter',illustration:true};
+      return {...parent,groundParent:meadow?'Grass and low plants':crop?'Farmland':'Leaf litter',illustration:true};
     }
     return item(o);
   }
   function labelAt(point,px,gaps,anchor) {
     const {o,p}=pick(local(point));
+    if(meadow && px>.00011 && o?.field==='grass') {
+      if(anchor) anchor.detail=item(o);
+      return names.grass;
+    }
     if((px>=.001 || anchor?.context===shoot.title) && (!o || o.fallen)) return;
     if(px>=.003 && o?.width<=10) return;
     if(o?.field==='blade' && px<.00011) {
@@ -298,6 +311,7 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   function* labels(c) {
     const p=local(c.centre);
+    if(meadow && c.pixel<.00065) yield {...beetlePoint,site:p.site};
     if(c.pixel<.00011) {
       const {o,p:q}=pick(p);
       if(o?.field!=='blade') return;
@@ -501,7 +515,8 @@ function youngTree(site,relative,leaf,crop=false) {
       // Restoring that illustration within the exact silhouette also
       // handles compound paths (overlapping cone scales) without XOR.
       if(base && !full) c.drawImage(base,0,0);
-      if(isLeaf) bladeLayer(c,o,q,v,dpr,child.draw);
+      if(o.paint) drawItem(c,o,q,k,w,h,0,1);
+      else if(isLeaf) bladeLayer(c,o,q,v,dpr,child.draw);
       else floor.detail.paint(o.field==='cone'?'bundles':o.field,c,view,dpr,child.section);
       c.restore();
     }
@@ -534,16 +549,21 @@ function youngTree(site,relative,leaf,crop=false) {
     }
     c.restore();
   }
-  return {paint,context,inspect,labelAt,labels,pick,target,stalk,maxLabelPixel:.012};
+  function minSpan(p) {
+    const {o}=pick(p);
+    return o?.field==='ladybird'?.009:o?.field==='grass'?.006:0;
+  }
+  return {paint,context,inspect,labelAt,labels,pick,target,stalk,minSpan,maxLabelPixel:.012};
 }
 
 // A stand adds the regional transition and address to an individual
 // specimen. Local geometry and measurements stay in the plant frame.
-function stand(plant,land,absolute,{canopy,garden,crop=false}) {
+function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
   const rows=terrain.scene('cropRows','Crop rows','Earth','Farmland');
   const saplings=terrain.scene('saplings','Saplings','Earth','Forest');
   const overview=.005,canopyPixel=.014;
   function context(px,p,span,sample) {
+    if(wild) return px>overview?wild:plant.context(px,p,span,sample);
     if(crop && (px>overview || span>.14)) return rows;
     if(p.site?.habitat==='garden') {
       if(span>5.8) return garden;
@@ -567,7 +587,7 @@ function stand(plant,land,absolute,{canopy,garden,crop=false}) {
   function paint(c,v,dpr,p,alpha,moving,child) {
     if(!p.site?.habitat) return plant.paint(c,v,dpr,p,alpha,moving,child);
     const ground=1-refinement(v.pixel,.00065,.0035);
-    const foliage=1-refinement(v.pixel,crop ? .004 : .008,crop ? .009 : .031);
+    const foliage=1-refinement(v.pixel,crop || wild ? .004 : .008,crop ? .009 : .031);
     const plants=()=>plant.paint(c,v,dpr,p,1,moving,child,{ground,foliage});
     if(ground<1) land.paint(c,v,dpr,absolute(p),1,moving,foliage?plants:null);
     else plants();
@@ -735,6 +755,7 @@ function forestArt(rand,blade,crop=false) {
     }
     c.fillStyle='#584030';
     if(shadow) {c.fill(o.path);return;}
+    if(o.paint) return o.paint(c);
     if(o.field==='cone') {
       c.fillStyle='#42251c';c.fill(o.path);
       c.lineJoin='round';

@@ -1349,6 +1349,7 @@ test('arbitrary world positions keep their material, atomic precision and return
       zoom(c.scene.maxZoom);
       const {x,y,site}=c.centre;
       const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      if(lon===122 && site?.habitat!=='wild') failures.push(['lost meadow',site?.habitat]);
       if(site?.kind!==kind || hit.topic!==atom) failures.push([lon,lat,site?.kind,hit.topic]);
       draw.drawTo(ctx,c.viewport,1);
       const rgb=ctx.getImageData(120,160,1,1).data;

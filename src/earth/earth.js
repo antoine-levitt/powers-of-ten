@@ -94,7 +94,7 @@ const treeViews=[
   ['shoot','Leafy shoot',.195,'leaf stem leaves branch'],
   ['litter','Leaf litter',.285,'procedural forest floor fallen leaves acorn moss']
 ];
-const fieldSite=[-93.5,42],forestSite=[-60,-2];
+const meadowSite=[122,-26],fieldSite=[-93.5,42],forestSite=[-60,-2];
 const landscapeViews=[
   ['shore','Sandy shore',...namib,.083,'Namib coast Namibia beach waves surf sea foam'],
   ['pool','Tide pool',...namib,.015,'beach pool tidepool tides salt evaporation',8.5],
@@ -111,7 +111,7 @@ const landscapeViews=[
   ['cropRows','Crop rows',...fieldSite,.0062,'plants planting row spacing field agriculture'],
   ['snow','Snowfield',-43,72,8,'snow Greenland ice sheet frozen'],
   ...cityViews,
-  ['wild','Open vegetation',122,-26,110,'shrub dry grassland steppe scrub savanna'],
+  ['wild','Open vegetation',...meadowSite,110,'shrub dry grassland steppe scrub savanna'],
   ['woodland','Forest',...forestSite,2,'woodland trees Amazon'],
   ['saplings','Saplings',...forestSite,.0066,'grove forest young trees']
 ];
@@ -152,7 +152,7 @@ function onEarth(leaf,sheet) {
   }));
   const regions=earthViews.map(([topic,title])=>({topic,title,layers:[]}));
   terrainAt??=decodeCover(coverRuns);
-  const crop=youngTree(null,relative,leaf,true);
+  const crop=youngTree(null,relative,leaf,'crop');
   const distance=p=>Math.hypot(p.x-origin.x,p.y-origin.y);
   const inClearing=p=>distance(p)<.18;
   const absolute=p=>p.site ? {x:p.site.x+(p.x-p.site.focus.x),y:p.site.y+(p.y-p.site.focus.y)} : p;
@@ -166,6 +166,7 @@ function onEarth(leaf,sheet) {
   const shore={...globe.position(...namib),kind:'shore',focus:{x:0,y:0}};
   const tree={x:origin.x+64,y:origin.y,kind:'tree',focus:{x:0,y:0}};
   function kind(p,px=0) {
+    if(p.site?.habitat==='wild') return 'meadow';
     if(p.site?.habitat) return p.site.habitat==='farm'?'crop':'tree';
     if(p.site) return p.site.kind;
     if(px<earthScale.stand && Math.abs(p.x-tree.x)<11 && Math.abs(p.y-tree.y)<11) return tree.kind;
@@ -192,7 +193,7 @@ function onEarth(leaf,sheet) {
   }
   // Gestures and links use the same constructors. A new illustrated
   // surface can reuse an existing frame (e.g. a garden in a city).
-  const stands={wood:'grove',farm:'farm',garden:'garden'};
+  const stands={wood:'grove',wild:'meadow',farm:'farm',garden:'garden'};
   const sites={
     tree:()=>tree,shore:()=>shore,
     // Older links used a separate room frame for a manually lifted roof.
@@ -301,7 +302,7 @@ function onEarth(leaf,sheet) {
       }
       return next;
     }
-    const minSpan=p=>p.site?.kind==='block' ? block.minSpan(p) : 0;
+    const minSpan=p=>p.site?.kind==='block' ? block.minSpan(p) : p.site?.habitat==='wild'?models.meadow.minSpan(p):0;
     return {world,offset,place:anchor,minSpan};
   }
   // The same land-cover transition applies at every longitude.
@@ -324,7 +325,8 @@ function onEarth(leaf,sheet) {
   const land=landscapes(globe,terrainAt,globe.position(...fieldSite),crop.stalk,city);
   const models={
     wood:{mapOnly:true,context:px=>px<.32?canopy:wood},
-    wild:{mapOnly:true,context:()=>wild,habitat:()=>'wood'},
+    wild:{mapOnly:true,context:()=>wild},
+    meadow:stand(youngTree(null,relative,leaf,'meadow'),land,absolute,{wild}),
     farm:{mapOnly:true,context:()=>farm},
     city,
     snow:snowfield(land,absolute),
@@ -334,6 +336,7 @@ function onEarth(leaf,sheet) {
     tree:stand(youngTree(tree,relative,leaf),land,absolute,{canopy,garden:city.garden}),
     crop:stand(crop,land,absolute,{crop:true})
   };
+  models.meadow.site=()=>standSite('wild',globe.position(...meadowSite));
   const block=models.block=neighbourhoodBlock(land,city,models.tree,crop,leaf,absolute);
   function regional(model,px) {
     if(model.mapOnly || px>=model.mapAbove) return 1;
@@ -531,7 +534,14 @@ function earthGuide(add) {
   cityGuide(add,example,modis);
   add('wild','In grasslands and shrublands, sunlight reaches much of the ground between scattered woody plants.',
     'Rainfall, grazing and fire all affect the balance between grasses and woody plants. In dry regions, many plants grow in short bursts after rain.',
-    'The map groups several types of open vegetation together. A close-up uses a representative patch of woody plants. The species and their exact locations are invented.',modis);
+    'The map groups several types of open vegetation together. The close view represents a grassy patch with low plants and exposed soil. Its species and layout are illustrative.',modis);
+  add('meadow','Grass grows in clumps among small broad-leaved plants. The gaps leave patches of soil exposed to wind and rain.',
+    'Leaves growing close to the ground can form a circle called a rosette. Its outer leaves can lie almost flat while young leaves grow near the centre.',
+    'The broad leaves share a reference model with the other plants in the atlas. Grass blades are drawn separately, with a central vein. We omit the roots.');
+  add('ladybird','A ladybird is a beetle. Its two hard wing covers protect a pair of thin wings that unfold for flight.',
+    'Many ladybirds eat aphids. Their larvae also hunt small insects, although they look very different from the round adults.',
+    'The markings and size follow a seven-spot ladybird. The insect is about 7 mm long. Its placement illustrates a habitat and does not indicate the local range of this species.',
+    ['Seven-spotted lady beetle · NC State Extension','https://entomology.ces.ncsu.edu/biological-control-information-center/beneficial-predators/c-7-ladybeetle/']);
   add('woodland','A forest is a community of trees and the organisms that live among them.',
     'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',
     example+' The land-cover survey distinguishes needleleaf forests from other woodland. The tree crowns are invented. At close range we use the same temperate woodland plants in every climate.');

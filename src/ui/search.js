@@ -47,6 +47,14 @@ const atlasIndex=(()=>{
       return {target,pixel:span && camera ? span/Math.min(camera.w,camera.h) : pixel};
     }
   });
+  for(const [topic,name,point,span,terms] of [
+    ['meadow','Grass and low plants',{x:0,y:0},1.42,'meadow wild grassland rosette'],
+    ['ladybird','Ladybird',beetlePoint,.017,'ladybug beetle animal insect']
+  ]) entries.push({id:'leaf',topic,name,terms,enclosing:true,planet:true,
+    view(scene,{w,h}) {
+      return {target:{...point,site:scene.globe.models.meadow.site()},pixel:span/Math.min(w,h)};
+    }
+  });
   for(const [topic,name,point,span,terms] of humanViews) entries.push({
     id:'leaf',topic,name,terms,enclosing:true,planet:true,
     view(scene,camera) {
