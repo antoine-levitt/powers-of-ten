@@ -131,7 +131,7 @@ const landscapeViews=[
   ['snow','Snowfield',-43,72,8,'snow Greenland ice sheet frozen'],
   ['outcrop','Exposed rock',8.25,46.55,3,'Alps alpine mountains outcrop bare rock'],
   ...cityViews,
-  ['road','Road',2.48530009,48.64299011,.13,'country road town lanes transport'],
+  ['road','Road',2.48530009,48.64299011,.13,'country road town lanes transport',1.8],
   ['wild','Open vegetation',...meadowSite,110,'shrub dry grassland steppe scrub savanna'],
   ['woodland','Forest',...forestSite,2,'woodland trees Amazon'],
   ['evergreen','Evergreen broadleaf forest',...forestSite,.105,'tropical rainforest Amazon evergreen trees'],
@@ -359,7 +359,7 @@ function onEarth(leaf,sheet) {
       }
       return next;
     }
-    const minSpan=p=>p.site?.habitat==='wild'?models.meadow.minSpan(p):0;
+    const minSpan=p=>p.site?.habitat==='wild'?models.meadow.minSpan(p):models.block.minSpan(p);
     return {world,offset,place:anchor,minSpan};
   }
   // The same land-cover transition applies at every longitude.

@@ -69,6 +69,8 @@ function forestFloor(leaf) {
       if(span>=.032) return forest;
       if(span<9e-6 && (sample.organelle || sample.fluid || sample.host || sample.wall))
         return leaf.context(camera,sample);
+      if(sample.topic==='cotyledon' && span<.001) return {title:sample.title,topic:sample.topic};
+      if(sample.topic==='wax' && span<35e-6) return {title:sample.title,topic:sample.topic};
       if(span<.001 && sample.lineage.length) return sample.lineage.at(-1);
       return {title:sample.origin,topic:sample.originTopic};
     }
@@ -178,18 +180,16 @@ function forestRenderer(scene,section) {
           break;
         }
       }
-      for(const [i,o] of visible.entries()) {
+      // Compound silhouettes use nonzero winding. Subtracting them with
+      // even-odd would let a twig show through overlapping lichen lobes.
+      // Paint the visible stack back to front, just like the plate.
+      for(const o of visible.reverse()) {
         ctx.save();
         ctx.setTransform(k,0,0,k,dx,dy);
         if(o.path) ctx.clip(o.path);
         if(near) {
           const mask=new Path2D();
           mask.rect(x-1,y-1,w/k+2,h/k+2);mask.addPath(airPocket);ctx.clip(mask,'evenodd');
-        }
-        for(let j=0;j<i;j++) {
-          const outside=new Path2D();
-          outside.rect(x-1,y-1,w/k+2,h/k+2);
-          outside.addPath(visible[j].path);ctx.clip(outside,'evenodd');
         }
         ctx.resetTransform();
         detail.paint(o.field??o.topic,ctx,viewport,dpr,section);

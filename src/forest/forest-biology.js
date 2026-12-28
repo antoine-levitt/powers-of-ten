@@ -41,7 +41,7 @@ function forestBiology({tile,polygon,oval,tau,random}) {
         edge(i+1,j,.32),edge(l+1,j+1,-.32),edge(i,j,.32)];
       const x=points.reduce((s,p)=>s+p[0],0)/6,y=points.reduce((s,p)=>s+p[1],0)/6;
       const inset=d=>polygon(points.map(([u,v])=>[x+(u-x)*(1-d/w),y+(v-y)*(1-d/h)]));
-      fn({x,y,inset,seed:random(518+((i+cols)%cols)*31+(j+rows)%rows)});
+      fn({x,y,inset,points,seed:random(518+((i+cols)%cols)*31+(j+rows)%rows)});
     }
   }
 
@@ -243,26 +243,32 @@ function forestBiology({tile,polygon,oval,tau,random}) {
       zone('cotyledon','storage',p);
     });
   });
-  tile('storage',-1,1.15,66,({c,size,zone,fill,stroke,radial})=>{
+  // Use the same cell vertices and period as the seed. Fit a bounding
+  // circle inside every wall before drawing the oval and its growth rings.
+  tile('storage',-1,1.15,320,({c,size,zone,fill,stroke,radial})=>{
     c.fillStyle='#c38644';c.fillRect(0,0,size,size);
     zone('reserveCell','cyto');
-    const rand=random(825),grains=[];
-    for(let i=0;i<1200;i++) {
-      const r=1.6+rand()*6.41,x=rand()*size,y=rand()*size;
-      const wrap=d=>d-size*Math.round(d/size);
-      if(grains.some(g=>Math.hypot(wrap(x-g.x),wrap(y-g.y))<r+g.r+.3)) continue;
-      grains.push({x,y,r});
-      const t=rand()*tau;
-      for(const u of [x-size,x,x+size]) for(const v of [y-size,y,y+size]) {
-        if(u< -r||u>size+r||v< -r||v>size+r) continue;
-        const p=oval(u,v,r,r*.83,t);
-        fill(p,radial(u,v,r,'#fffef2','#f9df92','#916038'));stroke(p,'#633923',.095);
-        for(let s=.2;s<.95;s+=.148) stroke(oval(u+r*.24*(1-s),v,r*s,r*.83*s,t),'#9e642760',.072);
-        fill(oval(u+.24*r,v,.24),'#975827');
+    cells(size,5,4,({x:cx,y:cy,points,seed})=>{
+      const grains=[];
+      const edges=points.map(([x,y],i)=>{
+        const [u,v]=points[(i+1)%points.length];
+        return {x,y,dx:u-x,dy:v-y,length:Math.hypot(u-x,v-y)};
+      });
+      for(let i=0;i<240;i++) {
+        const r=1.6+seed()*6.41,x=cx+(seed()-.5)*68,y=cy+(seed()-.5)*86;
+        if(edges.some(e=>e.dx*(y-e.y)-e.dy*(x-e.x)<(r+1.6)*e.length)) continue;
+        if(grains.some(g=>Math.hypot(x-g.x,y-g.y)<r+g.r+.3)) continue;
+        grains.push({x,y,r});
+        const t=seed()*tau;
+        if(x< -r || x>size+r || y< -r || y>size+r) continue;
+        const p=oval(x,y,r,r*.83,t);
+        fill(p,radial(x,y,r,'#fffef2','#f9df92','#916038'));stroke(p,'#633923',.095);
+        for(let s=.2;s<.95;s+=.148) stroke(oval(x+r*.24*(1-s),y,r*s,r*.83*s,t),'#9e642760',.072);
+        fill(oval(x+.24*r,y,.24),'#975827');
         zone('starch','starch',p);
       }
-    }
-  });
+    });
+  },1536);
   forestTimber({tile,polygon,oval,tau,random,cells});
   return threads;
 }
@@ -418,8 +424,13 @@ function forestTimber({tile,polygon,oval,tau,random,cells}) {
     const rand=random(364);
     for(let j=0;j<900;j++) {
       const x=rand()*size,y=rand()*size;
-      const p=oval(x,y,.23+rand()*.63,.066+rand()*.11,rand()*tau);
-      fill(p,'#73b596');stroke(p,'#b5e3d2',.047);
+      const a=.23+rand()*.63,b=.066+rand()*.11,t=rand()*tau;
+      for(const u of [x-size,x,x+size]) for(const v of [y-size,y,y+size]) {
+        const pad=a+.024;
+        if(u< -pad || u>size+pad || v< -pad || v>size+pad) continue;
+        const p=oval(u,v,a,b,t);
+        fill(p,'#73b596');stroke(p,'#b5e3d2',.047);
+      }
     }
   });
 }

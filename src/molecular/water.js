@@ -1,5 +1,4 @@
-// Projected molecular centres in nm. Liquid and ice use the same
-// isolated H₂O symbol and the same geometry for picking and drawing.
+// Projected molecular centres in nm. Drawing and picking share the same sites.
 function waterLayer(frozen=false) {
   const pitch=.26,row=Math.sqrt(3)*pitch;
   const size=frozen?18*pitch:4.8,height=frozen?10*row:size;
@@ -9,25 +8,28 @@ function waterLayer(frozen=false) {
   const molecules=[];
   let seed=880;
   const rand=()=>(seed=(1664525*seed+1013904223)>>>0)/4294967296;
-  function molecule(x,y,angle) {
-    const arms=[angle-half,angle+half].map(a=>({x:distance*Math.cos(a),y:distance*Math.sin(a),...hydrogen}));
+  function molecule(x,y,angles) {
+    const r=frozen?distance*Math.sqrt(8/9):distance;
+    const arms=angles.map(a=>({x:r*Math.cos(a),y:r*Math.sin(a),...hydrogen}));
     molecules.push({x,y,atoms:[...arms,{x:0,y:0,...oxygen}]});
   }
   if(frozen) {
     // One puckered layer of ice Ih viewed along the hexagonal axis.
     // The projected O–O spacing is about .275 * sqrt(8/9) nm.
-    // Rotate the H₂O symbols for legibility, not proton ordering.
+    // One possible repeating assignment. A donates along both diagonals,
+    // B along the horizontal edge and away from the viewer. Its second
+    // hydrogen projects behind O. Each in-layer edge has exactly one H.
     for(let i=0;i<6;i++) for(let j=0;j<10;j++) for(const shift of [0,.5]) {
       const x=3*pitch*(i+shift),y=row*(j+shift);
-      molecule(x,y,Math.PI/3+.12*(rand()-.5));
-      molecule(x+pitch,y,Math.PI/6+.12*(rand()-.5));
+      molecule(x,y,[-2*Math.PI/3,2*Math.PI/3]);
+      molecule(x+pitch,y,[Math.PI]);
     }
   } else {
     const gap=d=>Math.min(Math.abs(d),size-Math.abs(d));
     for(let i=0;i<4600 && molecules.length<202;i++) {
       const x=rand()*size,y=rand()*size,angle=rand()*2*Math.PI;
       if(molecules.some(m=>gap(m.x-x)**2+gap(m.y-y)**2<.266**2)) continue;
-      molecule(x,y,angle);
+      molecule(x,y,[angle-half,angle+half]);
     }
   }
   function visit(x,y,w,h,fn) {
@@ -49,7 +51,7 @@ function waterLayer(frozen=false) {
         if((u-.5+a.x)**2+(v-.5+a.y)**2>a.r*a.r) continue;
         hit=a;
         offsetAtom=atomOffset(u-.5+a.x,v-.5+a.y,a.r);
-        if(level!==5 || !fluid.illustration) continue;
+        if(frozen || level!==5 || !fluid.illustration) continue;
         // The pin can be anywhere on either atom. Resolve its offset
         // along and perpendicular to the actual bond in this molecule.
         const arm=a.symbol==='H' ? a : m.atoms[0];
@@ -65,7 +67,7 @@ function waterLayer(frozen=false) {
     return {offsetAtom,title:atom ? atom.name+' · '+atom.symbol : 'Water · H₂O',
       topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title,fluidTopic:fluid.topic,...bond};
   }
-  return {size,height,molecules,visit,inspect,pickPixel:6e-12};
+  return {size,height,molecules,visit,inspect,pickPixel:6e-12,edgePixel:1e-9/32};
 }
 const water=waterLayer(),iceWater=waterLayer(true);
 
@@ -75,7 +77,7 @@ function waterRenderer(water,background) {
     water.visit(x,y,w,h,(m,u,v)=>{
       if(accept && !accept((u+x)*1e-9,(v+y)*1e-9)) return;
       ctx.beginPath();
-      for(const a of m.atoms.slice(0,2)) {
+      for(const a of m.atoms.slice(0,-1)) {
         ctx.moveTo(u*k,v*k);ctx.lineTo((u+a.x)*k,(v+a.y)*k);
       }
       ctx.lineWidth=.043*k;ctx.strokeStyle='#e7e1bd';ctx.stroke();
@@ -114,7 +116,9 @@ function waterRenderer(water,background) {
     const opacity=refinement(res,1,16);
     ctx.save();ctx.resetTransform();
     ctx.fillStyle=background;ctx.globalAlpha=opacity;ctx.fillRect(0,0,w,h);
-    if(k<320 && res<160) {
+    // Repeat the cached tile in bulk water. Near a phase boundary,
+    // place whole molecules as soon as the oxygen discs are visible.
+    if(k<320 && res<160 && !viewport.acceptWater) {
       prepare();
       const tile=sample(water.size*k);
       const pattern=ctx.createPattern(tile,'repeat'),s=water.size*k/tile.width;

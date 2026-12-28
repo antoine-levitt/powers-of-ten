@@ -108,7 +108,7 @@ function sandyShore(site,relative,detail) {
     if(px>1.3e-6 && Math.abs(d)<px*1.6) return line;
     if(d>0) {
       if(px<.2e-9) {
-        const hit=water.inspect(p,px<water.pickPixel ? 5 : 4,sea,px<=1e-9/160 ? fits : null);
+        const hit=water.inspect(p,px<water.pickPixel ? 5 : 4,sea,px<=water.edgePixel ? fits : null);
         const title=hit.topic==='waterO' ? 'Oxygen in water' : hit.title;
         return {...hit,title,illustration:true};
       }
@@ -262,7 +262,7 @@ function sandyShore(site,relative,detail) {
     if(!mask) return;
     c.save();
     if(mask!==true) c.clip(mask);
-    if(px<=1e-9/160) v.acceptWater=fits;
+    if(mask!==true && px<=water.edgePixel) v.acceptWater=fits;
     c.fillStyle='#146f83';c.fillRect(0,0,w,h);
     drawWater(c,v,dpr);
     c.restore();
@@ -337,7 +337,7 @@ function openWater(detail,stage) {
     if(d<=0 && px<air.pickPixel)
       return {...air.inspect(p,4,'Air bubble','bubble'),illustration:true};
     if(d>0 && px<.2e-9)
-      return {...water.inspect(p,px<water.pickPixel?5:4,sea,px<=1e-9/160?fits:null),illustration:true};
+      return {...water.inspect(p,px<water.pickPixel?5:4,sea,px<=water.edgePixel?fits:null),illustration:true};
     if(px<1.1e-6 && Math.abs(d)<1.5*px) return edge;
     if(d>1.5*px) return sea;
     return {...bubble,measure:{axis:{x:1,y:0},start:a.x-p.x-a.r,end:a.x-p.x+a.r,offset:a.y-p.y},
@@ -358,7 +358,14 @@ function openWater(detail,stage) {
     const wash=c.createLinearGradient(0,0,w,h);
     wash.addColorStop(0,'#30889b');wash.addColorStop(1,'#0e526c');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
-    if(px<3e-9) drawWater(c,{...v,acceptWater:fits},dpr);
+    if(px<3e-9) {
+      // Only circles that can reach the viewport need a per-molecule
+      // clearance test. Most deep views are entirely in one phase.
+      const centre={x:v.min.x+w*step/2,y:v.min.y+h*step/2};
+      const reach=Math.hypot(w,h)*step/2+.28e-9;
+      const d=closest(centre).d;
+      if(d> -reach) drawWater(c,px<=water.edgePixel && d<reach ? {...v,acceptWater:fits} : v,dpr);
+    }
     for(const a of circles) {
       const x=(a.x-v.min.x)/step,y=(a.y-v.min.y)/step,r=a.r/step;
       if(r<.6 || x+r<0 || y+r<0 || x-r>w || y-r>h) continue;

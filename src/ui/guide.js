@@ -16,10 +16,10 @@ const fieldGuide=(()=>{
   const weaving=['Basic woven fabrics · CottonWorks','https://cottonworks.com/learning-hub/weaving/basic-woven-fabric-designs/'];
   add('fabric','Woven fabric consists of two sets of threads that cross each other. Each thread is a bundle of fibres.',
     'The loom holds one set of threads, the warp, under tension. The weft passes across the warp. In a plain weave, a weft thread passes alternately over and under successive warp threads.',
-    'The blanket, shirt and canvas shoes share a plain weave. We show the twist of the fibres, with regular spacing and no loose ends.',weaving);
+    'The blanket, shirt, canvas shoes and furnishings share a plain weave. We show the twist of the fibres, with regular spacing and no loose ends.',weaving);
   add('cotton','A cotton fibre is a single elongated cell that grows from the surface of a cotton seed. Most of the mature fibre is cellulose.',
     'As the cell grows, it deposits layers of cellulose in its wall. The hollow fibre flattens and twists as it dries. Spinning many fibres together makes a stronger yarn.',
-    'We use cotton for the blanket, shirt and denim. The close view follows the uppermost thread into one sample of its wall. The bundles are schematic. At molecular scale we show an ordered sheet of cellulose and omit dyes and less ordered regions.',
+    'We use cotton for the blanket, shirt, denim and upholstery. The close view follows the uppermost thread into one sample of its wall. The bundles are schematic. At molecular scale we show an ordered sheet of cellulose and omit dyes and less ordered regions.',
     ['Cotton fibre development · CottonWorks','https://cottonworks.com/wp-content/uploads/2017/11/3-Secondary_Wall_Development.pdf'],
     ['Cellulose Iβ · Nishiyama et al.','https://doi.org/10.1021/ja0257319']);
   add('denim','The diagonal lines in denim come from the way the threads cross in a twill weave.',
@@ -79,7 +79,7 @@ const fieldGuide=(()=>{
     'The roof fades to reveal a furnished room. Taller buildings cast longer shadows. The model omits the other floors, including any shop below the flat.');
   add('room','A doorway connects this room to the garden path and the street.',
     'The windows admit daylight. A plant near a window uses light energy to make sugars from water and carbon dioxide.',
-    'The walls stay in place as the roof fades. The table and plant have internal detail. The other furniture is shown only in outline and shares the underlying floor sample.');
+    'The floorboards and furniture frames use the same wood sample as the table. The rug and upholstery use a plain cotton weave. The walls, windows, books and plant pot have no microscopic model.');
   add('table','The grain of a wooden tabletop follows the long cells that once ran along a tree trunk.',
     'In a living conifer, many of these cells carry water upwards. Their thick walls also help the trunk resist bending.',
     'The tabletop is about 2.2 metres long. We use a longitudinal view of softwood and leave out varnish and glue.');
@@ -411,7 +411,7 @@ const fieldGuide=(()=>{
   add('pigmentMg',
     'A magnesium ion sits at the centre of the chlorophyll molecule. Four nitrogen atoms hold it in place.',
     'Magnesium is one of the minerals plants absorb through their roots. A shortage can reduce the amount of chlorophyll in a leaf. Older leaves often turn yellow first as the plant redistributes magnesium to younger tissues.',
-    atom+' The diagram inside magnesium shows a neutral atom with 12 electrons. The Mg²⁺ ion has 10.',lhcii);
+    atom+' The shell diagram represents Mg²⁺ with 12 protons and 10 electrons. It omits bonding to the pigment.',lhcii);
   add('pigmentN',
     'Four nitrogen atoms in the ring structure of chlorophyll bind the central magnesium ion.',
     'Plants need nitrogen to make both chlorophyll and the proteins that carry out photosynthesis. Roots usually absorb nitrogen in the form of nitrate or ammonium ions. The plant incorporates it into organic molecules before making these pigments and proteins.',
@@ -426,7 +426,7 @@ const fieldGuide=(()=>{
     atom,lhcii);
 
   // Molecules and ions in the cell
-  const solution='The number and distribution of ions are illustrative. Each ion is represented as a charged particle. We omit the effect on nearby water. At the next scale the shell diagram switches to the neutral atom, so the electron count changes.';
+  const solution='The number and distribution of ions are illustrative. Each ion is represented as a charged particle. We omit the effect on nearby water. K⁺ and Cl⁻ each have 18 electrons, but their nuclei contain 19 and 17 protons respectively.';
   add('potassium',
     'A potassium ion is a potassium atom that has lost one electron. Its positive charge affects how it moves across cell membranes.',
     'Guard cells take up potassium ions as a pore opens. Other dissolved particles balance the electrical charge. Water enters by osmosis, and the pressure inside the cells rises.',
@@ -479,7 +479,7 @@ const fieldGuide=(()=>{
 
   // Water and air
   const waterData=['Water molecule geometry · NIST','https://cccbdb.nist.gov/exp2x.asp?casno=7732185'];
-  const waterModel='The bond lengths and angle come from measurements of an isolated molecule. All molecules lie in one plane. The model omits motion and interactions between molecules.';
+  const waterModel='Liquid water uses the bond length and angle of an isolated molecule, drawn in the plane of the screen. The ice diagram projects a three-dimensional arrangement onto that plane, hiding some hydrogen atoms. Both drawings omit motion.';
   add('water',
     'A water molecule consists of one oxygen atom bonded to two hydrogen atoms. Its bent shape gives it a positive end and a negative end.',
     'Opposite charges attract, so water molecules form weak links called hydrogen bonds with their neighbours. These links continually break and reform in liquid water. Together they account for much of its surface tension.',

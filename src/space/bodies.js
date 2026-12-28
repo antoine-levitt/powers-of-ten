@@ -144,6 +144,6 @@ function solarGuide(add) {
     ['Microscopy of ice growth · Sazaki et al.','https://pmc.ncbi.nlm.nih.gov/articles/PMC2993344/']);
   add('iceCrystal','In the most common form of ice on Earth, water molecules form a repeating network of six-sided rings.',
     'Each oxygen has four neighbouring oxygens arranged around it like the corners of a tetrahedron. This open structure helps explain why ordinary ice is less dense than liquid water.',
-    'We project one layer of hexagonal ice onto the screen. The oxygen positions show its symmetry. The bent H₂O symbols use the geometry of an isolated molecule. Their orientations are chosen for readability and do not show the hydrogen bonds between layers.',
+    'We show one layer from above. Each pair of neighbouring oxygens in the layer shares a single hydrogen bond. On alternate sites, a second hydrogen lies behind its oxygen and points into another layer. We repeat one possible arrangement. Ordinary ice has many different hydrogen arrangements.',
     ['The structure of ice · Caltech','https://www.its.caltech.edu/~atomic/snowcrystals/ice/ice.htm']);
 }

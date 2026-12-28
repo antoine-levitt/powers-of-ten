@@ -84,12 +84,19 @@ function picnicScene(leaf) {
   const molecule=(p,q)=>({x:p.x-q.x+oxygen.x*1e-9,
                          y:p.y-q.y+oxygen.y*1e-9});
   const surface=key=>key==='hand' || key==='handBack' || key==='person' || key==='fingerprint';
+  const hairGap=terrain.scene('outside','Air between hairs','Person','Hair');
+  function betweenHairs(p) {
+    const {x,y}=mm(p,picnic);
+    return hairClearance(x,y)>0;
+  }
   const hard=key=>key==='fingernail' || key==='hair';
   function tissue(key) {
     return key==='hair'?scenes.cortex:key==='fingernail'?scenes.nailCell:scenes.corneocyte;
   }
   function inspect(p,px) {
     const key=part(p);
+    if(key==='hair' && px<.22e-6 && betweenHairs(p))
+      return air.inspect(p,px<air.pickPixel?4:3,hairGap.title,hairGap.topic);
     if(surface(key) || hard(key)) {
       if(px<.085e-9) return protein.inspect(p,px,scenes.keratin);
       if(px<2.8e-9) return scenes.filament;
@@ -125,6 +132,7 @@ function picnicScene(leaf) {
       const view=leaf.context({pixel:px,w:span/px,h:span/px,z:0},hit);
       return {...view,groundParent:'Garden',illustration:true};
     }
+    if(key==='hair' && px<.22e-6 && betweenHairs(p)) return hairGap;
     if(surface(key) || hard(key)) {
       const cell=tissue(key),parent=key==='person'?'Person':scenes[key].title;
       if(span<38e-9) return {...scenes.keratin,trail:[cell.title,scenes.filament.title]};
@@ -146,11 +154,41 @@ function picnicScene(leaf) {
     if(span<.000065 && px>=.06e-9) return {...liquid,note:'Liquid sweat'};
     return px<.06e-9 ? liquid : scenes.sweatPore;
   }
+  function paintHair(c,v,dpr,p) {
+    const {width:w,height:h}=c.canvas,k=.001*dpr/v.pixel;
+    const a=mm(p,picnic),half=w/(2*k);
+    // Bound the lateral drift over the visible height by the maximum
+    // slope of the two sinusoidal bends. A close view needs no paths.
+    const reach=half+.23*h/(2*k);
+    const d=hairClearance(a.x,a.y);
+    if(d< -reach) return protein.paint(c,v,dpr);
+    c.save();c.resetTransform();
+    const alpha=1-refinement(v.pixel,1e-9/.024,.25e-6);
+    c.globalAlpha=alpha;c.fillStyle='#211619';c.fillRect(0,0,w,h);
+    c.globalAlpha=1;
+    if(v.pixel<4e-9) drawAir(c,v,dpr);
+    if(d<=reach) {
+      c.beginPath();
+      const last=Math.ceil((a.x+half)/hairPitch)+1;
+      for(let i=Math.floor((a.x-half)/hairPitch)-1;i<=last;i++) {
+        const shaft=hairShaft(i);
+        const edge=(y,sign)=>w/2+k*(shaft.x(a.y+(y-h/2)/k)-a.x+sign*shaft.r);
+        c.moveTo(edge(0,-1),0);
+        const steps=Math.max(2,Math.ceil(h/(.01*k)));
+        for(let j=1;j<=steps;j++) c.lineTo(edge(j*h/steps,-1),j*h/steps);
+        for(let j=steps;j>=0;j--) c.lineTo(edge(j*h/steps,1),j*h/steps);
+        c.closePath();
+      }
+      c.clip();protein.paint(c,v,dpr);
+    }
+    c.restore();
+  }
   function paint(c,v,dpr,p,child) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
     const cloth=px<65e-6 && part(p);
     const keratin=surface(cloth) || hard(cloth);
+    if(cloth==='hair' && px<=1e-9/.024) return paintHair(c,v,dpr,p);
     if(keratin && px<=1e-9/.024) return protein.paint(c,v,dpr);
     const grass=cloth==='grass' && detailOpacity(detail.fields.grass.pitch*1e-6,px);
     const cells=()=>detail.paint('grass',c,v,dpr,child.section);
@@ -197,7 +235,8 @@ function picnicScene(leaf) {
     if(grass) {
       c.save();cells();c.restore();
     }
-    if(keratin && px<.25e-6) protein.paint(c,v,dpr);
+    if(cloth==='hair' && px<.25e-6) paintHair(c,v,dpr,p);
+    else if(keratin && px<.25e-6) protein.paint(c,v,dpr);
     if(px<4.6e-7 && textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
   }
   // Show the next recognisable feature without pointing through the

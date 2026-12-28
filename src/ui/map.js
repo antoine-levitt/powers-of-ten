@@ -14,7 +14,7 @@ const atlasBranches=[
       earthMoon:'earth moon',earth:'europe woodland wild farm city road desert outcrop shore sea snow',europe:'france',
       woodland:'canopy needleleaf evergreen',evergreen:'@saplings @litter',needleleaf:'@cone @needle @saplings',wild:'meadow',meadow:'@grass ladybird @blade @soil',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',road:'@concrete',cropRows:'@blade',
-      city:'street paving garden house',house:'roof room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',paving:'@concrete',garden:'person blanket grass @saplings',blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
+      city:'street paving garden house',house:'roof room',room:'table @wood @fabric',table:'pot @wood',pot:'@blade @soil',street:'@concrete',paving:'@concrete',garden:'person blanket grass @saplings',blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       grass:'grassCell',grassCell:'@primaryWall @chloroplast @nucleus @mitochondrion @cytoplasm',
       person:'hand handBack hair skin denim @fabric',handBack:'fingernail @skin',hand:'fingerprint @skin',
       fingerprint:'sweatPore @corneocyte',sweatPore:'@water',skin:'corneocyte',corneocyte:'filament',

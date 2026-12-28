@@ -223,7 +223,7 @@ function cityScene(globe,absolute,detail) {
 function cityGuide(add,example,modis) {
   add('city','Buildings and paved surfaces cover much of the ground in a city.',
     'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
-    example+' The urban areas come from a coarse map that can miss small towns. Districts vary in density. Some buildings contain flats above shops. Roofs draw on examples such as slate, clay tiles and pale flat roofs. Their distribution is invented. Each building opens onto an example room. Built surfaces use a representative concrete sample. Green spaces lead to a stand of young trees.',modis);
+    example+' The urban areas come from a coarse map that can miss small towns. Districts vary in density. Some buildings contain flats above shops. Roofs draw on examples such as slate, clay tiles and pale flat roofs. Their distribution is invented. Each building opens onto an example room. Streets and paving use a representative concrete sample. Green spaces lead to a stand of young trees.',modis);
   add('garden','Plants cool a city by shading surfaces and releasing water vapour through their leaves.',
     'Rain can soak into garden soil. Some of that water enters roots and travels up the stems to the leaves.',
     'The green spaces are invented. The close view uses the same small trees and ground cover as the woodland.');

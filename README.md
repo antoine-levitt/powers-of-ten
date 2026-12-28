@@ -116,7 +116,8 @@ and [chlorophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-at
 As you zoom into a molecule, shell diagrams appear at the projected
 centres of its atoms. The scene name identifies the isotope nearest
 the centre of the view. Pan to another atom to switch between them.
-The diagrams use common isotopes of neutral atoms, including for ions.
+The diagrams use common isotopes. K⁺ and Cl⁻ in solution and Mg²⁺ in
+chlorophyll retain their charges. Other sites show isolated neutral atoms.
 They omit the effects of bonding. Overlapping atoms whose centres are hidden
 may be omitted.
 
@@ -215,8 +216,9 @@ between crop rows is 40 cm in the model. Snow and a fragment in Saturn’s
 rings share an example of [growth steps](https://pmc.ncbi.nlm.nih.gov/articles/PMC2993344/)
 and one projected layer of [hexagonal ice](https://www.its.caltech.edu/~atomic/snowcrystals/ice/ice.htm).
 The steps illustrate laboratory observations. The model arranges the
-oxygen centres in six-sided rings and uses isolated H₂O symbols for
-legibility. It omits hydrogen ordering and the other layers of the crystal.
+oxygen centres in six-sided rings with one hydrogen along each edge.
+The view hides hydrogens directly behind oxygen atoms. The repeating
+arrangement is one example of many possible orientations.
 
 The Namib shore has its own example. Close-up textures can repeat,
 with a narrow overlap at the edges.

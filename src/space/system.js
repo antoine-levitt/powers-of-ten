@@ -189,9 +189,11 @@ function solarSystem(parent) {
     if(b===worlds.saturn && span<140e6 && saturnRings.contains(p))
       return span<12 && hit.topic==='ringIce'?ice:rings;
     if(span<b.r*(b===worlds.saturn?10:9) && distanceFrom(p,b)<b.r+span*.43)
-      return interiors.opacity(b,span)>=.5 ? {...scenes.get(b),note:'Interior model'} : scenes.get(b);
+      return interiors.opacity(b,span)>.05 ? {...scenes.get(b),note:'Interior model'} : scenes.get(b);
     const area=region(p,span);
-    return span>1.5e9 ? {...area,note:'Markers enlarged'} : area;
+    const marked=solarBodies.some(body=>bodyVisibility(body,c.pixel)*bodyMarker(body,c.pixel)>0 &&
+      Math.abs(body.x-p.x)<(c.w/2+6)*c.pixel && Math.abs(body.y-p.y)<(c.h/2+6)*c.pixel);
+    return marked ? {...area,note:'Markers enlarged'} : area;
   }
   function* labelPoints(c) {
     if(!inSpace(c.centre)) return yield* parent.labelPoints(c);

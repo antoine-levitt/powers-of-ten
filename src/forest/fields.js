@@ -174,8 +174,11 @@ function forestFields(leaf) {
       }
       if(!z) break;
       if(z.topic && z.topic!==hit.topic) {
-        lineage.push({title:hit.title,topic:hit.topic});
-        hit=host(z.topic,[{name:hit.title,color:'#698661'}]);
+        // Once the shell is transparent it no longer encloses the
+        // close-up as a material. The next tissue belongs to the seed.
+        const parent=hit.topic==='shell' ? lineage.at(-1) : hit;
+        if(parent===hit) lineage.push({title:hit.title,topic:hit.topic});
+        hit=host(z.topic,[{name:parent.title,color:'#698661'}]);
       }
       if(z.next==='organelle') {
         // Up to this point the paths already identify the organelle.
@@ -317,7 +320,10 @@ function forestFields(leaf) {
           if(frame && Math.hypot(cx-frame.x,cy-frame.y)>radius+fields[next].size/Math.SQRT2) continue;
           // For a large view, clipping is cheaper than stroking the
           // entire contour to test for a possible intersection.
-          const where=path && radius>size*.15 ? 0 : relation(path,cx,cy,radius);
+          // The outline of a placed sample can be much smaller than
+          // its tile. A stroke wider than its minor axis can miss even
+          // the centre of an ellipse. Keep its exact clip at this scale.
+          const where=path && radius>(frame?fields[next].size*.09:size*.15) ? 0 : relation(path,cx,cy,radius);
           if(where<0) continue;
           visible.push({mask:where?null:path,next,frame});
           if(where===1) break;

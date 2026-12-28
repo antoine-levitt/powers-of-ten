@@ -36,7 +36,7 @@ const interiors=(()=>{
   zones.neptune=[core,fluid,air];
   const caveat='The interior is a simplified model. Colours distinguish materials or regions. Layer thicknesses are approximate, especially in the giant planets.';
   function opacity(body,span) {
-    return zones[body.topic] && span ? 1-refinement(span/body.r,1.67,2.38) : 0;
+    return zones[body.topic] && span ? 1-refinement(span/body.r,1.36,2.8) : 0;
   }
   function at(body,p) {
     if(opacity(body,p.site.span)<.5) return;

@@ -127,6 +127,11 @@ test('the projected ice layer has hexagonal coordination across both repeat seam
       return Math.abs(d-.26)<1e-10;
     });
     assert.equal(neighbours.length,3);
+    for(const q of neighbours) {
+      const along=(a,b)=>a.atoms.filter(h=>h.symbol==='H' &&
+        Math.hypot(near(b.x-a.x,size)-h.x,near(b.y-a.y,height)-h.y)<.18).length;
+      assert.equal(along(p,q)+along(q,p),1);
+    }
     for(const a of p.atoms) {
       const point={x:(p.x+a.x-size)*1e-9,y:(p.y+a.y+height)*1e-9};
       const hit=iceWater.inspect(point,5,{title:'Ice',layers:[]});
@@ -490,6 +495,17 @@ test('the material mask skips empty and covering spans and closes disjoint outli
   assert.deepEqual(shapes[1][4],[12,6]);
   assert.deepEqual(shapes[1][5],[19,6]);
   for(const shape of shapes) assert.equal(shape.at(-1),shape[0]);
+});
+
+test('the ion model changes electron count without changing the isotope',()=>{
+  const models=fs.readFileSync(__dirname+'/../src/molecular/atoms.js','utf8');
+  const {referenceAtom,ionicSites}=vm.runInNewContext(models+'\n;({referenceAtom,ionicSites})');
+  for(const [key,symbol,Z,count] of [['potassium','K',19,18],['chloride','Cl',17,18],['pigmentMg','Mg',12,10]]) {
+    const atom=referenceAtom(symbol,Infinity,ionicSites[key]);
+    assert.equal(atom.electrons.length,count);
+    assert.equal(atom.nucleons.filter(q=>q.topic==='proton').length,Z);
+    assert.deepEqual(atom.nucleons,referenceAtom(symbol).nucleons);
+  }
 });
 
 test('neutral atoms preserve shell populations, charge and nucleon counts',()=>{

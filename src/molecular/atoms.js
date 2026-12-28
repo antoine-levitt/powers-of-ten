@@ -10,8 +10,16 @@ function atomSymbol(hit) {
   return hit.element ?? ({potassium:'K',chloride:'Cl'})[hit.topic] ??
     /^(?:atom|pigment|water|cellulose)([A-Z][a-z]?)$/.exec(hit.topic)?.[1];
 }
-function referenceAtom(symbol,space=Infinity) {
-  const [name,A,shells]=isotopes[symbol],Z=shells.reduce((a,b)=>a+b);
+// Only sites with an explicit ionic interpretation depart from the
+// isolated neutral reference. Charge changes the shells, never the nucleus.
+const ionicSites={
+  potassium:{label:'K⁺',shells:[2,8,8]},
+  chloride:{label:'Cl⁻',shells:[2,8,8]},
+  pigmentMg:{label:'Mg²⁺',shells:[2,8]}
+};
+function referenceAtom(symbol,space=Infinity,ion) {
+  const [name,A,neutral]=isotopes[symbol],Z=neutral.reduce((a,b)=>a+b);
+  const shells=ion?.shells??neutral;
   const radius=(A===1?.84:1.2*Math.cbrt(A))*1e-15;
   const electrons=[],nucleons=[];
   shells.forEach((count,i)=>{
@@ -34,7 +42,7 @@ function referenceAtom(symbol,space=Infinity) {
     const {x,y}=cells[i],proton=Math.round((i+1)*Z/A)>Math.round(i*Z/A);
     nucleons.push({x:x*spacing,y:y*spacing,topic:proton?'proton':'neutron'});
   }
-  return {symbol,name:name+'-'+A,Z,A,radius,size,electrons,nucleons};
+  return {symbol,ion:ion?.label,name:name+'-'+A,Z,A,radius,size,electrons,nucleons};
 }
 const shellSpan=420e-12;
 function atomicPhase(c) {
@@ -89,8 +97,9 @@ function withAtoms(parent) {
       const hit=parent.inspect(p,parent.stage(1e-12,p)),d=hit.offsetAtom;
       const symbol=atomSymbol(hit);
       if(!d || !Object.hasOwn(isotopes,symbol)) return;
-      const key=symbol+':'+d.r;
-      if(!models.has(key)) models.set(key,referenceAtom(symbol,d.r));
+      const ion=ionicSites[hit.topic];
+      const key=(ion?.label??symbol)+':'+d.r;
+      if(!models.has(key)) models.set(key,referenceAtom(symbol,d.r,ion));
       return {x:x+d.x,y:y+d.y,r:d.r,atom:models.get(key)};
     }
     // A pointer can land between atoms. Open the field if a nearby
@@ -207,14 +216,17 @@ function withAtoms(parent) {
     const title=atomViews.find(row=>row[0]===topic)[1];
     const pinRadius=topic==='proton' || topic==='neutron' ? a.size :
       topic==='electron' || topic==='atomicNucleus' ? 8*px : undefined;
-    return {topic,title,pinRadius,layers:[],observation:a.name+' · neutral atom'};
+    return {topic,title,pinRadius,layers:[],observation:a.name+' · '+(a.ion??'isolated atom')};
   }
   function context(c,hit,p=c.centre) {
     if(!p.site?.atom) return parent.context(c,hit,p);
     const a=nearestAtom(p).atom;
     const topic=atomicPhase(c);
-    return {atomic:true,topic,title:topic==='atom'?a.name+' atom':'Atomic nucleus',
-      trail:topic==='atom'?['Neutral atom']:[a.name],layers:[]};
+    const title=a.name+(a.ion?' ion':' atom');
+    const model=a.ion??'Isolated atom';
+    const cue=a.radius/c.pixel<10?'Nucleus enlarged':'Shell model';
+    return {atomic:true,topic,title:topic==='atom'?title:'Atomic nucleus',
+      trail:topic==='atom'?[model,cue]:[a.name],layers:[]};
   }
   function* labelPoints(c) {
     const site=c.centre.site;
@@ -264,18 +276,18 @@ function withAtoms(parent) {
 
 function paintAtom(g,v,dpr,moving,draw) {
   const {source:q,entry,points}=v.site,{pixel:px,min}=v;
-  const w=g.canvas.width/dpr,h=g.canvas.height/dpr,span=Math.min(w,h)*px;
+  const w=g.canvas.width/dpr,h=g.canvas.height/dpr;
   const blend=(value,lo,hi)=>{
     const t=Math.max(0,Math.min(1,(value-lo)/(hi-lo)));
     return t*t*(3-2*t);
   };
   const alpha=blend(entry/px,1,1.38);
-  const backdrop=alpha*(.81+.19*blend(340e-12-span,0,180e-12));
+  const backdrop=blend(entry/px,1,1.22);
   if(backdrop<1) {
     // Keep every molecular centre aligned throughout the fade.
     const left=q.x+min.x,top=q.y+min.y;
     const parentView={site:q.site,pixel:px,min:{x:left,y:top},max:{x:left+w*px,y:top+h*px}};
-    withSymbolOpacity(1-alpha,()=>draw(g,parentView,dpr,null,moving));
+    withSymbolOpacity(1-backdrop,()=>draw(g,parentView,dpr,null,moving));
   }
   g.save();
   g.setTransform(dpr,0,0,dpr,0,0);
@@ -354,7 +366,7 @@ function atomGuide(add) {
   const nuclei=['OpenStax · Properties of nuclei','https://openstax.org/books/university-physics-volume-3/pages/10-1-properties-of-nuclei'];
   add('atom','An atom has a small, positively charged nucleus surrounded by electrons. The number of protons in the nucleus determines the element.',
     'Rutherford inferred that most of the mass of an atom occupies a tiny volume. A few of the particles fired at thin gold foil bounced almost straight back. That required a very strong electric force concentrated near the centre.',
-    'Each diagram uses the centre of an atom in the molecular drawing. Atoms hidden behind others can be omitted. We use a common isotope and count electrons as if each atom were neutral and isolated. The rings group electrons into shells and are sized to fit the drawing. The nucleus is enlarged until it becomes visible at scale.',shells,nuclei);
+    'Each diagram uses the centre of an atom in the molecular drawing. Atoms hidden behind others can be omitted. The diagrams use common isotopes. Potassium and chloride in solution and magnesium in chlorophyll retain their ionic charges. Other sites show isolated neutral atoms. We omit bonding. The rings group electrons into shells and are sized to fit the drawing. The nucleus is enlarged until it becomes visible at scale.',shells,nuclei);
   add('electron','Electrons carry negative charge. A neutral atom contains one electron for each proton.',
     'Electrons occupy quantum states with particular energies. Those in the outermost occupied shell largely determine how atoms interact in chemical reactions.',
     'The dots count electrons. Their sizes and positions are illustrative. An electron in an atom has no definite track around the nucleus.',shells,hydrogen);

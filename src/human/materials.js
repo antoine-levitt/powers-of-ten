@@ -1,5 +1,26 @@
 // Coordinates in millimetres, shared with the outline of the figure.
 // Tile in specimen space so the threads and hairs stay put during zoom.
+// A periodic bundle in millimetres. Neighbouring shafts bend together.
+// The surface tile, the cortex mask and the air picker use this profile.
+const hairPeriod=1.56,hairCount=21,hairPitch=hairPeriod/hairCount;
+function hairShaft(i) {
+  const n=repeatOffset(i,hairCount),seed=terrain.hash(n,7);
+  const r=.028+(seed%7)*.001;
+  const x=y=>{
+    const t=2*Math.PI*y/hairPeriod;
+    return (i+.5)*hairPitch+.045*Math.sin(t+1.2)+.004*Math.sin(2*t+n*8);
+  };
+  return {n,seed,r,x};
+}
+function hairClearance(x,y) {
+  const i=Math.floor(x/hairPitch);
+  let d=Infinity;
+  for(let j=i-1;j<=i+1;j++) {
+    const shaft=hairShaft(j);
+    d=Math.min(d,Math.abs(shaft.x(y)-x)-shaft.r);
+  }
+  return d;
+}
 function picnicMaterials() {
   const tiles=new Map();
   // Filter whole repeats before shrinking the weave, veins or hair.
@@ -57,12 +78,8 @@ function picnicMaterials() {
   }
   function strands(g,size) {
     g.fillStyle='#211619';g.fillRect(0,0,size,size);
-    const count=21;
-    for(let h=-3;h<count+3;h++) {
-      const n=(h+count)%count,seed=terrain.hash(n,7);
-      const r=.031+(seed%9)*.001;
-      const x=y=>h*size/count+.094*Math.sin(2*Math.PI*y/size+n*.31)+
-        .033*Math.sin(4*Math.PI*y/size+n*8)+.026*Math.cos(2*Math.PI*y/size+seed);
+    for(let i=-2;i<hairCount+2;i++) {
+      const {n,seed,r,x}=hairShaft(i);
       for(const [w,shift,colour] of [[r,0,'#1c1216'],[r*.92,0,n%3?'#59372e':'#422628'],[r*.62,-r*.15,'#85533b'],[r*.24,-r*.33,'#bb8761']]) {
         g.beginPath();
         for(let i=-1;i<=101;i++) g.lineTo(x(i*size/100)+shift,i*size/100);
@@ -142,12 +159,10 @@ function picnicMaterials() {
     } else if(topic==='hair') {
       if(k<8) return;
       c.globalAlpha=refinement(k,8,65);
-      c.fillStyle=pattern(c,'hair',1.56,1344,strands,k);
+      c.fillStyle=pattern(c,'hair',hairPeriod,1344,strands,k);
     } else if(topic==='blanket' || topic==='fabric' || topic==='denim') {
       if(k<1.6) return;
-      const twill=topic==='denim',count=twill?4:2;
-      c.globalAlpha=refinement(k,1.6,13);
-      c.fillStyle=pattern(c,topic,count*1000*cottonPitch(topic),count*72,(g,s)=>weave(g,s,twill,count),k);
+      paint.fabric(c,k,topic);
     } else return;
     if(layer.fill) c.fill(path);
     if(layer.stroke) {
@@ -157,5 +172,10 @@ function picnicMaterials() {
     }
     c.globalAlpha=1;
   }
+  paint.fabric=(c,k,topic='fabric')=>{
+    const twill=topic==='denim',count=twill?4:2;
+    c.globalAlpha=refinement(k,1.6,13);
+    c.fillStyle=pattern(c,topic,count*1000*cottonPitch(topic),count*144,(g,s)=>weave(g,s,twill,count),k);
+  };
   return paint;
 }

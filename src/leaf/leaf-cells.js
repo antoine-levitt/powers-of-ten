@@ -284,7 +284,7 @@ function leafCells() {
     const tissue=layers[0]?.name;
     const scene=(title,topic)=>({title,topic});
     if(span>4e-3) return scene('Leaf blade','blade');
-    if(span>650e-6) return scene('Leaf surface','surface');
+    if(span>650e-6) return {...scene('Leaf surface','surface'),note:'Underside'};
     if(sample.topic==='outside') return scene(title,sample.topic);
     if(span>60e-6) return scene('Lower epidermis','lower');
     if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))

@@ -888,6 +888,16 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
       if(image[k+2]>image[k]) matches++;
     }
     if(sites<20 || matches<sites*.90) errors.push({sites,matches});
+    // A broad outline stroke used to suppress the complete interior of
+    // this bacterium for several frames while approaching its DNA.
+    for(const span of [3.1e-6,2.7e-6,2.3e-6,1.9e-6]) {
+      const px=span/390;
+      specimens.leaf.draw.drawTo(g,{min:{x:dna.target.x-px*195,y:dna.target.y-px*422},pixel:px},1);
+      const region=g.getImageData(175,402,40,40).data;
+      let blue=0;
+      for(let k=0;k<region.length;k+=4) if(region[k+2]>region[k]) blue++;
+      if(blue<5) errors.push({span,blue});
+    }
     // The full strand drawing should run once, even as the surrounding
     // water starts to resolve. Replaying under every clip used to stall.
     const stroke=g.stroke;
@@ -1339,7 +1349,7 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
     }
     return {names,points};
   });
-  for(const name of ['Europe','France','Forest','Forest canopy','Saplings','Young tree','Leafy shoot','Chlorophyll a','Magnesium-24 atom','Atomic nucleus'])
+  for(const name of ['Europe','France','Forest','Forest canopy','Saplings','Young tree','Leafy shoot','Chlorophyll a','Magnesium-24 ion','Atomic nucleus'])
     assert.ok(frames.names.indexOf(name)>=0 && frames.names.indexOf(name)<75 && frames.names.lastIndexOf(name)>75,name+' missing on round trip');
   assert.ok(frames.points.includes('Magnesium · Mg'));
   assert.equal(frames.points[74],'Proton');
@@ -1417,7 +1427,8 @@ test('arbitrary world positions keep their material, atomic precision and return
     await inspectPoint(page);
     assert.equal(await page.textContent('#material'),atom);
     await page.tap('#closer');
-    await page.waitForSelector('#stage span:text-matches(" atom$")');
+    await page.waitForSelector(topic==='woodland' ? '#stage span:text-is("Magnesium-24 ion")' :
+      '#stage span:text-matches(" atom$")');
     await page.evaluate(()=>{
       for(let i=0;i<20;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
     });
@@ -2037,7 +2048,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(atlasURL+'#leaf/locate-atom');
-  await page.waitForSelector('#stage span:text-is("Magnesium-24 atom")');
+  await page.waitForSelector('#stage span:text-is("Magnesium-24 ion")');
   const issues=await page.evaluate(()=>{
     const {scene}=specimens.leaf,issues=[];
     for(const [topic,symbol] of Object.entries({pigmentMg:'Mg',celluloseC:'C',celluloseO:'O',waterH:'H',
@@ -2076,7 +2087,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   // switch to a nucleus that is no longer in the viewport.
   for(let i=0;i<14;i++) await page.keyboard.press('+');
   await page.evaluate(()=>new Promise(requestAnimationFrame));
-  assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
+  assert.equal(await page.textContent('#stage span'),'Magnesium-24 ion');
   assert.equal(await page.getAttribute('#point','title'),'Electron');
   for(let i=0;i<14;i++) await page.keyboard.press('-');
   await page.tap('#centre-nucleus');
@@ -2085,7 +2096,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   for(let i=0;i<8;i++) {
     await page.keyboard.press('+');
     await page.evaluate(()=>new Promise(requestAnimationFrame));
-    assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
+    assert.equal(await page.textContent('#stage span'),'Magnesium-24 ion');
   }
   assert.ok(Math.abs(await readZoom(page)-shell-8*Math.log10(2))<.001);
   assert.doesNotMatch(await page.innerText('body'),/marker enlarged|Shell model|Nuclear diameter/);
@@ -2256,11 +2267,11 @@ test('a broad pinch with a gentle release coasts across molecular and shell view
     });
   }
   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',timestamp:(time+328)/1000,touchPoints:[]});
-  await page.waitForSelector('#stage span:text-is("Magnesium-24 atom")');
+  await page.waitForSelector('#stage span:text-is("Magnesium-24 ion")');
   await page.waitForTimeout(1550);
   const total=10**(await readZoom(page)-start);
   assert.ok(total>7 && total<16,total);
-  assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
+  assert.equal(await page.textContent('#stage span'),'Magnesium-24 ion');
   assert.deepEqual(errors,[]);
 });
 
@@ -2805,6 +2816,22 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
         throw Error('Roof did not reopen at the same opacity');
       return {topic:view[1],colour,opacity:c.centre.site.opening??0};
     });
+    const block=scene.globe.models.block;
+    for(const [x,y,title,material] of [
+      [-2.62,.18,'Rug','fabric'],[-4,-.23,'Sofa','fabric'],[-.84,.77,'Seat cushion','fabric'],
+      [1.81,-1.47,'Floorboards','wood'],[3,1.81,'Door','wood'],[-4.95,-1.56,'Books'],
+      [-1.2,-3.85,'Window'],[-5.46,0,'Wall']
+    ]) {
+      const p={site:block.frame(1),x,y};
+      at(p,.2/c.w);
+      if(scene.context(c,scene.inspect(c.centre,scene.stage(c.pixel,c.centre))).title!==title)
+        throw Error('Wrong fixture at '+[x,y,title]);
+      c.move(p,c.middle,Math.log10(c.base*c.w/.003));
+      if(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic!==(material??'room'))
+        throw Error('Wrong material for '+title);
+      if(!material && c.pixel*c.w<.14) throw Error('Missing stop for '+title);
+      if(material==='fabric' && at(p,.00006/c.w)[0]!=='cotton') throw Error('Missing yarn for '+title);
+    }
     const route=[-.8,2,3.8,6,12,6,3.8,2,-.8].map(x=>
       at({site:scene.globe.models.block.frame(12),x,y:x===-.8?0:1.55},.005)[0]);
     const pot=get('pot').target;
@@ -2860,7 +2887,7 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
   assert.notDeepEqual(frames[0].colour,frames[2].colour);
   assert.deepEqual(frames[0],frames[4]);
   assert.deepEqual(frames[1],frames[3]);
-  assert.deepEqual(results.route,['table','room','paving','paving','street','paving','paving','room','table']);
+  assert.deepEqual(results.route,['table','room','room','paving','street','paving','room','room','table']);
   assert.equal(results.leaf[0],'pigmentMg');
   assert.equal(results.reopened,'pigmentMg');
   assert.equal(results.opening,1);
@@ -2895,6 +2922,13 @@ test('Earth and Moon share one scale and preserve the facing hemisphere across a
     c.place(view.target,c.middle,Math.log10(c.base/view.pixel));
     const a=scene.space.view('earth',c),b=scene.space.view('moon',c);
     const distance=Math.abs(c.screen(a.target).y-c.screen(b.target).y)*c.pixel;
+    const pair=new Camera(scene);pair.resize(390,844);
+    for(const [span,enlarged] of [[1.08e9,true],[300e6,false]]) {
+      pair.place(b.target,pair.middle,Math.log10(pair.base*pair.w/span));
+      const hit=scene.inspect(pair.centre,scene.stage(pair.pixel,pair.centre));
+      if((scene.context(pair,hit).note==='Markers enlarged')!==enlarged)
+        throw Error('Incorrect Moon marker warning at '+span);
+    }
     const link=atlasLocation.parse(atlasLocation.link(c),scene);
     const other=atlasLocation.restore(scene,1280,720,link);
     const spanError=Math.abs(other.pixel*720-c.pixel*390);
@@ -3079,6 +3113,9 @@ test('all five fingertips retain their sweat pore, water molecule and nucleus af
       for(let i=0;i<rgb.length;i+=28) colours.add(rgb[i]+rgb[i+1]*256+rgb[i+2]*65536);
       if(colours.size<5) throw Error('Missing close-up on '+topic);
     }
+    const hair=atlasIndex.find(e=>e.topic==='hair').view(scene,c).target;
+    const across=Array.from({length:81},(_,i)=>step({...hair,x:hair.x+i*1e-6},18e-6));
+    if(!across.includes('outside') || !across.includes('cortex')) throw Error('Missing gaps between hairs');
     for(const id of ['skin','hand','handBack','corneocyte','fingernail','hair','keratin']) {
       const {target}=atlasIndex.find(e=>e.topic===id).view(scene,c);
       const route=[step(target,18e-6)];

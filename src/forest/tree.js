@@ -641,6 +641,10 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
   const rows=terrain.scene('cropRows','Crop rows','Earth','Farmland');
   const saplings=terrain.scene('saplings','Saplings','Earth','Forest');
   const overview=.005,canopyPixel=.014;
+  // The solitary tree has a fixed bookmark instead of a generated stand.
+  // Both need the same descent through the canopy.
+  const woodland=p=>p.site?.habitat==='wood' || (!p.site?.habitat && !!canopy);
+  const belowCanopy=p=>p.site?.habitat ? overview : .008;
   function context(px,p,span,sample) {
     if(wild) return px>overview?wild:plant.context(px,p,span,sample);
     if(crop && (px>overview || span>.14)) return rows;
@@ -650,11 +654,11 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
       const view=plant.context(px,p,span,sample);
       return view.trail ? {...view,trail:view.trail.map(name=>name==='Forest'?'Garden':name)} : view;
     }
-    if(p.site?.habitat && px>overview) return px<canopyPixel?{...saplings,note:'Below canopy'}:canopy;
+    if(woodland(p) && px>belowCanopy(p)) return px<canopyPixel?{...saplings,note:'Below canopy'}:canopy;
     return plant.context(px,p,span,sample);
   }
   function inspect(p,px,level) {
-    if(!p.site?.habitat || px<=overview) return plant.inspect(p,px,level);
+    if(px<=belowCanopy(p) || (!woodland(p) && !p.site?.habitat)) return plant.inspect(p,px,level);
     if(!crop) return context(px,p,640*px);
     const {sn,cs,spacing}=p.site.rows;
     const axis={x:-sn,y:cs};
@@ -664,15 +668,16 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
       measure:{axis,start,end:start+spacing}};
   }
   function paint(c,v,dpr,p,alpha,moving,child) {
-    if(!p.site?.habitat) return plant.paint(c,v,dpr,p,alpha,moving,child);
-    if(p.site.habitat==='wood') {
+    if(woodland(p)) {
       const underlay=()=>plant.paint(c,v,dpr,p,1,moving,child);
-      if(v.pixel<=overview) return underlay();
+      const floor=belowCanopy(p);
+      if(v.pixel<=floor) return underlay();
       // Each canopy patch eases out at its own height. Progress through
       // the stand itself is linear in camera zoom.
-      const descent=Math.log(earthScale.stand/v.pixel)/Math.log(earthScale.stand/overview);
+      const descent=Math.log(earthScale.stand/v.pixel)/Math.log(earthScale.stand/floor);
       return land.canopy(c,v,dpr,absolute(p),moving,descent,underlay);
     }
+    if(!p.site?.habitat) return plant.paint(c,v,dpr,p,alpha,moving,child);
     // Fine stems, litter and the gaps between leaves are visible well
     // before individual grass blades. Resolve those groups together.
     const ground=detailOpacity(.009,v.pixel);
@@ -682,7 +687,7 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
     else plants();
   }
   function labelAt(p,px,gaps,anchor) {
-    if(!p.site?.habitat || px<=overview) return plant.labelAt(p,px,gaps,anchor);
+    if(px<=belowCanopy(p) || (!woodland(p) && !p.site?.habitat)) return plant.labelAt(p,px,gaps,anchor);
   }
   // Once foliage covers the land, most detail comes from cached
   // crown sprites or paths, independent of the terrain sample budget.
