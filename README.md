@@ -20,9 +20,11 @@ about that scene. For example, in the [magnesium view](https://antoine-levitt.gi
 the current scene is Chlorophyll a. Choose **Inspect pin** in the article
 to read about the magnesium atom.
 A single tap on the map only dismisses details.
-Flick, pinch or slide quickly and the view coasts when you let go.
+A fast pinch keeps zooming around the midpoint for up to 1.5 seconds.
+Slow pinches, pans and one-finger slides have a shorter glide.
 To stop precisely, pause before lifting or touch again to brake.
-The device’s reduced motion setting disables inertia.
+With reduced motion enabled, zoom stops on release. Pinches beyond a
+twofold change gain sensitivity, so a fourfold stretch zooms in 8×.
 On a computer, scroll over the point you want to explore. Click a caption
 or its dot to inspect the labelled example. Choose **Read more** for an
 explanation and a note on what the model simplifies. Close it to return to

@@ -460,38 +460,62 @@ function start() {
   // Keep the last pair even when a slow frame spans the sampling window.
   function sampleMotion(point,time) {
     const {samples}=gesture;
-    if(samples.at(-1).time===time) samples.pop();
-    while(samples.length>1 && time-samples[0].time>110) samples.shift();
+    const windowMs=pointers.size===2 ? 160 : 110;
+    // The two pointer moves in one touch frame often share a timestamp.
+    if(samples.length>1 && samples.at(-1).time===time) samples.pop();
+    while(samples.length>1 && time-samples[0].time>windowMs) samples.shift();
     samples.push({point,time,z:camera.z});
   }
   function glide(time) {
-    const {samples}=gesture.pinch ?? gesture;
+    const {pinch}=gesture;
+    const {samples}=pinch ?? gesture;
     if(reduced.matches || samples.length<2) return;
-    const first=samples[0], last=samples.at(-1);
+    const last=samples.at(-1);
+    // Like MapLibre GL JS, favour the last 60 ms of a pinch. Keep at
+    // least two intervals so one staggered pair of pointer events cannot
+    // decide the direction by itself when the display is running slowly.
+    let startIndex=0;
+    if(pinch) {
+      while(startIndex<samples.length-3 && last.time-samples[startIndex].time>60 &&
+        last.time-samples[startIndex+1].time>=40) startIndex++;
+    }
+    const first=samples[startIndex];
     // A short delay before pointerup is common. Fade out the velocity
     // over a longer pause so users can place a target precisely.
-    const weight=Math.min(1,(110-(time-last.time))/65);
-    if(weight<=0 || last.time-first.time>200) return;
-    const rate=weight/Math.max(24,last.time-first.time);
+    // Pinch velocity ends when the first finger lifts. The second may
+    // lift a frame or two later, especially during a slow redraw.
+    if(pinch && time-pinch.release>180) return;
+    const pause=(pinch?.release ?? time)-last.time;
+    const weight=Math.min(1,pinch ? (170-pause)/95 : (110-pause)/65);
+    if(weight<=0 || last.time-first.time>(pinch?260:200)) return;
+    const rate=weight/Math.max(pinch?48:24,last.time-first.time);
     const vx=(last.point.x-first.point.x)*rate;
     const vy=(last.point.y-first.point.y)*rate;
     const vz=(last.z-first.z)*rate;
     const speed=Math.hypot(vx,vy);
-    const zooming=Math.abs(vz)>.00035;
+    const zooming=Math.abs(vz)>.00035 && (!pinch || Math.abs(last.z-first.z)>.02);
     if(!zooming && speed<.13) return;
 
     // The initial slope of the cubic is 3. Continue at release speed,
     // capping fast flicks and keeping the last pinch midpoint fixed.
-    const duration=zooming ? 440 : Math.min(800,550+200*speed);
-    const travel=duration/3*(zooming ? Math.min(1,.0017/Math.abs(vz)) : Math.min(1,2.3/speed));
+    // A broad pinch can carry through several scales. Small adjustments
+    // settle quickly. Keep the shorter glide for one-finger drag zoom.
+    const pinchZoom=zooming && !!pinch;
+    const duration=pinchZoom ? Math.min(1500,480+360000*Math.abs(vz)) :
+      zooming ? 440 : Math.min(800,550+200*speed);
+    const maxRate=pinchZoom ? .004 : .0017;
+    const travel=duration/3*(zooming ? Math.min(1,maxRate/Math.abs(vz)) : Math.min(1,2.3/speed));
     const point=last.point;
     const anchor=camera.world(point), z=camera.z;
     const start=performance.now();
     animation=now=>{
       const t=Math.max(0,Math.min(1,(now-start)/duration));
       const d=travel*(1-(1-t)**3);
-      if(zooming) camera.place(anchor,point,z+vz*d);
-      else camera.place(anchor,{x:point.x+vx*d,y:point.y+vy*d},z);
+      if(zooming) {
+        const goal=z+vz*d;
+        camera.place(anchor,point,goal);
+        if(Math.abs(camera.z-goal)>1e-8) return interrupt();
+      } else camera.place(anchor,{x:point.x+vx*d,y:point.y+vy*d},z);
       if(t===1) animation=null;
       else redraw();
     };
@@ -553,8 +577,10 @@ function start() {
       tap=null;
     }
     if(gesture.pinch) {
-      // Ignore a few pixels of drift between lifting the two fingers.
-      if(distance(gesture.point,point)<8) return;
+      // The trailing finger often continues the flick briefly. A
+      // deliberate one-finger pan still takes over without a glide.
+      const grace=e.timeStamp-gesture.pinch.release<90;
+      if(distance(gesture.point,point)<(grace?32:8)) return;
       gesture.pinch=null;
     }
     if(dragZoom) {
@@ -562,7 +588,12 @@ function start() {
       const dy=point.y-gesture.startY;
       camera.place(gesture.anchor,gesture.point,gesture.z+dy/230);
     } else {
-      camera.place(gesture.anchor,point,gesture.z+Math.log10(span/gesture.span));
+      let dz=Math.log10(span/gesture.span);
+      // Without a glide, give wide pinches more reach. Keep the first
+      // doubling or halving one-to-one for precise placement.
+      if(reduced.matches && pointers.size===2)
+        dz+=Math.sign(dz)*Math.max(0,Math.abs(dz)-Math.log10(2));
+      camera.place(gesture.anchor,point,gesture.z+dz);
     }
     sampleMotion(dragZoom ? gesture.point : point,e.timeStamp);
     redraw();
@@ -586,7 +617,8 @@ function start() {
     if(pointers.size) {
       // Pointer events end one finger at a time. Preserve pinch velocity
       // unless the remaining finger starts a new pan.
-      const pinch=pointers.size===1 && e.type==='pointerup' ? gesture : null;
+      const pinch=pointers.size===1 && e.type==='pointerup' ?
+        {samples:gesture.samples,release:e.timeStamp} : null;
       begin(e.timeStamp);
       gesture.pinch=pinch;
     }

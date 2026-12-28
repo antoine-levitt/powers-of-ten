@@ -376,9 +376,12 @@ test('phone pans and zooms coast, while a pause or a new touch stops motion',
     });
   }
   await send('touchEnd',0,0,pinchStart+120);
-  await page.waitForTimeout(520);
+  await page.waitForTimeout(500);
+  const mid=await readZoom(page)-baseZoom;
+  await page.waitForTimeout(1150);
   const final=await readZoom(page)-baseZoom;
-  assert.ok(10**(final-z)>3 && 10**(final-z)<3.6);
+  assert.ok(10**(mid-z)>10 && final>mid+.2,JSON.stringify({mid,final,z}));
+  assert.ok(10**(final-z)>50 && 10**(final-z)<75);
   assert.ok(Math.abs((await centre()-40*10**-final)-(before-40*10**-z))<.3);
 });
 
@@ -1862,5 +1865,79 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   await page.waitForSelector('#atom-key button',{state:'hidden'});
   await page.keyboard.press('+');
   await page.waitForSelector('#stage span:text-is("Electron density")');
+  assert.deepEqual(errors,[]);
+});
+
+test('a trailing finger preserves pinch momentum, a pause or fresh touch brakes it',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:720},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const touch=await page.context().newCDPSession(page);
+  // Chrome's touchEnd lifts both fingers together. Start with real touches
+  // for pointer capture, then replay the individual lifts at known times.
+  await page.evaluate(()=>{
+    window.ids=[];
+    view.addEventListener('pointerdown',e=>ids.push(e.pointerId));
+  });
+  async function pinch(inward,pause,reverse=false) {
+    const start=Date.now()-500,r=inward?120:60;
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',timestamp:start/1000,
+      touchPoints:[{x:195-r,y:360,id:1},{x:195+r,y:360,id:2}]});
+    await page.evaluate(({r,pause,reverse})=>{
+      const [a,b]=ids.slice(-2);
+      const now=performance.now()-500;
+      function emit(type,pointerId,x,ms) {
+        const e=new PointerEvent(type,{pointerType:'touch',pointerId,clientX:x,clientY:360});
+        Object.defineProperty(e,'timeStamp',{value:now+ms});
+        view.dispatchEvent(e);
+      }
+      const moves=reverse ? [[60,150],[80,140],[100,130],[120,120]] : [[60,90],[120,180-r]];
+      for(const [ms,d] of moves) {
+        emit('pointermove',a,195-d,ms);
+        emit('pointermove',b,195+d,ms);
+      }
+      emit('pointerup',a,195-(180-r),120+pause);
+      emit('pointermove',b,195+(180-r)+(r===60?18:-18),155+pause);
+      emit('pointerup',b,195+(180-r),220+pause);
+    },{r,pause,reverse});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
+  await pinch(false,190);
+  await page.waitForTimeout(380);
+  assert.ok(Math.abs(await readZoom(page)-Math.log10(2))<.001);
+  await pinch(false,20);
+  await page.waitForTimeout(350);
+  await page.touchscreen.tap(195,360);
+  await page.waitForTimeout(100);
+  const stopped=await readZoom(page);
+  assert.ok(stopped>1 && stopped<1.7,stopped);
+  await page.waitForTimeout(350);
+  assert.equal(await readZoom(page),stopped);
+  await pinch(true,20);
+  await page.waitForTimeout(500);
+  assert.ok(await readZoom(page)<stopped-.9);
+  await page.touchscreen.tap(195,360);
+  // A reversal just before lifting must coast in the final direction.
+  await page.waitForTimeout(100);
+  const turned=await readZoom(page);
+  await pinch(false,20,true);
+  await page.waitForTimeout(500);
+  assert.ok(await readZoom(page)<turned);
+  await page.touchscreen.tap(195,360);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForTimeout(100);
+  const base=await readZoom(page);
+  for(const [type,r] of [['touchStart',40],['touchMove',160],['touchEnd',0]]) {
+    await touch.send('Input.dispatchTouchEvent',{type,touchPoints:r ?
+      [{x:195-r,y:360,id:1},{x:195+r,y:360,id:2}] : []});
+  }
+  await page.waitForTimeout(350);
+  assert.ok(Math.abs(await readZoom(page)-base-Math.log10(8))<.001);
   assert.deepEqual(errors,[]);
 });
