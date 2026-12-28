@@ -1,11 +1,14 @@
 // One illustrative block, in metres relative to the leaf on the table.
-// An address stores the cutaway choice in the local frame. No shared
-// mutable switch is needed between search, capture and live cameras.
+// Roof visibility follows the physical span of the short screen side.
 function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   const centre=globe.position(...citySite);
   const closed={x:centre.x+62,y:centre.y,kind:'block',focus:{x:0,y:0}};
-  const open={...closed,open:true};
-  const frame=on=>on?open:closed;
+  const open={...closed,opening:1};
+  function frame(span) {
+    if(span<=12) return open;
+    if(span>=22) return closed;
+    return {...closed,opening:1-refinement(span,12,22)};
+  }
   const detail=leaf.floor?.detail;
   const box=(x,y,w,h)=>({x,y,w,h});
   const lot=box(-9,-10,29,20),house=box(-5.6,-4,9.6,8),room=box(-5.32,-3.72,9.04,7.44);
@@ -42,7 +45,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   function surface(p) {
     if(!within(lot,p)) return;
     if(within(house,p)) {
-      if(!p.site.open) return 'house';
+      if(!(p.site.opening>=.5)) return 'house';
       if(within(door,p)) return 'paving';
       if(within(table,p)) return Math.hypot(p.x-pot.x,p.y-pot.y)<pot.r?'pot':'table';
       return 'room';
@@ -105,7 +108,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
     };
     if(vector<1 || !covers(lot,area)) map();
     if(!overlap(lot,area)) return;
-    const on=p.site.open;
+    const on=p.site.opening ?? 0;
     const inBed=beds.some(b=>covers(b,area));
     const r=Math.hypot(area.w,area.h)/2;
     const potDistance=Math.hypot(p.x-pot.x,p.y-pot.y);
@@ -119,6 +122,17 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
       c.save();normal();
       c.globalAlpha=vector*(1-close);
       drawBlock(c,on,px,area);
+      if(on>0 && on<1) {
+        // Fade one opaque roof. Fading individual overlapping tiles would
+        // make the roof seams opaque long after the room had appeared.
+        const g=buffer(w,h);
+        g.clearRect(0,0,w,h);
+        g.save();g.setTransform(c.getTransform());
+        drawBlock(g,false,px,area,true);
+        g.restore();
+        c.resetTransform();c.globalAlpha*=1-on;
+        c.drawImage(g.canvas,0,0);
+      }
       c.restore();
       if(close) {
         const g=buffer(w,h);
@@ -185,13 +199,11 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
     }
   }
   return {frame,local,nearby,objects,context,inspect,paint,labels,labelAt,maxLabelPixel:.09,
-    localLabels:true,raster:px=>px>.0001,
-    visible:c=>c.centre.site?.kind==='block' && c.pixel*Math.min(c.w,c.h)>.4 &&
-      c.pixel*Math.min(c.w,c.h)<65 && overlap(house,box(c.viewport.min.x,c.viewport.min.y,c.w*c.pixel,c.h*c.pixel))};
+    localLabels:true,raster:px=>px>.0001};
 }
 
 // Building plan in the same metres as the footprints used for picking.
-function drawBlock(c,open,px,area) {
+function drawBlock(c,open,px,area,roofOnly=false) {
   const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
   const disc=(x,y,r,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
   const line=(x,y,u,v,d,color)=>{
@@ -218,6 +230,7 @@ function drawBlock(c,open,px,area) {
     box(x+.88,y+1.06,.87,.82,'#65332399');
     rect(x+.7,y+.82,.66,.62,'#422f29','#edc596',.109);
   };
+  if(roofOnly) return roof(-5.6,-4,9.6,8);
   c.save();
   c.beginPath();c.rect(-9,-10,29,20);c.clip();
   box(-9,-12,29,24,'#c7b9a2');

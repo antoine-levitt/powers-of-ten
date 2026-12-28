@@ -105,12 +105,19 @@ preview would give an incorrect image. The renderer must draw in the
 same projection. The rotated camera test in `tests/atlas.test.cjs` exercises
 the coordinate contract independently of a particular illustration.
 
-The Earth–Moon view uses a plane centred on Earth. Panning changes the
+The Solar System uses a plane centred on Earth. Panning changes the
 position on that plane. A separate point on the globe records which
 longitude and latitude face the viewer. Keep that point when switching
 bodies or restoring a link. At `earthZoom` a point on Earth passes back
 to the globe's projection. The opening view can stay at `earthZoom`
 when a wider scene changes `minZoom`.
+
+The positions in `src/space/bodies.js` are in metres. Drawing, hit testing
+and gesture snapping share the marker visibility rule. At Saturn a metre
+is still distinguishable in these coordinates. To go to molecular scales,
+first establish a local origin as on Earth. Keep the high-resolution
+planet textures incremental. The interactive renderer gives them time
+slices and synchronous captures can finish the same generator directly.
 
 ## Sharing a location
 
@@ -128,8 +135,9 @@ the way through decoding. Adding it to a planetary coordinate can lose
 the entire displacement to rounding. An enclosing scene can delegate
 Earth addresses in the same way. The search box only handles link syntax.
 
-The house uses two frames, `block` and `room`. Both have the same origin
-on the table. The choice of frame determines whether the roof is visible.
+The house uses one `block` frame with an origin on the table. Older
+`room` links also resolve to this frame. Derive roof visibility from
+the physical width of the short screen side each time the camera moves.
 The footprints in `src/earth/house.js` determine which surface owns a
 point and where to clip each drawing. Test a boundary by panning across
 it in both directions, sampling the drawing on either side and reopening

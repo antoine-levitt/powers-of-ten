@@ -10,6 +10,9 @@ if(!out || base && path.resolve(out)===path.resolve(base))
 // Start at a topic or [longitude, latitude]. Subsequent entries are
 // metres per CSS pixel or a pan by a fraction of the viewport.
 const routes={
+  orbits:['solar',2.7e10,6e9,1.4e9,3e8,5e7,4.7e6],
+  rings:['rings',1e6,140000,8200,510,37,2,.48,.12,.026,.008],
+  house:['house',.065,.047,.042,.034,.022,.005,.001,.00011,1e-6,1e-10,1e-12],
   magnesium:['pigmentMg',2.5e-12,6.8e-13,1.5e-13,2e-15,4e-17,1e-12],
   hydrogen:['waterH',2.5e-12,6.8e-13,1.5e-13,2e-15,8e-18,1e-12],
   coast:[[3.35,36.86],700,470,250,145,135,80,250],

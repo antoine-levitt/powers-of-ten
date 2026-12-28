@@ -138,7 +138,7 @@ function withAtoms(parent) {
     return site;
   }
   function navigation(c) {
-    const nav=parent.navigation();
+    const nav=parent.navigation(c);
     const entry=()=>c.base*10**-parent.maxZoom;
     function frame(centre) {
       const {site}=centre;

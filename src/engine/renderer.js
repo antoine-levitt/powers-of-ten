@@ -3,7 +3,7 @@
 function atlasRenderer(canvas,scene,invalidate) {
   const leaf=leafArtwork(scene,invalidate);
   const planet=planetRenderer(scene,invalidate,leaf);
-  const space=spaceRenderer(scene.globe,planet);
+  const space=spaceRenderer(scene.globe,planet,invalidate);
   function draw(ctx,v,dpr,moving) {
     if(v.site?.space) return space(ctx,v,dpr);
     if(v.site?.atom) return scene.atomic.paint(ctx,v,dpr,moving,draw);

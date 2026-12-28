@@ -193,7 +193,8 @@ function onEarth(leaf,sheet) {
   const stands={wood:'grove',farm:'farm',garden:'garden'};
   const sites={
     tree:()=>tree,shore:()=>shore,
-    block:()=>block.frame(false),room:()=>block.frame(true),
+    // Older links used a separate room frame for a manually lifted roof.
+    block:()=>block.frame(24),room:()=>block.frame(12),
     wood:p=>materialSite('wood',p),city:p=>materialSite('city',p),
     desert:p=>materialSite('desert',p),sea:p=>materialSite('sea',p),snow:p=>materialSite('snow',p)
   };
@@ -203,7 +204,7 @@ function onEarth(leaf,sheet) {
       const frames=[{x,y}];
       if(site) {
         const {x,y}=site.landing ?? site;
-        const type=site.open ? 'room' : stands[site.habitat] ?? site.kind;
+        const type=stands[site.habitat] ?? site.kind;
         frames.push({type,x,y});
       }
       return frames;
@@ -225,11 +226,11 @@ function onEarth(leaf,sheet) {
     const region=kind(p);
     return models[region].habitat?.(p) ?? region;
   }
-  function place(anchor,dx,dy,px,current) {
+  function place(anchor,dx,dy,px,current,span) {
     if(px<.24) {
       const q=block.local(anchor);
       if(block.nearby({x:q.x-dx,y:q.y-dy},px)) {
-        const site=anchor.site?.kind==='block'?anchor.site:block.frame(current?.open);
+        const site=block.frame(span);
         return {x:q.x-dx,y:q.y-dy,site};
       }
     }
@@ -269,7 +270,7 @@ function onEarth(leaf,sheet) {
   }
   // Offsets are signed metres in the tangent plane. Keep local points
   // local even when a screen point is only a fraction of a nanometre away.
-  function navigation() {
+  function navigation(camera) {
     let lastPlot;
     function world(centre,dx,dy,px) {
       const t=globe.curvature(px);
@@ -283,7 +284,7 @@ function onEarth(leaf,sheet) {
     function anchor(centre,point,dx,dy,px) {
       const t=globe.curvature(px);
       const next=t ? globe.offset(absolute(point),dx,dy,true,t) :
-        place(point,dx,dy,px,centre.site ?? lastPlot);
+        place(point,dx,dy,px,centre.site ?? lastPlot,px*Math.min(camera.w,camera.h));
       // Retain one stand through a short excursion above the canopy.
       if(next.site?.habitat || next.site?.kind==='block') lastPlot=next.site;
       else if(lastPlot) {

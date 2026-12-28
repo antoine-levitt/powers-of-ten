@@ -17,7 +17,7 @@ async function inspectPoint(page) {
 // Measure the rendered scale independently of the gesture that set it.
 const readZoom=page=>page.evaluate(()=>{
   const [length,unit]=document.querySelector('#ruler span').textContent.split(' ');
-  const metres=length*{km:1000,m:1,cm:.01,mm:.001,'µm':1e-6,nm:1e-9,'Å':1e-10,pm:1e-12,fm:1e-15}[unit];
+  const metres=length*{au:149597870700,km:1000,m:1,cm:.01,mm:.001,'µm':1e-6,nm:1e-9,'Å':1e-10,pm:1e-12,fm:1e-15}[unit];
   const pixels=parseFloat(document.querySelector('#ruler div').style.width);
   const scene=specimens.leaf.scene;
   const camera=new Camera(scene);
@@ -1297,7 +1297,7 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
   const frames=await page.evaluate(async()=>{
     const names=[],points=[];
     for(const key of ['+','-']) {
-      for(let i=0;i<75;i++) {
+      for(let i=0;i<(key==='+'?75:100);i++) {
         window.dispatchEvent(new KeyboardEvent('keydown',{key}));
         await new Promise(requestAnimationFrame);
         names.push(document.querySelector('#stage span').textContent);
@@ -1311,7 +1311,8 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
   assert.ok(frames.points.includes('Magnesium · Mg'));
   assert.equal(frames.points[74],'Proton');
   assert.ok(frames.names.slice(75).includes('Earth'));
-  assert.equal(frames.names.at(-1),'Earth and Moon');
+  assert.ok(frames.names.slice(75).includes('Earth and Moon'));
+  assert.equal(frames.names.at(-1),'Solar System');
   await page.tap('#home');
   await page.waitForSelector('#stage span:text-is("Earth")');
   assert.equal(await readZoom(page),start);
@@ -2206,6 +2207,8 @@ test('atlas tree covers the search index once and follows shared branches',
   });
   assert.deepEqual(issues,[]);
   await page.tap('.expand');
+  await page.tap('button[aria-label="Branches of Solar System"]');
+  await page.tap('button[aria-label="Branches of Inner planets"]');
   await page.tap('button[aria-label="Branches of Earth and Moon"]');
   await page.tap('button[aria-label="Branches of Earth"]');
   await page.tap('button[aria-label="Branches of Snowfield"]');
@@ -2439,7 +2442,7 @@ test('copy a location, open it in search and on another screen, or copy manually
   assert.deepEqual(errors,[]);
 });
 
-test('city boundaries, enclosure and a reversible roof agree across visits',
+test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
   {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -2449,9 +2452,10 @@ test('city boundaries, enclosure and a reversible roof agree across visits',
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(atlasURL+'#leaf/locate-house');
   await page.waitForSelector('#stage span:text-is("House")');
-  await page.tap('#roof');
+  assert.equal(await page.locator('#roof').count(),0);
+  await page.keyboard.press('+');
   await page.waitForSelector('#stage span:text-is("Living room")');
-  await page.tap('#roof');
+  await page.keyboard.press('-');
   await page.waitForSelector('#stage span:text-is("House")');
   const results=await page.evaluate(()=>{
     const {scene}=specimens.leaf;
@@ -2477,8 +2481,17 @@ test('city boundaries, enclosure and a reversible roof agree across visits',
       throw Error('Incorrect garden and road pixels '+JSON.stringify([grass,asphalt]));
     const garden=at({...city,x:city.x+71},.019);
     const fromGarden=at(c.world({x:c.middle.x+3/.019,y:c.middle.y}),.019);
+    const roofViews=[24,17,12,17,24].map(span=>{
+      const view=at(get('house').target,span/c.w);
+      specimens.leaf.draw.drawTo(g,c.viewport,1);
+      const colour=sample(-2);
+      const restored=atlasLocation.restore(scene,1280,720,atlasLocation.parse(atlasLocation.link(c),scene));
+      if(Math.abs((restored.centre.site.opening??0)-(c.centre.site.opening??0))>1e-8)
+        throw Error('Roof did not reopen at the same opacity');
+      return {topic:view[1],colour,opacity:c.centre.site.opening??0};
+    });
     const route=[-.8,2,3.8,6,12,6,3.8,2,-.8].map(x=>
-      at({site:scene.globe.models.block.frame(true),x,y:x===-.8?0:1.55},.005)[0]);
+      at({site:scene.globe.models.block.frame(12),x,y:x===-.8?0:1.55},.005)[0]);
     const pot=get('pot').target;
     const leaf=at(pot,c.base*10**-scene.maxZoom);
     const link=atlasLocation.parse(atlasLocation.link(c),scene);
@@ -2489,15 +2502,22 @@ test('city boundaries, enclosure and a reversible roof agree across visits',
     const water=atlasLocation.restore(scene,432,768,saved);
     const inclusion=at(water.centre,water.pixel);
     const roof=[432,920].map(w=>{c.resize(w,1600);return at(get('roof').target,.35/w)[1];});
-    return {street,garden,fromGarden,route,leaf,reopened:reopened.topic,open:restored.centre.site.open,stoma,inclusion,roof};
+    return {street,garden,fromGarden,roofViews,route,leaf,reopened:reopened.topic,opening:restored.centre.site.opening,stoma,inclusion,roof};
   });
   assert.equal(results.garden[1],'garden');
   assert.equal(results.street[1],'street');
   assert.deepEqual(results.street,results.fromGarden);
+  const frames=results.roofViews;
+  assert.equal(frames[0].topic,'house');
+  assert.equal(frames[2].topic,'room');
+  assert.ok(frames[1].opacity>.25 && frames[1].opacity<.75);
+  assert.notDeepEqual(frames[0].colour,frames[2].colour);
+  assert.deepEqual(frames[0],frames[4]);
+  assert.deepEqual(frames[1],frames[3]);
   assert.deepEqual(results.route,['table','room','paving','paving','street','paving','paving','room','table']);
   assert.equal(results.leaf[0],'pigmentMg');
   assert.equal(results.reopened,'pigmentMg');
-  assert.equal(results.open,true);
+  assert.equal(results.opening,1);
   assert.equal(results.stoma[1],'stoma');
   assert.doesNotMatch(results.stoma[2],/Chloroplast/);
   assert.equal(results.inclusion[1],'water',JSON.stringify(results.inclusion));
@@ -2553,5 +2573,81 @@ test('Earth and Moon share one scale and preserve the facing hemisphere across a
   await page.tap('#space-nav [data-target=earthMoon]');
   await page.waitForSelector('#labels.visible text:text-is("Earth")');
   await page.waitForSelector('#labels.visible text:text-is("Moon")');
+  assert.deepEqual(errors,[]);
+});
+
+test('solar orbits, planet markers and the ring sample agree with the camera at every scale',
+  {skip:!chromium && 'requires playwright-core',timeout:24000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:780},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-solar');
+  await page.waitForSelector('#labels.visible text:text-is("Saturn")');
+  assert.match(await page.textContent('#ruler span'),/ au$/);
+  const issues=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf;
+    const c=new Camera(scene);c.resize(390,780);
+    const results=[];
+    const canvas=document.createElement('canvas');
+    canvas.width=c.w;canvas.height=c.h;
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    function render() {
+      draw.drawTo(ctx,c.viewport,1);
+      const {x,y}=c.middle;
+      return Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3);
+    }
+    function visit(key) {
+      const {target,pixel}=scene.space.view(key,c);
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      return target;
+    }
+    for(const body of solarBodies) {
+      const p=visit(body.topic);
+      const rgb=render();
+      if(Math.max(...rgb)<45) results.push(['dark disc',body.topic,rgb]);
+      if(body.orbit) {
+        const d=Math.hypot(p.x-worlds.sun.x,p.y-worlds.sun.y);
+        if(Math.abs(d-body.au*149597870700)>.01) results.push(['distance',body.topic,d]);
+      }
+    }
+    for(const key of ['solar','inner','earthMoon','saturn','ringIce']) {
+      const p=visit(key);
+      const link=atlasLocation.parse(atlasLocation.link(c),scene);
+      const q=atlasLocation.restore(scene,1400,768,link);
+      if(Math.hypot(p.x-q.centre.x,p.y-q.centre.y)>.001 || Math.abs(c.pixel*390/(q.pixel*768)-1)>1e-8)
+        results.push(['reopened',key]);
+    }
+    const p=visit('rings');
+    for(const span of [5e7,1e6,1e4,300,30,7,1.5,30,300,1e6,5e7]) {
+      c.place(c.centre,c.middle,Math.log10(c.base*390/span));
+      const rgb=render();
+      if(Math.hypot(c.centre.x-p.x,c.centre.y-p.y)>.001 || Math.abs(c.pixel*390/span-1)>1e-8)
+        results.push(['drift',span]);
+      if((span<=30 || span>=1e4) && Math.max(...rgb)<50) results.push(['missing ring',span,rgb]);
+    }
+    const legacy=atlasLocation.parse('#view/1/12,-0.75,0.65/room,-5651614,858424',scene);
+    const room=atlasLocation.restore(scene,390,780,legacy);
+    if(!(room.centre.site.opening>.99)) results.push('legacy room');
+    return results;
+  });
+  assert.deepEqual(issues,[]);
+  // A single touch on a planet label does not navigate. A double tap
+  // should approach that body even when its true disc is subpixel.
+  const label=page.locator('#labels text:text-is("Saturn")');
+  const box=await label.boundingBox();
+  const tap=()=>page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  await tap();
+  assert.equal(await page.textContent('#stage span'),'Solar System');
+  await tap();
+  await page.waitForSelector('#stage span:text-is("Saturn")');
+  await page.tap('#space-nav [data-target="inner"]');
+  await page.waitForSelector('#stage span:text-is("Inner planets")');
+  await page.waitForSelector('#labels.visible text:text-is("Mars")');
+  await page.tap('#space-nav [data-target="earth"]');
+  await page.waitForSelector('#space-nav',{state:'hidden'});
+  assert.equal(await page.textContent('#stage span'),'Earth');
   assert.deepEqual(errors,[]);
 });

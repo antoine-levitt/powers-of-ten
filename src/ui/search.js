@@ -21,8 +21,7 @@ const atlasIndex=(()=>{
       const {w,h}=camera;
       return {target,pixel:pixel ?? (span ? span/Math.min(w,h) : scene.woodland(w,h))};
     }});
-  for(const [topic,name,terms] of [['moon','Moon','satellite lunar craters maria'],
-    ['earthMoon','Earth and Moon','space distance solar system orbit']]) entries.push({
+  for(const [topic,name,terms] of solarTopics) entries.push({
       id:'leaf',topic,name,terms,enclosing:true,planet:true,
       view:(scene,camera)=>scene.space.view(topic,camera)
     });
@@ -49,13 +48,13 @@ const atlasIndex=(()=>{
     }
   });
   for(const [topic,name,span,x,y,terms] of [
-    ['house','House',24,2,0,'home city block building roof cutaway'],
+    ['house','House',24,0,0,'home city block building roof cutaway'],
     ['room','Living room',12,-.75,.65,'house interior cutaway doorway'],
     ['table','Wooden table',3,-.38,0,'furniture dining room wood'],
     ['pot','Potted plant',.46,0,0,'houseplant flowerpot potting soil']
   ]) entries.push({id:'leaf',topic,name,terms,enclosing:true,planet:true,
     view(scene,camera) {
-      const site=scene.globe.models.block.frame(topic!=='house');
+      const site=scene.globe.models.block.frame(span);
       return {target:{x,y,site},pixel:span/Math.min(camera.w,camera.h)};
     }
   });

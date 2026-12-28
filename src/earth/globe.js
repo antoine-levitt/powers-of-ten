@@ -244,6 +244,10 @@ function planetRenderer(scene,invalidate,child) {
     }
     c.restore();
   }
+  // At interplanetary scales a few pixels of Earth should not initialise
+  // a graphics context or fetch two full-size maps.
+  draw.thumbnail=(c,p,step)=>(cpu??=softwareGlobe())(c,[preview(0),preview(1),preview(2)],
+    globe.angles(p),step/globe.R,1,0);
   draw.satellite=satellite;
   draw.revision=0;
   draw.refine=landscapeRefinement(globe,satellite);

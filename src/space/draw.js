@@ -1,25 +1,28 @@
 // Fixed illustrative lunar albedo. Foreshorten crater rims towards the
 // limb and light the globe separately so the relief survives reductions.
-function lunarDisc() {
-  const size=960,mid=size/2,canvas=document.createElement('canvas');
+function* lunarDisc(size) {
+  const mid=size/2,canvas=document.createElement('canvas');
   canvas.width=canvas.height=size;
   const c=canvas.getContext('2d'),img=c.createImageData(size,size);
   const {noise,clip}=terrain;
   const seas=[[-.39,-.25,.4,.32],[-.18,-.46,.32,.26],[.16,-.28,.19,.2],
     [.38,-.1,.19,.17],[.57,.14,.12,.17],[.65,-.27,.13,.1],[-.62,.12,.14,.2],[-.32,.16,.13,.11]];
-  for(let j=0,k=0;j<size;j++) for(let i=0;i<size;i++,k+=4) {
-    const x=(i+.5-mid)/mid,y=(j+.5-mid)/mid,d=x*x+y*y;
-    if(d>1) continue;
-    const z=Math.sqrt(1-d),u=x/(.5+.5*z),v=y/(.5+.5*z);
-    const hills=noise(u*13,v*13),stone=noise(u*57,v*57),sand=noise(200*u,200*v);
-    let basin=-1;
-    for(const [a,b,r,s] of seas) basin=Math.max(basin,1-((x-a)/r)**2-((y-b)/s)**2);
-    const patch=noise(6*x+4,6*y-7);
-    const plain=clip(3.4*(basin+.48*patch+.46*hills+.29*stone+.14*sand-.07));
-    const shade=174+29*noise(u*6,v*6)+35*hills+26*stone+30*sand-59*plain;
-    const light=.48+.67*Math.sqrt(Math.max(0,.94*z-.32*x-.23*y));
-    const l=light*shade;
-    img.data[k]=l+9;img.data[k+1]=l+5;img.data[k+2]=l-1+plain*5;img.data[k+3]=255;
+  for(let j=0,k=0;j<size;j++) {
+    if(j%8===0) yield;
+    for(let i=0;i<size;i++,k+=4) {
+      const x=(i+.5-mid)/mid,y=(j+.5-mid)/mid,d=x*x+y*y;
+      if(d>1) continue;
+      const z=Math.sqrt(1-d),u=x/(.5+.5*z),v=y/(.5+.5*z);
+      const hills=noise(u*13,v*13),stone=noise(u*57,v*57),sand=noise(200*u,200*v);
+      let basin=-1;
+      for(const [a,b,r,s] of seas) basin=Math.max(basin,1-((x-a)/r)**2-((y-b)/s)**2);
+      const patch=noise(6*x+4,6*y-7);
+      const plain=clip(3.4*(basin+.48*patch+.46*hills+.29*stone+.14*sand-.07));
+      const shade=174+29*noise(u*6,v*6)+35*hills+26*stone+30*sand-59*plain;
+      const light=.48+.67*Math.sqrt(Math.max(0,.94*z-.32*x-.23*y));
+      const l=light*shade;
+      img.data[k]=l+9;img.data[k+1]=l+5;img.data[k+2]=l-1+plain*5;img.data[k+3]=255;
+    }
   }
   c.putImageData(img,0,0);
   c.translate(mid,mid);c.scale(mid,mid);
@@ -27,6 +30,7 @@ function lunarDisc() {
   let seed=812;
   const random=()=> (seed=(1664525*seed+1013904223)>>>0)/4294967296;
   for(let i=0;i<4200;i++) {
+    if(i%180===0) yield;
     const t=random()*Math.PI*2,r=Math.sqrt(random());
     const x=r*Math.cos(t),y=r*Math.sin(t);
     const a=.0012+.021*random()**8;
@@ -47,46 +51,126 @@ function lunarDisc() {
   return filteredImage(canvas);
 }
 
-function spaceRenderer(globe,planet) {
-  let earth,face,moon,revision;
-  function disc(facing) {
-    if(earth && face===facing && revision===planet.revision) return earth;
+function spaceRenderer(globe,planet,invalidate) {
+  let earth,face,earthSize=0,revision;
+  function disc(facing,size) {
+    const resolution=size<125?144:size<430?352:896;
+    if(earth && face.x===facing.x && face.y===facing.y && revision===planet.revision && earthSize>=resolution) return earth;
     const c=document.createElement('canvas');
-    c.width=c.height=896;
+    earthSize=c.width=c.height=resolution;
     const ctx=c.getContext('2d');
-    planet.satellite(ctx,facing,30000,2.16*globe.R/c.width);
+    const step=2.16*globe.R/c.width;
+    if(resolution<896) planet.thumbnail(ctx,facing,step);
+    else planet.satellite(ctx,facing,30000,step);
     // Keep only the atmospheric halo around the disc.
     ctx.globalCompositeOperation='destination-in';
-    const halo=ctx.createRadialGradient(448,448,416,448,448,448);
+    const a=resolution/2;
+    const halo=ctx.createRadialGradient(a,a,a/1.08,a,a,a);
     halo.addColorStop(0,'black');halo.addColorStop(1,'transparent');
-    ctx.fillStyle=halo;ctx.fillRect(0,0,896,896);
+    ctx.fillStyle=halo;ctx.fillRect(0,0,resolution,resolution);
     face=facing;revision=planet.revision;
     return earth=filteredImage(c);
   }
+  // Continue the same generator when a pan cancels the last frame's
+  // time slice. Only one non-Earth disc can fill the screen at a time.
+  const textures=new Map();
+  function texture(b,size,defer) {
+    const generate=n=>b===worlds.moon?lunarDisc(n):planetDisc(b,n);
+    const resolution=b===worlds.moon?960:768;
+    const sample=textures.get(b) ?? {};
+    textures.delete(b);
+    textures.set(b,sample);
+    if(textures.size>4) textures.delete(textures.keys().next().value);
+    function finish(rows) {
+      let result;
+      do {result=rows.next();} while(!result.done);
+      return result.value;
+    }
+    const detail=size>112;
+    if(!sample.image && (!detail || defer)) sample.image=finish(generate(128));
+    if(detail && !sample.full) {
+      sample.job??=generate(resolution);
+      if(defer && invalidate) defer(()=>{
+        if(sample.full) return true;
+        const result=sample.job.next();
+        if(!result.done) return false;
+        sample.image=result.value;
+        sample.full=true;
+        sample.job=null;
+        invalidate();
+        return true;
+      });
+      else {
+        sample.image=finish(sample.job);
+        sample.full=true;
+        sample.job=null;
+      }
+    }
+    return sample.image(size);
+  }
+  function halo(g,x,y,r,color) {
+    const fade=g.createRadialGradient(x,y,0,x,y,r);
+    fade.addColorStop(0,color+'c0');fade.addColorStop(.33,color+'43');fade.addColorStop(1,color+'00');
+    g.fillStyle=fade;g.fillRect(x-r,y-r,r*2,r*2);
+  }
   return (g,v,dpr)=>{
     const {width:w,height:h}=g.canvas,step=v.pixel/dpr;
+    const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};
     const x=-v.min.x/step,y=-v.min.y/step,m=y-lunarDistance/step;
     g.save();g.resetTransform();
-    g.fillStyle='#030812';g.fillRect(0,0,w,h);
-    for(let i=0;i<Math.min(1900,w*h/1400);i++) {
+    g.fillStyle='#040a15';g.fillRect(0,0,w,h);
+    const stars=Math.min(1800,w*h/(760*dpr*dpr));
+    for(let i=0;i<stars;i++) {
       const t=terrain.hash(i,80);
-      g.fillStyle=['#a3baca40','#c3dbfc59','#d7dde526','#f8e6c94a'][i%4];
-      const r=dpr*(.45+(i%17===0?.85:.38));
+      g.fillStyle=['#a3baca72','#c3dbfc59','#d7dde539','#f8e6c94a'][i%4];
+      const r=dpr*(.58+(i%17===0?.85:.38));
       g.fillRect(w*(t&65535)/65536,h*(t>>>16)/65536,r,r);
     }
-    const show=(cy,r)=>x+r>0 && x-r<w && cy+r>0 && cy-r<h;
-    const re=globe.R/step,rm=lunarRadius/step;
-    if(show(y,re*1.08)) {
-      const a=re*1.08;
-      g.drawImage(disc(v.site.facing)(2*a),x-a,y-a,2*a,2*a);
+    // Draw the same orbits during a pan, with the smaller orbits
+    // emerging as the distance between them becomes legible.
+    const sx=(worlds.sun.x-v.min.x)/step,sy=(worlds.sun.y-v.min.y)/step;
+    const radius=astronomicalUnit/v.pixel;
+    if(radius>4 && radius<50000) {
+      g.lineWidth=dpr;
+      for(const b of solarBodies) if(b.orbit) {
+        const r=b.orbit/step;
+        if(Math.abs(Math.hypot(sx-w/2,sy-h/2)-r)>Math.hypot(w,h)/2) continue;
+        g.globalAlpha=refinement(r/dpr,4,22)*(1-refinement(radius,1300,50000));
+        g.strokeStyle='#88afd473';
+        g.beginPath();g.arc(sx,sy,r,0,Math.PI*2);g.stroke();
+      }
+      g.globalAlpha=1;
     }
-    if(show(m,rm)) {
-      moon??=lunarDisc();
-      g.drawImage(moon(2*rm),x-rm,m-rm,2*rm,2*rm);
+    for(const b of solarBodies) {
+      const cx=(b.x-v.min.x)/step,cy=(b.y-v.min.y)/step,r=b.r/step;
+      const reach=Math.max(16*dpr,r*(b===worlds.saturn?2.36:b===worlds.sun?3:1.08));
+      if(cx+reach<0 || cy+reach<0 || cx-reach>w || cy-reach>h) continue;
+      const marker=bodyMarker(b,v.pixel),visibility=bodyVisibility(b,v.pixel);
+      if(!visibility) continue;
+      if(b===worlds.sun) halo(g,cx,cy,Math.max(33*dpr,r*2.7),b.color);
+      if(marker) {
+        g.globalAlpha=marker*visibility;
+        const size=dpr*(b===worlds.sun?5:3.1);
+        halo(g,cx,cy,size*3.7,b.color);
+        g.fillStyle=b.color;g.beginPath();g.arc(cx,cy,size,0,Math.PI*2);g.fill();
+        g.strokeStyle=b.color+'88';g.lineWidth=.8*dpr;
+        g.beginPath();g.arc(cx,cy,size+3*dpr,0,Math.PI*2);g.stroke();
+        g.globalAlpha=1;
+      }
+      if(marker===1) continue;
+      g.globalAlpha=1-marker;
+      const saturn=b===worlds.saturn;
+      if(r<1e6 && cx+r*1.08>0 && cy+r*1.08>0 && cx-r*1.08<w && cy-r*1.08<h) {
+        const a=b===worlds.earth?r*1.08:r;
+        const source=b===worlds.earth?disc(v.site.facing,2*a)(2*a):texture(b,2*a,v.defer);
+        g.drawImage(source,cx-a,cy-a,2*a,2*a);
+      }
+      if(saturn) saturnRings.draw(g,p,step);
+      g.globalAlpha=1;
     }
     // A graduated baseline sits beside the discs. The end ticks align
     // with the centres, even when the centres fall between pixels.
-    if(y-m<h*1.4 && x>w*.13 && x<w*.87) {
+    if(y-m>75*dpr && y-m<h*1.4 && x>w*.13 && x<w*.87) {
       const a=x+(x>w*.56?-1:1)*Math.min(82*dpr,w*.19);
       g.lineWidth=dpr;g.strokeStyle='#a2c6e182';g.beginPath();g.moveTo(a,m);g.lineTo(a,y);
       const tick=(b,d)=>{g.moveTo(a-d*dpr,b);g.lineTo(a+d*dpr,b);};

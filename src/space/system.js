@@ -1,25 +1,43 @@
-// Orthographic plane in metres, Earth at the origin. A separate pair of
-// coordinates says which longitude and latitude face us. The same plane
-// can be panned without rotating Earth or disturbing a lunar bookmark.
-const lunarDistance=384400000,lunarRadius=1740000;
+// One Earth-centred plane, in metres. The longitude and latitude facing
+// the viewer remain independent of the camera position in this plane.
 const inSpace=p=>p?.site?.space;
-function earthMoon(parent) {
+const orbitSpan=70*astronomicalUnit;
+const distanceFrom=(p,b)=>Math.hypot(p.x-b.x,p.y-b.y);
+function solarSystem(parent) {
   const globe=parent.globe,R=globe.R,D=lunarDistance;
   const site=facing=>({space:true,facing});
-  const earth=terrain.scene('earth','Earth','Earth and Moon');
-  const moon=terrain.scene('moon','Moon','Earth and Moon');
-  const pair=terrain.scene('earthMoon','Earth and Moon');
-  const distanceToMoon=p=>Math.hypot(p.x,p.y+D);
-  const distanceToEarth=p=>Math.hypot(p.x,p.y);
-  const subject=p=>distanceToEarth(p)<=R?earth:distanceToMoon(p)<=lunarRadius?moon:pair;
-  const zoomFor=(c,span)=>Math.log10(c.base*Math.min(c.w,c.h)/span);
-  const fit=c=>D/Math.max(c.h*.54,c.h-330);
+  const solar=terrain.scene('solar','Solar System');
+  const inner=terrain.scene('inner','Inner planets','Solar System');
+  const pair=terrain.scene('earthMoon','Earth and Moon','Solar System');
+  const rings=terrain.scene('rings','Rings of Saturn','Solar System','Saturn');
+  const ice=terrain.scene('ringIce','Ice fragment','Saturn','Rings of Saturn');
+  const scenes=new Map();
+  for(const b of solarBodies) {
+    const group=b===worlds.earth || b===worlds.moon ? pair : b.au && b.au<2 ? inner : solar;
+    const scene=terrain.scene(b.topic,b.title,group.title);
+    if(b.au) scene.observation=b.au+' au from the Sun';
+    scenes.set(b,scene);
+  }
+  const short=c=>Math.min(c.w,c.h);
+  const zoomFor=(c,span)=>Math.log10(c.base*short(c)/span);
+  const fit=(c,width)=>width/Math.min(c.w*.89,Math.max(c.h*.51,c.h-285));
   function view(topic,c) {
     const frame=inSpace(c.centre)?c.centre.site:site(c.centre?globe.absolute(c.centre):globe.start);
-    const target={site:frame,x:0,y:topic==='moon'?-D:topic==='earth'?0:-D/2};
-    const pixel=topic==='moon' ? 2*lunarRadius/Math.min(c.w*.78,c.h*.53) :
-      topic==='earth' ? parent.overview(c.w,c.h) : fit(c);
-    return {target,pixel};
+    const b=worlds[topic];
+    let point=b,pixel;
+    if(topic==='earth') pixel=parent.overview(c.w,c.h);
+    else if(topic==='earthMoon') {
+      point={x:0,y:-D/2};
+      pixel=D/Math.max(c.h*.54,c.h-330);
+    } else if(topic==='solar' || topic==='inner') {
+      point=worlds.sun;
+      pixel=fit(c,(topic==='solar'?61:3.14)*astronomicalUnit);
+    } else if(topic==='rings' || topic==='ringIce') {
+      point=saturnRings.focus;
+      pixel=(topic==='rings'?55e6:7)/short(c);
+    } else if(b===worlds.saturn) pixel=fit(c,2*saturnRings.outer);
+    else pixel=2*b.r/Math.min(c.w*.78,c.h*.53);
+    return {target:{site:frame,x:point.x,y:point.y},pixel};
   }
   function project(p,frame) {
     if(inSpace(p)) return {...p,site:frame};
@@ -28,15 +46,25 @@ function earthMoon(parent) {
   function ground(p) {
     return inSpace(p)?globe.offset(p.site.facing,p.x,p.y):p;
   }
+  function closest(p,range=Infinity,pixel=0) {
+    let found;
+    for(const b of solarBodies) {
+      const d=distanceFrom(p,b);
+      if(d<range && (!pixel || bodyVisibility(b,pixel)>.5)) {range=d;found=b;}
+    }
+    return found;
+  }
   function navigation(c) {
     const nav=parent.navigation(c);
-    const plane=(p,z)=>z<c.earthZoom-1e-10 || inSpace(p) && distanceToEarth(p)>R;
+    const plane=(p,z)=>z<c.earthZoom-1e-10 || inSpace(p) && distanceFrom(p,worlds.earth)>R;
     function limit(p,z) {
       if(!plane(p,z)) return nav.limit(ground(p),z);
       if(!inSpace(p)) return z;
-      // Keep at least one world within reach when zooming into the gap.
-      const earthGap=distanceToEarth(p)-R,moonGap=distanceToMoon(p)-lunarRadius;
-      const minimum=earthGap<moonGap ? Math.max(1.7*earthGap,2*R) : Math.max(1.7*moonGap,1.3e6);
+      // Preserve a nearby landmark when the user aims at empty sky.
+      const b=closest(p);
+      if(b===worlds.saturn && saturnRings.contains(p)) return Math.min(z,zoomFor(c,1));
+      const gap=Math.max(0,distanceFrom(p,b)-b.r);
+      const minimum=Math.max(2.2*gap,b===worlds.earth?2*R:.75*b.r);
       return Math.min(z,zoomFor(c,minimum));
     }
     function place(centre,p,dx,dy,px) {
@@ -48,10 +76,9 @@ function earthMoon(parent) {
         return {x:0,y:0,site:site(globe.absolute(p))};
       const frame=inSpace(p)?p.site:inSpace(centre)?centre.site:site(globe.absolute(centre));
       const q=project(p,frame);
-      const margin=px*Math.min(c.w,c.h)*.42+Math.min(lunarRadius,px*Math.min(c.w,c.h));
-      const x=Math.min(margin,Math.max(-margin,q.x-dx));
-      const y=Math.min(margin,Math.max(-D-margin,q.y-dy));
-      return {x,y,site:frame};
+      const edge=32*astronomicalUnit;
+      const clamp=(a,b)=>Math.max(b-edge,Math.min(b+edge,a));
+      return {x:clamp(q.x-dx,worlds.sun.x),y:clamp(q.y-dy,worlds.sun.y),site:frame};
     }
     function world(p,dx,dy,px) {
       return inSpace(p)?{x:p.x+dx,y:p.y+dy,site:p.site}:nav.world(p,dx,dy,px);
@@ -61,7 +88,7 @@ function earthMoon(parent) {
       const pt=project(q,p.site);
       return {x:pt.x-p.x,y:pt.y-p.y};
     }
-    return {...nav,world,offset,limit,place,minZoom:()=>zoomFor(c,1.2e9)};
+    return {...nav,world,offset,limit,place,minZoom:()=>zoomFor(c,2*orbitSpan)};
   }
   const address={
     encode(p) {
@@ -72,9 +99,9 @@ function earthMoon(parent) {
     decode(span,frames) {
       const [p,f]=frames;
       if(f?.type!=='space') return parent.address.decode(span,frames);
-      if(frames.length!==2 || span<1.29e6 || span>1.201e9 ||
+      if(frames.length!==2 || span<.999 || span>2.001*orbitSpan ||
         Math.max(Math.abs(f.x),Math.abs(f.y))>5e7 ||
-        Math.abs(p.x)>6e8 || Math.abs(p.y)>1e9) return;
+        Math.max(Math.abs(p.x),Math.abs(p.y))>34*astronomicalUnit) return;
       return (c,z)=>{
         c.place({...p,site:site({x:f.x,y:f.y})},c.middle,z);
         return true;
@@ -82,36 +109,60 @@ function earthMoon(parent) {
     }
   };
   const stage=(px,p)=>inSpace(p)?{pixel:px}:parent.stage(px,p);
+  function region(p,span) {
+    if(span<3e9 && distanceFrom(p,worlds.earth)<D+span) return pair;
+    if(span<5*astronomicalUnit && distanceFrom(p,worlds.sun)<2*astronomicalUnit) return inner;
+    return solar;
+  }
+  function detail(b,p) {
+    const scene=scenes.get(b);
+    if(!b.orbit) return scene;
+    const axis={x:(b.x-worlds.sun.x)/b.orbit,y:(b.y-worlds.sun.y)/b.orbit};
+    const x=b.x-p.x,y=b.y-p.y,end=x*axis.x+y*axis.y;
+    return {...scene,measure:{axis,start:end-b.orbit,end,offset:y*axis.x-x*axis.y}};
+  }
   function inspect(p,level) {
     if(!inSpace(p)) return parent.inspect(p,level);
-    const hit=subject(p);
+    const px=level.pixel,b=closest(p,Infinity,px);
+    if(b===worlds.saturn && saturnRings.contains(p))
+      return px<.06 && saturnRings.particle(p)?ice:rings;
+    if(distanceFrom(p,b)<=Math.max(b.r,px*7)) return detail(b,p);
+    const hit=region(p,px*500);
     if(hit!==pair) return hit;
     return {...pair,observation:'Centre to centre · 384,400 km',
       measure:{axis:{x:0,y:1},start:-D-p.y,end:-p.y,offset:p.x}};
   }
   function context(c,hit,p=c.centre) {
     if(!inSpace(p)) return parent.context(c,hit,p);
-    const span=c.pixel*Math.min(c.w,c.h);
-    if(span<15e6 && distanceToMoon(p)<lunarRadius+span*.4) return moon;
-    if(span<31e6 && distanceToEarth(p)<R+span*.4) return earth;
-    return pair;
+    const span=c.pixel*short(c),b=closest(p);
+    if(b===worlds.saturn && span<140e6 && saturnRings.contains(p))
+      return span<12 && hit.topic==='ringIce'?ice:rings;
+    if(span<b.r*(b===worlds.saturn?10:9) && distanceFrom(p,b)<b.r+span*.43)
+      return scenes.get(b);
+    const area=region(p,span);
+    return span>1.5e9 ? {...area,note:'Markers enlarged'} : area;
   }
   function* labelPoints(c) {
     if(!inSpace(c.centre)) return yield* parent.labelPoints(c);
-    for(const [y,title] of [[0,'Earth'],[-D,'Moon']]) yield {x:0,y,site:c.centre.site,title};
+    const site=c.centre.site;
+    for(const {x,y,title} of solarBodies) yield {x,y,site,title};
+    if(c.pixel<3e6) yield {...saturnRings.focus,site,title:rings.title};
   }
   function labelAt(p,px,gaps,anchor) {
     if(!inSpace(p)) return parent.labelAt(p,px,gaps,anchor);
-    const hit=subject(p);
-    if(hit===pair || !anchor?.landmark || anchor.context===hit.title) return;
-    anchor.clearance=(hit===earth?R:lunarRadius)/px+5;
-    if(anchor) anchor.detail=hit;
+    if(!anchor?.landmark) return;
+    const b=closest(p),ring=anchor.landmark===rings.title;
+    const hit=ring?rings:scenes.get(b);
+    if(anchor.context===hit.title || !ring && b.r/px>70) return;
+    if(bodyVisibility(b,px)<.6 || ring && px<80) return;
+    if(!ring) anchor.clearance=Math.max(7,b.r/px+5);
+    anchor.detail=ring?hit:detail(b,p);
     return hit.title;
   }
-  return {...parent,navigation,address,context,stage,inspect,labelPoints,labelAt,space:{view,project}};
+  return {...parent,navigation,address,context,stage,inspect,labelPoints,labelAt,space:{view,closest}};
 }
-
 function spaceGuide(add) {
+  solarGuide(add);
   const nasa=['Moon facts · NASA','https://science.nasa.gov/moon/facts/'];
   add('earthMoon','The Moon orbits Earth at an average distance of 384,400 km, measured between their centres.',
     'The gap between the two surfaces is wide enough to fit about 29 more Earths side by side. Light takes about 1.3 seconds to travel from Earth to the Moon.',

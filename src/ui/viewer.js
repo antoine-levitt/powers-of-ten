@@ -33,13 +33,13 @@ async function loadImage(src,signal) {
 }
 const specimens = {
   leaf: {
-    label:'Powers of Ten, from the Moon to atomic nuclei',
+    label:'Powers of Ten, from the Solar System to atomic nuclei',
     async make(signal) {
       const [preview,sheet]=await Promise.all([
         loadImage('assets/leaf/epidermis-preview.webp?v=b17565454ea9',signal),
         loadImage('assets/earth/overview.webp?v=46e9f034059d',signal)
       ]);
-      return earthMoon(withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
+      return solarSystem(withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
     },
     renderer:atlasRenderer
   }
@@ -198,9 +198,10 @@ function start() {
   }
   function ruler() {
     const target = camera.pixel * Math.min(innerWidth*.19,120);
-    const step = 10**Math.floor(Math.log10(target));
+    const unit=target>astronomicalUnit*.07 ? astronomicalUnit : 1;
+    const step = unit*10**Math.floor(Math.log10(target/unit));
     const length = [10,5,2,1].map(n=>n*step).find(n=>n<=target*1.1);
-    $('#ruler span').textContent = lengthLabel(length);
+    $('#ruler span').textContent = unit===1 ? lengthLabel(length) : +(length/unit).toPrecision(2)+' au';
     $('#ruler div').style.width = length/camera.pixel+'px';
   }
   // Positions relative to the pin are in metres, so a measurement
@@ -286,11 +287,9 @@ function start() {
       key.querySelector('button').hidden=distance(centre,centre.site.focus)<camera.pixel*centre.site.short*.14;
     }
     spaceNav.hidden=!inSpace(centre);
-    const block=scene.globe.models.block;
-    roof.hidden=!block.visible(camera);
-    if(!roof.hidden) {
-      roof.setAttribute('aria-pressed',String(!!centre.site.open));
-      roof.textContent=centre.site.open?'Replace roof':'Lift roof';
+    if(!spaceNav.hidden) {
+      const near=distanceFrom(centre,worlds.earth)<2e9 && camera.pixel*Math.min(camera.w,camera.h)<3e9;
+      spaceNav.classList.toggle('local',near);
     }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
@@ -360,7 +359,7 @@ function start() {
     if(selected.site?.atom) $('#position').textContent=result.observation;
     else if(element) $('#position').textContent=element[0]+' · atomic number '+element[2].reduce((n,k)=>n+k);
     else if(result.measure && result.observation) $('#position').textContent=result.observation;
-    else if(inSpace(selected)) $('#position').textContent='Earth and Moon';
+    else if(inSpace(selected)) $('#position').textContent=result.observation ?? result.trail.at(-1) ?? 'Solar System';
     else if(level?.pixel!==undefined) {
       const {lat,lon}=scene.globe.angles(scene.globe.absolute(selected));
       const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
@@ -437,12 +436,24 @@ function start() {
     const {target,pixel}=scene.space.view(topic,camera);
     const start=performance.now(),z=camera.z,to=Math.log10(camera.base/pixel);
     const dx=target.x-from.x,dy=target.y-from.y;
-    // Pull back far enough to keep the departure visible in transit.
-    const bottom=Math.min(z,to,Math.log10(camera.base*camera.h/(1.65*Math.hypot(dx,dy))));
+    // As the view widens, translate by a fraction of the visible width.
+    // Linear interpolation would lose a small planet on the first frame.
+    const short=Math.min(camera.w,camera.h);
+    const far=Math.max(camera.pixel,pixel,2.4*Math.hypot(dx,dy)/short);
+    const bottom=Math.log10(camera.base/far);
+    const out=z-bottom,back=to-bottom;
+    const split=out/(out+back || 1);
     function move(f) {
-      const t=f*f*(3-2*f);
-      const zoom=bottom+(t<.5?z-bottom:to-bottom)*(1-2*t)**2;
-      camera.place({...target,x:from.x+dx*t,y:from.y+dy*t},camera.middle,zoom);
+      if(f>=1) return camera.place(target,camera.middle,to);
+      const leaving=f<split;
+      const t=leaving ? f/split : (1-f)/(1-split);
+      const smooth=t*t*(3-2*t);
+      const zoom=leaving ? z-out*smooth : to-back*smooth;
+      const near=leaving ? camera.base*10**-z : pixel;
+      const progress=(camera.base*10**-zoom-near)/(far-near || 1);
+      const fraction=leaving ? progress : 1-progress;
+      const k=split===0 || split===1 ? fraction : leaving ? fraction/2 : .5+fraction/2;
+      camera.place({...target,x:from.x+dx*k,y:from.y+dy*k},camera.middle,zoom);
     }
     if(reduced.matches) move(1);
     else animation=now=>{
@@ -454,14 +465,6 @@ function start() {
     redraw();
   }
   spaceNav.onclick=e=>{if(e.target.dataset.target) travel(e.target.dataset.target);};
-  const roof=$('#roof');
-  roof.onclick=()=>{
-    interrupt();clearPoint();
-    const p=camera.centre;
-    const site=scene.globe.models.block.frame(!p.site.open);
-    camera.place({...p,site},camera.middle,camera.z);
-    context=null;labels.clear();redraw();
-  };
   $('#home').onclick = reset;
   $('#inspect .close').onclick = clearPoint;
   // Stop at the molecule and shell diagram before the larger jumps.
@@ -483,10 +486,8 @@ function start() {
     if(!scene.globe) return p;
     const r=distance(p,camera.middle);
     if(inSpace(camera.centre)) {
-      for(const y of [0,-lunarDistance]) {
-        const centre=camera.screen({site:camera.centre.site,x:0,y});
-        if(distance(p,centre)<22) return centre;
-      }
+      const body=scene.space.closest(camera.world(p),22*camera.pixel,camera.pixel);
+      if(body) return camera.screen({...body,site:camera.centre.site});
       return p;
     }
     if(r*camera.pixel>scene.globe.R) return camera.middle;
@@ -506,9 +507,13 @@ function start() {
   }
   function begin(time,doubleTap=false) {
     const {point:input,span} = fingers();
-    const point=doubleTap ? zoomAnchor(input) : input;
+    const pinch=pointers.size===2 && inSpace(camera.centre);
+    const point=doubleTap || pinch ? zoomAnchor(input) : input;
     const z=camera.z;
-    gesture = {anchor:camera.world(point),point,span,z,doubleTap,startY:input.y,samples:[{point,time,z}]};
+    // Keep the initial screen offset from a small planet. The first
+    // pinch sample should not translate the planet to the midpoint.
+    const offset=pinch ? {x:point.x-input.x,y:point.y-input.y} : null;
+    gesture = {anchor:camera.world(point),point,offset,span,z,doubleTap,startY:input.y,samples:[{point,time,z}]};
   }
   // Measure velocity in screen pixels and log magnification per millisecond.
   // Keep the last pair even when a slow frame spans the sampling window.
@@ -649,6 +654,10 @@ function start() {
     }
     pointers.set(e.pointerId,pos(e));
     const {point,span}=fingers();
+    if(gesture.offset && pointers.size===2) {
+      point.x+=gesture.offset.x;
+      point.y+=gesture.offset.y;
+    }
     const touch=e.pointerType==='touch';
     const dragZoom=gesture.doubleTap && touch;
     if(tap) {
@@ -685,7 +694,11 @@ function start() {
     if(tap && e.type==='pointerup') {
       if(gesture.doubleTap) {
         reportZoom('Double tap · no slide');
-        zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
+        const label=inSpace(camera.centre) && labels.hit(tap,camera);
+        const body=inSpace(camera.centre) && scene.space.closest(label?.point ?? camera.world(tap),16*camera.pixel,camera.pixel);
+        if(label?.detail?.topic==='rings') travel('rings');
+        else if(body && body.r<5*camera.pixel) travel(body.topic);
+        else zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
       } else {
         if(e.pointerType!=='touch' && !compact.matches) {
           // A reset or wheel event can change the camera before its next

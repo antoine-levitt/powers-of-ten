@@ -7,14 +7,18 @@ or press **+** repeatedly to follow a single point from Earth to the
 magnesium in a chlorophyll molecule, then keep going to its nucleus.
 Drag the globe to explore. Zoom out to see
 [Earth and the Moon](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-earthMoon)
-at their mean separation. The two discs and the gap share a scale.
-The lunar surface is an illustration.
+at their mean separation. Keep zooming out to see the
+[Solar System](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-solar).
+Double-tap a small planet marker to approach it. Try zooming in on
+[Saturn’s rings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-rings)
+until the band resolves into separate pieces of ice.
 
 At the [house](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-house),
-choose **Lift roof** to see the living room. The
+zoom in to see the living room. The roof fades as the house fills the
+screen. The
 [potted plant](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pot)
 on the table has leaves you can follow down to atoms. This is one
-invented block. A copied link remembers whether the roof is on.
+invented block.
 
 Try a [sandy shore](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore), the
 [open sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sea),
@@ -115,6 +119,19 @@ See [Adding a landscape](ENGINE.md) for the rendering and inspection conventions
 Keep the viewpoint fixed as you pan and zoom. Different instances can face
 different directions. The drawing can fade a surface to show the inside of a
 cell. Some structures will remain hidden from this viewpoint.
+
+## Solar System
+
+The [inner planets](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-inner)
+and outer planets share a scale. Coloured markers identify bodies too
+small to see. The orbits are circles with radii from the
+[JPL orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html).
+Planet sizes use [JPL mean radii](https://ssd.jpl.nasa.gov/planets/phys_par.html).
+The angles are chosen to keep the planets distinct. The only moon included
+is Earth's. The other worlds have procedural illustrations of their
+large-scale features. The [ring boundaries](https://planetarynames.wr.usgs.gov/Page/Rings?rings=saturn)
+use measured distances from Saturn. The finer bands and the ice fragments
+are invented.
 
 ## Earth
 
@@ -421,7 +438,7 @@ and [O₂](https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0).
 ## Archived prototypes
 
 The original cloth and print renderers remain in the repository for
-reference. The viewer and search cover Earth and the Moon.
+reference. Neither is loaded by the viewer.
 
 ### Cloth model
 
@@ -497,7 +514,7 @@ explain the change. The comparison measures consistency, not accuracy.
 - `camera.js` maps metres to CSS pixels. The leaf fits the window at 1×.
   A 10× increase divides the visible width by ten. The globe fits at
   `earthZoom`, the initial view. The enclosing scene sets `minZoom` so
-  the camera can pull back far enough to include the Moon.
+  the camera can pull back far enough to include Neptune’s orbit.
   During motion the leaf normally draws a padded preview of up to
   420,000 pixels. A small pan or zoom samples this original image while the field
   fits and the scale ratio stays within 0.81–1.23. A settled view gets a

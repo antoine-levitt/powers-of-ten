@@ -3,10 +3,12 @@
 // related close-ups, including jumps between representative specimens.
 const atlasBranches=[
   {
-    title:'Earth & landscapes',colour:'#245d82',
-    roots:'earthMoon',
-    limits:'The map invents local detail. Streets and roofs lead to concrete. One house has a removable roof. Snow skips the ice lattice.',
+    title:'Solar System & Earth',colour:'#245d82',
+    roots:'solar',
+    limits:'The map invents local detail. Streets and roofs lead to concrete. One roof fades to reveal a furnished room. Snow skips the ice lattice.',
     children:{
+      solar:'sun inner jupiter saturn uranus neptune',inner:'mercury venus earthMoon mars',
+      saturn:'rings',rings:'ringIce',
       earthMoon:'earth moon',earth:'europe woodland farm city desert shore sea snow',europe:'france',
       woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
@@ -130,7 +132,7 @@ function buildAtlasMap(panel) {
       link.href='#'+entry.id+'/locate-'+key;
       if(node.toggle) {
         node.list=branch(li,children[key],children,node);
-        expand(node,!parent && (key==='earthMoon' || key==='earth' || key==='forest' || key==='atom'));
+        expand(node,!parent && (key==='solar' || key==='forest' || key==='atom'));
       }
     }
     return list;

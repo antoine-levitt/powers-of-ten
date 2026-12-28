@@ -7,10 +7,10 @@ const fieldGuide=(()=>{
   atomGuide(add);
   add('house','The roof, walls and floor separate the inside of a house from the weather outside.',
     'The walls carry the weight of the roof down to the foundations. A beam above a doorway transfers the load to the wall on either side.',
-    'This invented block contains one house with a removable roof. We show only the ground floor. The roof tiles and floor lead to representative samples of concrete.');
+    'As you zoom in, the roof fades to reveal the ground floor. The layout is invented.');
   add('room','A doorway connects this room to the garden path and the street.',
     'The windows admit daylight. A plant near a window uses light energy to make sugars from water and carbon dioxide.',
-    'Lifting the roof keeps the floor plan at the same scale. The table and plant have internal detail. The other furniture is shown only in outline and shares the underlying floor sample.');
+    'The walls stay in place as the roof fades. The table and plant have internal detail. The other furniture is shown only in outline and shares the underlying floor sample.');
   add('table','The grain of a wooden tabletop follows the long cells that once ran along a tree trunk.',
     'In a living conifer, many of these cells carry water upwards. Their thick walls also help the trunk resist bending.',
     'The tabletop is about 2.2 metres long. We use a longitudinal view of softwood and leave out varnish and glue.');
