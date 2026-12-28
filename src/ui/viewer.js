@@ -159,27 +159,13 @@ function start() {
   let dpr, selected, frame, animation, lastCentre, context;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const settings=new URLSearchParams(location.search);
-  const glideMode=$('#glide-mode');
-  try { glideMode.value=localStorage.getItem('atlas.glide') || 'system'; } catch {}
-  if(settings.get('glide')==='on') glideMode.value='on';
-  const glideEnabled=()=>glideMode.value==='on' || (glideMode.value!=='off' && !reduced.matches);
   const report=settings.has('traceZoom') ? $('#glide-report') : null;
   function reportZoom(message) {
     if(!report) return;
     report.hidden=false;
-    report.textContent='Glide '+(glideEnabled()?'on':'off')+' · reduced motion '+(reduced.matches?'on':'off')+'\n'+message;
+    report.textContent=message;
   }
-  function motionChanged() {
-    glideMode.options[0].textContent='System ('+(reduced.matches?'off':'on')+')';
-    if(animation?.glide && !glideEnabled()) interrupt();
-    reportZoom('Pinch or double-tap and slide');
-  }
-  glideMode.onchange=()=>{
-    try { localStorage.setItem('atlas.glide',glideMode.value); } catch {}
-    motionChanged();
-  };
-  reduced.onchange=motionChanged;
-  motionChanged();
+  reportZoom('Pinch or double-tap and slide');
   const compact=matchMedia('(pointer:coarse), (max-width:635px)');
   const inspector=$('#inspect');
   const pointButton=$('#point'),stage=$('#stage');
@@ -511,7 +497,6 @@ function start() {
   function glide(time,zoomGesture=false) {
     const {samples}=gesture;
     const note=zoomGesture?reportZoom:()=>{};
-    if(!glideEnabled()) return note('Glide disabled');
     if(samples.length<2) return note('No zoom movement recorded');
     const last=samples.at(-1);
     // Like MapLibre GL JS, favour the last 60 ms of a zoom. Keep at
@@ -640,11 +625,7 @@ function start() {
       const dy=point.y-gesture.startY;
       camera.place(gesture.anchor,gesture.point,gesture.z+dy/230);
     } else {
-      let dz=Math.log10(span/gesture.span);
-      // Without a glide, give wide pinches more reach. Keep the first
-      // doubling or halving one-to-one for precise placement.
-      if(!glideEnabled() && pointers.size===2)
-        dz+=Math.sign(dz)*Math.max(0,Math.abs(dz)-Math.log10(2));
+      const dz=Math.log10(span/gesture.span);
       camera.place(gesture.anchor,point,gesture.z+dz);
     }
     sampleMotion(dragZoom ? gesture.point : point,e.timeStamp);

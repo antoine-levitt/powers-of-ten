@@ -26,10 +26,7 @@ The zoom speed halves about every 350 ms, using the
 [normal iOS scroll decay](https://reactnative.dev/docs/scrollview#decelerationrate).
 Slower zooms and pans have a shorter glide.
 To stop precisely, pause before lifting or touch again to brake.
-Glide starts when the first finger lifts. Choose **? → Glide after zoom
-or pan** to override the device’s reduced motion preference for gestures.
-With glide disabled, zoom stops on release. Pinches beyond a
-twofold change gain sensitivity, so a fourfold stretch zooms in 8×.
+Glide starts when the first finger lifts.
 On a computer, scroll over the point you want to explore. Click a caption
 or its dot to inspect the labelled example. Choose **Read more** for an
 explanation and a note on what the model simplifies. Close it to return to

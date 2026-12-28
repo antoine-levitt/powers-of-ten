@@ -199,6 +199,10 @@ test('phone gestures keep the anchor fixed and a single map tap never opens deta
   page.on('pageerror',error=>errors.push(error.message));
   const touch=await page.context().newCDPSession(page);
   const send=(type,...touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+  async function releaseAtRest() {
+    await page.waitForTimeout(200);
+    await send('touchEnd');
+  }
   const ready=async()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const z=()=>readZoom(page);
   const anchor={x:156,y:428,id:1};
@@ -248,7 +252,7 @@ test('phone gestures keep the anchor fixed and a single map tap never opens deta
   await send('touchMove',{...anchor,y:543});
   await ready();
   assert.ok(Math.abs(await z()-.5)<.01);
-  await send('touchEnd');
+  await releaseAtRest();
   await ready();
   assert.equal(await z(),.5);
   assert.ok(await page.isHidden('#inspect'));
@@ -263,7 +267,7 @@ test('phone gestures keep the anchor fixed and a single map tap never opens deta
   const a={x:125,y:300,id:1}, b={x:225,y:300,id:2};
   await send('touchStart',a,b);
   await send('touchMove',{...a,x:75},{...b,x:275});
-  await send('touchEnd');
+  await releaseAtRest();
   await ready();
   assert.ok(Math.abs(await z()-(.5+Math.log10(6)))<.001);
   assert.ok(await page.isHidden('#inspect'));
@@ -279,7 +283,7 @@ test('phone gestures keep the anchor fixed and a single map tap never opens deta
   // Pan the selected chloroplast to the centre without opening details.
   await send('touchStart',{x,y,id:1});
   await send('touchMove',{x:195,y:422,id:1});
-  await send('touchEnd');
+  await releaseAtRest();
   await ready();
   assert.ok(await page.isHidden('#pin'));
   assert.equal(await page.getAttribute('#point','title'),'Chloroplast');
@@ -1957,12 +1961,10 @@ test('a trailing finger preserves pinch momentum, a pause or fresh touch brakes 
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForTimeout(100);
   const base=await readZoom(page);
-  for(const [type,r] of [['touchStart',40],['touchMove',160],['touchEnd',0]]) {
-    await touch.send('Input.dispatchTouchEvent',{type,touchPoints:r ?
-      [{x:195-r,y:360,id:1},{x:195+r,y:360,id:2}] : []});
-  }
+  // A twofold pinch still coasts when system animations are reduced.
+  await pinch(false,20);
   await page.waitForTimeout(350);
-  assert.ok(Math.abs(await readZoom(page)-base-Math.log10(8))<.001);
+  assert.ok(await readZoom(page)>base+.6);
   assert.deepEqual(errors,[]);
 });
 
@@ -2059,7 +2061,7 @@ test('a broad pinch with a gentle release coasts across molecular and shell view
   assert.deepEqual(errors,[]);
 });
 
-test('one-handed zoom coasts both ways with an explicit glide preference',
+test('one-handed zoom always coasts both ways, even with a legacy off preference',
   {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -2067,16 +2069,13 @@ test('one-handed zoom coasts both ways with an explicit glide preference',
   page.setDefaultTimeout(5000);
   const url=new URL(atlasURL);
   url.hash='leaf/surface';
-  url.searchParams.set('glide','on');
+  await page.addInitScript(()=>localStorage.setItem('atlas.glide','off'));
   url.searchParams.set('traceZoom','1');
-  const ready=async()=>{
-    await page.goto(url.href);
-    await page.waitForSelector('#loading',{state:'hidden'});
-    await page.waitForFunction(()=>document.querySelector('#ruler div').style.width);
-  };
-  await ready();
+  await page.goto(url.href);
+  await page.waitForSelector('#loading',{state:'hidden'});
+  await page.waitForFunction(()=>document.querySelector('#ruler div').style.width);
   const report=()=>page.innerText('#glide-report');
-  assert.match(await report(),/Glide on · reduced motion on/);
+  assert.equal(await page.locator('#glide-mode').count(),0);
   const touch=await page.context().newCDPSession(page);
   async function slide(direction,pause) {
     // Hold the second tap, then flick. A pause *after* motion brakes it.
@@ -2099,15 +2098,6 @@ test('one-handed zoom coasts both ways with an explicit glide preference',
   await slide(-1,20);
   assert.match(await report(),/After release 0\./);
   assert.ok(await readZoom(page)<near-1.1);
-  // A test link overrides motion for one visit only. The menu saves a choice.
-  url.searchParams.delete('glide');
-  await ready();
-  assert.match(await report(),/Glide off/);
-  await page.tap('#help');
-  await page.selectOption('#glide-mode','on');
-  await page.reload();
-  await page.waitForSelector('#loading',{state:'hidden'});
-  assert.match(await report(),/Glide on · reduced motion on/);
 });
 
 test('terrain sharpens during a continuous zoom and releases the canvas on a scene change',
