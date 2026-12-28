@@ -43,7 +43,18 @@ point. The inspector uses the same function. The `regional` function in
 Keep procedural features anchored in world coordinates during this blend.
 The town, woodland and fields in the farmland view test the boundaries.
 
-The camera and terrain sampler use the same gradually flattening projection.
+The camera, satellite imagery and terrain sampler share a gradually
+flattening projection. The common thresholds are in `earthScale`.
+A regional bookmark can skip the full globe when the regional tiles
+cover the viewport. In the satellite blend the last terrain pass can
+be reused when a tile finishes decoding. Release the satellite textures
+when leaving the map, even if an existing crop covers the new view.
+
+At a coast, drawing the material under the centre across the whole
+screen can put dunes under a sea label. Keep using the terrain sampler
+until the camera enters the local material frame. The sand sampler in
+`desert.js` serves both the mixed map and the closer view.
+
 For fields and forest, the gesture anchor establishes a local origin before
 the plant is visible. Keep that origin for subsequent frames of the gesture.
 The terrain raster draws the plant after each blit, including the deferred

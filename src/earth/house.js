@@ -271,9 +271,11 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     if(!inPot) {
       c.save();clip(table);
       if(close) {
-        c.globalAlpha=close;
+        // The grain uses metres. Restore screen coordinates before
+        // applying the microscopic pattern and its own transform.
+        c.save();c.globalAlpha=close;
         timber(c,area,k,w,h);
-        c.globalAlpha=1;
+        c.restore();
         detail.paint('wood',c,v,dpr,child.section);
       }
       if(potVisible) {
@@ -299,13 +301,24 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   }
   function timber(c,a,k,w,h) {
     c.fillStyle='#be8149';c.fillRect(0,0,w,h);
-    if(k>2e6) return;
+    if(k>400000) return;
     c.setTransform(k,0,0,k,-a.x*k,-a.y*k);
-    c.lineWidth=.0006;
-    for(let i=Math.floor(a.y*340)-2;i<a.y*340+h/k*340+3;i++) {
-      const t=i/340;
-      c.strokeStyle=i%4?'#95522245':'#ffe6ad7a';c.beginPath();
-      c.moveTo(-1.32,t);c.bezierCurveTo(-.5,t+.009*Math.sin(i*.08),.3,t+.004,.92,t);c.stroke();
+    // Keep fine streaks in the same planks as the broader grain.
+    const spacing=.0029;
+    for(let i=Math.floor(a.y/spacing)-4;i<(a.y+h/k)/spacing+4;i++) {
+      const rand=sampleRandom(terrain.hash(i,73));
+      const y=spacing*(i+.58*rand());
+      const b=y+.009*Math.sin(i*.08),d=y+.004*Math.cos(i*.11);
+      const n=k*spacing>3?12:2;
+      for(let j=0;j<n;j++) {
+        const shift=(rand()-.5)*spacing;
+        c.lineWidth=j ? .000035+rand()*.00014 : .00037+rand()*.00085;
+        c.strokeStyle=j ? rand()<.6?'#5c240b29':'#ffeba02d' :
+          i%4?'#783a1b47':'#ffdf9470';
+        c.beginPath();c.moveTo(-1.32,y+shift);
+        c.bezierCurveTo(-.5,b+shift+.0007*rand(),.3,d+shift,.92,y+shift*.65);
+        c.stroke();
+      }
     }
   }
   return {frame,local,surface,objects,context,inspect,paint,anticipate,labels,labelAt,maxLabelPixel:.09,

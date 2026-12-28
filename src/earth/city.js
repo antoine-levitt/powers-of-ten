@@ -52,16 +52,20 @@ function cityScene(globe,absolute,detail) {
     if(u>=-8 && u<10 && v>=-8 && v<8 && !(u>=4 && v>=1 && v<2.2)) return 'garden';
     return 'paving';
   }
-  function block(x,y,q) {
+  function block(x,y,q,distant=false) {
     const east=x-origin.x,south=y-origin.y;
     const col=Math.floor((east+10)/width),row=Math.floor((south+13)/height);
     const u=east-col*width,v=south-row*height;
     const district=hash(Math.floor(col/32),Math.floor(row/36));
-    const h=hash(Math.floor(col/4),Math.floor(row/4)),code=hash(col,row+60);
+    const h=hash(Math.floor(col/4),Math.floor(row/4));
+    q.X=east+15;q.Y=south+13;q.district=district;q.h=h;
+    // District shading has no dependence on the individual house.
+    if(distant) return;
+    const code=hash(col,row+60);
     const park=h%11===1 || code%9===0 || (district%3===0 && code%5===0);
     const occupied=!park && code%13!==0;
     const across=u>=15?u-width:u;
-    q.X=east+15;q.Y=south+13;q.district=district;q.h=h;q.u=east;q.v=south;
+    q.u=east;q.v=south;
     q.U=u;q.V=v;q.park=park;
     const boundary=row+(v>=0?1:0);
     const cross=crosses(col,boundary);
@@ -98,7 +102,7 @@ function cityScene(globe,absolute,detail) {
     return (x,y,q,l)=>{
       let r,g,b;
       // A district sets the density, block size and roof type.
-      block(x,y,q);
+      block(x,y,q,!blocks);
       const {X,Y,district,h,u,v,U,V,edge,px,py,length,surface}=q;
       r=173;g=156;b=137;
       const distance=Math.min((.5-Math.abs(fraction(X/960)-.5))*960,
@@ -108,6 +112,10 @@ function cityScene(globe,absolute,detail) {
       if(distance<24+pixel) l-=districts*(1-detail)*clip((24+pixel*.5-distance)/pixel)*Math.min(47,850/pixel);
       if(district%4===0) {r-=19*districts;b+=12*districts;}
       if(h%11===1) l-=districts*12;
+      if(!blocks) {
+        q.r=r;q.g=g;q.b=b;q.light=l;
+        return;
+      }
       if(surface==='street') {
         r-=blocks*86;g-=blocks*68;b-=blocks*46;
         // The two halves of a junction are unmarked asphalt.

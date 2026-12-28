@@ -11,6 +11,29 @@ function earthProjection(origin) {
   // sphere. Stretch its longitude parameter towards the local metre
   // grid at the same time. Picking and drawing use the same inverse.
   const curvature=px=>refinement(px,24,330);
+  // Camera, terrain and imagery share the same virtual sphere for t>0.
+  function projection(p,t,step=1) {
+    const {lon,lat}=angles(p);
+    return {lon,lat:lat*t,k:step*t/R,east:(R+(K-R)*t)/(K*t),north:1/t};
+  }
+  // Hoist the latitude and radius out of the per-pixel loop.
+  function unproject(p,t) {
+    const {lon,lat,k,east,north}=projection(p,t);
+    const sn=Math.sin(lat),cs=Math.cos(lat);
+    return (dx,dy,out)=>{
+      let x=dx*k,y=-dy*k,r=x*x+y*y;
+      if(r>=1) {
+        const scale=.999999/Math.sqrt(r);
+        x*=scale;y*=scale;r=x*x+y*y;
+      }
+      const z=Math.sqrt(1-r);
+      const a=Math.atan2(x,z*cs-y*sn);
+      const b=Math.asin(Math.max(-1,Math.min(1,y*cs+z*sn)));
+      out.x=origin.x+wrap(lon-lon0+a*east)*K;
+      out.y=origin.y+(lat0-latitude(b*north))*R;
+      return out;
+    };
+  }
   function screen(c,p,t=1) {
     if(!t) return {x:p.x-c.x,y:p.y-c.y};
     const centre=angles(c),q=angles(p),lat=centre.lat*t;
@@ -23,21 +46,16 @@ function earthProjection(origin) {
   function offset(p,dx,dy,inverse=false,t=1) {
     if(!dx && !dy) return {...p};
     if(!t) return {x:p.x+(inverse?-dx:dx),y:p.y+(inverse?-dy:dy)};
+    if(!inverse) return unproject(p,t)(dx,dy,{});
     const centre=angles(p),lat=centre.lat*t,k=Math.max(R/t,Math.hypot(dx,dy)*1.000001);
     const x=dx/k,y=-dy/k,z=Math.sqrt(Math.max(0,1-x*x-y*y));
     const asin=v=>Math.asin(Math.max(-1,Math.min(1,v)));
-    let a,b;
-    if(inverse) {
-      b=latitude(asin(Math.sin(lat)/Math.hypot(z,y))-Math.atan2(y,z));
-      a=-Math.atan2(x,z*Math.cos(b)-y*Math.sin(b));
-    } else {
-      b=asin(y*Math.cos(lat)+z*Math.sin(lat));
-      a=Math.atan2(x,z*Math.cos(lat)-y*Math.sin(lat));
-    }
+    const b=latitude(asin(Math.sin(lat)/Math.hypot(z,y))-Math.atan2(y,z));
+    const a=-Math.atan2(x,z*Math.cos(b)-y*Math.sin(b));
     const lon=centre.lon+a*(R+(K-R)*t)/(K*t);
     return {x:origin.x+wrap(lon-lon0)*K,y:origin.y+(lat0-latitude(b/t))*R};
   }
-  return {R,origin,angles,position,screen,offset,curvature,
+  return {R,origin,angles,position,screen,offset,curvature,projection,unproject,
     overview:(w,h)=>2*R/Math.min(w*.88,h*.76)};
 }
 
@@ -82,7 +100,7 @@ function decodeCover(encoded) {
   }
   if(index!==grid.length) throw Error('Incomplete land cover map');
   return (x,y)=>{
-    x=(x%(width*2)+width*2)%(width*2);
+    if(x<0 || x>=width*2) x=(x%(width*2)+width*2)%(width*2);
     y=Math.min(height*2-1,Math.max(0,y));
     const cell=grid[(y>>1)*width+(x>>1)];
     if(cell & (8<<((x&1)+2*(y&1)))) return 3;
@@ -163,7 +181,12 @@ function snowfield(land,absolute) {
 // Metres per CSS pixel. These are transitions between coordinate
 // systems and layers. Each local model owns its finer levels of detail.
 const earthScale={
-  satellite:[120,690],
+  // The regional layer is fully opaque when native tiles begin
+  // blending over it. Only two image levels ever mix at once.
+  overview:4600,regional:1700,native:470,
+  // Native imagery resolves about 463 m at the equator. Keep it
+  // intact to roughly one screen pixel per sample.
+  satellite:[72,440],
   reference:[.0008,.003],
   stand:.032
 };
@@ -384,7 +407,7 @@ function onEarth(leaf,sheet) {
     snow:snowfield(land,absolute),
     outcrop:rockOutcrop(leaf,land,absolute),
     sea:openWater(detail,leaf.stage),
-    desert:dunes,
+    desert:{...dunes,mapAbove:earthScale.reference[1]},
     shore:sandyShore(shore,relative,detail),
     conifer:stand(youngTree(null,relative,leaf,'conifer'),land,absolute,{canopy:needleleaf}),
     evergreen:stand(youngTree(null,relative,leaf,'evergreen'),land,absolute,{canopy:evergreen}),
@@ -465,7 +488,7 @@ function onEarth(leaf,sheet) {
     if(terrainOpacity(px)>=.5) {
       const model=models[kind(p,px)];
       const landmark=model.landmark?.(p,px);
-      if(landmark || (px>.08 && (model.regionalOnly || regional(model,px)>.5) && !model.localLabels)) {
+      if(landmark || (px>.08 && (model.regionalOnly || regional(model,px)>.5) && (!model.localLabels || px>model.maxLabelPixel))) {
         const hit=landmark ?? landscape(p,Math.max(px,1));
         if(anchor) anchor.detail=hit;
         return hit.title;

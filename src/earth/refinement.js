@@ -1,11 +1,11 @@
 // A single worker owns one overscanned landscape at a time.
 function landscapeRefinement(globe,satellite) {
-  let worker,failed=false,receive,sequence=0;
+  let worker,failed=false,receive,refresh,sequence=0;
   function accepts(v) {
     return !failed && !!window.Worker && !!v.plan?.worker;
   }
   function stop() {
-    receive=null;
+    receive=refresh=null;
     worker?.terminate();
     worker=null;
   }
@@ -17,7 +17,7 @@ function landscapeRefinement(globe,satellite) {
   }
   function start(v,width,height,show) {
     if(!worker) {
-      const url='src/earth/land-worker.js?v=8de800b30f0a';
+      const url='src/earth/land-worker.js?v=f1b0d5ed2105';
       try {
         worker=new Worker(url);
         worker.onerror=fail;
@@ -43,14 +43,19 @@ function landscapeRefinement(globe,satellite) {
       satellite(ctx,centre,pixel,(max.x-min.x)/ctx.canvas.width);
       ctx.restore();
     } : null;
-    receive=(image,final)=>show(image,overlay,final);
+    receive=(image,final)=>{
+      // A tile can finish decoding after the final terrain pass. Keep
+      // that pass only during the blend to recompose without resampling.
+      if(overlay && image) refresh=()=>show(image,overlay,final);
+      show(image,overlay,final);
+    };
     worker.postMessage({id:++sequence,centre,width,height,pixel,spanX:max.x-min.x,spanY:max.y-min.y});
     return ()=>{
-      receive=null;
+      receive=refresh=null;
       worker?.postMessage({cancel:true});
     };
   }
   // Translating a curved projection is only an approximation.
   const reproject=v=>globe.curvature(v.pixel)>0;
-  return {accepts,start,stop,reproject};
+  return {accepts,start,stop,reproject,refresh:()=>refresh?.()};
 }

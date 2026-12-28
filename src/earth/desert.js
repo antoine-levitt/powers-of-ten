@@ -4,7 +4,8 @@
 // The map worker and the ground view share one relief model. At
 // ground level we interpolate phase on a mesh before shading the crest.
 const duneField=(()=>{
-  const {noise,ease,clip,fraction}=terrain;
+  const {noise,ease,clip,fraction,hash}=terrain;
+  const pitch=.000225; // One seed per square, equivalent circle about 254 µm.
   const wind={x:.8,y:.6};
   const ridge=2350,dune=100,ripple=.10;
   // The integer contours of phase are crests. Distort across the wind
@@ -17,8 +18,10 @@ const duneField=(()=>{
       +.062*noise(x*.75,y*3.7)+.013*noise(x*2+9,y*9-5);
   }
   function amplitude(u,v,spacing) {
-    return .8+.79*noise(u/spacing*.26+3,v/spacing*.39-11)
-      +.36*noise(u/spacing*.64,v/spacing*1.1);
+    const x=u/spacing,y=v/spacing;
+    const strength=.8+.79*noise(x*.26+3,y*.39-11)+.36*noise(x*.64,y*1.1);
+    // Let individual ridges peter out while preserving the crest positions.
+    return spacing===dune ? strength*(.2+.8*ease(clip(.69+1.75*noise(x*.56-9,y*.25+32)))) : strength;
   }
   function profile(t,amp,sharp) {
     const shade=t<.18 ? -.59-.53*t :
@@ -41,14 +44,136 @@ const duneField=(()=>{
       return broad*band(u,v,ridge)+(hills ? hills*band(u,v,dune) : 0);
     };
   }
+  // Jittered Voronoi cells. The renderer reuses a single output object.
+  function grain(x,y,out) {
+    const u=x/pitch,v=y/pitch,i=Math.floor(u),j=Math.floor(v);
+    let first=4,second=4,id=0,gx=0,gy=0;
+    for(let b=j-1;b<=j+1;b++) for(let a=i-1;a<=i+1;a++) {
+      const bits=hash(a,b);
+      const dx=(u-a)-.18-(bits&1023)*(.64/1024);
+      const dy=(v-b)-.18-((bits>>>10)&1023)*(.64/1024);
+      const d=dx*dx+dy*dy;
+      if(d<first) {
+        second=first;first=d;id=bits;gx=dx;gy=dy;
+      } else if(d<second) second=d;
+    }
+    out.id=id;out.x=gx;out.y=gy;out.r=Math.sqrt(first);
+    out.edge=Math.sqrt(second)-out.r;
+    return out;
+  }
+
+  // Evaluate slowly varying relief on a coarser mesh. The fine samples
+  // inherit the illumination of the enclosing dune and ripple.
+  function relief(x0,y0,dx,dy,w,h,spacing,amount) {
+    if(!amount) return null;
+    const small=spacing===ripple;
+    const nx=Math.min(w,Math.ceil(w*dx*48/spacing)),ny=Math.min(h,Math.ceil(h*dy*48/spacing));
+    const stride=nx+1;
+    // Interpolate phase before shading so a crest remains sharp at any
+    // magnification. Subtract the integer part before storing floats.
+    const base=Math.floor((x0*wind.x+y0*wind.y)/spacing);
+    // Rows are sampled in order. Interpolation only needs the rows on
+    // either side of the current pixel, even for a screen-filling band.
+    const phases=new Float32Array(stride*2),strength=new Float32Array(phases.length);
+    let last=-2;
+    function fill(j,k) {
+      const y=y0+j*dy*h/ny;
+      for(let i=0;i<=nx;i++,k++) {
+        const x=x0+i*dx*w/nx;
+        const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
+        phases[k]=phase(u,v,spacing)-base;
+        strength[k]=amplitude(u,v,spacing);
+      }
+    }
+    const sx=nx/w,sy=ny/h;
+    function sample(data,k,f,g) {
+      return (data[k]*(1-f)+data[k+1]*f)*(1-g)+(data[k+stride]*(1-f)+data[k+stride+1]*f)*g;
+    }
+    const sharp=Math.min(25000,spacing/(dx*1.2));
+    return (i,j)=>{
+      const x=i*sx,y=j*sy,a=Math.floor(x),b=Math.floor(y),k=a;
+      if(last!==b) {
+        if(last===b-1) {
+          phases.copyWithin(0,stride);strength.copyWithin(0,stride);
+        } else fill(b,0);
+        fill(b+1,stride);
+        last=b;
+      }
+      const t=fraction(sample(phases,k,x-a,y-b)),amp=sample(strength,k,x-a,y-b);
+      if(small) {
+        const rise=t<.35?1-t/.35:(t-.35)/.65;
+        return (.63*ease(rise)-.315+.12*clip((rise-.86)/.14))*amp*amount;
+      }
+      return amount*profile(t,amp,sharp);
+    };
+  }
+  // A beach can use these grains without also inheriting wind ripples.
+  function surface({pixel,w,h,x0,y0,dx,dy},beach=false) {
+    const hills=refinement(dune/pixel,4,14);
+    const waves=refinement(ripple/pixel,3,11);
+    const stones=refinement(pitch/pixel,.7,4);
+    const quartz=refinement(1/pixel,3e5,14e6);
+    const bands=beach ? [] : [
+      [ridge,1-hills*.75],[dune,hills*(1-waves*.72)],[ripple,waves*(1-stones*.5)]
+    ].map(([s,a])=>relief(x0,y0,dx,dy,w,h,s,a)).filter(Boolean);
+    const cell={};
+    const step=2**Math.ceil(Math.log2(dx));
+    const f=step/dx-1;
+    const streaks=beach ? 0 : refinement(1/pixel,1.2,12)*(1-refinement(1/pixel,200,1200));
+    return (data,k,i,j,x,y)=>{
+      let l=0;
+      for(let n=0;n<bands.length;n++) l+=bands[n](i+.5,j+.5);
+      const grit=noise(x/step,y/step)*(1-f)+noise(x*2/step,y*2/step)*f;
+      l+=grit*(.18*(1-.84*stones)+(beach ? 0 : .16*waves*(1-stones)));
+      if(streaks) {
+        const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
+        l+=streaks*(noise(u*.17,v*1.5)*.11+noise(u*.4,v*5)*.062);
+      }
+      let pale=0;
+      if(stones) {
+        const a=grain(x,y,cell);
+        const t=(a.id>>>20)/4096;
+        const light=-(a.x*.46+a.y*.72);
+        // Keep the grain boundary fixed. Recess the corners and
+        // taper the rim where wear has rounded a projecting tip.
+        const wear=clip((a.r-.31-.08*t)*4.1);
+        const bevel=clip(a.edge*5.4+.12-.48*a.r-wear*wear*.95);
+        const rim=clip(1-Math.abs(a.edge-.12-.14*wear)*10);
+        const glint=clip(1-33*((a.x+.16)**2+(a.y+.24)**2));
+        const reflection=clip(.52+light+.42*noise(x/pitch*7,y/pitch*7));
+        const facets=noise(x/pitch*9,y/pitch*9)+.46*noise(x/pitch*32,y/pitch*32);
+        l+=stones*(.75*t-.19+.78*light-.38*a.r-.78*(1-bevel)
+          +rim*(.17+light*.66)+glint*.42+facets*(.12+reflection*.32));
+        if(pixel<4e-6) {
+          const u=(x+.42*y)*1e6,v=(y-.42*x)*1e6;
+          const relief=noise(u/18,v/7)+.54*noise(u/3,v/2);
+          const groove=clip(1-10*Math.abs(noise(u/48,v/12)+.09*relief));
+          const fine=pixel<.55e-6 ? noise(u/.82,v/.58)*refinement(.55e-6/pixel,1,4) : 0;
+          l+=refinement(4e-6/pixel,1,4)*(.28*relief-.22*groove+.17*fine);
+        }
+        pale=stones*(.62*t*t+.48*reflection*reflection);
+      }
+      const cool=quartz*.8,shine=Math.max(0,l-.09);
+      data[k++]=210+108*l-50*cool+10*pale;
+      data[k++]=135+103*l+15*shine+57*pale+20*cool;
+      data[k++]=72+60*l+45*shine+105*pale+77*cool;
+      data[k++]=255;
+    };
+  }
+  // At close range use exactly the same relief as the grain view,
+  // but write only pixels classified as sand by the terrain sampler.
+  function local(globe,bounds) {
+    const origin=reference(globe);
+    const sample=surface({...bounds,x0:bounds.x0-origin.x,y0:bounds.y0-origin.y});
+    return (data,k,i,j,x,y)=>sample(data,k,i,j,x-origin.x,y-origin.y);
+  }
   const reference=globe=>globe.position(4,24);
-  return {reference,map,wind,ridge,dune,ripple,phase,amplitude,profile};
+  return {reference,map,local,wind,dune,ripple,phase,surface,grain,pitch};
 })();
 
 function sandSea(reference,absolute,detail) {
-  const {wind,ridge,dune,ripple,phase,amplitude,profile}=duneField;
-  const pitch=.000225; // One seed per square, equivalent circle about 254 µm.
-  const {fraction,clip,ease,hash,noise,scene}=terrain;
+  const {wind,dune,ripple,phase,surface,grain,pitch}=duneField;
+  const {fraction,scene}=terrain;
   function location(p) {
     const q=absolute(p);
     return {x:q.x-reference.x,y:q.y-reference.y};
@@ -72,24 +197,6 @@ function sandSea(reference,absolute,detail) {
     const a=crest(u,v,n,spacing)-u,b=crest(u,v,n+1,spacing)-u;
     return {start:a,end:b,axis:wind,value:b-a};
   }
-  // Jittered Voronoi cells. The renderer reuses a single output object.
-  function grain(x,y,out) {
-    const u=x/pitch,v=y/pitch,i=Math.floor(u),j=Math.floor(v);
-    let first=4,second=4,id=0,gx=0,gy=0;
-    for(let b=j-1;b<=j+1;b++) for(let a=i-1;a<=i+1;a++) {
-      const bits=hash(a,b);
-      const dx=(u-a)-.18-(bits&1023)*(.64/1024);
-      const dy=(v-b)-.18-((bits>>>10)&1023)*(.64/1024);
-      const d=dx*dx+dy*dy;
-      if(d<first) {
-        second=first;first=d;id=bits;gx=dx;gy=dy;
-      } else if(d<second) second=d;
-    }
-    out.id=id;out.x=gx;out.y=gy;out.r=Math.sqrt(first);
-    out.edge=Math.sqrt(second)-out.r;
-    return out;
-  }
-
   // Each grain owns an in-plane rotation of the same reference section
   // through quartz. Rotate about the local silicon site, never about the
   // camera. The inverse mapping is shared with the inspector.
@@ -252,104 +359,6 @@ function sandSea(reference,absolute,detail) {
     ['Ripple trough','A trough is the low stretch of sand between neighbouring ripple crests.']
   ]) notes[title]=short;
 
-  // Evaluate slowly varying relief on a coarser mesh. The fine samples
-  // inherit the illumination of the enclosing dune and ripple.
-  function relief(x0,y0,dx,dy,w,h,spacing,amount) {
-    if(!amount) return null;
-    const small=spacing===ripple;
-    const nx=Math.min(w,Math.ceil(w*dx*48/spacing)),ny=Math.min(h,Math.ceil(h*dy*48/spacing));
-    const stride=nx+1;
-    // Interpolate phase before shading so a crest remains sharp at any
-    // magnification. Subtract the integer part before storing floats.
-    const base=Math.floor((x0*wind.x+y0*wind.y)/spacing);
-    // Rows are sampled in order. Interpolation only needs the rows on
-    // either side of the current pixel, even for a screen-filling band.
-    const phases=new Float32Array(stride*2),strength=new Float32Array(phases.length);
-    let last=-2;
-    function fill(j,k) {
-      const y=y0+j*dy*h/ny;
-      for(let i=0;i<=nx;i++,k++) {
-        const x=x0+i*dx*w/nx;
-        const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
-        phases[k]=phase(u,v,spacing)-base;
-        strength[k]=amplitude(u,v,spacing);
-      }
-    }
-    const sx=nx/w,sy=ny/h;
-    function sample(data,k,f,g) {
-      return (data[k]*(1-f)+data[k+1]*f)*(1-g)+(data[k+stride]*(1-f)+data[k+stride+1]*f)*g;
-    }
-    const sharp=Math.min(25000,spacing/(dx*1.2));
-    return (i,j)=>{
-      const x=i*sx,y=j*sy,a=Math.floor(x),b=Math.floor(y),k=a;
-      if(last!==b) {
-        if(last===b-1) {
-          phases.copyWithin(0,stride);strength.copyWithin(0,stride);
-        } else fill(b,0);
-        fill(b+1,stride);
-        last=b;
-      }
-      const t=fraction(sample(phases,k,x-a,y-b)),amp=sample(strength,k,x-a,y-b);
-      if(small) {
-        const rise=t<.35?1-t/.35:(t-.35)/.65;
-        return (.63*ease(rise)-.315+.12*clip((rise-.86)/.14))*amp*amount;
-      }
-      return amount*profile(t,amp,sharp);
-    };
-  }
-  // A beach can use these grains without also inheriting wind ripples.
-  function surface({pixel,w,h,x0,y0,dx,dy},beach=false) {
-    const hills=refinement(dune/pixel,4,14);
-    const waves=refinement(ripple/pixel,3,11);
-    const stones=refinement(pitch/pixel,.7,4);
-    const quartz=refinement(1/pixel,3e5,14e6);
-    const bands=beach ? [] : [
-      [ridge,1-hills*.75],[dune,hills*(1-waves*.72)],[ripple,waves*(1-stones*.5)]
-    ].map(([s,a])=>relief(x0,y0,dx,dy,w,h,s,a)).filter(Boolean);
-    const cell={};
-    const step=2**Math.ceil(Math.log2(dx));
-    const f=step/dx-1;
-    const streaks=beach ? 0 : refinement(1/pixel,1.2,12)*(1-refinement(1/pixel,200,1200));
-    return (data,k,i,j,x,y)=>{
-      let l=0;
-      for(let n=0;n<bands.length;n++) l+=bands[n](i+.5,j+.5);
-      const grit=noise(x/step,y/step)*(1-f)+noise(x*2/step,y*2/step)*f;
-      l+=grit*(.18*(1-.84*stones)+(beach ? 0 : .16*waves*(1-stones)));
-      if(streaks) {
-        const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
-        l+=streaks*(noise(u*.17,v*1.5)*.11+noise(u*.4,v*5)*.062);
-      }
-      let pale=0;
-      if(stones) {
-        const a=grain(x,y,cell);
-        const t=(a.id>>>20)/4096;
-        const light=-(a.x*.46+a.y*.72);
-        // Keep the grain boundary fixed. Recess the corners and
-        // taper the rim where wear has rounded a projecting tip.
-        const wear=clip((a.r-.31-.08*t)*4.1);
-        const bevel=clip(a.edge*5.4+.12-.48*a.r-wear*wear*.95);
-        const rim=clip(1-Math.abs(a.edge-.12-.14*wear)*10);
-        const glint=clip(1-33*((a.x+.16)**2+(a.y+.24)**2));
-        const reflection=clip(.52+light+.42*noise(x/pitch*7,y/pitch*7));
-        const facets=noise(x/pitch*9,y/pitch*9)+.46*noise(x/pitch*32,y/pitch*32);
-        l+=stones*(.75*t-.19+.78*light-.38*a.r-.78*(1-bevel)
-          +rim*(.17+light*.66)+glint*.42+facets*(.12+reflection*.32));
-        if(pixel<4e-6) {
-          const u=(x+.42*y)*1e6,v=(y-.42*x)*1e6;
-          const relief=noise(u/18,v/7)+.54*noise(u/3,v/2);
-          const groove=clip(1-10*Math.abs(noise(u/48,v/12)+.09*relief));
-          const fine=pixel<.55e-6 ? noise(u/.82,v/.58)*refinement(.55e-6/pixel,1,4) : 0;
-          l+=refinement(4e-6/pixel,1,4)*(.28*relief-.22*groove+.17*fine);
-        }
-        pale=stones*(.62*t*t+.48*reflection*reflection);
-      }
-      const cool=quartz*.8,shine=Math.max(0,l-.09);
-      data[k++]=210+108*l-50*cool+10*pale;
-      data[k++]=135+103*l+15*shine+57*pale+20*cool;
-      data[k++]=72+60*l+45*shine+105*pale+77*cool;
-      data[k++]=255;
-    };
-  }
   const raster=terrain.raster();
   function prepare(bounds) {
     const sample=surface(bounds),{w,x0,dx}=bounds;
@@ -362,5 +371,5 @@ function sandSea(reference,absolute,detail) {
     if(viewport.pixel<.13e-6) paintQuartz(c,viewport,dpr,p);
   }
   return {context,inspect,labels,paint,surface,paintQuartz,grain,pitch,spacingAt,coords,crystalPoint,
-    anticipate:px=>detail.anticipate('silicaSteps',px),closePixel:1.6,maxLabelPixel:8,raster:px=>px>=terrain.grainPixel};
+    anticipate:px=>detail.anticipate('silicaSteps',px),maxLabelPixel:8,localLabels:true,raster:px=>px>=terrain.grainPixel};
 }

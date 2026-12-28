@@ -203,6 +203,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const urban=city.prepare(pixel,fade,mix,parcels);
     const dunes=duneField.map(globe,pixel,dx);
     const sand=fade(12,180);
+    let closeDunes;
     const crowns=fade(1,6),leaves=fade(.14,1.9);
     const whorls=fade(.091,.65);
     const stands=fade(26,140)*(1-crowns);
@@ -213,6 +214,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const q={relief:0};
     const ice=fade(.000014,.00016);
     const curvature=globe.curvature(pixel);
+    const unproject=curvature && globe.unproject(centre,curvature),point={};
     const distantPlant=1-cropDetail(pixel);
     // Wind ripples ride on a longer swell. Remove frequencies above
     // the sampling limit and fade the last crests into the bubble view.
@@ -231,8 +233,8 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
       roadRow?.trace(rowY);
       for(let i=0,k=j*w*4;i<w;i++,k+=4) {
         let x=x0+(i+.5)*dx,y=rowY;
-        if(curvature) {
-          const point=globe.offset(centre,x-centre.x,y-centre.y,false,curvature);
+        if(unproject) {
+          unproject(x-centre.x,y-centre.y,point);
           x=point.x;y=point.y;
         }
         let type;
@@ -302,6 +304,11 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
             r=mix(r,76+179*z,ice);g=mix(g,124+131*z,ice);b=mix(b,162+93*z,ice);
           }
         } else if(type===2) {
+          if(pixel<=8) {
+            closeDunes??=duneField.local(globe,bounds);
+            closeDunes(data,k,i,j,x,y);
+            continue;
+          }
           const shade=dunes(x,y);
           const light=shade*(38+70*sand);
           r=214-4*sand+light;g=165-30*sand+light;

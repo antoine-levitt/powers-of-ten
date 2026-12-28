@@ -125,6 +125,9 @@ function spaceRenderer(globe,planet,invalidate) {
     g.fillStyle=fade;g.fillRect(x-r,y-r,r*2,r*2);
   }
   return (g,v,dpr)=>{
+    // Once Earth fits in its small preview, drop the full-size maps
+    // even on a direct jump to a different part of the Solar System.
+    if(2.16*worlds.earth.r*dpr/v.pixel<430) planet.release();
     if(v.site.ring) return saturnRings.closeup(g,v,dpr);
     const {width:w,height:h}=g.canvas,step=v.pixel/dpr;
     const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};

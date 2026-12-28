@@ -69,7 +69,9 @@ const terrain=(()=>{
       const limit=view.defer && alpha<1 ? blend : full;
       const later=!moving && view.defer && alpha===1 && view.pixel>=.13e-6 && width*height>preview;
       if(later && !view.hasPreview) paint(preview,false);
-      paint(moving ? preview : limit,later);
+      // When most of the view is still satellite imagery, spend
+      // proportionally less on the first terrain pass.
+      paint(moving ? preview*(.4+.6*alpha) : limit,later);
     };
   }
   // A band is a horizontal interval at a given y, or absent. Join its

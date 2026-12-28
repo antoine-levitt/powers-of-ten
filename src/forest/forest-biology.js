@@ -342,26 +342,44 @@ function forestTimber({tile,polygon,oval,tau,random,cells}) {
       fill(q,'#47342d');zone('lumenWood','air',q);
     });
   });
-  tile('wood',-1,1.45,256,({c,size,zone,fill,stroke,radial})=>{
-    c.fillStyle='#74351f';c.fillRect(0,0,size,size);
+  // Longitudinal wood. Keep the taper and the pits attached to each
+  // cell, including copies of cells that cross the repeat boundary.
+  tile('wood',-1,5,768,({c,size,zone,fill,stroke,radial})=>{
+    c.fillStyle='#96532e';c.fillRect(0,0,size,size);
     zone('woodWall','woodWall');
     const pits=[];
-    for(let i=0;i<8;i++) {
-      const x=16+i*32;
-      for(let j=-1;j<=1;j++) {
-        const y=(j+.5*(i%2))*256;
-        const p=polygon([[x,y-126],[x+11,y-94],[x+11,y+87],[x,y+126],[x-11,y+91],[x-11,y-90]]);
-        fill(p,'#e3b970');stroke(p,'#ffde8a',2);
+    const rand=random(132);
+    for(let i=0;i<size/32;i++) {
+      const y=16+i*32+(rand()-.5)*4,offset=rand()*size;
+      const a=9.6+rand()*3.8,bend=rand()*5-2.5;
+      const rise=rand()*4-2,tip=rand()*5-2.5;
+      const tone=['#e3b470','#d7a262','#ebbe7c','#dbab6d'][Math.floor(4*rand())];
+      const row=[];
+      for(let u=63+rand()*64;u<size-46;u+=32+rand()*74) {
+        const side=rand()<.5?1:-1;
+        row.push([u,side*(a-2.5)+bend*Math.sin(u/size*Math.PI),3.7+rand()*1.8]);
+      }
+      for(const x of [offset-size,offset]) {
+        const p=new Path2D();
+        p.moveTo(x,y+tip);
+        p.bezierCurveTo(x+37,y-a,x+41,y-a+rise,x+92,y-a+rise);
+        p.bezierCurveTo(x+269,y-a+bend*2,x+size-164,y-a,x+size-85,y-a);
+        p.quadraticCurveTo(x+size-41,y-a,x+size-4,y-tip);
+        p.bezierCurveTo(x+size-42,y+a,x+size-68,y+a+rise,x+size-118,y+a+rise);
+        p.bezierCurveTo(x+size-277,y+a+bend,x+183,y+a,x+73,y+a);
+        p.quadraticCurveTo(x+35,y+a,x,y+tip);p.closePath();
+        stroke(p,'#70361f',5);stroke(p,'#f1bd76',3.3);
+        fill(p,tone);stroke(p,'#aa642f',1.1);
         zone('tracheid','air',p);
-        for(let l=-3;l<=3;l++) pits.push([x+9,y+l*26+6*Math.cos(i*13+l)]);
+        for(const [u,v,r] of row) if(x+u>=-r && x+u<size+r) pits.push([x+u,y+v,r]);
       }
     }
-    for(const [x,y] of pits) {
-      const p=oval(x,y,5.5);
-      fill(p,radial(x,y,5.5,'#542c25','#c7925c','#ffe097','#7a381d'));
-      fill(oval(x,y,1.7),'#663023');zone('pit','cellulose',p);
+    for(const [x,y,r] of pits) {
+      const p=oval(x,y,r,r*.94);
+      fill(p,radial(x,y,r,'#6e371f','#c78b4b','#f2ca85','#87461f'));
+      fill(oval(x,y,r*.33),'#683219');zone('pit','cellulose',p);
     }
-  });
+  },768,277); // Keep the existing twig, pit and lignin bookmarks.
 
   for(const green of [false,true]) {
     const skin=green?'greenNeedleSkin':'needleSkin';

@@ -20,7 +20,7 @@ function globePass() {
     }`);
   attach(gl.FRAGMENT_SHADER,`precision highp float;
     in vec2 uv;
-    uniform vec2 span,centre;
+    uniform vec2 span,centre,stretch;
     uniform sampler2D earth,clouds,patch0,patch1,patch2,patch3,fine0,fine1,fine2,fine3;
     uniform vec4 patches,details;
     uniform float air,regional,closeup;
@@ -45,8 +45,8 @@ function globePass() {
       float edge=max(.00001,fwidth(r));
       float z=sqrt(max(0.,1.-r*r));
       vec2 tilt=vec2(cos(centre.y),sin(centre.y));
-      float lon=centre.x+atan(p.x,z*tilt.x-p.y*tilt.y);
-      float lat=asin(clamp(p.y*tilt.x+z*tilt.y,-1.,1.));
+      float lon=centre.x+stretch.x*atan(p.x,z*tilt.x-p.y*tilt.y);
+      float lat=clamp(stretch.y*asin(clamp(p.y*tilt.x+z*tilt.y,-1.,1.)),-1.570796327,1.570796327);
       vec2 st=vec2(.5+lon/6.283185307,.5-lat/3.141592654);
       vec3 land=texture(earth,st).rgb;
       vec2 grid=vec2(fract(st.x)*8.,min(st.y*4.,3.999999));
@@ -54,16 +54,17 @@ function globePass() {
       if(closeup>0.) land=mix(land,window(land,grid*6.,48.,details,fine0,fine1,fine2,fine3),closeup);
       float ocean=1.-smoothstep(.0,.105,land.g-land.b*.3);
       land=mix(land*1.22,vec3(.018,.15,.265)+land*.85,ocean);
-      float cloud=texture(clouds,st).r;
       float pole=smoothstep(.475,.499,abs(st.y-.5));
       land=mix(land,lat>0.?vec3(.47,.67,.77):vec3(.95),pole);
-      cloud=mix(cloud,.58,pole);
+      float cloud=mix(texture(clouds,st).r,.58,pole);
+      // Near the surface neither sky nor atmosphere is visible.
+      if(air==0. && r<1.-edge) { result=vec4(land,1.); return; }
       vec3 n=vec3(p,z);
       float sun=dot(n,normalize(vec3(-.62,.49,.79)));
       float light=.18+.86*sqrt(max(.0,sun));
       float rim=pow(1.-z,3.);
       vec3 color=mix(land,vec3(1.,.992,.96),air*min(1.,cloud*1.28));
-      color+=ocean*.17*pow(max(0.,dot(n,normalize(vec3(-.34,.23,1.)))),40.);
+      color+=air*ocean*.17*pow(max(0.,dot(n,normalize(vec3(-.34,.23,1.)))),40.);
       color=color*mix(1.,light,air)+air*vec3(.11,.35,.76)*(.07+rim*.81);
       color+=vec3(.37,.75,1.)*exp(-abs(r-1.)*160.)*air*.58;
       vec2 cell=gl_FragCoord.xy/9.;
@@ -82,15 +83,22 @@ function globePass() {
   }
   gl.useProgram(program);
   const uniform=name=>gl.getUniformLocation(program,name);
-  const span=uniform('span'),centre=uniform('centre'),air=uniform('air'),regional=uniform('regional');
+  const span=uniform('span'),centre=uniform('centre'),stretch=uniform('stretch'),air=uniform('air'),regional=uniform('regional');
   const patches=uniform('patches'),details=uniform('details'),closeup=uniform('closeup');
   const textures=['earth','clouds','patch0','patch1','patch2','patch3','fine0','fine1','fine2','fine3'].map((name,i)=>{
     gl.uniform1i(uniform(name),i);
-    const texture=gl.createTexture();
-    let last;
+    let texture,last;
     return image=>{
+      // Deleting the texture also frees its mip levels. Redefining
+      // level zero alone leaves those allocations behind.
+      if(image===undefined) {
+        if(texture) gl.deleteTexture(texture);
+        last=texture=undefined;
+        return;
+      }
       if(last===image) return;
       last=image;
+      texture??=gl.createTexture();
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,texture);
       if(!image) {
@@ -105,7 +113,7 @@ function globePass() {
     };
   });
   return {
-    draw(c,images,angle,k,haze,ids,blend,fine) {
+    draw(c,images,angle,haze,ids,blend,fine) {
       if(gl.isContextLost()) return false;
       const {width:w,height:h}=c.canvas;
       if(canvas.width!==w || canvas.height!==h) {
@@ -115,14 +123,18 @@ function globePass() {
       }
       textures.forEach((upload,i)=>upload(images[i]));
       gl.uniform4fv(patches,ids,0,4);gl.uniform4fv(details,ids,4,4);
-      gl.uniform2f(span,w*k,h*k);
+      gl.uniform2f(span,w*angle.k,h*angle.k);
+      gl.uniform2f(stretch,angle.east,angle.north);
       gl.uniform2f(centre,angle.lon,angle.lat);
       gl.uniform1f(air,haze);gl.uniform1f(regional,blend);gl.uniform1f(closeup,fine);
       gl.drawArrays(gl.TRIANGLES,0,3);
       c.drawImage(canvas,0,0);
       return true;
     },
-    release(){textures.forEach(upload=>upload(null));},
+    release(){
+      textures.forEach(upload=>upload());
+      canvas.width=canvas.height=1;
+    },
     cancel(){gl.getExtension('WEBGL_lose_context')?.loseContext();}
   };
 }
@@ -144,8 +156,9 @@ function softwareGlobe() {
     return layer;
   }
   const index=(a,x,y)=>4*((x*a.w|0)+Math.min(a.h-1,y*a.h|0)*a.w);
-  return (c,images,angle,k,haze,ids,blend,fine)=>{
-    const [earth,cloud,...tiles]=images.map(pixels);
+  return (c,images,angle,haze,ids,blend,fine)=>{
+    const {k,east,north}=angle;
+    const [earth,cloud,...tiles]=images.map(image=>image && pixels(image));
     const {width,height}=c.canvas;
     // During terrain refinement only the low-frequency satellite colour
     // remains. Keep its software pass within the main-thread budget.
@@ -162,26 +175,27 @@ function softwareGlobe() {
         out[a]=3+glow*.2;out[a+1]=8+glow*.54;out[a+2]=17+glow;
         continue;
       }
-      const z=Math.sqrt(1-r),lon=angle.lon+Math.atan2(x,z*cs-y*sn),lat=Math.asin(y*cs+z*sn);
-      const u=repeatOffset(.5+lon/(2*pi),1),v=.5-lat/pi;
-      const b=index(earth,u,v);
-      let tile,offset,alpha;
-      for(let layer=fine?1:0;blend && layer>=0;layer--) {
+      const z=Math.sqrt(1-r),lon=angle.lon+east*Math.atan2(x,z*cs-y*sn),lat=north*Math.asin(y*cs+z*sn);
+      const u=repeatOffset(.5+lon/(2*pi),1),v=Math.max(0,Math.min(1,.5-lat/pi));
+      let base=earth.data,b=index(earth,u,v),tile,offset,alpha;
+      // Blend the native map over its regional parent, as in WebGL.
+      for(let layer=0;blend && layer<=(fine?1:0);layer++) {
         const width=layer?48:8,s=u*width,t=Math.min(v*width/2,width/2-.000001);
         const col=Math.floor(s),row=Math.floor(t),slot=4*layer+(col&1)+2*(row&1);
         if(ids[slot]!==row*width+col) continue;
-        tile=tiles[slot];offset=index(tile,s-col,t-row);
+        const source=tiles[slot],at=index(source,s-col,t-row);
         alpha=layer?fine:blend;
-        break;
+        if(alpha===1) {base=source.data;b=at;}
+        else {tile=source.data;offset=at;}
       }
       const q=haze*Math.min(1,cloud.data[index(cloud,u,v)]/199);
       const sun=1+haze*(.86*Math.sqrt(Math.max(0,(-.62*x+.49*y+.79*z)/1.12))-.82);
       const glow=haze*(.07+.81*(1-z)**3);
-      const rgb=tile && alpha>.5?tile.data:earth.data,l=rgb===earth.data?b:offset;
+      const rgb=tile && alpha>.5?tile:base,l=rgb===base?b:offset;
       const ocean=rgb[l+1]<24 && rgb[l+2]>rgb[l+1];
       for(let m=0;m<3;m++) {
-        const coarse=earth.data[b+m],base=tile?coarse+(tile.data[offset+m]-coarse)*alpha:coarse;
-        const land=ocean?base*.9+(m===0?4:m===1?38:68):base*1.22;
+        const coarse=base[b+m],value=tile?coarse+(tile[offset+m]-coarse)*alpha:coarse;
+        const land=ocean?value*.9+(m===0?4:m===1?38:68):value*1.22;
         out[a+m]=(land*(1-q)+255*q)*sun+(m===0?28:m===1?89:194)*glow;
       }
     }
@@ -274,16 +288,22 @@ function planetRenderer(scene,invalidate,child) {
       if(new URLSearchParams(location.search).get('renderer')!=='canvas') gpu=globePass();
     }
     wanted.clear();
-    const haze=refinement(pixel,1100,12500);
-    const angle=globe.angles(p),ids=new Float32Array(8).fill(-1);
-    const maps=[image(0,true),image(1,haze>0),...Array(8).fill(preview(0))];
+    const haze=refinement(pixel,earthScale.regional,12500);
+    const angle=globe.projection(p,globe.curvature(pixel),step);
+    const ids=new Float32Array(8).fill(-1);
+    const maps=Array(10).fill(null);
+    const radius=.5*Math.hypot(c.canvas.width,c.canvas.height)*angle.k;
+    const cosLat=Math.cos(angle.lat);
     // Even/odd slots retain the same texture across a pan. Each layer
     // needs at most the four tiles nearest to the viewport centre.
     function selectTiles(width,start,slot) {
-      let waiting=false;
-      const unit=2*Math.PI/width,x=width/2+angle.lon/unit,y=width/4-angle.lat/unit;
-      const rx=Math.min(.5,.06+c.canvas.width*step/(2*globe.R*unit*Math.max(.1,Math.cos(angle.lat))));
-      const ry=Math.min(.5,.06+c.canvas.height*step/(2*globe.R*unit));
+      let waiting=false,missing=false;
+      const unit=2*Math.PI/width,x=width/2+angle.lon/unit,y=width/4-angle.lat*angle.north/unit;
+      // Bound the viewport by a spherical cap. A regional window
+      // covering the cap can stand alone on a cold deep link.
+      const halfX=angle.east*Math.asin(Math.min(1,radius/cosLat))/unit;
+      const halfY=angle.north*Math.asin(Math.min(1,radius))/unit;
+      const rx=Math.min(.5,.06+halfX),ry=Math.min(.5,.06+halfY);
       for(let j=Math.max(0,Math.floor(y-ry));j<=Math.min(width/2-1,Math.floor(y+ry));j++)
         for(let i=Math.floor(x-rx);i<=Math.floor(x+rx);i++) {
           const id=width*j+repeatOffset(i,width),index=slot+(i&1)+2*(j&1);
@@ -291,31 +311,46 @@ function planetRenderer(scene,invalidate,child) {
           const tile=image(start+id,true);
           if(tile) {ids[index]=id;maps[2+index]=tile;}
           else if(pending.has(start+id)) waiting=true;
+          else missing=true;
         }
       // During a pan keep previously displayed tiles in place.
       for(let k=slot;k<slot+4;k++) if(ids[k]>=0) {
         const key=start+ids[k];
         if(!waiting) published.add(key);
-        else if(!published.has(key)) ids[k]=-1;
+        else if(!published.has(key)) {
+          ids[k]=-1;
+          maps[2+k]=null;
+        }
       }
+      return !missing && halfX<.5 && halfY<.5;
     }
-    const blend=navigator.connection?.saveData?0:1-refinement(pixel,1700,4600);
-    const fine=blend && !sources[0].startsWith('data:') ? 1-refinement(pixel,470,1800) : 0;
-    if(blend) selectTiles(8,2,0);
+    const blend=navigator.connection?.saveData?0:1-refinement(pixel,earthScale.regional,earthScale.overview);
+    const fine=blend && !sources[0].startsWith('data:') ? 1-refinement(pixel,earthScale.native,earthScale.regional) : 0;
+    const covered=blend && selectTiles(8,2,0);
+    // Keep an existing overview during a zoom. A regional bookmark
+    // doesn't need to decode and upload the whole 4096 px image.
+    maps[0]=image(0,blend<1 || !covered || active.has(0));
+    maps[1]=image(1,haze>0);
     if(fine) selectTiles(48,sources.length,4);
     releaseUnused();
-    const args=[c,maps,angle,step/globe.R,haze,ids,blend,fine];
+    const args=[c,maps,angle,haze,ids,blend,fine];
     if(!gpu?.draw(...args)) (cpu??=softwareGlobe())(...args);
+  }
+  function release() {
+    if(!active.size && !pending.size) return;
+    wanted.clear();
+    releaseUnused();
+    gpu?.release();
+    // The bitmap cache may keep the images alive. Their software
+    // pixel copies are useful only while the map is on screen.
+    cpu=null;
   }
   let clearing;
   function draw(c,v,dpr,moving) {
     const {width:w,height:h}=c.canvas,px=v.pixel/dpr;
     const p={x:v.min.x+px*w/2,y:v.min.y+px*h/2,site:v.site};
     const {mix,region,model,reference}=v.plan ?? globe.plan(p,v.pixel);
-    if(mix===1 && (active.size || pending.size)) {
-      wanted.clear();releaseUnused();
-      gpu?.release();
-    }
+    if(mix===1) release();
     if(reference===1) {
       clearing=null;
       return child.draw(c,v,dpr,false);
@@ -343,8 +378,9 @@ function planetRenderer(scene,invalidate,child) {
   // At interplanetary scales a few pixels of Earth should not initialise
   // a graphics context or fetch two full-size maps.
   draw.thumbnail=(c,p,step)=>(cpu??=softwareGlobe())(c,[preview(0),preview(1)],
-    globe.angles(p),step/globe.R,1,null,0,0);
+    globe.projection(p,1,step),1,null,0,0);
   draw.satellite=satellite;
+  draw.release=release;
   draw.revision=0;
   draw.refine=landscapeRefinement(globe,satellite);
   draw.cancel=()=>{cancelled=true;wanted.clear();releaseUnused();gpu?.cancel();};

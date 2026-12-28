@@ -1789,6 +1789,39 @@ test('one landscape contains fields, forest and town with fixed positions throug
   assert.deepEqual(errors,[]);
 });
 
+test('table grain resolves into the picked wood cells on either side of the old cutoff',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);c.resize(390,720);
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+    const origin={x:-149764.54867244232,y:172284.86441530043};
+    const site=scene.globe.models.block.frame(.00016,origin);
+    const target={x:-1.0674051667653166,y:.24324122566088016,site};
+    const results=[];
+    for(const dpr of [1,2]) for(const scale of [1.1,.51,.49,.3]) {
+      canvas.width=c.w*dpr;canvas.height=c.h*dpr;
+      c.place(target,c.middle,Math.log10(c.base/(scale*1e-6)));
+      draw.drawTo(g,c.viewport,dpr);
+      const data=g.getImageData(0,0,canvas.width,canvas.height).data;
+      const tones={woodWall:[],tracheid:[]};
+      for(let x=10;x<c.w;x+=11) for(let y=8;y<c.h;y+=13) {
+        const p=c.world({x:x+.5/dpr,y:y+.5/dpr});
+        const hit=scene.inspect(p,scene.stage(c.pixel,p));
+        tones[hit.topic]?.push(data[4*dpr*(y*canvas.width+x)+1]);
+      }
+      const mean=a=>a.reduce((s,n)=>s+n,0)/a.length;
+      results.push({dpr,scale,contrast:mean(tones.tracheid)-mean(tones.woodWall)});
+    }
+    return results;
+  });
+  for(const sample of results) assert.ok(sample.contrast>35,JSON.stringify(sample));
+});
+
 test('procedural cone retains its scales through zoom and opens into wood tissue',
   {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
@@ -2487,7 +2520,9 @@ test('a cold satellite view reveals adjacent tiles together',
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
     canvas.width=480;canvas.height=300;
     const load=loadImage,tiles=[];
+    let overview=false;
     loadImage=src=>new Promise(resolve=>{
+      if(src.includes('/world.webp')) overview=true;
       if(src.includes('/detail/')) tiles.push(async()=>resolve(await load(src)));
     });
     function frame() {
@@ -2501,10 +2536,48 @@ test('a cold satellite view reveals adjacent tiles together',
       await tiles[0]();
       const partial=frame();
       await tiles[1]();
-      return {coherent:partial===preview,sharp:frame()!==preview};
+      return {coherent:partial===preview,sharp:frame()!==preview,overview};
     } finally {loadImage=load;render.cancel();}
   });
-  assert.deepEqual(result,{coherent:true,sharp:true});
+  assert.deepEqual(result,{coherent:true,sharp:true,overview:false});
+});
+
+test('late imagery updates a settled terrain blend without another gesture',
+  {skip:!chromium || atlasURL.startsWith('file:'),timeout:14000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
+  const result=await page.evaluate(async()=>{
+    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(390,540);
+    c.place(scene.globe.position(15,41),c.middle,Math.log10(c.base/200));
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{alpha:false});
+    canvas.width=c.w;canvas.height=c.h;
+    const load=loadImage,finish=[];
+    const tile=document.createElement('canvas'),ctx=tile.getContext('2d');
+    ctx.fillStyle='#ff00ff';ctx.fillRect(0,0,tile.width,tile.height);
+    loadImage=src=>src.includes('/detail/')?new Promise(r=>finish.push(()=>r(tile))):load(src);
+    const render=atlasRenderer(canvas,scene,()=>render(c.viewport,1,false));
+    let settled=false;
+    const draw=g.drawImage;
+    g.drawImage=function(src,...args){
+      if(src.width*src.height>=c.w*c.h) settled=true;
+      return draw.call(this,src,...args);
+    };
+    const read=()=>g.getImageData(195,270,1,1).data;
+    try {
+      render(c.viewport,1,false);
+      const start=performance.now();
+      while(!settled && performance.now()-start<5000) await new Promise(r=>setTimeout(r,25));
+      const before=read();
+      for(const complete of finish) complete();
+      await new Promise(r=>requestAnimationFrame(r));
+      const after=read();
+      return {settled,count:finish.length,change:(after[0]-after[1])-(before[0]-before[1])};
+    } finally {loadImage=load;render.cancel();}
+  });
+  assert.ok(result.settled && result.count===2 && result.change>60,JSON.stringify(result));
 });
 
 test('regional terrain refines across the satellite blend without changing the map colours',

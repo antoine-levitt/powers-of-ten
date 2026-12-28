@@ -621,6 +621,35 @@ test('the forest opens through gaps in the crowns at fixed ground positions',()=
   }
 });
 
+test('the Sahara coast stays on the terrain map until the material frame takes over',()=>{
+  const scene=makeEarth.onEarth(sampleLeaf()),{globe}=scene;
+  const centre={x:1197194.2689800235,y:2015502.008083836};
+  const span=1757.610637003653;
+  for(const width of [390,840,1800]) {
+    const pixel=span/width,plan=globe.plan(centre,pixel);
+    assert.ok(plan.worker && plan.region===1);
+    // Take the centre vertical strip of the shared view. Even when
+    // centred on sand, the north of the view must still contain water.
+    const w=17,h=17,dx=span/w,x0=centre.x-span/2,y0=centre.y-span/2;
+    const area={w,h,x0,y0,dx,dy:dx,pixel};
+    for(const quick of [true,false]) {
+      const row=globe.land.prepare(area,centre,quick);
+      const data=new Uint8ClampedArray(w*h*4);
+      for(let j=0;j<h;j++) {
+        const y=y0+(j+.5)*dx;
+        row(data,j,y);
+        if(quick && Math.abs(j-8)<3) continue;
+        const i=8,k=4*(w*j+i);
+        const water=globe.kind({x:centre.x,y},pixel)==='sea';
+        assert.equal(data[k+2]>data[k],water,'coast row '+j+' at '+pixel);
+        if(j===0 || j===16) assert.equal(water,j===0);
+      }
+    }
+  }
+  assert.equal(globe.plan(centre,463).mix,0);
+  assert.equal(globe.plan(centre,70).mix,1);
+});
+
 test('each landscape has a drawing at every scale and only complete maps go to the worker',()=>{
   const {onEarth,landscapeViews}=makeEarth;
   const scene=onEarth(sampleLeaf());

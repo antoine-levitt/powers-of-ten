@@ -10,7 +10,9 @@ function atlasRenderer(canvas,scene,invalidate) {
     planet(ctx,v,dpr,moving);
   }
   function budget({pixel,plan,centre}) {
-    if(!plan.mix) return 380000;
+    // A wide globe needs a clear limb. A moving regional image will
+    // be replaced by native tiles as soon as the gesture settles.
+    if(!plan.mix) return pixel>earthScale.overview ? 380000 : 210000;
     return plan.previewBudget?.(pixel,centre) ?? (plan.raster ? 100000 : 420000);
   }
   const preview=v=>!v.site?.atom && !v.site?.space &&
@@ -18,7 +20,7 @@ function atlasRenderer(canvas,scene,invalidate) {
   const interactive=interactiveRenderer(canvas,draw,preview,{reuse:true,budget,refine:planet.refine});
   // Only the next nearby scene can use idle time. Changing direction
   // or leaving the scene drops the remaining work.
-  let pending,lastPixel=Infinity;
+  let pending,lastPixel=Infinity,revision=0;
   function cancelWarm() {
     if(pending!=null) window.cancelIdleCallback(pending);
     pending=null;
@@ -27,7 +29,10 @@ function atlasRenderer(canvas,scene,invalidate) {
     cancelWarm();
     const approaching=v.pixel<lastPixel;
     lastPixel=v.pixel;
-    if(v.site?.atom) return interactive(v,dpr,moving);
+    if(v.site?.atom) {
+      planet.release();
+      return interactive(v,dpr,moving);
+    }
     // Keep at most one suggestion from this frame. No work queue, and
     // a deferred redraw cannot enqueue work for a view we've left.
     let next;
@@ -37,7 +42,12 @@ function atlasRenderer(canvas,scene,invalidate) {
       const {min,max,site,pixel}=v;
       const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2,site};
       const plan=scene.globe.plan(centre,pixel);
+      // A cached crop can bypass planet.draw entirely. Release map
+      // resources even on that path, and reblend late satellite tiles.
+      if(plan.mix===1) planet.release();
       interactive({...v,plan,centre,ahead,frame:v.frame ?? plan.frame},dpr,moving);
+      if(!moving && plan.worker && revision!==planet.revision) planet.refine.refresh();
+      revision=planet.revision;
       ahead?.(plan.model?.anticipate?.(pixel,centre));
     }
     if(next) pending=window.requestIdleCallback(function step(deadline) {
