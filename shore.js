@@ -267,13 +267,15 @@ function sandyShore(site,relative,detail) {
     drawWater(c,v,dpr);
     c.restore();
   }
-  return {context,inspect,labels,paint,edge,waves,basin,maxLabelPixel:14};
+  return {context,inspect,labels,paint,edge,waves,basin,closePixel:5,maxLabelPixel:14,localLabels:true,raster:true};
 }
 
 // A small patch of foam. Place one edge just outside the reference
 // water molecule. Coordinates remain in the local sample down to atoms.
 function openWater(detail,stage) {
   const {scene}=terrain;
+  const open=scene('sea','Open sea','Earth');
+  const maxLabelPixel=.000045,opaquePixel=1/24000;
   const sea=scene('sea','Seawater','Earth','Open sea');
   const bubble=scene('bubble','Air bubble','Earth','Open sea');
   const edge=scene('airWater','Air–water interface','Open sea','Air bubble');
@@ -317,6 +319,7 @@ function openWater(detail,stage) {
       }));
   }
   function context(px,p,span) {
+    if(!p.site || px>=maxLabelPixel) return open;
     const grain=grainAt(p,px);
     if(grain && grain.r>span*.45) return dust;
     const {d}=closest(p);
@@ -326,6 +329,7 @@ function openWater(detail,stage) {
   }
   const fits=(x,y)=>closest({x,y}).d>.14e-9;
   function inspect(p,px) {
+    if(!p.site || px>=maxLabelPixel) return open;
     const grain=grainAt(p,px);
     if(grain) return px<1e-7 && grain.r>15*px && detail
       ? detail.inspect('silicaSteps',p,stage(px),dust) : dust;
@@ -340,6 +344,7 @@ function openWater(detail,stage) {
       observation:'Diameter · '+(a.r>=.0005?(2000*a.r).toFixed(1)+' mm':Math.round(2e6*a.r)+' µm')};
   }
   function* labels(c) {
+    if(c.pixel>=maxLabelPixel) return;
     // A view centred on the water can contain gas as well. Sample
     // molecule positions on the gas side instead of relying on a grid.
     for(const p of air.labelPoints(c,q=>closest(q).d<0)) yield {...p,site:c.centre.site};
@@ -348,7 +353,7 @@ function openWater(detail,stage) {
   }
   function paint(c,v,dpr) {
     const {width:w,height:h}=c.canvas,px=v.pixel,step=px/dpr;
-    const alpha=refinement(1/px,2200,24000);
+    const alpha=refinement(1/px,2200,1/opaquePixel);
     if(!alpha) return;
     c.save();c.resetTransform();c.globalAlpha=alpha;
     const wash=c.createLinearGradient(0,0,w,h);
@@ -410,5 +415,8 @@ function openWater(detail,stage) {
     }
     c.restore();
   }
-  return {context,inspect,labels,paint};
+  function hideLabel(hit,px) {
+    return hit.topic==='betweenGas' || (hit.topic==='water' && px<.012e-9);
+  }
+  return {context,inspect,labels,paint,hideLabel,photo:'sea',opaquePixel,closePixel:.55,maxLabelPixel};
 }

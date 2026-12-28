@@ -42,8 +42,7 @@ const specimens = {
         loadImage('blade.webp',signal),loadImage('epidermis-preview.webp',signal),
         loadImage('earth/overview.webp',signal),planet ? [] : loadWoodland(signal)
       ]);
-      return onEarth(forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth),sheet,
-        new URLSearchParams(location.search).get('desert')!=='photos');
+      return onEarth(forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth),sheet);
     },
     renderer:leafRenderer
   }
@@ -189,16 +188,14 @@ function start() {
   function showMeasure() {
     const path=$('#span-line');
     const m=selected && !inspector.hidden && !$('#pin').hidden && inspectedDetail?.measure;
-    const length=m && (m.end-m.start)/camera.pixel;
-    if(!m || length<12 || length>Math.hypot(camera.w,camera.h)*1.5) {
+    const line=m && camera.measure(selected,m);
+    if(!line || line.length<12 || line.length>Math.hypot(camera.w,camera.h)*1.5) {
       path.removeAttribute('d');
       return;
     }
-    const {x,y}=camera.screen(selected),{axis,start,end,offset=0}=m;
-    const a=start/camera.pixel,b=end/camera.pixel,h=offset/camera.pixel;
-    const angle=Math.atan2(axis.y,axis.x)*180/Math.PI;
-    path.setAttribute('transform','translate('+x+' '+y+') rotate('+angle+') translate(0 '+h+')');
-    path.setAttribute('d','M'+a+' -6v12m0 -6H'+b+'m0 -6v12');
+    const {x,y,angle,length}=line;
+    path.setAttribute('transform','translate('+x+' '+y+') rotate('+angle+')');
+    path.setAttribute('d','M0 -6v12m0 -6H'+length+'m0 -6v12');
   }
   function redraw() {
     if (!frame) frame = requestAnimationFrame(paint);

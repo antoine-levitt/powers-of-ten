@@ -225,10 +225,29 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
 });
 
 const drawing=['camera.js','detail.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
-const landscapes=['terrain.js','landscape.js','earth/tones.js','desert.js','shore.js','tree.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const landscapes=['terrain.js','landscape.js','earth/tones.js','desert.js','shore.js','tree.js','city.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
   coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/earth/cover.js','utf8')+'\n;coverRuns')});
+
+test('a rotated scene projects gestures and both measurement ends in its own frame',()=>{
+  const scene={width:10,height:10,focus:5,navigation:()=>({
+    world:(c,dx,dy)=>({x:c.x+dy,y:c.y-dx}),
+    offset:(c,p)=>({x:c.y-p.y,y:p.x-c.x}),
+    place:(c,p,dx,dy)=>({x:p.x-dy,y:p.y+dx}),
+    viewport:c=>({pixel:c.pixel,frame:'vertical'})
+  })};
+  const c=new Camera(scene);
+  c.resize(400,400);
+  const p=c.world({x:260,y:310}),pointer={x:156,y:275};
+  c.place(p,pointer,1);
+  assert.ok(Math.hypot(c.screen(p).x-pointer.x,c.screen(p).y-pointer.y)<1e-10);
+  const m=c.measure(p,{axis:{x:1,y:0},start:-.1,end:.2,offset:.05});
+  assert.ok(Math.abs(m.length-120)<1e-9);
+  assert.ok(Math.hypot(m.x-136,m.y-235)<1e-9);
+  assert.equal(m.angle,90);
+  assert.equal(c.viewport.frame,'vertical');
+});
 
 test('globe projection keeps a drag anchored across the dateline and into a distant sample',()=>{
   const {onEarth}=makeEarth;

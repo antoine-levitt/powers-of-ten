@@ -1,0 +1,101 @@
+// Capture reference frames outside the checkout. Supply a second directory
+// to compare against a previous run with the same browser and assets.
+const fs=require('node:fs');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require('playwright-core');
+const [out,base,...only]=process.argv.slice(2);
+if(!out || base && path.resolve(out)===path.resolve(base))
+  throw Error('Usage: node journeys.cjs OUTPUT [REFERENCE|-] [ROUTE ...]');
+// Metres per CSS pixel. Arrays pan by a fraction of the viewport.
+const routes={
+  earth:['earth',35000,120,1,.002,.00015,1e-6,1.4e-7,1.8e-9,1e-12],
+  farm:['farm',39,.12,.0062,.0007,.00003,1e-7,1e-12],
+  grove:['woodland',2,.009,.001,.012,[.8,-.05],.001,.00002,1e-8],
+  cone:['cone',.00027,45e-6,19e-6,10e-6,4e-6,8e-9,6e-11],
+  city:['city',1.1,.07,.008,.00064,.00012,5e-6,4e-10,1e-12],
+  desert:['desert',1.3,.04,.00095,3.7e-6,2e-7,2e-9,1e-12],
+  ocean:['sea',.11,.00015,12e-6,1e-7,1e-8,.019e-9,1e-12],
+  shore:['shore',.083,.0003,5.2e-6,1e-7,1e-9,3.8e-12]
+};
+
+async function run(browser) {
+  fs.mkdirSync(out,{recursive:true});
+  const reference=base && base!=='-' && JSON.parse(fs.readFileSync(path.join(base,'frames.json')));
+  const page=await browser.newPage({viewport:{width:390,height:720},reducedMotion:'reduce'});
+  const errors=[],frames={};
+  page.on('pageerror',e=>errors.push(e.message.slice(0,200)));
+  const url=pathToFileURL(path.join(__dirname,'atlas.html')).href;
+  await page.goto(url+'?renderer=canvas#leaf');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:8000});
+  await page.evaluate(()=>{
+    // Wait for the decodes requested by this frame, including the first
+    // use of an image plate. Never compare a preview to a settled frame.
+    const pending=new Set(),load=loadImage;
+    loadImage=(...args)=>{
+      const job=load(...args);
+      pending.add(job);
+      job.then(()=>pending.delete(job),()=>pending.delete(job));
+      return job;
+    };
+    const {scene,draw}=specimens.leaf;
+    const canvas=document.createElement('canvas');
+    canvas.width=390;canvas.height=720;
+    const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    let c;
+    window.capture=async(topic,step,baseline)=>{
+      if(topic) {
+        c=new Camera(scene);c.resize(canvas.width,canvas.height);
+        const {target}=atlasIndex.find(e=>e.topic===topic).view(scene,c);
+        c.place(target,c.middle,Math.log10(c.base/step));
+      } else if(Array.isArray(step)) {
+        const p=c.world({x:c.middle.x+step[0]*c.w,y:c.middle.y+step[1]*c.h});
+        c.place(p,c.middle,c.z);
+      } else c.place(c.centre,c.middle,Math.log10(c.base/step));
+      for(let attempt=0;;attempt++) {
+        g.save();draw.drawTo(g,c.viewport,1);g.restore();
+        if(!pending.size) break;
+        if(attempt>=4) throw Error('Unsettled capture');
+        await Promise.all(pending);
+      }
+      const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      const context=scene.context(c,hit);
+      const info=[context.topic,hit.topic,sceneTrail(scene,context,hit)];
+      const png=canvas.toDataURL().split(',')[1];
+      let delta=0;
+      if(baseline) {
+        const previous=new Image();
+        previous.src='data:image/png;base64,'+baseline;
+        await previous.decode();
+        const get=()=>g.getImageData(0,0,c.w,c.h).data;
+        const a=get();
+        g.drawImage(previous,0,0);
+        const b=get();
+        for(let i=0;i<a.length;i++) delta+=Math.abs(a[i]-b[i]);
+        delta/=a.length;
+      }
+      return {info,png,delta};
+    };
+  });
+  for(const name of only.length?only:Object.keys(routes)) {
+    const [topic,...steps]=routes[name];
+    let worst=0;
+    for(const [i,step] of steps.entries()) {
+      const key=name+'-'+i,file=key+'.png';
+      const previous=reference && fs.readFileSync(path.join(base,file),'base64');
+      const result=await page.evaluate(args=>window.capture(...args),[i?null:topic,step,previous]);
+      fs.writeFileSync(path.join(out,file),Buffer.from(result.png,'base64'));
+      frames[key]=result.info;
+      worst=Math.max(worst,result.delta);
+      if(reference && (result.delta>.5 || JSON.stringify(reference[key])!==JSON.stringify(result.info)))
+        errors.push({key,change:result.delta,before:reference[key],after:result.info});
+    }
+    console.log(name,steps.length,reference?'max mean channel change '+worst.toFixed(3):'captured');
+  }
+  fs.writeFileSync(path.join(out,'frames.json'),JSON.stringify(frames,null,2));
+  if(errors.length) throw Error(JSON.stringify(errors));
+}
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  try {await run(browser);} finally {await browser.close();}
+})().catch(error=>{console.error(error.message.slice(0,1800));process.exitCode=1;});

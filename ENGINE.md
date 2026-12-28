@@ -55,6 +55,47 @@ can vary from point to point. Usually the hard part is deciding which
 physical features have to survive a transition. A photograph can supply
 colour and light. A boundary that must stay measurable needs geometry.
 
+## Adding a scene
+
+Start with `city.js`. Its block geometry determines the visible surface,
+the inspection target and whether the close view contains a garden.
+The file also holds named views and guide entries. The map in
+`landscape.js` decides where to call the block sampler. `earth.js`
+registers the scene and includes its views and articles.
+
+A model supplies `context(pixel, point, span, sample)` and, for selectable
+details, `inspect(point, pixel, level)`. The renderer calls
+`paint(ctx, viewport, dpr, centre, alpha, moving, child)`. A model can
+request a photographic background with `photo` and stop loading it below
+`opaquePixel`. When `closePixel` is set, the terrain fades out between
+seven times that pixel size and the specified size. The same blend
+controls regional labels. Mark expensive procedural drawings with
+`raster: true` so gestures use the smaller preview budget.
+
+For local labels, set `maxLabelPixel` and optionally supply `labels(camera)`
+for candidate points. The default label uses the inspection result.
+`landmark` can name a feature that spans the regional and local views,
+such as a roof. Keep physical thresholds next to the geometry they describe.
+
+## Changing the view
+
+Each camera creates its own `scene.navigation()` if the scene supplies
+one. The camera converts CSS pixels to metres and back. The navigation
+functions operate on signed offsets in metres, with positive y down.
+
+* `world(centre, dx, dy, pixel)` finds a point under the pointer.
+* `offset(centre, point, pixel)` projects that point back. Labels, pins
+  and both endpoints of a measurement use this projection.
+* `place(centre, point, dx, dy, pixel)` returns a new centre that keeps
+  the point under the pointer as the scale changes.
+
+The default drawing frame is the tangent plane. A different projection
+can supply `viewport(camera)` with `min`, `max`, `pixel`, `site` and a
+`frame` key. Change the key whenever translation and scaling of the last
+preview would give an incorrect image. The renderer must draw in the
+same projection. The rotated camera test in `atlas.test.cjs` exercises
+the coordinate contract independently of a particular illustration.
+
 ## Reusing an entire specimen
 
 On the [young tree](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-tree)
@@ -104,3 +145,26 @@ intervals per row and skips a layer that lies entirely outside the view.
 An irregular outline can be split into several such bands. The harder
 case still to test is a translucent third material that obscures part of
 a boundary. Which layer should the inspector select?
+
+## Comparing two builds
+
+Use the Chrome and Playwright setup in [the README](README.md).
+Keep both directories outside the checkout. Run the first two commands
+before changing the renderer, then the last two after the change.
+
+```sh
+python3 bundle.py
+node journeys.cjs /tmp/atlas-before
+python3 bundle.py
+node journeys.cjs /tmp/atlas-after-check /tmp/atlas-before
+```
+
+Append route names such as `city ocean` to the comparison command to
+restrict it. Each stop saves a PNG and records the enclosing scene, point
+topic and trail in `frames.json`. A changed topic or trail fails the run,
+as does a mean absolute difference above 0.5 per RGBA channel on the
+0–255 scale. Inspect both images when the change is intentional.
+
+Use the same browser and machine for both builds. This checks settled
+Canvas drawings, including a reversal and pan in the forest. The browser
+tests exercise live gestures, caption layout and the WebGL path separately.

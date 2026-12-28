@@ -160,18 +160,27 @@ function chromatinRenderer(layer) {
       }
     }
   }
-  let sprite,field;
+  // A peripheral nucleus can first enter the view at 0.11 px/nm.
+  // Bake its wide view directly, without allocating the high-resolution
+  // core or reducing a 1728-square image on that gesture frame.
+  // Use the same sample on the way out as on the way in.
+  const sprites=new Map(),fields=new Map();
+  function sampleCore(density) {
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=radius*2*density;
+    const c=tile.getContext('2d');
+    c.scale(density,density);c.translate(radius,radius);
+    paint(c,cores);
+    return filteredImage(tile);
+  }
   function draw(ctx,x,y,w,h,res,dpr) {
     const k=res*dpr;
-    if(!sprite) {
-      const tile=document.createElement('canvas');
-      tile.width=tile.height=radius*2*48;
-      const c=tile.getContext('2d');
-      c.scale(48,48);c.translate(radius,radius);
-      paint(c,cores);
-      sprite=filteredImage(tile);
+    const density=k<=.5 ? 4 : 48;
+    let image;
+    if(k<=75) {
+      if(!sprites.has(density)) sprites.set(density,sampleCore(density));
+      image=sprites.get(density)(2*radius*k);
     }
-    const image=sprite(2*radius*k);
     const drawCore=(p,u,v)=>{
       ctx.save();
       ctx.translate(u,v);
@@ -198,15 +207,16 @@ function chromatinRenderer(layer) {
     ctx.scale(.001,.001);
     const x=u*1000,y=v*1000,d=r*1000,k=res*.001;
     if(k<1.25) {
-      if(!field) {
+      const density=k*dpr<=.5 ? .5 : 2;
+      if(!fields.has(density)) {
         const tile=document.createElement('canvas');
-        tile.width=tile.height=size*2;
+        tile.width=tile.height=size*density;
         const c=tile.getContext('2d');
-        c.scale(2,2);
-        draw(c,0,0,size,size,2,1);
-        field=filteredImage(tile);
+        c.scale(density,density);
+        draw(c,0,0,size,size,density,1);
+        fields.set(density,filteredImage(tile));
       }
-      const tile=field(size*k*dpr);
+      const tile=fields.get(density)(size*k*dpr);
       const pattern=ctx.createPattern(tile,'repeat');
       pattern.setTransform(new DOMMatrix().scale(size/tile.width));
       ctx.fillStyle=pattern;

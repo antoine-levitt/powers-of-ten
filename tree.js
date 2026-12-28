@@ -721,3 +721,44 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   return {paint,context,inspect,labelAt,labels,pick,target,stalk,maxLabelPixel:.012};
 }
+
+// A stand adds the regional transition and address to an individual
+// specimen. Local geometry and measurements stay in the plant frame.
+function stand(plant,land,absolute,{canopy,garden,crop=false}) {
+  const rows=terrain.scene('cropRows','Crop rows','Earth','Farmland');
+  const saplings=terrain.scene('saplings','Saplings','Earth','Forest');
+  const overview=.005;
+  function context(px,p,span,sample) {
+    if(crop && (px>overview || span>.14)) return rows;
+    if(p.site?.habitat==='garden') {
+      if(px>.014) return garden;
+      if(px>overview) return {...saplings,trail:['City','Garden']};
+      const view=plant.context(px,p,span,sample);
+      return view.trail ? {...view,trail:view.trail.map(name=>name==='Forest'?'Garden':name)} : view;
+    }
+    if(p.site?.habitat && px>overview) return px<.014?saplings:canopy;
+    return plant.context(px,p,span,sample);
+  }
+  function inspect(p,px,level) {
+    if(!p.site?.habitat || px<=overview) return plant.inspect(p,px,level);
+    if(!crop) return context(px,p,640*px);
+    const {sn,cs,spacing}=p.site.rows;
+    const axis={x:-sn,y:cs};
+    const d=(p.x-plant.stalk.x)*axis.x+(p.y-plant.stalk.y)*axis.y;
+    const start=Math.floor(d/spacing)*spacing-d;
+    return {...rows,observation:'Row spacing · '+Math.round(spacing*100)+' cm',
+      measure:{axis,start,end:start+spacing}};
+  }
+  function paint(c,v,dpr,p,alpha,moving,child) {
+    if(!p.site?.habitat) return plant.paint(c,v,dpr,p,alpha,moving,child);
+    const ground=1-refinement(v.pixel,.00065,.0035);
+    const foliage=1-refinement(v.pixel,crop ? .004 : .008,crop ? .009 : .031);
+    const plants=()=>plant.paint(c,v,dpr,p,1,moving,child,{ground,foliage});
+    if(ground<1) land.paint(c,v,dpr,absolute(p),1,moving,foliage?plants:null);
+    else plants();
+  }
+  function labelAt(p,px,gaps,anchor) {
+    if(!p.site?.habitat || px<=overview) return plant.labelAt(p,px,gaps,anchor);
+  }
+  return {...plant,paint,inspect,context,labelAt,raster:true};
+}

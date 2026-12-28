@@ -744,12 +744,15 @@ test('the gesture cache reuses a padded image and restores a sharp settled view'
     render(frame(10,.9),2,true);
     const red=x=>c.getContext('2d').getImageData(x,30,1,1).data[0];
     if(red(220)<245 || red(191)>10) throw Error('preview drifted');
+    // Same scale and origin, different projection. Reusing the first
+    // frame would place objects under the wrong pointer.
+    render({...frame(10,.9),frame:'section'},2,true);
     render(frame(500,.9),2,true);
     await new Promise(resolve=>setTimeout(resolve,130));
     return calls;
   });
-  assert.equal(draws.length,3);
-  assert.deepEqual(draws.map(d=>d[0]),[false,false,true]);
+  assert.equal(draws.length,4);
+  assert.deepEqual(draws.map(d=>d[0]),[false,false,false,true]);
   assert.deepEqual(draws.at(-1),[true,.9,2]);
 });
 
@@ -1775,4 +1778,30 @@ test('ocean and city preserve the chosen surface through the molecular view',
   assert.deepEqual(result.city,['paving','concrete','quartz','atomSi']);
   assert.ok(result.margins.every(count=>count>4),JSON.stringify(result));
   assert.deepEqual(errors,[]);
+});
+
+test('chromatin returns to the same wide view after individual cores resolve',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf/nucleus');
+  await page.waitForFunction(()=>specimens.leaf.scene);
+  const result=await page.evaluate(()=>{
+    const draw=chromatinRenderer(specimens.leaf.scene.chromatin);
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=192;
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    function frame(res) {
+      c.resetTransform();c.clearRect(0,0,192,192);
+      c.setTransform(res,0,0,res,96,96);
+      draw(c,0,0,140/res,res,1);
+      return c.getImageData(0,0,192,192).data;
+    }
+    const before=frame(275);
+    frame(850);frame(2300);
+    const after=frame(275);
+    return {visible:before.some(v=>v>0),stable:before.every((v,i)=>v===after[i])};
+  });
+  assert.deepEqual(result,{visible:true,stable:true});
 });

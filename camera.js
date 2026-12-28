@@ -2,6 +2,9 @@
 class Camera {
   constructor(scene) {
     this.scene = scene;
+    // A view owns its navigation state. Search previews never change
+    // the local origin or projection of another camera.
+    this.navigation=scene.navigation?.();
     this.z = 0;
   }
   resize(w, h) {
@@ -36,48 +39,42 @@ class Camera {
   get pixel() { return this.base * 10 ** -this.z; }
   get middle() { return {x:this.w / 2, y:this.h / 2}; }
   world({x,y}) {
-    const t=this.scene.globe?.curvature(this.pixel);
-    if(t) return this.scene.globe.offset(this.centre,(x-this.w/2)*this.pixel,(y-this.h/2)*this.pixel,false,t);
-    return {site:this.centre.site,x:this.centre.x + (x - this.w / 2) * this.pixel,
-            y:this.centre.y + (y - this.h / 2) * this.pixel};
+    const dx=(x-this.w/2)*this.pixel,dy=(y-this.h/2)*this.pixel;
+    if(this.navigation) return this.navigation.world(this.centre,dx,dy,this.pixel);
+    return {x:this.centre.x+dx,y:this.centre.y+dy,site:this.centre.site};
   }
   screen(point) {
-    const globe=this.scene.globe,t=globe?.curvature(this.pixel);
-    const {x,y}=globe ? globe.relative(point,this.centre.site) : point;
-    if(t) {
-      const q=globe.screen(this.centre,{x,y},t);
-      return {x:this.w/2+q.x/this.pixel,y:this.h/2+q.y/this.pixel};
-    }
-    return {x:this.w / 2 + (x - this.centre.x) / this.pixel,
-            y:this.h / 2 + (y - this.centre.y) / this.pixel};
+    const {x,y}=this.navigation ? this.navigation.offset(this.centre,point,this.pixel) :
+      {x:point.x-this.centre.x,y:point.y-this.centre.y};
+    return {x:this.w/2+x/this.pixel,y:this.h/2+y/this.pixel};
+  }
+  // Project both ends. The measurement axis lives in the same frame
+  // as the selected point, which need not align with the screen axes.
+  measure(point,{axis,start,end,offset=0}) {
+    const at=d=>this.screen({...point,x:point.x+d*axis.x-offset*axis.y,
+      y:point.y+d*axis.y+offset*axis.x});
+    const a=at(start),b=at(end),dx=b.x-a.x,dy=b.y-a.y;
+    return {x:a.x,y:a.y,length:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)*180/Math.PI};
   }
   // Put a fixed world point under the current pointer or pinch midpoint.
   place(anchor, pointer, z) {
     this.z = Math.max(this.minZoom, Math.min(this.maxZoom, z));
-    const {width,height,extent,globe} = this.scene;
-    if(globe) {
-      const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
-      const t=globe.curvature(this.pixel);
-      if(t) this.centre=globe.offset(globe.absolute(anchor),dx,dy,true,t);
-      else this.centre=globe.place(anchor,dx,dy,this.pixel,this.centre.site ?? this.lastPlot);
-      // Keep one nearby stand through a zoom reversal. A different
-      // camera (including a search preview) has its own independent plot.
-      if(this.centre.site?.habitat) this.lastPlot=this.centre.site;
-      else if(this.lastPlot) {
-        const p=globe.absolute(this.centre);
-        if(t || Math.hypot(p.x-this.lastPlot.x,p.y-this.lastPlot.y)>100) this.lastPlot=null;
-      }
+    const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
+    if(this.navigation) {
+      this.centre=this.navigation.place(this.centre,anchor,dx,dy,this.pixel);
       return;
     }
+    const {width,height,extent}=this.scene;
     const min=extent?.min ?? {x:0,y:0},max=extent?.max ?? {x:width,y:height};
     this.centre = {
-      x: Math.max(min.x, Math.min(max.x, anchor.x - (pointer.x - this.w / 2) * this.pixel)),
-      y: Math.max(min.y, Math.min(max.y, anchor.y - (pointer.y - this.h / 2) * this.pixel))
+      x: Math.max(min.x, Math.min(max.x, anchor.x-dx)),
+      y: Math.max(min.y, Math.min(max.y, anchor.y-dy))
     };
   }
   get viewport() {
-    // A renderer receives a tangent plane. The globe shader performs
-    // the same spherical projection as screen() and world().
+    // A projection may supply a different drawing frame. By default
+    // the renderer receives a tangent plane centred on the camera.
+    if(this.navigation?.viewport) return this.navigation.viewport(this);
     const {x,y}=this.centre,w=this.w*this.pixel/2,h=this.h*this.pixel/2;
     return {min:{x:x-w,y:y-h},max:{x:x+w,y:y+h},pixel:this.pixel,site:this.centre.site};
   }
@@ -121,7 +118,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
     if(factor===1 && !reuse) return draw(output,viewport,dpr,trace);
     const w=Math.ceil(width*factor*(1+2*margin)),h=Math.ceil(height*factor*(1+2*margin));
     let rect;
-    if(reuse && cached && cached.site===viewport.site && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
+    if(reuse && cached && cached.frame===viewport.frame && cached.site===viewport.site && cached.factor===factor && cached.dpr===dpr && cached.width===width && cached.height===height &&
        cached.hideCoverage===hideCoverage && cached.trace===trace) {
       const ratio=cached.pixel/pixel;
       if(ratio>=.81 && ratio<=1.23) {
@@ -140,7 +137,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false}
       const x=min.x-dx,y=min.y-dy;
       const padded=reuse ? {...viewport,min:{x,y},max:{x:viewport.max.x+dx,y:viewport.max.y+dy}} : viewport;
       draw(draft,padded,dpr*factor,trace,true);
-      cached={site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel};
+      cached={frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel};
       rect=[width*factor*margin,height*factor*margin,width*factor,height*factor];
     }
     output.resetTransform();

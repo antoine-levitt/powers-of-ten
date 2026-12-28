@@ -141,8 +141,7 @@ a geographic coordinate.
 ## Procedural desert
 
 Start at the [sand sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert)
-and zoom at the centre. You can compare the [old image-based view](https://antoine-levitt.github.io/powers-of-ten/?desert=photos#leaf/locate-desert)
-at the same position. Click or long-press a feature in the procedural view.
+and zoom at the centre. Click or long-press a feature to inspect it.
 The line measures the local spacing between crests along the wind or the
 width of a grain along a horizontal line through its generating point.
 
@@ -606,6 +605,9 @@ node --test atlas.test.cjs browser.test.cjs
 ```
 
 Set `ATLAS_URL` to a running copy of the atlas to test the hosted files instead.
+
+For a visual comparison of eight journeys, see the
+[frame capture instructions](ENGINE.md#comparing-two-builds).
 
 On Linux, `node sizing/measure.cjs` serves the viewer on loopback and
 samples Chrome process memory above a blank page, the JS heap, frame

@@ -167,7 +167,7 @@ function planetRenderer(scene,invalidate,child) {
   const abort=new AbortController();
   const sources=['earth/world.webp','earth/clouds.webp','earth/france.webp','earth/basin.webp',
     'earth/region.webp','earth/bois.webp','earth/forest.webp','earth/crowns.webp','earth/canopy.webp','earth/gap.webp','earth/clearing.webp',
-    'earth/sea.webp','earth/desert.webp','earth/city.webp'];
+    'earth/sea.webp'];
   const km=globe.R*Math.PI/180,lon=km*Math.cos(48.43*Math.PI/180);
   const patches=[
     [2.94*lon,2*km],[.82*lon,.56*km],[.22*lon,.14*km],
@@ -258,44 +258,29 @@ function planetRenderer(scene,invalidate,child) {
     textures.set(key,{source,image:tile});
     return tile;
   }
-  // Surface foam gives way to suspended specks as the water clears.
-  // These are scale cues in front of the sample, never molecular sites.
-  const overlays=new Map();
-  function overlay(name) {
-    if(overlays.has(name)) return overlays.get(name);
+  // The foam at wave scale is a texture. Individual bubbles belong
+  // to the open water model and keep their positions down to atoms.
+  let foam;
+  function foamTile() {
+    if(foam) return foam;
     const tile=document.createElement('canvas'),g=tile.getContext('2d');
     const size=tile.width=tile.height=768;
     let seed=823;
     const random=()=> (seed=1664525*seed+1013904223>>>0)/4294967296;
     for(let i=0;i<320;i++) {
       const x=24+720*random(),y=24+720*random(),r=1+19*random()**5;
-      if(name==='quartz') {
-        g.save();g.translate(x,y);
-        g.rotate(-.43+random()*.2);
-        g.fillStyle=random()>.5?'#fffbdd52':'#63472538';
-        g.beginPath();g.ellipse(0,0,r*2,r*.18,0,0,2*Math.PI);g.fill();
-        g.restore();
-      } else {
-        const bubble=name==='foam',a=bubble?r:r*.35;
-        const light=g.createRadialGradient(x-.14*a,y-.18*a,0,x,y,a);
-        light.addColorStop(0,bubble?'#77dbec18':'#e3ffeaaf');
-        if(bubble) {
-          light.addColorStop(.68,'#6cc7e828');light.addColorStop(.87,'#e2ffffa6');
-          light.addColorStop(.94,'#053b5f73');
-        }
-        light.addColorStop(1,'#77c3ca00');
-        g.fillStyle=light;g.fillRect(x-a,y-a,2*a,2*a);
-        if(bubble) {
-          g.fillStyle='#edffffdb';g.beginPath();g.arc(x-.44*a,y-.51*a,a*.19,0,2*Math.PI);g.fill();
-        }
-      }
+      const light=g.createRadialGradient(x-.14*r,y-.18*r,0,x,y,r);
+      light.addColorStop(0,'#77dbec18');
+      light.addColorStop(.68,'#6cc7e828');light.addColorStop(.87,'#e2ffffa6');
+      light.addColorStop(.94,'#053b5f73');light.addColorStop(1,'#77c3ca00');
+      g.fillStyle=light;g.fillRect(x-r,y-r,2*r,2*r);
+      g.fillStyle='#edffffdb';g.beginPath();g.arc(x-.44*r,y-.51*r,r*.19,0,2*Math.PI);g.fill();
     }
-    overlays.set(name,tile);
+    foam=tile;
     return tile;
   }
   const styles={
     sea:{index:11,color:'#11556b',sizes:[100000,3300,100,2.4]},
-    desert:{index:12,color:'#deaa62',sizes:[95000,2300,23,.019]},
     wood:{index:6,color:'#3f5530',sizes:[45000,4500,690,110,18,5]}
   };
   const photos={};
@@ -303,36 +288,17 @@ function planetRenderer(scene,invalidate,child) {
   photos.wood=photos.woodland;
   function landscape(c,v,dpr,p,alpha,needed,moving) {
     const type=globe.kind(p),region=globe.regional(type,v.pixel);
-    if(p.site?.habitat) {
-      // Draw the same landscape on both sides of the coordinate rebase.
-      // Leaves resolve over it before the ground beneath them appears.
-      const ground=1-refinement(v.pixel,.00065,.0035);
-      const foliage=1-refinement(v.pixel,type==='crop' ? .004 : .008,type==='crop' ? .009 : .031);
-      const plants=()=>globe.models[type].paint(c,v,dpr,p,1,moving,child,{ground,foliage});
-      if(ground<1) globe.land.paint(c,v,dpr,globe.absolute(p),1,moving,foliage?plants:null);
-      else plants();
-      return;
-    }
-    if(type==='snow' && v.pixel<1e-9) {
-      c.globalAlpha=1;
-      if(v.pixel>1e-9/16) globe.land.paint(c,{...v,defer:null},dpr,globe.absolute(p),1,moving);
-      else {c.fillStyle='#cee3ef';c.fillRect(0,0,c.canvas.width,c.canvas.height);}
-      return drawWater(c,v,dpr);
-    }
     if(region<1) {
-      const close=type==='farm'?'wood':type;
-      closeUp(c,region?{...v,defer:null}:v,dpr,p,alpha,needed,moving,close);
+      // A deferred layer may only replace the full background. A late
+      // close-up would otherwise erase the regional layer above it.
+      const model=globe.models[type],view=region ? {...v,defer:null} : v;
+      if(model.photo && v.pixel>(model.opaquePixel ?? 0))
+        photosAt(c,view,dpr,p,alpha,needed,model.photo);
+      model.paint?.(c,view,dpr,p,alpha,moving,child);
     }
     if(region) globe.land.paint(c,v,dpr,globe.absolute(p),alpha*region,moving);
   }
-  function closeUp(c,v,dpr,p,alpha,needed,moving,type) {
-    if(type==='city') {
-      c.globalAlpha=1;
-      c.fillStyle='#bcad99';c.fillRect(0,0,c.canvas.width,c.canvas.height);
-      return scene.floor.detail.paint('concrete',c,v,dpr);
-    }
-    const model=globe.models[type];
-    if(model) return model.paint(c,v,dpr,p,alpha,moving,child);
+  function photosAt(c,v,dpr,p,alpha,needed,type) {
     const {index,color,sizes}=styles[type];
     const {width:w,height:h}=c.canvas;
     const centre=globe.absolute(p),reference=photos[type];
@@ -344,9 +310,7 @@ function planetRenderer(scene,invalidate,child) {
       c.globalAlpha=amount;
       c.fillStyle=pattern;c.fillRect(0,0,w,h);
     }
-    if(type==='sea' && v.pixel<=1/24000) return globe.ocean.paint(c,v,dpr);
-    const micro=type==='sea'?refinement(1/v.pixel,1e3,1e5):
-      type==='wood'?0:refinement(1/v.pixel,1e5,1e7);
+    const micro=type==='sea' ? refinement(1/v.pixel,1e3,1e5) : 0;
     if(micro<1) {
       // Only decode the two levels being blended, including on deep links.
       const fades=sizes.map((span,i)=>i?refinement(span/v.pixel,55,880):1);
@@ -363,32 +327,15 @@ function planetRenderer(scene,invalidate,child) {
         repeat(tile,sizes[i],alpha*fades[i],centre.x-reference.x,centre.y-reference.y);
       }
     }
-    if(type==='desert' && v.pixel<.003 && v.pixel>.000015) {
-      // Distant grains break up the long transition from ripples to sand.
-      const sheet=image(index,true);
-      if(sheet) repeat(texture('grains',sheet,3),.15,
-        refinement(.15/v.pixel,50,450)*(1-refinement(.019/v.pixel,260,1250)),
-        centre.x-reference.x,centre.y-reference.y);
-    }
     if(!micro) return;
     c.globalAlpha=micro;
     const wash=c.createLinearGradient(0,0,w,h);
-    const sea=type==='sea';
-    wash.addColorStop(0,sea?'#338b9a':'#d6c6a9');
-    wash.addColorStop(1,sea?'#0c3f59':'#678885');
+    wash.addColorStop(0,'#338b9a');wash.addColorStop(1,'#0c3f59');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
+    const k=.08/v.pixel;
+    const opacity=refinement(k,90,760)*(1-refinement(k,2100,26000));
+    if(opacity) repeat(foamTile(),.04,opacity*.75,p.x,p.y);
     c.globalAlpha=1;
-    const scales=sea?[.08]:[.00068,.000047];
-    for(const span of scales) {
-      const k=span/v.pixel;
-      const opacity=refinement(k,90,760)*(1-refinement(k,2100,26000));
-      if(!opacity) continue;
-      const tile=overlay(sea ? span>.001?'foam':'specks' : 'quartz');
-      repeat(tile,span*.5,opacity*(sea ? .75 : 1),p.x,p.y);
-    }
-    c.globalAlpha=1;
-    if(sea) globe.ocean.paint(c,v,dpr);
-    else scene.floor.detail.paint('silicaSteps',c,v,dpr);
   }
   function draw(c,v,dpr,moving) {
     const {width:w,height:h}=c.canvas,px=v.pixel/dpr;
