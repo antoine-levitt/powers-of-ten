@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Powers of Ten</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='5' fill='%23122630'/%3E%3Cpath fill='none' stroke='ivory' stroke-width='3' d='M7 7h22v22H7z'/%3E%3Cpath fill='%23ec531c' d='M14 14h8v8h-8z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/ui/style.css?v=dc8796ffb305">
+  <link rel="stylesheet" href="src/ui/style.css?v=ec907bac9175">
   <script defer src="src/engine/interactive.js?v=16781a371260"></script>
   <script defer src="src/engine/camera.js?v=c7f6a0728196"></script>
   <script defer src="src/engine/location.js?v=09246366fb4a"></script>
@@ -55,7 +55,7 @@
   <script defer src="src/earth/globe.js?v=e66b1d878bd6"></script>
   <script defer src="src/forest/woodland.js?v=ea48fdde42b8"></script>
   <script defer src="src/leaf/epidermis.js?v=35c2f9ddb77c"></script>
-  <script defer src="src/ui/labels.js?v=29327ccaba85"></script>
+  <script defer src="src/ui/labels.js?v=6eebcbd1a62b"></script>
   <script defer src="src/forest/forest-guide.js?v=d097451fda09"></script>
   <script defer src="src/molecular/atoms.js?v=8b78f167f88a"></script>
   <script defer src="src/space/bodies.js?v=05cc35564278"></script>
@@ -70,7 +70,7 @@
   <script defer src="src/ui/search.js?v=e63553fb48f7"></script>
   <script defer src="src/ui/map.js?v=b29d3e2acf19"></script>
   <script defer src="src/engine/renderer.js?v=d67242fb3852"></script>
-  <script defer src="src/ui/viewer.js?v=5c62452a81ba"></script>
+  <script defer src="src/ui/viewer.js?v=4806d6554ec6"></script>
   <script defer src="src/engine/continuity.js?v=263c25607717"></script>
 </head>
 <body>
@@ -120,7 +120,7 @@
     <button data-areas="cosmos" data-target="milkyWay">Milky Way</button>
     <button data-areas="cosmos" data-target="universe">Universe</button>
   </nav>
-  <div id="atom-key" hidden><strong></strong><span></span><small></small><button>Centre nucleus</button></div>
+  <button id="centre-nucleus" class="surface" hidden>Centre nucleus</button>
   <div id="pin" hidden></div>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>

@@ -112,8 +112,8 @@ Compare [water](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-wate
 [quartz](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atomSi/shells)
 and [chlorophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atom).
 As you zoom into a molecule, shell diagrams appear at the projected
-centres of its atoms. The counts at the top describe the highlighted atom
-nearest the centre of the view. Pan to another atom to switch between them.
+centres of its atoms. The scene name identifies the isotope nearest
+the centre of the view. Pan to another atom to switch between them.
 The diagrams use common isotopes of neutral atoms, including for ions.
 They omit the effects of bonding. Overlapping atoms whose centres are hidden
 may be omitted.
@@ -121,7 +121,7 @@ may be omitted.
 - The [shell diagram](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atom)
   counts electrons. Ring radii, electron positions and marker sizes are schematic.
   As the rings move out of view, the marker shows where the nucleus is.
-  The caption gives its enlargement until it can be drawn to scale.
+  The marker is enlarged until the nucleus can be drawn to scale.
 - The [nucleus](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atomicNucleus)
   uses an estimated radius. Particles are packed into a flat diagram so each
   proton and neutron can be counted. One picometre equals 1,000 femtometres.

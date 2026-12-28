@@ -286,22 +286,8 @@ function start() {
     // A pin can be anywhere, including outside the enclosing scene.
     // Always use the actual centre for the scene name.
     const centre=camera.centre;
-    const atom=centre.site?.atom,key=$('#atom-key');
-    key.hidden=!atom;
-    if(atom) {
-      const nuclear=atomicPhase(camera)==='atomicNucleus';
-      const phase=nuclear?'Nucleus':'Shell model';
-      const counts=atom.Z+' p⁺ · '+(atom.A-atom.Z)+' n'+(nuclear?'':' · '+atom.Z+' e⁻');
-      const radius=atom.radius/camera.pixel;
-      const factor=nucleusMarker(radius)/radius;
-      const note=factor>1.05 ?
-        'Nucleus ≈ '+lengthLabel(2*atom.radius)+' · marker enlarged '+factor.toLocaleString('en',{maximumSignificantDigits:2})+'×' :
-        'Nuclear diameter ≈ '+lengthLabel(2*atom.radius);
-      key.querySelector('small').textContent=note;
-      key.querySelector('strong').textContent=atom.name+' · '+phase;
-      key.querySelector('span').textContent=counts;
-      key.querySelector('button').hidden=distance(centre,centre.site.focus)<camera.pixel*centre.site.short*.14;
-    }
+    centreNucleus.hidden=!centre.site?.atom ||
+      distance(centre,centre.site.focus)<camera.pixel*centre.site.short*.14;
     spaceNav.hidden=!inSpace(centre);
     if(!spaceNav.hidden) {
       const area=scene.space.neighbourhood(camera);
@@ -446,7 +432,8 @@ function start() {
     const z=animation?.goal ?? camera.z,goal=z+direction*Math.log10(2);
     zoom(direction>0 && z<scene.maxZoom-1e-8 ? Math.min(scene.maxZoom,goal) : goal);
   }
-  $('#atom-key button').onclick=()=>{
+  const centreNucleus=$('#centre-nucleus');
+  centreNucleus.onclick=()=>{
     interrupt();
     clearPoint();
     camera.place({...camera.centre.site.focus,site:camera.centre.site},camera.middle,camera.z);

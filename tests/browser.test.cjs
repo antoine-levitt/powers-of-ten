@@ -1413,8 +1413,7 @@ test('arbitrary world positions keep their material, atomic precision and return
     await inspectPoint(page);
     assert.equal(await page.textContent('#material'),atom);
     await page.tap('#closer');
-    await page.waitForSelector('#atom-key');
-    assert.match(await page.textContent('#atom-key strong'),/Shell model/);
+    await page.waitForSelector('#stage span:text-matches(" atom$")');
     await page.evaluate(()=>{
       for(let i=0;i<20;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
     });
@@ -2023,7 +2022,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(atlasURL+'#leaf/locate-atom');
-  await page.waitForSelector('#atom-key');
+  await page.waitForSelector('#stage span:text-is("Magnesium-24 atom")');
   const issues=await page.evaluate(()=>{
     const {scene}=specimens.leaf,issues=[];
     for(const [topic,symbol] of Object.entries({pigmentMg:'Mg',celluloseC:'C',celluloseO:'O',waterH:'H',
@@ -2057,7 +2056,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   assert.match(await page.textContent('#simplification'),/femtometre/);
   await page.keyboard.press('Escape');
   await page.evaluate(()=>location.hash='leaf/locate-electron');
-  await page.waitForSelector('#atom-key button');
+  await page.waitForSelector('#centre-nucleus');
   // Following an electron beyond the last visible ring must not
   // switch to a nucleus that is no longer in the viewport.
   for(let i=0;i<14;i++) await page.keyboard.press('+');
@@ -2065,8 +2064,8 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
   assert.equal(await page.getAttribute('#point','title'),'Electron');
   for(let i=0;i<14;i++) await page.keyboard.press('-');
-  await page.tap('#atom-key button');
-  await page.waitForSelector('#atom-key button',{state:'hidden'});
+  await page.tap('#centre-nucleus');
+  await page.waitForSelector('#centre-nucleus',{state:'hidden'});
   const shell=await readZoom(page);
   for(let i=0;i<8;i++) {
     await page.keyboard.press('+');
@@ -2074,7 +2073,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
     assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
   }
   assert.ok(Math.abs(await readZoom(page)-shell-8*Math.log10(2))<.001);
-  assert.match(await page.textContent('#atom-key small'),/marker enlarged/);
+  assert.doesNotMatch(await page.innerText('body'),/marker enlarged|Shell model|Nuclear diameter/);
   for(let i=0;i<6;i++) await page.keyboard.press('+');
   await page.waitForSelector('#stage span:text-is("Atomic nucleus")');
   assert.deepEqual(errors,[]);
@@ -2246,7 +2245,7 @@ test('a broad pinch with a gentle release coasts across molecular and shell view
   await page.waitForTimeout(1550);
   const total=10**(await readZoom(page)-start);
   assert.ok(total>7 && total<16,total);
-  assert.match(await page.textContent('#atom-key strong'),/Magnesium/);
+  assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
   assert.deepEqual(errors,[]);
 });
 
@@ -2688,20 +2687,20 @@ test('copy a location, open it in search and on another screen, or copy manually
     async writeText(link){if(window.deny) throw Error('denied'); window.copied=link;}
   }}));
   await page.goto(atlasURL+'#leaf/locate-proton');
-  await page.waitForSelector('#atom-key:not([hidden])');
+  await page.waitForSelector('#stage span:text-is("Atomic nucleus")');
   await page.keyboard.press('ArrowRight');
   await page.tap('#copy-location');
   const link=await page.evaluate(()=>window.copied);
   assert.match(link,/^https?:\/\/[^#]+#view\/1\/.*\/atom,/);
   assert.ok(await page.isVisible('#link-status'));
   await page.goto(atlasURL+'#leaf/earth');
-  await page.waitForSelector('#atom-key',{state:'hidden'});
+  await page.waitForSelector('#stage span:text-is("Earth")');
   await page.tap('#search');
   await page.fill('#query','#view/1/bad');
   assert.equal(await page.locator('#matches button').count(),0);
   await page.fill('#query',link);
   await page.press('#query','Enter');
-  await page.waitForSelector('#atom-key:not([hidden])');
+  await page.waitForSelector('#stage span:text-is("Atomic nucleus")');
   assert.equal(new URL(page.url()).hash,new URL(link).hash);
   await page.evaluate(()=>window.deny=true);
   await page.tap('#copy-location');
@@ -2709,7 +2708,7 @@ test('copy a location, open it in search and on another screen, or copy manually
   assert.equal(manual,link);
   await page.setViewportSize({width:1180,height:780});
   await page.reload();
-  await page.waitForSelector('#atom-key:not([hidden])');
+  await page.waitForSelector('#stage span:text-is("Atomic nucleus")');
   await page.tap('#copy-location');
   const saved=await page.evaluate(()=>atlasLocation.parse(window.copied,specimens.leaf.scene));
   const original=await page.evaluate(link=>atlasLocation.parse(link,specimens.leaf.scene),link);
@@ -3226,7 +3225,7 @@ test('an ice fragment keeps molecular offsets across astronomical and atomic fra
   });
   assert.deepEqual(results.issues,[]);
   await page.goto(atlasURL+'#'+results.link.split('#')[1]);
-  await page.waitForSelector('#atom-key strong:has-text("Hydrogen")');
+  await page.waitForSelector('#ancestry:has-text("Hydrogen")');
   await page.tap('#home');
   await page.waitForSelector('#stage span:text-is("Earth")');
   assert.deepEqual(errors,[]);
