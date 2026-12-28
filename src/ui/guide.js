@@ -27,7 +27,7 @@ const fieldGuide=(()=>{
     'In this example each blue thread passes over three pale threads and under one. The next blue thread repeats this pattern one crossing further along.',weaving);
   add('grass','A blade of grass is a long, narrow leaf. Its veins run alongside one another for most of its length.',
     'A lawn can grow back after mowing because grass leaves grow from near their base. Cutting off the tips leaves much of the growing tissue in place.',
-    'The blades overlap. At high magnification one example strip stands in for any blade in the lawn or meadow. Its veins run vertically regardless of the angle of the original blade.',
+    'The veins follow each blade. At higher magnification we use the same example of green tissue for every blade in the lawn and meadow. The cells have a fixed orientation.',
     ['Grass leaves · Oregon State University','https://forages.oregonstate.edu/regrowth/grass-structures/function']);
   add('grassCell','Inside a grass blade, cells full of chloroplasts use light to make sugars. This green tissue is called the mesophyll.',
     'Veins carry water into the leaf and take sugars away. Carbon dioxide reaches the cells through small air spaces connected to pores in the surface.',

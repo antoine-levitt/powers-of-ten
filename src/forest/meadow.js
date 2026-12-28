@@ -32,14 +32,26 @@ function meadowGrass(list,period,rand) {
       const m=new DOMMatrix().rotate(j*137+rand()*37);
       const leaf=new Path2D(),vein=new Path2D();
       leaf.addPath(blade,m);vein.addPath(mid,m);path.addPath(leaf);
-      leaves.push({leaf,vein});
+      leaves.push({leaf,vein,l,w,bend,m});
     }
-    list.push({x,y,pose,path,field:'grass',radius:length*.0011,paint(c) {
+    list.push({x,y,pose,path,field:'grass',radius:length*.0011,paint(c,scale) {
       const colors=pale?['#7c8935','#9da247','#afba58','#d6cf77']:['#54612f','#7d8932','#929e3c','#b3bc4e'];
       for(let j=0;j<leaves.length;j++) {
-        const {leaf,vein}=leaves[j];
+        const {leaf,vein,l,w,bend,m}=leaves[j];
         c.fillStyle=colors[j%4];c.fill(leaf);
         c.strokeStyle=pale?'#fff39ba1':'#dfed8899';c.lineWidth=.25;c.stroke(vein);
+        if(scale>7) {
+          // Follow the same bend and taper as the blade on both sides
+          // of its midrib. Construct only on the visible tufts.
+          c.save();c.transform(m.a,m.b,m.c,m.d,0,0);
+          c.globalAlpha*=refinement(scale,7,22);
+          c.beginPath();
+          for(const side of [-1,1]) for(let i=1;i<=5;i++) {
+            const offset=w*side*i/6;
+            c.moveTo(0,offset);c.quadraticCurveTo(l*.48,bend+offset,l,0);
+          }
+          c.lineWidth=.034;c.strokeStyle='#e6ed9666';c.stroke();c.restore();
+        }
       }
     }});
   }

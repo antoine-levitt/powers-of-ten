@@ -835,7 +835,7 @@ function forestArt(rand,blade,crop=false) {
     }
     c.fillStyle='#584030';
     if(shadow) {c.fill(o.path);return;}
-    if(o.paint) return o.paint(c);
+    if(o.paint) return o.paint(c,s);
     if(o.field==='cone') {
       c.fillStyle='#42251c';c.fill(o.path);
       c.lineJoin='round';

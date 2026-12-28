@@ -130,7 +130,7 @@ function picnicScene(leaf) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
     const cloth=px<33e-6 && part(p);
-    const grass=cloth==='grass' && detailOpacity(21e-6,px);
+    const grass=cloth==='grass' && detailOpacity(detail.fields.grass.pitch*1e-6,px);
     const cells=()=>detail.paint('grass',c,v,dpr,child.section);
     if(grass===1) return cells();
     if(textile(cloth) && px<=1.2e-7) return cotton.paint(c,p,cloth,px,dpr);
