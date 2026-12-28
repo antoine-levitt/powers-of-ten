@@ -65,6 +65,8 @@ def build(site=None):
     if site:
         # A fresh directory prevents accidental publication of unrelated files.
         site.mkdir(parents=True, exist_ok=False)
+        # Native-scale satellite tiles stream only on the hosted site.
+        shutil.copytree(root / 'assets/earth/detail', site / 'assets/earth/detail')
 
     def dependencies(match):
         return '\n'.join((worker_path.parent / m['path']).read_text() for m in url.finditer(match[1]))

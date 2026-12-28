@@ -37,7 +37,7 @@ const specimens = {
     async make(signal) {
       const [thumbnail,sheet]=await Promise.all([
         loadImage('assets/leaf/thumbnail.webp?v=0f90ebcfad76',signal),
-        loadImage('assets/earth/overview.webp?v=46e9f034059d',signal)
+        loadImage('assets/earth/overview.webp?v=c3cb50af6a22',signal)
       ]);
       return withAtoms(solarSystem(onEarth(forestFloor({...makeLeaf(),maps:{thumbnail,preview:'assets/leaf/epidermis-preview.webp?v=b17565454ea9',relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
     },
@@ -105,7 +105,7 @@ function start() {
         if(request.signal.aborted) return;
         draw=entry.renderer(view,model,()=>{
           // A finer texture arrived. Refresh only its living scene.
-          if(render===draw) {lastCentre=null;redraw();}
+          if(render===draw) {textureReady=true;redraw();}
         });
       } catch(error) {
         if(request.signal.aborted) return;
@@ -170,7 +170,7 @@ function start() {
       m>=1e-6 ? [1e-6,'µm'] : m>=1e-9 ? [1e-9,'nm'] : m>=1e-10 ? [1e-10,'Å'] : m>=1e-12 ? [1e-12,'pm'] : [1e-15,'fm'];
     return +(m/unit).toPrecision(3)+' '+label;
   }
-  let dpr, selected, frame, animation, lastCentre, context;
+  let dpr, selected, frame, animation, lastCentre, context, textureReady=false;
   let addressTimer;
   function followSharedView() {
     // Update an existing camera link once motion settles, without adding
@@ -240,10 +240,12 @@ function start() {
     if (animation) animation(time);
     // Camera.place replaces the centre on every move. Opening the inspector
     // alone should leave an already sharp canvas untouched.
-    if (camera.centre !== lastCentre) {
-      if(lastCentre) followSharedView();
+    const moved=camera.centre!==lastCentre;
+    if (moved || textureReady) {
+      textureReady=false;
+      if(moved && lastCentre) followSharedView();
       hover(null);
-      const moving = !!lastCentre && (!animating || !!animation);
+      const moving = moved && !!lastCentre && (!animating || !!animation);
       const viewport=camera.viewport;
       viewport.hideCoverage=coverageKey.getAttribute('aria-pressed')!=='true';
       render(viewport,dpr,moving);

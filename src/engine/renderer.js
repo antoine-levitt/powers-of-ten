@@ -10,9 +10,11 @@ function atlasRenderer(canvas,scene,invalidate) {
     planet(ctx,v,dpr,moving);
   }
   function budget({pixel,plan,centre}) {
+    if(!plan.mix) return 380000;
     return plan.previewBudget?.(pixel,centre) ?? (plan.raster ? 100000 : 420000);
   }
-  const preview=v=>!v.site?.atom && !v.site?.space && (v.pixel<9e-6 || v.plan.raster);
+  const preview=v=>!v.site?.atom && !v.site?.space &&
+    (!v.plan.mix || v.site?.kind==='block' || v.pixel<9e-6 || v.plan.raster);
   const interactive=interactiveRenderer(canvas,draw,preview,{reuse:true,budget,refine:planet.refine});
   // Only the next nearby scene can use idle time. Changing direction
   // or leaving the scene drops the remaining work.

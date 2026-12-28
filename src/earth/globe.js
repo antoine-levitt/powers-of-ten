@@ -21,9 +21,19 @@ function globePass() {
   attach(gl.FRAGMENT_SHADER,`precision highp float;
     in vec2 uv;
     uniform vec2 span,centre;
-    uniform sampler2D earth,clouds,france;
-    uniform float air,regional;
+    uniform sampler2D earth,clouds,patch0,patch1,patch2,patch3,fine0,fine1,fine2,fine3;
+    uniform vec4 patches,details;
+    uniform float air,regional,closeup;
     out vec4 result;
+    vec3 window(vec3 base,vec2 p,float width,vec4 ids,sampler2D a,sampler2D b,sampler2D c,sampler2D d) {
+      float id=floor(p.x)+width*floor(p.y);
+      vec2 q=fract(p);
+      if(id==ids.x) return textureLod(a,q,0.).rgb;
+      if(id==ids.y) return textureLod(b,q,0.).rgb;
+      if(id==ids.z) return textureLod(c,q,0.).rgb;
+      if(id==ids.w) return textureLod(d,q,0.).rgb;
+      return base;
+    }
     float hash(vec2 p) {
       vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
       a+=dot(a,a.yzx+33.33);
@@ -39,9 +49,9 @@ function globePass() {
       float lat=asin(clamp(p.y*tilt.x+z*tilt.y,-1.,1.));
       vec2 st=vec2(.5+lon/6.283185307,.5-lat/3.141592654);
       vec3 land=texture(earth,st).rgb;
-      vec2 f=(degrees(vec2(lon,-lat))+vec2(9.,57.))/vec2(24.,17.);
-      float border=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
-      land=mix(land,texture(france,f).rgb,regional*smoothstep(.01,.13,border));
+      vec2 grid=vec2(fract(st.x)*8.,min(st.y*4.,3.999999));
+      if(regional>0.) land=mix(land,window(land,grid,8.,patches,patch0,patch1,patch2,patch3),regional);
+      if(closeup>0.) land=mix(land,window(land,grid*6.,48.,details,fine0,fine1,fine2,fine3),closeup);
       float ocean=1.-smoothstep(.0,.105,land.g-land.b*.3);
       land=mix(land*1.22,vec3(.018,.15,.265)+land*.85,ocean);
       float cloud=texture(clouds,st).r;
@@ -73,7 +83,8 @@ function globePass() {
   gl.useProgram(program);
   const uniform=name=>gl.getUniformLocation(program,name);
   const span=uniform('span'),centre=uniform('centre'),air=uniform('air'),regional=uniform('regional');
-  const textures=['earth','clouds','france'].map((name,i)=>{
+  const patches=uniform('patches'),details=uniform('details'),closeup=uniform('closeup');
+  const textures=['earth','clouds','patch0','patch1','patch2','patch3','fine0','fine1','fine2','fine3'].map((name,i)=>{
     gl.uniform1i(uniform(name),i);
     const texture=gl.createTexture();
     let last;
@@ -82,15 +93,19 @@ function globePass() {
       last=image;
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,texture);
+      if(!image) {
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        return;
+      }
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-      gl.generateMipmap(gl.TEXTURE_2D);
+      if(i>=2) gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,i>=2?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR);
+      if(i<2) gl.generateMipmap(gl.TEXTURE_2D);
     };
   });
   return {
-    maxTexture:gl.getParameter(gl.MAX_TEXTURE_SIZE),
-    draw(c,images,angle,k,haze,alpha) {
+    draw(c,images,angle,k,haze,ids,blend,fine) {
       if(gl.isContextLost()) return false;
       const {width:w,height:h}=c.canvas;
       if(canvas.width!==w || canvas.height!==h) {
@@ -99,13 +114,15 @@ function globePass() {
         gl.viewport(0,0,w,h);
       }
       textures.forEach((upload,i)=>upload(images[i]));
+      gl.uniform4fv(patches,ids,0,4);gl.uniform4fv(details,ids,4,4);
       gl.uniform2f(span,w*k,h*k);
       gl.uniform2f(centre,angle.lon,angle.lat);
-      gl.uniform1f(air,haze);gl.uniform1f(regional,alpha);
+      gl.uniform1f(air,haze);gl.uniform1f(regional,blend);gl.uniform1f(closeup,fine);
       gl.drawArrays(gl.TRIANGLES,0,3);
       c.drawImage(canvas,0,0);
       return true;
     },
+    release(){textures.forEach(upload=>upload(null));},
     cancel(){gl.getExtension('WEBGL_lose_context')?.loseContext();}
   };
 }
@@ -127,8 +144,8 @@ function softwareGlobe() {
     return layer;
   }
   const index=(a,x,y)=>4*((x*a.w|0)+Math.min(a.h-1,y*a.h|0)*a.w);
-  return (c,images,angle,k,haze,alpha)=>{
-    const [earth,cloud,region]=images.map(pixels);
+  return (c,images,angle,k,haze,ids,blend,fine)=>{
+    const [earth,cloud,...tiles]=images.map(pixels);
     const {width,height}=c.canvas;
     // During terrain refinement only the low-frequency satellite colour
     // remains. Keep its software pass within the main-thread budget.
@@ -146,15 +163,24 @@ function softwareGlobe() {
         continue;
       }
       const z=Math.sqrt(1-r),lon=angle.lon+Math.atan2(x,z*cs-y*sn),lat=Math.asin(y*cs+z*sn);
-      const u=(1.5+lon/(2*pi))%1,v=.5-lat/pi;
-      const b=index(earth,u,v),f=(lon*180/pi+9)/24,g=(57-lat*180/pi)/17;
-      const t=alpha*Math.max(0,Math.min(1,9*Math.min(f,g,1-f,1-g)));
-      const d=index(region,f,g),q=haze*Math.min(1,cloud.data[index(cloud,u,v)]/199);
+      const u=repeatOffset(.5+lon/(2*pi),1),v=.5-lat/pi;
+      const b=index(earth,u,v);
+      let tile,offset,alpha;
+      for(let layer=fine?1:0;blend && layer>=0;layer--) {
+        const width=layer?48:8,s=u*width,t=Math.min(v*width/2,width/2-.000001);
+        const col=Math.floor(s),row=Math.floor(t),slot=4*layer+(col&1)+2*(row&1);
+        if(ids[slot]!==row*width+col) continue;
+        tile=tiles[slot];offset=index(tile,s-col,t-row);
+        alpha=layer?fine:blend;
+        break;
+      }
+      const q=haze*Math.min(1,cloud.data[index(cloud,u,v)]/199);
       const sun=1+haze*(.86*Math.sqrt(Math.max(0,(-.62*x+.49*y+.79*z)/1.12))-.82);
       const glow=haze*(.07+.81*(1-z)**3);
-      const ocean=earth.data[b+1]<24 && earth.data[b+2]>earth.data[b+1];
+      const rgb=tile && alpha>.5?tile.data:earth.data,l=rgb===earth.data?b:offset;
+      const ocean=rgb[l+1]<24 && rgb[l+2]>rgb[l+1];
       for(let m=0;m<3;m++) {
-        const base=t?earth.data[b+m]*(1-t)+region.data[d+m]*t:earth.data[b+m];
+        const coarse=earth.data[b+m],base=tile?coarse+(tile.data[offset+m]-coarse)*alpha:coarse;
         const land=ocean?base*.9+(m===0?4:m===1?38:68):base*1.22;
         out[a+m]=(land*(1-q)+255*q)*sun+(m===0?28:m===1?89:194)*glow;
       }
@@ -167,53 +193,99 @@ function softwareGlobe() {
 // The globe uses NASA imagery until the terrain takes over.
 function planetRenderer(scene,invalidate,child) {
   const {globe}=scene,{sheet}=globe;
-  const abort=new AbortController();
-  const sources=['assets/earth/world.webp?v=e8869e6fae3c','assets/earth/clouds.webp?v=0ce6ffb95638','assets/earth/france.webp?v=4d069f80ec1d'];
+  let cancelled=false;
+  const sources=['assets/earth/world.webp?v=3de1b157c039','assets/earth/clouds.webp?v=0ce6ffb95638',
+    'assets/earth/regions/00.webp?v=c9928d8eb5da', 'assets/earth/regions/01.webp?v=3ff8a651c262',
+    'assets/earth/regions/02.webp?v=ee97aa476801', 'assets/earth/regions/03.webp?v=d8e8d2a29a21',
+    'assets/earth/regions/04.webp?v=1c6100b040e5', 'assets/earth/regions/05.webp?v=3e256b0b76ba',
+    'assets/earth/regions/06.webp?v=a29f1d852eb7', 'assets/earth/regions/07.webp?v=d800ff0b224a',
+    'assets/earth/regions/08.webp?v=5e2b04421de9', 'assets/earth/regions/09.webp?v=a6a04d9c626f',
+    'assets/earth/regions/10.webp?v=4c618a2bbc26', 'assets/earth/regions/11.webp?v=3ef837e104e5',
+    'assets/earth/regions/12.webp?v=a98172f13367', 'assets/earth/regions/13.webp?v=a6daaa291958',
+    'assets/earth/regions/14.webp?v=554d9cfc7e39', 'assets/earth/regions/15.webp?v=1c021c13902b',
+    'assets/earth/regions/16.webp?v=82832adedc38', 'assets/earth/regions/17.webp?v=0b73b9e39916',
+    'assets/earth/regions/18.webp?v=8705724d598a', 'assets/earth/regions/19.webp?v=c054f949d940',
+    'assets/earth/regions/20.webp?v=3ebb7ab20c9d', 'assets/earth/regions/21.webp?v=0735780b63f8',
+    'assets/earth/regions/22.webp?v=ad05f7f36277', 'assets/earth/regions/23.webp?v=77b304803f50',
+    'assets/earth/regions/24.webp?v=d1889aceb27d', 'assets/earth/regions/25.webp?v=4e28598ec0af',
+    'assets/earth/regions/26.webp?v=c9e2590f54e0', 'assets/earth/regions/27.webp?v=dea3c294581b',
+    'assets/earth/regions/28.webp?v=513706b2a85c', 'assets/earth/regions/29.webp?v=627cb70e5e05',
+    'assets/earth/regions/30.webp?v=65bbd4777d28', 'assets/earth/regions/31.webp?v=2dbd026de830'
+  ];
   const pending=new Map(),active=new Map(),previews=[];
   let gpu,cpu,started=false;
   function preview(i) {
     if(previews[i]) return previews[i];
     const c=document.createElement('canvas');
-    c.width=sheet.width/3;c.height=sheet.height;
+    c.width=sheet.width/2;c.height=sheet.height;
     c.getContext('2d').drawImage(sheet,-i*c.width,0);
     return previews[i]=c;
   }
+  const wanted=new Set();
+  function releaseUnused() {
+    for(const i of active.keys()) if(!wanted.has(i)) active.delete(i);
+    for(const [i,request] of pending) if(!wanted.has(i)) {
+      request.abort();
+      pending.delete(i);
+    }
+  }
   function image(i,visible) {
-    const src=sources[i];
     if(!visible) return preview(i);
+    const id=i-sources.length;
+    const src=i<sources.length?sources[i]:'assets/earth/detail/'+id+'.webp?v='+earthTiles[id];
+    wanted.add(i);
     const hit=active.get(i) ?? images.get(src);
     if(hit) {
       active.set(i,hit);
       return hit;
     }
-    if(visible && !pending.has(i) && !abort.signal.aborted) {
-      const job=loadImage(src,abort.signal);
-      pending.set(i,job);
-      job.then(result=>{
+    if(!pending.has(i) && !cancelled) {
+      const request=new AbortController();
+      pending.set(i,request);
+      loadImage(src,request.signal).then(result=>{
+        if(request.signal.aborted) return;
         pending.delete(i);
-        if(abort.signal.aborted) return;
         active.set(i,result);
         draw.revision++;
         invalidate?.();
       },error=>{
-        if(!abort.signal.aborted) console.warn('Using Earth preview',i,error.message);
+        if(!request.signal.aborted) {
+          pending.delete(i);
+          console.warn('Using Earth preview',i,error.message);
+        }
       });
     }
-    return preview(i);
+    return i<2?preview(i):null;
   }
   function satellite(c,p,pixel,step) {
     if(!started) {
       started=true;
       if(new URLSearchParams(location.search).get('renderer')!=='canvas') gpu=globePass();
-      if(gpu?.maxTexture>=5400 && (navigator.deviceMemory??8)>=4 && !navigator.connection?.saveData)
-        sources[0]='assets/earth/world-hd.webp?v=c1fb426f0383';
     }
+    wanted.clear();
     const haze=refinement(pixel,1100,12500);
-    const detail=1-refinement(pixel,1000,6200);
-    const maps=[image(0,true),image(1,haze>0),image(2,detail>0 && globe.distance(p)<4900000)];
-    if(!haze) active.delete(1);
-    if(!detail) active.delete(2);
-    const args=[c,maps,globe.angles(p),step/globe.R,haze,detail];
+    const angle=globe.angles(p),ids=new Float32Array(8).fill(-1);
+    const maps=[image(0,true),image(1,haze>0),...Array(8).fill(preview(0))];
+    // Even/odd slots retain the same texture across a pan. Each layer
+    // needs at most the four tiles nearest to the viewport centre.
+    function selectTiles(width,start,slot) {
+      const unit=2*Math.PI/width,x=width/2+angle.lon/unit,y=width/4-angle.lat/unit;
+      const rx=Math.min(.5,.06+c.canvas.width*step/(2*globe.R*unit*Math.max(.1,Math.cos(angle.lat))));
+      const ry=Math.min(.5,.06+c.canvas.height*step/(2*globe.R*unit));
+      for(let j=Math.max(0,Math.floor(y-ry));j<=Math.min(width/2-1,Math.floor(y+ry));j++)
+        for(let i=Math.floor(x-rx);i<=Math.floor(x+rx);i++) {
+          const id=width*j+repeatOffset(i,width),index=slot+(i&1)+2*(j&1);
+          if(slot && !earthTiles[id]) continue;
+          const tile=image(start+id,true);
+          if(tile) {ids[index]=id;maps[2+index]=tile;}
+        }
+    }
+    const blend=navigator.connection?.saveData?0:1-refinement(pixel,1700,4600);
+    const fine=blend && !sources[0].startsWith('data:') ? 1-refinement(pixel,470,1800) : 0;
+    if(blend) selectTiles(8,2,0);
+    if(fine) selectTiles(48,sources.length,4);
+    releaseUnused();
+    const args=[c,maps,angle,step/globe.R,haze,ids,blend,fine];
     if(!gpu?.draw(...args)) (cpu??=softwareGlobe())(...args);
   }
   let clearing;
@@ -221,14 +293,16 @@ function planetRenderer(scene,invalidate,child) {
     const {width:w,height:h}=c.canvas,px=v.pixel/dpr;
     const p={x:v.min.x+px*w/2,y:v.min.y+px*h/2,site:v.site};
     const {mix,region,model,reference}=v.plan ?? globe.plan(p,v.pixel);
+    if(mix===1 && (active.size || pending.size)) {
+      wanted.clear();releaseUnused();
+      gpu?.release();
+    }
     if(reference===1) {
       clearing=null;
-      active.clear();
       return child.draw(c,v,dpr,false);
     }
     c.save();c.resetTransform();
     if(mix<1) satellite(c,p,v.pixel,px);
-    else active.clear();
     // Only the top opaque layer may publish a deferred replacement.
     if(model && region<1)
       model.paint(c,region ? {...v,defer:null} : v,dpr,p,mix,moving,child);
@@ -249,11 +323,11 @@ function planetRenderer(scene,invalidate,child) {
   }
   // At interplanetary scales a few pixels of Earth should not initialise
   // a graphics context or fetch two full-size maps.
-  draw.thumbnail=(c,p,step)=>(cpu??=softwareGlobe())(c,[preview(0),preview(1),preview(2)],
-    globe.angles(p),step/globe.R,1,0);
+  draw.thumbnail=(c,p,step)=>(cpu??=softwareGlobe())(c,[preview(0),preview(1)],
+    globe.angles(p),step/globe.R,1,null,0,0);
   draw.satellite=satellite;
   draw.revision=0;
   draw.refine=landscapeRefinement(globe,satellite);
-  draw.cancel=()=>{abort.abort();gpu?.cancel();};
+  draw.cancel=()=>{cancelled=true;wanted.clear();releaseUnused();gpu?.cancel();};
   return draw;
 }

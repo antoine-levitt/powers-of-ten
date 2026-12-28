@@ -7,23 +7,40 @@ from this repository. It makes no requests to external map services.
 
 - `world.webp` comes from [Blue Marble Next Generation, September 2004](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/).
   Credit NASA Earth Observatory, Reto Stöckli, NASA Goddard Space Flight Center.
-  [Original JPEG](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/september/world.topo.200409.3x5400x2700.jpg)
-  resized to 3584 × 1792, WebP quality 83. The higher-resolution version
-  `world-hd.webp` keeps the original 5400 × 2700 pixels at WebP quality 78.
-  Only one map is fetched, depending on WebGL support, device memory
-  and data-saving preferences.
+  The [21,600 × 10,800 JPEG](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/september/world.topo.200409.3x21600x10800.jpg)
+  supplies the 4,096 × 2,048 overview and a set of 8 × 4 regional tiles.
+  The eight native-resolution panels (A1 through D2) supply the
+  86,400 × 43,200 grid. Each 1,800 × 1,800 tile spans 7.5° of longitude
+  and latitude, or about 463 m per pixel at the equator. The MODIS water
+  mask below keeps shallow banks blue. Along the coast, satellite colour
+  helps retain shorelines finer than the survey grid. Small islands can
+  be missing.
 - `clouds.webp` comes from NASA Earth Observatory’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/).
   [Cloud composite](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg),
   WebP quality 71. It represents no particular day.
-- `france.webp` uses [NASA GIBS Blue Marble shaded relief](https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlueMarble_ShadedRelief&SRS=EPSG:4326&BBOX=-9,40,15,57&WIDTH=3072&HEIGHT=2176&FORMAT=image/jpeg)
-  resized to 2352 pixels wide, WebP quality 80.
 
-## Preview sheet
+The web viewer requests up to four tiles per level around the viewport.
+It skips native tiles containing only open water. The standalone HTML
+embeds the regional tiles and omits the native level. A browser requesting
+reduced data uses the overview alone.
 
-Rebuild the low-resolution fallback from this directory using ImageMagick.
+## Rebuilding the maps
+
+Use the same directory as the survey inputs below. Run these commands
+from the repository root with Pillow, NumPy and ImageMagick installed.
+The source JPEGs stay outside the repository.
 
 ```sh
-montage world.webp clouds.webp france.webp -tile 3x1 -geometry '336x252!+0+0' -quality 66 overview.webp
+base=https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/september/world.topo.200409.3x
+curl -fLsS "${base}21600x10800.jpg" -o "$dir/world.jpg"
+python3 tools/earth_tiles.py "$dir/world.jpg" "$dir"
+for panel in A1 A2 B1 B2 C1 C2 D1 D2; do
+  curl -fLsS "${base}21600x21600.$panel.jpg" -o "$dir/$panel.jpg"
+  python3 tools/earth_tiles.py "$dir" "$dir" "$panel"
+done
+python3 tools/earth_tiles.py "$dir" "$dir" manifest
+montage assets/earth/world.webp assets/earth/clouds.webp -tile 2x1 -geometry '336x252!+0+0' -quality 66 assets/earth/overview.webp
+python3 bundle.py
 ```
 
 ## Global samples

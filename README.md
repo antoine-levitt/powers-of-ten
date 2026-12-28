@@ -191,8 +191,9 @@ A [snowfield](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-snow)
 shows the transition from wind ridges to individual grains.
 
 The [land-cover grid](assets/earth/SOURCES.md#global-samples) comes from
-the 2024 MODIS survey. The satellite photograph and the classification
-are independent. `landscape.js` varies the boundaries locally and adds
+the 2024 MODIS survey. It also supplies the offshore water mask for the
+[streamed NASA imagery](assets/earth/SOURCES.md#satellite-views).
+`landscape.js` varies the boundaries locally and adds
 small patches of woodland to fields. Streets, buildings and individual
 plants are invented. The geographic survey is too coarse to locate
 them. The [roads](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-road)

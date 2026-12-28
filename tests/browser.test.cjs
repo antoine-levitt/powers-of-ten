@@ -2431,6 +2431,50 @@ test('guard cell vesicles show molecular detail beside the walls and in rotated 
   assert.deepEqual(results,[]);
 });
 
+test('Earth streams only the local satellite window and keeps shallow banks blue',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:720,height:540}});
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
+  const result=await page.evaluate(async()=>{
+    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(720,540);
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{alpha:false});
+    canvas.width=c.w;canvas.height=c.h;
+    const render=atlasRenderer(canvas,scene,()=>{});
+    const pending=new Set(),load=loadImage,paths=[];
+    loadImage=(src,signal)=>{
+      paths.push(src.slice(0,80));
+      const job=load(src,signal);
+      pending.add(job);
+      job.then(()=>pending.delete(job),()=>pending.delete(job));
+      return job;
+    };
+    const results=[];
+    try {
+      for(const pixel of [16000,2500,710]) {
+        c.place(scene.globe.position(-78,24),c.middle,Math.log10(c.base/pixel));
+        render.drawTo(g,c.viewport,1);
+        await Promise.all([...pending]);
+        render.drawTo(g,c.viewport,1);
+        results.push({regions:paths.filter(p=>p.includes('/regions/')).length,
+          detail:paths.filter(p=>p.includes('/detail/')).length,
+          water:Array.from(g.getImageData(360,270,1,1).data)});
+      }
+    } finally {loadImage=load;render.cancel();}
+    return results;
+  });
+  assert.equal(result[0].regions+result[0].detail,0);
+  assert.equal(result[1].detail,0);
+  if(!atlasURL.startsWith('file:')) {
+    assert.ok(result[1].regions>0 && result[1].regions<=4);
+    assert.ok(result[2].detail>0 && result[2].detail<=4);
+  }
+  const [r,g,b]=result[2].water;
+  assert.ok(b>g+18 && g>r+15,JSON.stringify(result));
+});
+
 test('regional terrain refines across the satellite blend without changing the map colours',
   {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
@@ -2460,7 +2504,10 @@ test('regional terrain refines across the satellite blend without changing the m
       return g.getImageData(0,0,24,42).data;
     }
     const results=[];
-    for(const pixel of [120,250,470]) {
+    // Exercise the same three points in the blend as source resolution changes.
+    const [near,far]=earthScale.satellite;
+    for(const t of [0,.28,.52]) {
+      const pixel=near*(far/near)**t;
       camera.place(scene.globe.position(3.35,36.86),camera.middle,Math.log10(camera.base/pixel));
       samples=0;
       render(camera.viewport,2,true);

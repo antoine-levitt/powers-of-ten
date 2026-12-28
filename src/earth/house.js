@@ -3,7 +3,10 @@
 function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   function frame(span,origin=city.origin) {
     const {plan,style,lane,crossing,code,occupied}=origin.plan?origin:city.lot(origin);
-    return {x:origin.x,y:origin.y,plan,style,lane,crossing,code,occupied,kind:'block',focus:{x:0,y:0},opening:1-refinement(span,12,22)};
+    const opening=1-refinement(span,12,22);
+    // Keep an unchanged local frame reusable throughout a pan or pinch.
+    if(origin.kind==='block' && origin.opening===opening) return origin;
+    return {x:origin.x,y:origin.y,plan,style,lane,crossing,code,occupied,kind:'block',focus:{x:0,y:0},opening};
   }
   const closed=frame(24);
   const detail=leaf.floor?.detail;
@@ -306,7 +309,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     }
   }
   return {frame,local,surface,objects,context,inspect,paint,anticipate,labels,labelAt,maxLabelPixel:.09,
-    localLabels:true,raster:px=>px>.0001};
+    previewBudget:px=>px<.0001?360000:undefined,localLabels:true,raster:px=>px>.0001};
 }
 
 // Roads occupy the full 30 × 26 m parcel. The first and last three

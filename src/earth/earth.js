@@ -163,7 +163,7 @@ function snowfield(land,absolute) {
 // Metres per CSS pixel. These are transitions between coordinate
 // systems and layers. Each local model owns its finer levels of detail.
 const earthScale={
-  satellite:[140,1700],
+  satellite:[120,690],
   reference:[.0008,.003],
   stand:.032
 };
