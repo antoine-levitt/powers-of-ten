@@ -194,7 +194,7 @@ function picnicScene(leaf) {
     const cells=()=>detail.paint('grass',c,v,dpr,child.section);
     if(cloth==='grass' && !grass) v.ahead?.(detail.anticipate('grass',px));
     if(grass===1) return cells();
-    if(textile(cloth) && px<=1.2e-7) return cotton.paint(c,p,cloth,px,dpr);
+    if(textile(cloth) && px<=3.8e-7) return cotton.paint(c,p,cloth,px,dpr);
     const opening=cloth==='sweatPore' && finger(p)?.opening;
     if(opening && (.001*r+Math.hypot(p.x-opening.x,p.y-opening.y)<opening.r*.5 || px<40e-9)) {
       c.fillStyle='#426977';c.fillRect(0,0,w,h);
@@ -237,7 +237,7 @@ function picnicScene(leaf) {
     }
     if(cloth==='hair' && px<.25e-6) paintHair(c,v,dpr,p);
     else if(keratin && px<.25e-6) protein.paint(c,v,dpr);
-    if(px<4.6e-7 && textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
+    if(px<1.55e-6 && textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
   }
   // Show the next recognisable feature without pointing through the
   // subject at distant vegetation or clothing.

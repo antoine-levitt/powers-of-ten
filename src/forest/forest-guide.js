@@ -4,7 +4,7 @@ function forestGuide(add) {
   add('mossLeaf',
     'A moss leaf can be just one cell thick over most of its surface. Water can pass directly between those cells and their surroundings.',
     'A whole moss shoot can dry out quickly. Closely packed shoots slow water loss by holding water in the small spaces between their leaves.',
-    'The model represents a green moss with pointed leaves. The shoots repeat, and the arrangement of the leaves is illustrative.',moss);
+    'The model represents a green moss with pointed leaves. The shoots repeat. We show air between leaves and omit droplets that could collect there.',moss);
   add('costa',
     'The thicker strip of tissue along the middle of a moss leaf is called the costa. It helps support the leaf.',
     'In some mosses the costa also conducts water. Other mosses have a short costa, a divided one or none at all.',

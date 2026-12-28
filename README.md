@@ -31,8 +31,8 @@ Images come from the NASA Image and Video Library medium JPEGs. They load
 only as their targets come into view.
 
 Double-tap a small planet marker to approach it. As the Sun or a planet
-other than Earth fills the screen, the surface fades to reveal a model
-of its interior. Layer boundaries are approximate. Try zooming in on
+other than Earth fills the screen, a cutaway reveals its interior
+alongside part of the surface. Layer boundaries are approximate. Try zooming in on
 [Saturn’s rings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-rings)
 until the band resolves into separate pieces of ice. Keep going into
 the central [fragment](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-ringIce)

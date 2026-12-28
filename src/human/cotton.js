@@ -59,7 +59,7 @@ function cottonSample() {
       const g=c.createLinearGradient(0,y-.5,0,y+.5);
       colors.forEach((color,j)=>g.addColorStop(j/(colors.length-1),color));
       c.fillStyle=g;c.fillRect(-r,y-.505,2*r,1.01);
-      if(scale<4) continue;
+      if(scale<7) continue;
       for(let j=0;j<6;j++) {
         const a=t+2*j;
         c.strokeStyle=j%3?'#5e38193d':'#fffde693';c.lineWidth=.014;
@@ -75,7 +75,7 @@ function cottonSample() {
   function draw(c,p,key,px,dpr,at) {
     const k=dpr/px,{width:w,height:h}=c.canvas;
     c.save();c.resetTransform();
-    const alpha=1-refinement(px,1.2e-7,4.6e-7);
+    const alpha=1-refinement(px,3.8e-7,1.55e-6);
     if(!at) {
       c.globalAlpha=alpha;c.fillStyle='#213944';c.fillRect(0,0,w,h);
       if(px<4e-9) drawAir(c,{pixel:px,min:{x:p.x-w/(2*k),y:p.y-h/(2*k)}},dpr);

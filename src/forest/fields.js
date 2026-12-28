@@ -50,12 +50,12 @@ function forestFields(leaf) {
       for(const draw of commands) draw(g,k,view,dpr);
     }
     const zones=[],parts={plastids:[],mitochondria:[],nuclei:[]};
-    function zone(topic,next,path,{separate=false,frame}={}) {
+    function zone(topic,next,path,{separate=false,frame,embedded=false}={}) {
       // Merge adjacent masks with the same destination. Preserve overlap
       // order between different kinds of region.
       let z=zones.at(-1);
       if(frame || z?.frame || separate || !path || !z?.path || z.topic!==topic || z.next!==next) {
-        z={topic,next,frame,path:path?new Path2D():null};
+        z={topic,next,frame,embedded,path:path?new Path2D():null};
         zones.push(z);
       }
       if(path) z.path.addPath(path);

@@ -56,17 +56,20 @@ function keratinSample() {
       g.fillStyle='#543732';g.fillRect(0,0,n,n);
       const waves=sampleRandom(seed);
       for(let i=0;i<count;i++) {
-        const phase=waves()*6,shade=waves();
+        // Neighbours share the large bends, with a slower drift in
+        // direction across each bundle and small individual variations.
+        const phase=waves()*6,shade=waves(),across=i*Math.PI*2/count;
         const path=new Path2D();
         for(let j=-4;j<=100;j++) {
           const t=j/96*Math.PI*2;
-          const x=i+.5+bend*(Math.sin(t)+.36*Math.sin(2*t+.45))+
-            .18*Math.sin(3*t+phase)+.23*Math.sin(t+i*4*Math.PI/count);
+          const x=i+.5+.57*Math.sin(3*across+.36*Math.sin(t))+.21*Math.cos(2*across)+bend*(.68*Math.sin(t)+.24*Math.sin(2*t+.45))+
+            .39*Math.sin(t+across)+.16*Math.sin(3*t+phase)+.13*Math.cos(2*t-across*2);
           path.lineTo(x*step,j/96*n);
         }
         for(const offset of [-n,0,n]) {
           g.save();g.translate(offset,0);
-          for(const [width,color] of [[.98,'#75443d'],[.82,shade>.55?'#c37851':'#b76448'],[.5,'#eaa876'],[.17,'#ffe9b2']]) {
+          for(const [width,color] of [[.99,'#764c42'],[.78,shade>.55?'#be805f':'#a86a54'],
+              [.48,shade>.35?'#daa071':'#cc885d'],[.22,'#fde1a693']]) {
             g.lineWidth=step*width;g.strokeStyle=color;g.stroke(path);
           }
           g.restore();
@@ -87,8 +90,18 @@ function keratinSample() {
         -repeatOffset(x,size)*k,-repeatOffset(y,period)*k]));
       c.globalAlpha=alpha;c.fillStyle=pat;c.fillRect(0,0,w,h);
     }
-    const fine=refinement(res,.08,.54),pair=refinement(res,2.4,8);
-    if(fine<1) layer(bundles,6000,refinement(res,.004,.024));
+    // Resolve the 10 nm filaments when their spacing reaches a pixel.
+    // Leave the larger bundles visible under them during the handoff.
+    const fine=refinement(res,.13,.8),pair=refinement(res,2.4,8);
+    if(fine<1) {
+      // Keep subpixel highlights near the mean fibre colour until the
+      // highlights and gaps can both occupy a full pixel.
+      const amount=refinement(res,.004,.024),contrast=refinement(res,.011,.036);
+      if(contrast<1) {
+        c.globalAlpha=amount*(1-contrast);c.fillStyle='#b57955';c.fillRect(0,0,w,h);
+      }
+      layer(bundles,6000,amount*(.34+.66*contrast));
+    }
     if(pair<1) layer(filaments,160,fine);
     if(!atoms && !pair && res>.85) v.ahead?.(prepare);
     if(pair) {

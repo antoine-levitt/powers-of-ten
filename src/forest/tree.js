@@ -112,6 +112,14 @@ function youngTree(site,relative,leaf,mode='tree') {
     // Only the worldwide sample extends into a stand of saplings.
     // The named specimen has a clearing reserved for its litter.
     if(!p.site?.habitat) return visit(tree,p);
+    if(p.site.plantings) {
+      for(const [x,y] of p.site.plantings) {
+        if(y>4 && x<4 && p.site.plan.end>4) continue;
+        const q={x:p.x-(x-6),y:p.y-(y+2)};
+        if(Math.abs(q.x)<a+1.27 && Math.abs(q.y-.15)<b+1.27) visit(tree,q);
+      }
+      return;
+    }
     const pitch=evergreen?1.67:conifer?1.56:1.84,w=a+1.6,h=b+1.65;
     for(let j=Math.ceil((p.y-h)/pitch);j*pitch<=p.y+h;j++) {
       const shift=(j&1)*.5;
@@ -310,7 +318,7 @@ function youngTree(site,relative,leaf,mode='tree') {
   function context(px,point,span,sample) {
     const p=local(point);
     if(meadow && span>.14) return patch;
-    if(span>.53 && Math.hypot(p.x,p.y)<1.17) return crown;
+    if(!p.site?.plantings && span>.53 && Math.hypot(p.x,p.y)<1.17) return crown;
     const {o}=pick(p);
     if(span>.53 && o && !o.fallen) return crown;
     if(o?.field==='cone' && span<.13 && span>=.006) return scene('cone','Pine cone','Forest','Leaf litter');
@@ -501,6 +509,10 @@ function youngTree(site,relative,leaf,mode='tree') {
     // Keep the distant wash underneath the litter. Tinting the entire
     // illustration used to erase the grass until late in the transition.
     c.fillStyle='rgba(240,219,168,'+(.35*far)+')';c.fillRect(0,0,w,h);
+    if(p.site?.plantings && pixel>.00002) {
+      c.fillStyle='rgba(99,142,66,'+(.76*refinement(pixel,.00002,.002))+')';
+      c.fillRect(0,0,w,h);
+    }
     if(period*k<=groundSamples) {
       // The distant floor repeats the same objects as the close view.
       const image=overview(period*k);

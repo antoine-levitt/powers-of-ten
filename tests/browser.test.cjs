@@ -874,6 +874,26 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
     // must not obscure the water or bacteria beyond its own outline.
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
     canvas.width=390;canvas.height=844;
+    // A leaf and its gaps must not trade places as cells resolve.
+    // Probe the same world positions in the image and in the picking paths.
+    const moss=atlasIndex.find(e=>e.topic==='mossCell').view(s);
+    const stepMoss=1.1e-6;
+    const corner={x:moss.target.x-stepMoss*195,y:moss.target.y-stepMoss*422};
+    specimens.leaf.draw.drawTo(g,{min:corner,pixel:stepMoss},1);
+    const field=g.getImageData(0,0,390,844).data;
+    let gaps=0,leaves=0;
+    for(let i=8;i<390;i+=15) for(let j=8;j<844;j+=17) {
+      const p={x:corner.x+(i+.5)*stepMoss,y:corner.y+(j+.5)*stepMoss};
+      const gap=s.inspect(p,-3).topic==='outside';
+      if(gap) {
+        gaps++;
+        if(s.inspect(p,2).topic!=='outside') errors.push(['moss gap',i,j]);
+      } else leaves++;
+      if(gap && field[(j*390+i)*4+1]>125 &&
+         [-3,3].every(dx=>s.inspect({...p,x:p.x+dx*stepMoss},-3).topic==='outside'))
+        errors.push(['moss tissue in air',i,j]);
+    }
+    if(!gaps || !leaves) errors.push({gaps,leaves});
     // Blue DNA strands must agree with picking in the rotated bacterium.
     const dna=atlasIndex.find(e=>e.topic==='nucleoid').view(s);
     const origin={x:dna.target.x-dna.pixel*195,y:dna.target.y-dna.pixel*422};
@@ -1090,7 +1110,8 @@ test('reading and closing a description leaves the selection and zoom unchanged'
   await page.waitForSelector('#stage span:text-is("Leaf blade")');
   assert.equal(new URL(page.url()).hash,'#leaf');
   for(const [key,name,source] of [['chlorophyll','Chlorophyll a · 610','https://www.rcsb.org/structure/1RWT'],
-                                ['mitochondrion','Mitochondrion',null]]) {
+                                ['mitochondrion','Mitochondrion','https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells'],
+                                ['locate-mitoEnvelope','Mitochondrial envelope',null]]) {
     await page.evaluate(k=>{location.hash='leaf/'+k},key);
     await page.waitForFunction(n=>document.querySelector('#material').textContent===n,name);
     await inspectPoint(page);
@@ -3006,6 +3027,13 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
       c.move(p,c.middle,c.z+2);
       const inside=render(),hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
       if(!hit.interior || inside.every((v,i)=>Math.abs(v-surface[i])<10)) results.push(['interior',name]);
+      // A sliver of the surface remains visible to the left of the
+      // moving chord. Only the exposed side may report interior layers.
+      for(const sign of [-1,1]) {
+        const point={...c.centre,x:c.centre.x+sign*.55*body.r};
+        const exposed=scene.inspect(point,scene.stage(c.pixel,point)).interior;
+        if(!!exposed!==(sign>0)) results.push(['cutaway',name,sign]);
+      }
       const layerNames=new Set();
       for(const point of scene.labelPoints(c)) {
         const a={landmark:point.title,context:body.title};

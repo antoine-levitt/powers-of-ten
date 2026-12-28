@@ -35,8 +35,8 @@ const atlasBranches=[
       needle:'needleCell sunken wax',needleCell:'@wax',sunken:'@wax @stoma',acorn:'cup shell cotyledon',cotyledon:'reserveCell',
       reserveCell:'starch',starch:'amylopectin',amylopectin:'starchUnit',starchUnit:'@glucose @atom',
       twig:'wood cork',wood:'tracheid',tracheid:'pit woodWall @outside',pit:'@cellulose',woodWall:'lignin @cellulose',
-      cork:'corkCell',corkCell:'suberin @outside',moss:'mossLeaf',mossLeaf:'costa mossCell',
-      mossCell:'@primaryWall @chloroplast @cytoplasm'
+      cork:'corkCell',corkCell:'suberin @outside',moss:'mossLeaf @outside',mossLeaf:'costa mossCell',
+      mossCell:'@primaryWall @chloroplast @cytoplasm @vacuole'
     }
   },
   {

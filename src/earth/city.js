@@ -58,7 +58,7 @@ function cityScene(globe,absolute,detail) {
     const u=east-col*width,v=south-row*height;
     const district=hash(Math.floor(col/32),Math.floor(row/36));
     const h=hash(Math.floor(col/4),Math.floor(row/4));
-    q.X=east+15;q.Y=south+13;q.district=district;q.h=h;
+    q.X=east-15;q.Y=south+13;q.district=district;q.h=h;
     // District shading has no dependence on the individual house.
     if(distant) return;
     const code=hash(col,row+60);
@@ -95,7 +95,8 @@ function cityScene(globe,absolute,detail) {
     block(p.x,p.y,q);
     return q.surface;
   }
-  const ax=Math.cos(.307),ay=-Math.sin(.307);
+  // The regional and parcel views use the same staggered bonds.
+  const toJoint=t=>.5-Math.abs(fraction(t)-.5);
   function prepare(pixel,fade,mix,parcels) {
     const blocks=fade(8,50),houses=fade(2.5,15),detail=fade(.35,4),districts=fade(95,530);
     const markings=fade(.06,.68),slabs=fade(.018,.19),finish=fade(.0008,.014);
@@ -105,11 +106,15 @@ function cityScene(globe,absolute,detail) {
       block(x,y,q,!blocks);
       const {X,Y,district,h,u,v,U,V,edge,px,py,length,surface}=q;
       r=173;g=156;b=137;
-      const distance=Math.min((.5-Math.abs(fraction(X/960)-.5))*960,
-        (.5-Math.abs(fraction(Y/936)-.5))*936);
+      // A main street runs through every fourth block. Keep those
+      // axes visible as the smaller lanes resolve between them.
+      const distance=Math.min(toJoint(X/960)*960,toJoint(Y/936)*936);
+      const arterial=Math.min(toJoint(X/120)*120,toJoint(Y/104)*104);
       l=l*.5+q.density*(48-22*parcels)+districts*((district>>>27)-13)+blocks*((h&31)-15);
       l+=parcels*((district>>>27)-15)*.65;
-      if(distance<24+pixel) l-=districts*(1-detail)*clip((24+pixel*.5-distance)/pixel)*Math.min(47,850/pixel);
+      const boulevard=clip(.5+(12-distance)/pixel)*Math.min(1,28/pixel);
+      const avenueLine=clip(.5+(5-arterial)/pixel)*Math.min(1,12/pixel);
+      l-=districts*(1-detail)*(1-.72*blocks)*Math.max(boulevard*48,avenueLine*37);
       if(district%4===0) {r-=19*districts;b+=12*districts;}
       if(h%11===1) l-=districts*12;
       if(!blocks) {
@@ -118,6 +123,7 @@ function cityScene(globe,absolute,detail) {
       }
       if(surface==='street') {
         r-=blocks*86;g-=blocks*68;b-=blocks*46;
+        l+=blocks*(arterial<5?-6:9)*(1-detail);
         // The two halves of a junction are unmarked asphalt.
         const junction=q.cross && Math.abs(V)>=10 && street(q.lane,U);
         if(!junction && edge<.4 && (q.horizontal || !q.lane)) l+=detail*48;
@@ -156,15 +162,15 @@ function cityScene(globe,absolute,detail) {
           if(Math.abs(py-9)<.17) l+=markings*20;
         }
         if(surface==='paving') {
-          const dx=x-avenue.x,dy=y-avenue.y;
-          const row=(dy*ax-dx*ay)/.4+.55;
-          const col=(dx*ax+dy*ay)/.6+.38+.5*(Math.floor(row)&1);
-          const du=(.5-Math.abs(fraction(col)-.5))*.6;
-          const dv=(.5-Math.abs(fraction(row)-.5))*.4;
+          const path=q.occupied && U>=4 && U<10 && V>=1 && V<2.2;
+          const row=path?(V-1)/.4:V/.4;
+          const col=path?(U-4)/.6:U/.6+.5*(Math.floor(row)&1);
+          const du=toJoint(col)*.6,dv=toJoint(row)*.4;
           const joint=Math.min(du,dv),aa=Math.max(pixel,.001);
           const grout=clip((.005+aa*.5-joint)/aa)*Math.min(1,.018/aa);
           const bevel=clip((.013+aa*.5-joint)/aa)*Math.min(1,.027/aa);
-          l+=slabs*((hash(Math.floor(col),Math.floor(row))&31)-13+
+          const shade=hash(Math.floor(row),Math.floor(col))%3;
+          l+=slabs*((shade===0?-5:shade===1?8:0)+
             (bevel-grout)*(fraction(du<dv?col:row)<.5?25:-19)-64*grout);
           if(edge<5.75) l+=markings*(edge>5.67?-44:30);
         }

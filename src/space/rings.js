@@ -180,6 +180,37 @@ const saturnRings=(()=>{
     field.setTransform(new DOMMatrix().translate(-left/step,-top/step).scale(size/tile.width));
     c.fillStyle=field;c.fillRect(0,0,w,h);
   }
+  // Unresolved groups of fragments modulate the brightness of a band.
+  // Position the marks in ring-plane coordinates so the same patch
+  // stays under the pointer while its smaller neighbours resolve.
+  const groups=sampledDrawing(512,(g,n)=>{
+    const rand=sampleRandom(406);
+    for(let i=0;i<2300;i++) {
+      const x=rand(),y=rand(),length=.005+rand()**3*.049;
+      const width=length*(.08+.22*rand()),angle=1.17+.54*rand();
+      g.fillStyle=i%3?'#1f233955':'#ffffee99';
+      for(const u of [x,x<.5?x+1:x-1]) for(const v of [y,y<.5?y+1:y-1]) {
+        if(u< -length || u>1+length || v< -length || v>1+length) continue;
+        g.beginPath();g.ellipse(u*n,v*n,length*n,width*n,angle,0,Math.PI*2);g.fill();
+      }
+    }
+  });
+  function swarms(c,u,v,step,pixel,alpha) {
+    const {width:w,height:h}=c.canvas;
+    c.save();c.resetTransform();
+    for(const period of [28000,3100,380]) {
+      const scale=period/pixel;
+      const strength=refinement(scale,32,260)*(1-refinement(scale,540,2900));
+      if(!strength) continue;
+      const image=groups(period/step);
+      const pattern=c.createPattern(image,'repeat');
+      pattern.setTransform(new DOMMatrix().translate(w/2,h/2).rotate(tilt*180/Math.PI)
+        .scale(1,ratio).translate(-(u%period)/step,-(v%period)/step).scale(period/(image.width*step)));
+      c.globalAlpha=alpha*strength*.4;
+      c.fillStyle=pattern;c.fillRect(0,0,w,h);
+    }
+    c.restore();
+  }
   // Draw only the range of radii intersecting the screen. At high zoom
   // use the local tangent so huge canvas transforms cannot lose precision.
   function draw(c,p,step,pixel=step) {
@@ -218,7 +249,7 @@ const saturnRings=(()=>{
       for(let d=lo;d<hi+spacing;d+=spacing) {
         const q=Math.min(hi,d);
         let light=0;
-        for(let wavelength=4e6;wavelength>spacing;wavelength/=5)
+        for(let wavelength=4e6;wavelength>Math.max(spacing,250);wavelength/=5)
           light+=terrain.noise(q/wavelength,37)*.23*refinement(wavelength/spacing,1,6);
         const shade=(.48+.52*t)*(1+light);
         gradient.addColorStop(at(q),'rgba('+[238*shade,218*shade,188*shade,.35+.65*t].join(',')+')');
@@ -226,13 +257,18 @@ const saturnRings=(()=>{
       gradient.addColorStop(at(hi),'transparent');
     }
     gradient.addColorStop(1,'transparent');
-    const resolve=1-refinement(step,.06,1.3);
+    const resolve=1-refinement(pixel,.09,2.4);
     const alpha=c.globalAlpha;
     c.globalAlpha=alpha*(1-resolve);
     c.fillStyle=gradient;
     if(local) c.fillRect(0,0,w,h);
     else c.fillRect(-outer/step,-outer/step,outer*2/step,outer*2/step);
     c.restore();
+    if(pixel<875 && resolve<1 && !hidden) {
+      // Avoid drawing the density texture across a ring edge or limb.
+      const margin=Math.min(r-inner,outer-r,v<0?Math.hypot(u,v*ratio)-planet.r:Infinity);
+      if(margin>reach) swarms(c,u,v,step,pixel,alpha*(1-resolve)*refinement(margin/reach,1,3));
+    }
     if(resolve && r>=inner && r<=outer) {
       c.save();c.globalAlpha=resolve*alpha;chunks(c,p,step,pixel);c.restore();
     }

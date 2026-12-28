@@ -172,6 +172,13 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
       }};
   }
   fields.air={pitch:.052,opaqueAt:5e-9,level:4,inspect:(p,l,h)=>air.inspect(p,l,h.title,h.topic),paint:drawAir};
+  // Resolve the gaps along with the leaf mask. Once resolved, their
+  // dark backing replaces the detailed drawing of the entire moss tile.
+  fields.mossAir={...fields.air,pitch:fields.mossCells.pitch,opaqueAt:Infinity,
+    paint(c,v,dpr,alpha) {
+      paintPattern(c,'#153927',alpha);
+      if(v.pixel<.5e-6) drawAir(c,v,dpr);
+    }};
   fields.water={pitch:.00055,opaqueAt:1e-9/16,level:4,inspect:water.inspect,paint:drawWater};
   fields.sap={pitch:.003,opaqueAt:1e-9/16,level:2,
     inspect:(p,l,h)=>leaf.fluids.vacuole.inspect(p,l,host('vacuole',h.layers)),

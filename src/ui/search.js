@@ -93,7 +93,8 @@ const atlasIndex=(()=>{
   const woodlandSpots=[
     ['moss','mossLeaf',10,401.3156,-291.6724],
     ['moss','costa',9,316.9404,1307.0484,'costa'],
-    ['moss','mossCell',0.23,-65.5728,-68.6288],
+    // The cell sap here borders a chloroplast, keeping its edge visible.
+    ['moss','mossCell',0.23,-17.2084,-15.5251],
     ['acorn','shell',11,-633.4368,788.2272],
     ['acorn','cup',13,2101.0052,-1526.9908,'cupule'],
     ['acorn','cotyledon',2.4,96.78788,-70.34452,'cotyledon oak'],

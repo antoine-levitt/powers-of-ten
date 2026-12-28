@@ -290,6 +290,8 @@ function leafCells() {
     if(span>10e-6 && (tissue==='Guard cell' || title==='Stomatal pore' || title==='Pore wall'))
       return scene('Stoma','stoma');
     if(span>24e-6) return scene('Lower epidermis','lower');
+    if(sample.topic==='vacuole' && span<5e-6) return scene(title,sample.topic);
+    if(sample.topic==='betweenGas' && span<5e-9) return {...scene(gas,sample.gasTopic),note:'Between molecules'};
     if(sample.host) return scene(sample.host,sample.hostTopic);
     if(sample.wall) {
       if(span<3e-9 && sample.topic!=='pectin') return scene('Cellulose chain','glucan');

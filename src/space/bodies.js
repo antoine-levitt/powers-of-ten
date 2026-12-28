@@ -133,7 +133,7 @@ function solarGuide(add) {
   const rings=['Saturn’s rings · NASA','https://science.nasa.gov/saturn/facts/'];
   add('rings','Saturn’s rings consist of separate objects in orbit. Most of the visible material is water ice.',
     'Particles closer to Saturn complete an orbit more quickly. The Cassini Division, about 4,700 km wide, separates the bright B ring from the A ring. Even this dark region contains some material.',
-    'We use measured radial boundaries for the A, B and C rings. The finer bands and the distribution of fragments are illustrative. The drawing omits the fainter outer rings.',rings,
+    'We use measured radial boundaries for the A, B and C rings. The finer bands and groups of particles are illustrative. The brightest marks at kilometre scale represent many fragments together. The drawing omits the fainter outer rings.',rings,
     ['Ring boundaries · USGS','https://planetarynames.wr.usgs.gov/Page/Rings?rings=saturn']);
   add('ringIce','Individual pieces of ice orbit Saturn. From far away their reflected light blends into a continuous band.',
     'Ring material ranges from fine dust to blocks many metres across. Even in the broad main rings, the layer of particles is typically only about ten metres thick.',

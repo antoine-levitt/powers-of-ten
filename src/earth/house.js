@@ -87,10 +87,10 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     }
     return view;
   }
-  const garden={...closed,x:closed.x+6,y:closed.y-2,habitat:'garden'};
+  const garden={...closed,x:closed.x+6,y:closed.y-2,habitat:'garden',plantings:gardenTrees};
   const single={...closed,habitat:'pot',single:true};
   const plantPoint=p=>({x:p.x,y:p.y,site:single});
-  const gardenPoint=p=>({x:p.x-6,y:p.y+2,site:garden});
+  const gardenPoint=p=>({x:p.x-6,y:p.y+2,site:{...garden,plan:p.site.plan}});
   function local(anchor,dx,dy,span) {
     const site=anchor.site;
     if(site && site.kind!=='block') return;
@@ -145,6 +145,11 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     }
     return objects[key];
   }
+  function woodContext(hit,parent,span) {
+    if(hit?.topic==='lignin') return {...scene('lignin','Lignin','Wood','Secondary wall'),note:'Ring fragments'};
+    if(span<50e-6 && hit?.topic==='woodWall') return scene('woodWall','Secondary wall',parent,'Wood');
+    return scene('wood','Wood','Living room',parent);
+  }
   function context(px,p,span,hit) {
     const key=surface(p);
     if(!key || span>36) return city.context(px,p,span,hit);
@@ -162,12 +167,12 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
         if(span<.00017) return cotton.context(clothPoint(p),'fabric',span);
         if(span<.045) return scene('fabric','Woven fabric','Living room',item.view.title);
       }
-      if(item.material==='wood' && span<.072) return scene('wood','Wood','Living room',item.view.title);
+      if(item.material==='wood' && span<.072) return woodContext(hit,item.view.title,span);
       return item.view;
     }
     if(key==='table') {
       if(span>4) return objects.room;
-      if(span<.001) return scene('wood','Wood','Living room','Wooden table');
+      if(span<.001) return woodContext(hit,'Wooden table',span);
     } else if(key==='garden') {
       if(span<2.1) return tree.context(px,gardenPoint(p),span,hit);
     } else if(span<.2) return city.context(px,p,span,hit);
@@ -190,7 +195,12 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   };
   const stamps=new Map();
   // Unbuilt parcels also have to meet the road at the kerb.
-  function openParcel(c,site) {
+  function openParcel(c,site,area) {
+    if(!site.park && area) {
+      c.save();c.beginPath();c.rect(-10,-13,20,26);c.clip();
+      drawPaving(c,area);
+      c.restore();return;
+    }
     const key=site.park ? -1-(site.code%3) : -4;
     if(!stamps.has(key)) {
       const tile=document.createElement('canvas');
@@ -209,11 +219,8 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
           }
         }
       } else {
-        g.strokeStyle='#ac9f8d';g.lineWidth=.6;
-        for(let i=0;i<260;i+=12) {
-          g.beginPath();g.moveTo(0,i);g.lineTo(200,i);g.stroke();
-          g.beginPath();g.moveTo(i,0);g.lineTo(i,260);g.stroke();
-        }
+        g.setTransform(10,0,0,10,100,130);
+        drawPaving(g,box(-10,-13,20,26));
       }
       stamps.set(key,tile);
     }
@@ -263,7 +270,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     c.globalAlpha=alpha;
     for(const {x,y,site} of lots) {
       c.save();c.translate(x,y);
-      if(!site.occupied) openParcel(c,site);
+      if(!site.occupied) openParcel(c,site,!x && !y && k>12 ? area : null);
       drawStreet(c,site);
       if(site.occupied && (x || y || distant))
         c.drawImage(tile(site),lot.x,lot.y,lot.w,lot.h);
@@ -274,7 +281,10 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   function paint(c,v,dpr,p,alpha,moving,child) {
     const px=v.pixel,k=dpr/px,w=c.canvas.width,h=c.canvas.height;
     const area=box(p.x-w/(2*k),p.y-h/(2*k),w/k,h/k);
-    if(p.site.occupied && covers(visitor.box,area)) return visitor.paint(c,v,dpr,p,child);
+    const lawn=visitor.box;
+    const feather=Math.min(.21,px*60);
+    if(p.site.occupied && covers(lawn,box(area.x-feather,area.y-feather,area.w+2*feather,area.h+2*feather)))
+      return visitor.paint(c,v,dpr,p,child);
     const outer=absolute(p);
     const normal=()=>c.setTransform(k,0,0,k,-area.x*k,-area.y*k);
     const clip=b=>{
@@ -345,7 +355,24 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       } else tree.paint(c,{...v,defer:null},dpr,q,1,moving,child);
       c.restore();
     }
-    if(overlap(visitor.box,area)) visitor.paint(c,v,dpr,p,child);
+    if(overlap(lawn,area)) {
+      // Only a camera crossing the lawn's edge needs the blend. Keep
+      // the blanket and figure opaque and let the two grass textures mix.
+      const g=buffer(w,h);
+      g.clearRect(0,0,w,h);
+      g.save();visitor.paint(g,v,dpr,p,child);g.restore();
+      g.save();g.globalCompositeOperation='destination-in';
+      function fade(x,y,dx,dy,span) {
+        const ramp=g.createLinearGradient(x,y,x+dx,y+dy);
+        ramp.addColorStop(0,'transparent');ramp.addColorStop(feather/span,'black');
+        ramp.addColorStop(1-feather/span,'black');ramp.addColorStop(1,'transparent');
+        g.fillStyle=ramp;g.fillRect(0,0,w,h);
+      }
+      fade((lawn.x-area.x)*k,0,lawn.w*k,0,lawn.w);
+      fade(0,(lawn.y-area.y)*k,0,lawn.h*k,lawn.h);
+      g.restore();
+      c.drawImage(g.canvas,0,0);
+    }
     // At room scale retain all drawn details, including book spines and
     // window frames. Clip the microscopic samples to the same footprints
     // used for picking, including when a pan straddles two objects.
@@ -372,7 +399,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
             detail.paint('wood',c,v,dpr,child.section);
           } else {
             c.save();c.globalAlpha=amount;c.fillStyle=item.colour;c.fillRect(0,0,w,h);c.restore();
-            if(px>1.2e-7) {
+            if(px>3.8e-7) {
               c.save();
               const scale=k*.001;
               const x=area.x+halfPitch,y=area.y+halfPitch;
@@ -381,7 +408,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
               c.fillRect(x*1000,y*1000,w/scale,h/scale);
               c.restore();
             }
-            if(px<4.6e-7) cotton.paint(c,clothPoint(p),'fabric',px,dpr);
+            if(px<1.55e-6) cotton.paint(c,clothPoint(p),'fabric',px,dpr);
           }
         };
         if(amount) for(const item of visible.slice(Math.max(first,0))) {
@@ -476,6 +503,24 @@ function drawStreet(c,{lane,north,crossing}) {
   }
 }
 
+// The broad crowns and the individual saplings share their planting
+// positions. On an extended plan the back bed belongs to the building.
+const gardenTrees=[[7.35,-4.83,1.28],[-4.5,6.3,1.1],[8,5.25,1.17],
+  [-6.3,-6.2,1.12],[1,-6.6,.99],[6,-2,1.08],[2.5,6.35,1.15]];
+function drawPaving(c,area) {
+  const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
+  const colours=['#d6cbb7','#e4dac7','#ded3bf'];
+  for(let i=Math.floor(Math.max(-13,area.y)/.4);i*.4<Math.min(13,area.y+area.h);i++) {
+    const shift=(i&1)*.3,y=i*.4;
+    for(let j=Math.floor((Math.max(-10,area.x)+shift)/.6);j*.6-shift<Math.min(12.5,area.x+area.w);j++) {
+      const x=j*.6-shift;
+      box(x,y,.6,.4,'#a19887');
+      box(x+.009,y+.009,.58,.38,colours[terrain.hash(i,j)%3]);
+      box(x+.01,y+.012,.575,.012,'#f5eddb');
+    }
+  }
+}
+
 // Building plan in the same metres as the footprints used for picking.
 function drawBlock(c,open,px,area,{style,lane,crossing,plan:{left,end}},roofOnly=false) {
   const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
@@ -565,16 +610,7 @@ function drawBlock(c,open,px,area,{style,lane,crossing,plan:{left,end}},roofOnly
   c.save();
   c.beginPath();c.rect(-9,-10,29,20);c.clip();
   box(-9,-12,29,24,'#c7b9a2');
-  // Staggered joints run through the doorway to the path.
-  for(let i=-30;i<30;i++) {
-    if(i*.4<area.y-.41 || i*.4>area.y+area.h) continue;
-    for(let j=-15;j<=17;j++) {
-      const x=j*.6-(i&1)*.3,y=i*.4;
-      if(x<area.x-.6 || x>area.x+area.w) continue;
-      box(x,y,.6,.4,'#a19887');box(x+.009,y+.009,.58,.38,['#d6cbb7','#e4dac7','#ded3bf'][terrain.hash(i,j)%3]);
-      box(x+.01,y+.012,.575,.012,'#f5eddb');
-    }
-  }
+  drawPaving(c,area);
   drawStreet(c,{lane,crossing});
   box(-8,-8,18,16,'#7f9957');
   for(let i=0;i<620;i++) {
@@ -586,7 +622,7 @@ function drawBlock(c,open,px,area,{style,lane,crossing,plan:{left,end}},roofOnly
     box(4+i*.6,1,.6,1.2,'#aea486');
     for(let j=0;j<3;j++) box(4.015+i*.6,1.015+.4*j,.567,.369,'#e1cfad');
   }
-  for(const [x,y,r] of [[7.35,-4.83,2.06],[-4.5,6.3,1.32],[8,5.25,1.42],[-6.3,-6.2,1.29],[1,-6.6,.91]]) {
+  for(const [x,y,r] of gardenTrees) {
     if(y>4 && x<4 && end>4) continue;
     disc(x+.35,y+.42,r,'#33432a88');
     for(let j=0;j<42;j++){

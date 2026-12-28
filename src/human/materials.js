@@ -58,11 +58,14 @@ function picnicMaterials() {
       if(twill && !vertical) {
         g.fillStyle='#ffefd399';g.fillRect(-.5,-.5,1,1);
       }
+      // A crossing advances exactly 8 (blanket 16) stripe spacings.
+      // Continue the highlight sequence down the yarn through twill floats.
+      const phase=(vertical?j:i)*Math.round(.448/spacing);
       for(let f=-25;f<=25;f++) {
         const y=f*spacing;
         g.beginPath();g.moveTo(-.5,y-.224);g.lineTo(.5,y+.224);
         g.lineWidth=.3*spacing;
-        g.strokeStyle=f%3?'#3f210f4a':'#ffffed99';g.stroke();
+        g.strokeStyle=(f-phase)%3?'#3f210f4a':'#ffffed99';g.stroke();
       }
       if(!top) {g.fillStyle='#29160785';g.fillRect(-.5,-.5,1,1);}
       g.restore();

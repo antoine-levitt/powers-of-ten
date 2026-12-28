@@ -2,7 +2,7 @@
 // The leaf's organelles can be placed in any living cell in these fields.
 const forestNames={
   atomSi:'Silicon · Si',atomFe:'Iron · Fe',
-  mossLeaf:'Moss leaf',costa:'Moss midrib',mossCell:'Moss leaf cell',grassCell:'Grass leaf cell',
+  outside:'Air between moss leaves',mossLeaf:'Moss leaf',costa:'Moss midrib',mossCell:'Moss leaf cell',grassCell:'Grass leaf cell',
   chloroplast:'Chloroplast',nucleus:'Nucleus',mitochondrion:'Mitochondrion',
   cytoplasm:'Cytoplasm',vacuole:'Vacuole',primaryWall:'Primary cell wall',
   lobe:'Lichen lobe',hypha:'Fungal hypha',fungalWall:'Fungal cell wall',
@@ -45,10 +45,12 @@ function forestBiology({tile,polygon,oval,tau,random}) {
     }
   }
 
+  // The repeat offset keeps the leaf, costa and chloroplast landmarks
+  // inside the same shoots at the tissue scale.
   tile('moss',-3,19,9200,({c,size,zone,stroke,fill})=>{
     const rand=random(3551);
     c.fillStyle='#153927';c.fillRect(0,0,size,size);
-    const veins=new Path2D();
+    const leaves=new Path2D(),veins=new Path2D();
     for(let j=0;j<3;j++) for(let i=0;i<3;i++) {
       const x=(i+.18+.55*rand())*size/3,y=(j+.21+.56*rand())*size/3;
       for(let n=0;n<21;n++) {
@@ -68,13 +70,16 @@ function forestBiology({tile,polygon,oval,tau,random}) {
             shade.addColorStop(t,col);
           c.globalAlpha=.84;
           fill(p,shade);stroke(p,'#cbe47788',10);fill(rib,'#deea7999');c.restore();
-          veins.addPath(rib,mat);
+          leaves.addPath(p,mat);veins.addPath(rib,mat);
         }
       }
     }
-    zone('mossLeaf','mossCells');
-    zone('costa','mossCells',veins);
-  });
+    // Retain the spaces between shoots through the tissue transition.
+    // The nonzero union of leaf outlines is the footprint of the sample.
+    zone('outside','mossAir');
+    zone('mossLeaf','mossCells',leaves);
+    zone('costa','mossCells',veins,{embedded:true});
+  },768,6060);
 
   // Stretch the cells along the grass blade. Place the organelles
   // inside the same convex contours used for the wall and picking.

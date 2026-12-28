@@ -35,11 +35,15 @@ const interiors=(()=>{
   zones.uranus=[core,fluid,air];
   zones.neptune=[core,fluid,air];
   const caveat='The interior is a simplified model. Colours distinguish materials or regions. Layer thicknesses are approximate, especially in the giant planets.';
-  function opacity(body,span) {
-    return zones[body.topic] && span ? 1-refinement(span/body.r,1.36,2.8) : 0;
+  // A chord uncovers a cross-section at the existing physical radius.
+  // Leave part of the surface visible, even at the last zoom stop.
+  function reveal(body,span) {
+    return zones[body.topic] && span ? 1-refinement(span/body.r,1.32,2.55) : 0;
   }
+  const boundary=t=>1-1.48*t;
   function at(body,p) {
-    if(opacity(body,p.site.span)<.5) return;
+    const t=reveal(body,p.site.span);
+    if(!t || p.x-body.x<body.r*boundary(t)) return;
     const d=distanceFrom(p,body)/body.r;
     const layer=zones[body.topic].find(q=>d<=q.edge);
     if(!layer) return;
@@ -48,7 +52,7 @@ const interiors=(()=>{
       article:{...article,short:layer.short,model:caveat},interior:true};
   }
   function* labels(body,site) {
-    if(opacity(body,site.span)<.5) return;
+    if(!reveal(body,site.span)) return;
     let start=0;
     for(const layer of zones[body.topic]) {
       const r=start?(start+layer.edge)/2:0;
@@ -100,11 +104,18 @@ const interiors=(()=>{
     return image;
   }
   function draw(g,b,span,x,y,r) {
-    const alpha=opacity(b,span);
-    if(!alpha) return;
-    g.save();g.globalAlpha*=alpha*.97;
-    g.drawImage(paint(b),x-r,y-r,2*r,2*r);
+    const t=reveal(b,span);
+    if(!t) return;
+    const cut=boundary(t)*r,h=Math.sqrt(Math.max(0,r*r-cut*cut));
+    g.save();g.translate(x,y);
+    g.beginPath();g.rect(cut,-r,r-cut,2*r);g.clip();
+    g.drawImage(paint(b),-r,-r,2*r,2*r);
+    g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.clip();
+    const shade=g.createLinearGradient(cut,0,cut+.07*r,0);
+    shade.addColorStop(0,'#1b16376b');shade.addColorStop(1,'#1b163700');
+    g.fillStyle=shade;g.fillRect(cut,-h,.07*r,2*h);
+    g.fillStyle='#ffeecaaf';g.fillRect(cut,-h,Math.max(1,r*.005),2*h);
     g.restore();
   }
-  return {at,labels,draw,opacity,caveat,has:b=>Object.hasOwn(zones,b.topic)};
+  return {at,labels,draw,reveal,caveat,has:b=>Object.hasOwn(zones,b.topic)};
 })();

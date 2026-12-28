@@ -67,6 +67,8 @@ function forestFloor(leaf) {
     if(sample.ground) {
       const span=camera.pixel*Math.min(camera.w,camera.h);
       if(span>=.032) return forest;
+      if(sample.topic==='outside' && sample.originTopic==='moss') return {title:sample.title,topic:sample.topic};
+      if(sample.topic==='vacuole' && span<5e-6) return {title:sample.title,topic:sample.topic};
       if(span<9e-6 && (sample.organelle || sample.fluid || sample.host || sample.wall))
         return leaf.context(camera,sample);
       if(sample.topic==='cotyledon' && span<.001) return {title:sample.title,topic:sample.topic};

@@ -189,7 +189,7 @@ function solarSystem(parent) {
     if(b===worlds.saturn && span<140e6 && saturnRings.contains(p))
       return span<12 && hit.topic==='ringIce'?ice:rings;
     if(span<b.r*(b===worlds.saturn?10:9) && distanceFrom(p,b)<b.r+span*.43)
-      return interiors.opacity(b,span)>.05 ? {...scenes.get(b),note:'Interior model'} : scenes.get(b);
+      return interiors.reveal(b,span)>0 ? {...scenes.get(b),note:'Interior model'} : scenes.get(b);
     const area=region(p,span);
     const marked=solarBodies.some(body=>bodyVisibility(body,c.pixel)*bodyMarker(body,c.pixel)>0 &&
       Math.abs(body.x-p.x)<(c.w/2+6)*c.pixel && Math.abs(body.y-p.y)<(c.h/2+6)*c.pixel);
@@ -215,7 +215,7 @@ function solarSystem(parent) {
     if(!anchor?.landmark) return;
     if(p.site.span>=cosmos.start) return cosmos.labelAt(p,anchor);
     const b=closest(p),ring=anchor.landmark===rings.title;
-    if(!ring && interiors.opacity(b,p.site.span)>=.5) {
+    if(!ring && interiors.reveal(b,p.site.span)>0) {
       const layer=interiors.at(b,p);
       if(!layer || anchor.landmark!==layer.title || b===worlds.saturn && saturnRings.contains(p)) return;
       anchor.detail=layer;
