@@ -30,6 +30,12 @@ const atlasIndex=(()=>{
       return {target:scene.globe.origin,pixel:span ? span/Math.min(w,h) : scene.overview(w,h)};
     }
   });
+  for(const [topic,name,span,terms] of treeViews) entries.push({
+    id:'leaf',topic,name,terms,enclosing:true,planet:true,
+    view(scene,{w,h}) {
+      return {target:scene.globe.models.tree.target(topic),pixel:span/Math.min(w,h)};
+    }
+  });
   for(const [topic,name,lon,lat,pixel,terms,east=0] of landscapeViews) entries.push({
     id:'leaf',topic,name,terms,enclosing:true,planet:true,
     view(scene) {

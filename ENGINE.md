@@ -22,7 +22,7 @@ the same view.
 
 | Decision | Current example |
 |---|---|
-| Which model is active? | `earth.js` uses a coarse map and two local exceptions. The viewer doesn't need to know about grains or waves. |
+| Which model is active? | `earth.js` combines a coarse map with local examples in the woodland and on the Namib coast. |
 | Where is the boundary? | `shore.js` defines one signed test for land. The waterline is its zero contour. At grain scale it bends according to the nearest seed. |
 | What is the parent scene? | `context(pixel,point,span)` describes the surroundings. `inspect(point,pixel,level)` describes one selected feature. Selecting a feature leaves the parent alone. |
 | Which features are worth labelling? | `labels(camera)` supplies candidate points on narrow features. The layout also probes the screen and tries to retain existing examples. |
@@ -33,6 +33,22 @@ The large map chooses a setting. Within a setting the visible materials
 can vary from point to point. Usually the hard part is deciding which
 physical features have to survive a transition. A photograph can supply
 colour and light. A boundary that must stay measurable needs geometry.
+
+## Reusing an entire specimen
+
+On the [young tree](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-tree)
+the attachment point of a leaf is the base of its stalk. Each leaf has a
+translation and a rotation. Its physical size stays fixed so the scale of
+the cells stays fixed too. `tree.js` draws a small illustration of each
+blade until the surface becomes visible. It then renders the existing
+leaf model in a shared scratch canvas, rotates the result into place and
+clips it to the same outline. `elementText` compensates for that rotation.
+
+Picking walks the objects under the point in reverse drawing order.
+The first opaque shape wins. A shadow never counts as an object. Map a
+point into leaf coordinates for inspection, and map label anchors back
+out. The browser test follows a chlorophyll molecule on three leaves and
+checks the projected image as well as the reported atom.
 
 ## Drawing budget
 

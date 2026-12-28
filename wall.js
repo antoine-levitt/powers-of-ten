@@ -146,6 +146,7 @@ function wallRenderer(model) {
     if(sheet.width!==w || sheet.height!==h) {sheet.width=w;sheet.height=h;}
     const res=1e-9/viewport.pixel,k=res*dpr;
     const x=viewport.min.x*1e9+w/(2*k),y=viewport.min.y*1e9+h/(2*k);
+    surfaceAngle.set(g,surfaceAngle.get(ctx));
     g.resetTransform();
     g.fillStyle=middle?'#f0c56c':'#d7e899';
     g.fillRect(0,0,w,h);
@@ -232,7 +233,7 @@ function wallRenderer(model) {
             if(r*res>12) {
               g.fillStyle='#fffbef';g.font='600 '+(.78*r)+'px system-ui';
               g.textAlign='center';g.textBaseline='middle';
-              g.fillText(el,x,y);
+              elementText(g,el,x,y);
             }
           }
         }

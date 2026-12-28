@@ -73,7 +73,7 @@ function waterRenderer() {
           ctx.fillStyle=a.symbol==='H'?'#16495d':'#fff9dd';
           ctx.font='600 '+Math.round(r*.8)+'px system-ui';
           ctx.textAlign='center';ctx.textBaseline='middle';
-          ctx.fillText(a.symbol,x,y);
+          elementText(ctx,a.symbol,x,y);
           ctx.globalAlpha=1;
         }
       }

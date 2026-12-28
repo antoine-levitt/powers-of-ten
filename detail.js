@@ -8,6 +8,20 @@ function refinement(resolution,start,end) {
   return t*t*(3-2*t);
 }
 
+// A scratch surface may be rotated when it is composited. Chemical
+// symbols stay upright through both that rotation and local transforms.
+const surfaceAngle=new WeakMap();
+function elementText(c,text,x,y) {
+  const m=c.getTransform();
+  const angle=(surfaceAngle.get(c)??0)+Math.atan2(m.b,m.a);
+  if(!angle) return c.fillText(text,x,y);
+  c.save();
+  c.translate(x,y);
+  c.rotate(-angle);
+  c.fillText(text,0,0);
+  c.restore();
+}
+
 // Build only the reductions we actually visit. Successive area averages
 // keep subpixel detail in the mean colour as it falls below resolution.
 // Always map the complete physical period, including for odd image sizes.

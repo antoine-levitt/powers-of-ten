@@ -177,6 +177,7 @@ function cytoplasmRenderer() {
       field.width=width;field.height=height;
     }
     const c=field.getContext('2d');
+    surfaceAngle.set(c,surfaceAngle.get(ctx));
     c.fillStyle='#92c789';c.fillRect(0,0,width,height);
     drawWater(c,viewport,dpr);
     paint(c,x,y,k,viewport,dpr);

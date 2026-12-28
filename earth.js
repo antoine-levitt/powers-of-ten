@@ -90,6 +90,11 @@ function decodeCover(encoded) {
   };
 }
 let terrainAt;
+const treeViews=[
+  ['tree','Young tree',2.52,'sapling tree crown branches'],
+  ['shoot','Leafy shoot',.195,'leaf stem leaves branch'],
+  ['litter','Leaf litter',.285,'procedural forest floor fallen leaves acorn moss']
+];
 const landscapeViews=[
   ['shore','Sandy shore',...namib,.083,'Namib coast Namibia beach waves surf sea foam'],
   ['pool','Tide pool',...namib,.015,'beach pool tidepool tides salt evaporation',8.5],
@@ -123,8 +128,10 @@ function onEarth(leaf,sheet,procedural=true) {
   // A fixed sample has its own persistent coordinate origin. Returning
   // from a different direction gives the same grains *and* atom positions.
   const shore={...globe.position(...namib),kind:'shore',focus:{x:0,y:0}};
+  const tree={x:origin.x+64,y:origin.y,kind:'tree',focus:{x:0,y:0}};
   function kind(p) {
     if(p.site) return p.site.kind;
+    if(Math.abs(p.x-tree.x)<11 && Math.abs(p.y-tree.y)<11) return tree.kind;
     const dy=p.y-shore.y;
     if(Math.abs(dy)<13500 && Math.abs(p.x-shore.x-.35*dy)<7200) return shore.kind;
     return distance(p)<1000 ? 'wood' : terrainAt(globe.angles(p));
@@ -136,14 +143,15 @@ function onEarth(leaf,sheet,procedural=true) {
       const q=absolute(anchor);
       return {x:q.x-dx,y:q.y-dy};
     }
-    if(!anchor.site && current && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
+    if(!anchor.site && current && kind(anchor)===current.kind && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
       anchor=relative(anchor,current);
     const p={x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
     if(p.site || distance(p)<.18) return p;
     const type=kind(p);
-    if(type===shore.kind) {
-      const q=relative(anchor,shore);
-      return {x:q.x-dx,y:q.y-dy,site:shore};
+    if(type===shore.kind || type===tree.kind) {
+      const site=type===tree.kind ? tree : shore;
+      const q=relative(anchor,site);
+      return {x:q.x-dx,y:q.y-dy,site};
     }
     let focus=origin;
     if(type==='sea') {
@@ -156,6 +164,7 @@ function onEarth(leaf,sheet,procedural=true) {
   // transition starts earlier, at the resolution of the world map.
   function blend(p,px) {
     if(px>400) return 0;
+    if(kind(p)==='tree') return 1-refinement(px,.009,.052);
     const r=distance(absolute(p));
     if(r<680 && kind(p)==='wood') return 0;
     const start=r<6100 ? 2 : r<24000 ? 12 : r<84000 ? 50 : r<630000 ? 190 : 400;
@@ -163,7 +172,7 @@ function onEarth(leaf,sheet,procedural=true) {
     return kind(p)==='wood' ? opacity*refinement(r,680,950) : opacity;
   }
   const dunes=sandSea(globe.position(4,24),absolute,leaf.floor?.detail);
-  const models={shore:sandyShore(shore,relative,leaf.floor?.detail)};
+  const models={shore:sandyShore(shore,relative,leaf.floor?.detail),tree:youngTree(tree,relative,leaf)};
   if(procedural) models.desert=dunes;
   const local=(p,px)=>px<.00076 && kind(p)==='wood';
   const illustration=terrain.scene;
@@ -171,9 +180,9 @@ function onEarth(leaf,sheet,procedural=true) {
   const city=illustration('city','City','Earth');
   const concrete=illustration('concrete','Concrete','Earth','City');
   const wood=illustration('woodland','Forest','Earth');
-  function landscape(p,px,span=640*px) {
+  function landscape(p,px,span=640*px,sample) {
     const type=kind(p);
-    if(models[type]) return models[type].context(px,p,span);
+    if(models[type]) return models[type].context(px,p,span,sample);
     if(type==='sea') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Open sea') : sea;
     if(type==='wood') {
       if(px<.02) return illustration('clearing','Woodland clearing','Forest','Forest canopy');
@@ -219,7 +228,7 @@ function onEarth(leaf,sheet,procedural=true) {
   function context(c,sample,p=c.centre) {
     if(local(p,c.pixel)) return leaf.context(c,sample);
     const span=c.pixel*Math.min(c.w,c.h);
-    if(blend(p,c.pixel)>=.5) return landscape(p,c.pixel,span);
+    if(blend(p,c.pixel)>=.5) return landscape(p,c.pixel,span,sample);
     return regions[region(absolute(p),span)];
   }
   function* labelPoints(c) {
@@ -234,6 +243,7 @@ function onEarth(leaf,sheet,procedural=true) {
       const offset=globe.screen(c.centre,p);
       if(Math.hypot(offset.x,offset.y)<.96*globe.R) yield p;
     }
+    if(c.pixel>.024 && c.pixel<.32) yield {x:tree.x,y:tree.y,title:'Young tree'};
     if(c.pixel>.001 && c.pixel<1.6) {
       for(const [title,x,y,min,max] of [
         ['Clearing',-1,1,.014,.33],['Tree crown',19,-18,.03,.35],
@@ -248,7 +258,9 @@ function onEarth(leaf,sheet,procedural=true) {
     if(blend(p,px)>=.5) {
       const type=kind(p);
       if(type==='wood' || px>(models[type]?.maxLabelPixel ?? 1e-7)) return;
+      if(models[type]?.labelAt) return models[type].labelAt(p,px,gaps,anchor);
       const hit=inspect(p,stage(px,p));
+      if(hit.todo) gaps?.add(hit.todo);
       if(hit.title===(anchor?.context ?? landscape(p,px).title)) return;
       if(type==='sea' && hit.topic==='water' && px<.012e-9) return;
       if(anchor) anchor.detail=hit;
@@ -262,11 +274,11 @@ function onEarth(leaf,sheet,procedural=true) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,globe:{...globe,sheet,dunes,models,kind,blend,place,absolute,relative,local,region,distance},extent,
+  return {...leaf,globe:{...globe,sheet,dunes,tree,models,kind,blend,place,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 
-const earthTopics={'Namib coast':'shore',Europe:'europe',France:'france',Clearing:'clearing',Moss:'moss'};
+const earthTopics={'Young tree':'tree','Namib coast':'shore',Europe:'europe',France:'france',Clearing:'clearing',Moss:'moss'};
 // Named points share the context and source notes of the relevant map.
 const earthNotes={
   'Namib coast':'The Namib Desert reaches the Atlantic coast of southern Africa. Wind carries sand inland from the shore.',
@@ -312,6 +324,15 @@ function earthGuide(add) {
   const mosaic='The aerial images come from IGN. They were taken at different times. Colours and seasons can change between images.';
   const model='The same illustrated woodland represents forests worldwide. Its individual trees, rocks and leaves are invented.';
   const example='The map groups the world into four broad settings. Each uses an invented example. Its small features and materials are illustrative.';
+  add('tree','The crown of a tree consists of its branches and leaves. Each fork spreads the leaves over a wider area.',
+    'Wood carries water from the roots towards the leaves. A separate tissue just beneath the outer bark carries sugars from the leaves to growing and storage tissues.',
+    'This invented young tree has a deliberately open crown. Branches spread in a plane, with fewer overlapping leaves than on many trees. The silhouette and branching pattern are illustrative.');
+  add('shoot','A shoot consists of a stem and the leaves and buds it bears. A leaf joins the stem at a point called a node.',
+    'A bud at the tip can extend the shoot. Buds at the nodes can grow into side branches. The arrangement of leaves around the stem affects how much light they receive.',
+    'The leaves alternate along each shoot. Their undersides face the viewer so that the pores are accessible from above. Each uses the same leaf anatomy. The measurement runs from the base of the stalk to the tip.');
+  add('litter','Leaf litter is the layer of fallen leaves, twigs and other plant remains on the forest floor.',
+    'Fungi and bacteria break down this material. Some carbon returns to the air as carbon dioxide. Other compounds become part of the soil, where roots can absorb released nutrients.',
+    'Objects repeat in small patches. Fallen leaves retain the same internal structure as fresh leaves. Their colours suggest autumn, but the model omits changes in the cells during ageing and decomposition.');
   add('shore','Waves slow down as they enter shallow water. Their crests can become so steep that they topple forward and break.',
     'Breaking waves stir air into the water. Substances released by organisms help the bubbles last longer, so foam can linger after a wave has passed.',
     'The location comes from a map of the Namibian coast. The waves and beach are invented. The line measures the horizontal distance between two model crests. It can differ from the shortest distance between them.',

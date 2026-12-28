@@ -171,7 +171,7 @@ function antennaRenderer({model,rows,visit}) {
       occupied.push({x,y,r});
       c.font='600 '+Math.round(r*.77)+'px system-ui';
       c.fillStyle=a.el==='Mg'?'#60390e':'#fffcf0';
-      c.fillText(a.el,x,y);
+      elementText(c,a.el,x,y);
     }
     c.restore();
   }

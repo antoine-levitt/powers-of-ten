@@ -162,7 +162,7 @@ function softwareGlobe() {
 
 // The three largest views are longitude/latitude maps. The others
 // occupy fixed footprints around the woodland in the local tangent plane.
-function planetRenderer(scene,invalidate) {
+function planetRenderer(scene,invalidate,child) {
   const {globe}=scene,{origin,sheet}=globe;
   const abort=new AbortController();
   const sources=['earth/world.webp','earth/clouds.webp','earth/france.webp','earth/basin.webp',
@@ -288,7 +288,7 @@ function planetRenderer(scene,invalidate) {
   photos.wood=photos.woodland;
   function landscape(c,v,dpr,p,alpha,needed,moving) {
     const type=globe.kind(p),model=globe.models[type];
-    if(model) return model.paint(c,v,dpr,p,alpha,moving);
+    if(model) return model.paint(c,v,dpr,p,alpha,moving,child);
     const {index,color,sizes}=styles[type];
     const {width:w,height:h}=c.canvas;
     const centre=globe.absolute(p),reference=photos[type];

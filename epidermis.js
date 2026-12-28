@@ -1,7 +1,7 @@
 // Botanical section. Paths stay in micrometres down to the individual sacs.
 function leafRenderer(canvas,scene,invalidate) {
   const {guard,pore,repeat,sac,membrane,blade,pavement}=scene;
-  const planet=scene.globe && planetRenderer(scene,invalidate);
+  const planet=scene.globe && planetRenderer(scene,invalidate,{draw:drawBlade,section});
   const ground=scene.floor && woodlandLayer(scene,section,invalidate);
   // Molecular sprites and membrane tiles are unnecessary overhead for
   // a visitor who stays on the globe or enters another material.
@@ -631,13 +631,6 @@ function leafRenderer(canvas,scene,invalidate) {
   }
   function draw(ctx,viewport,dpr,trace,moving) {
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
-    const k=1e-6/pixel, scale=k*dpr;
-    const x=(min.x-scene.centre.x)*1e6,y=(min.y-scene.centre.y)*1e6;
-    const left=-min.x*scale*1e6,top=-min.y*scale*1e6;
-    const surface=refinement(k,.041,.86), interior=refinement(k,.82,7);
-    // Keep the large veins visible as variations in transmitted light
-    // through the relief. The cutaway progressively removes that lighting.
-    const light=surface*(1-refinement(k,.52,5.2));
     const material=viewport.site && viewport.site.kind!=='wood';
     if(ground && !scene.floor.image && !material && pixel<.12 &&
         (!planet || scene.globe.kind({x:min.x+w*pixel/(2*dpr),y:min.y+h*pixel/(2*dpr),site:viewport.site})==='wood'))
@@ -646,7 +639,18 @@ function leafRenderer(canvas,scene,invalidate) {
       planet(ctx,viewport,dpr,moving);
       if(material || pixel>=.003) return;
     }
-    const relation=blade.relation(min,pixel*w/dpr,pixel*h/dpr);
+    drawBlade(ctx,viewport,dpr,false);
+  }
+  function drawBlade(ctx,viewport,dpr,clipped=true) {
+    const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
+    const k=1e-6/pixel, scale=k*dpr;
+    const x=(min.x-scene.centre.x)*1e6,y=(min.y-scene.centre.y)*1e6;
+    const left=-min.x*scale*1e6,top=-min.y*scale*1e6;
+    const surface=refinement(k,.041,.86), interior=refinement(k,.82,7);
+    // Keep the large veins visible as variations in transmitted light
+    // through the relief. The cutaway progressively removes that lighting.
+    const light=surface*(1-refinement(k,.52,5.2));
+    const relation=clipped ? 1 : blade.relation(min,pixel*w/dpr,pixel*h/dpr);
     ctx.save();ctx.resetTransform();
     function background() {
       if(ground) return ground.paint(ctx,viewport,dpr);

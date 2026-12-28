@@ -106,7 +106,7 @@ function airRenderer() {
         g.font='600 '+Math.round(.7*r)+'px system-ui';
         g.textAlign='center';
         g.textBaseline='middle';
-        g.fillText(gas.symbol,u*k,v*k);
+        elementText(g,gas.symbol,u*k,v*k);
         g.globalAlpha=1;
       }
     });

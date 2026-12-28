@@ -1536,3 +1536,73 @@ test('a waterline keeps liquid and crystal on screen with measurements in both m
   assert.deepEqual(status.errors,[]);
   assert.ok(Object.values(status.counts).every(n=>n>20),JSON.stringify(status.counts));
 });
+
+test('rotated tree leaves retain their length and cellular coordinates down to magnesium',
+  {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4500);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-shoot');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Leafy shoot');
+  await inspectPoint(page);
+  await page.waitForSelector('#span-line[d]');
+  assert.equal(await page.textContent('#position'),'Leaf length · 6.1 cm');
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const canvas=document.createElement('canvas');
+    canvas.width=320;canvas.height=390;c.resize(canvas.width,canvas.height);
+    const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const {models,tree:site}=scene.globe;
+    const {pick}=models.tree,mg=scene.views.magnesium().target;
+    const leaves=new Set([pick({x:0,y:0}).o]);
+    // Pick exposed blades in different directions away from the named view.
+    for(const sign of [-1,1]) {
+      outer:for(let x=.35;x<.9;x+=.02) for(let y=-.85;y<.85;y+=.02) {
+        const {o}=pick({x:sign*x,y});
+        if(o?.field!=='blade' || o.fallen || sign*o.pose.sn<.4) continue;
+        if(pick(o.pose.world(mg.x,mg.y)).o===o) {leaves.add(o);break outer;}
+      }
+    }
+    const hit=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    const results=[];
+    for(const o of leaves) {
+      const p={...o.pose.world(mg.x,mg.y),site};
+      c.place(p,c.middle,Math.log10(c.base/.005));
+      c.place(c.centre,c.middle,Math.log10(c.base/.00035));
+      const {measure}=hit(),{axis,start,end}=measure;
+      const base=o.pose.world(.016,.061),tip=o.pose.world(.01976,.0004);
+      const delta=Math.hypot(base.x+(end-start)*axis.x-tip.x,base.y+(end-start)*axis.y-tip.y);
+      c.place(c.centre,c.middle,Math.log10(c.base/16e-9));
+      const cell=hit().organelle;
+      draw.drawTo(g,c.viewport,1);
+      c.place(c.centre,c.middle,c.maxZoom);
+      draw.drawTo(g,c.viewport,1);
+      const [r,,b]=g.getImageData(c.middle.x,c.middle.y+26,1,1).data;
+      results.push({delta,cell,topic:hit().topic,gold:r-b});
+    }
+    return results;
+  });
+  assert.equal(results.length,3);
+  for(const sample of results) {
+    assert.ok(sample.delta<1e-12);
+    assert.equal(sample.cell,'Chloroplast');
+    assert.equal(sample.topic,'pigmentMg');
+    assert.ok(sample.gold>50,JSON.stringify(sample));
+  }
+  await page.evaluate(()=>location.hash='leaf/locate-litter');
+  await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Leaf litter');
+  assert.equal(await page.getAttribute('#point','title'),'Acorn');
+  const topics=await page.evaluate(()=>{
+    const s=specimens.leaf.scene,site=s.globe.tree;
+    const p=s.globe.relative(s.globe.models.tree.target('litter'),site);
+    const {o}=s.globe.models.tree.pick(p);
+    const cup=o.pose.world(0,-6);
+    return [p,{x:p.x+cup.x,y:cup.y,site},{...p,x:p.x-.071,y:-.033},{...p,x:p.x+.048,y:.053}]
+      .map(q=>s.inspect(q,s.stage(.0004,q)).topic);
+  });
+  assert.deepEqual(topics,['acorn','cup','moss','pebble']);
+  assert.deepEqual(errors,[]);
+});

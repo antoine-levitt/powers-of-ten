@@ -22,7 +22,7 @@ const chemistry=(()=>{
     c.drawImage(sprites.get(color),x-r,y-r,2*r,2*r);
     if(label && r*res>13) {
       c.textBaseline='middle';c.textAlign='center';c.fillStyle='#fffcf4';
-      c.font='600 '+(.76*r)+'px system-ui';c.fillText(label,x,y);
+      c.font='600 '+(.76*r)+'px system-ui';elementText(c,label,x,y);
     }
   }
   function atom(c,x,y,el,res,r=.069) {

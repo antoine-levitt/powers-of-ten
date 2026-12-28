@@ -159,6 +159,20 @@ The atomic pattern is anchored to the local sample, so approaching a grain by
 another route can shift the exact position of the atoms. The model omits the
 air between grains, and the surface relief gives way to a flat crystal section.
 
+## Young tree
+
+The [crown](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-tree)
+has 1,267 leaves. On a [shoot](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shoot)
+you can see where the stalks join the stem. Inspect a leaf to measure
+it from the base of its stalk to its tip. Zooming into a different leaf
+rotates the anatomy with it. All leaves use one 6.1 cm example with the
+underside facing up. The tree is invented and its branches lie in a plane.
+
+The [leaf litter](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-litter)
+beside the crown repeats every 1.28 m. The acorns, twigs, moss, pebbles
+and soil reuse the microscopic models from the forest floor. Fallen
+leaves change colour but keep the same cells as leaves on the tree.
+
 ## Forest floor
 
 The [wide view](https://antoine-levitt.github.io/powers-of-ten/#leaf/woodland)
