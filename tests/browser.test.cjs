@@ -2156,3 +2156,53 @@ test('terrain sharpens during a continuous zoom and releases the canvas on a sce
   assert.equal(result.late,0);
   assert.deepEqual(errors,[]);
 });
+
+test('atlas tree covers the search index once and follows shared branches',
+  {skip:!chromium && 'requires playwright-core',timeout:22000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:350,height:760},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#map');
+  await page.waitForSelector('#map-title');
+  await page.tap('.expand');
+  const issues=await page.evaluate(()=>{
+    const topics=new Set(atlasIndex.map(e=>e.topic)),errors=[];
+    const root=document.querySelector('#atlas-map');
+    const links=root.querySelectorAll('a[data-topic]');
+    for(const a of links) {
+      const key=a.dataset.topic;
+      if(!topics.delete(key) || !a.offsetWidth || a.hash!=='#leaf/locate-'+key) errors.push(key);
+    }
+    for(const ref of root.querySelectorAll('.shared')) {
+      if(!root.querySelector('[data-topic="'+ref.dataset.target+'"]')) errors.push(ref.textContent);
+    }
+    if(root.scrollWidth>root.clientWidth) errors.push('horizontal overflow');
+    return [...errors,...topics];
+  });
+  assert.deepEqual(issues,[]);
+  await page.tap('.expand');
+  await page.tap('button[aria-label="Branches of Earth"]');
+  await page.tap('button[aria-label="Branches of Snowfield"]');
+  await page.tap('[data-target=water]:visible');
+  await page.tap('[data-topic=water]');
+  await page.waitForSelector('#atlas-map',{state:'hidden'});
+  await page.waitForFunction(()=>document.querySelector('#material').textContent.includes('Water'));
+  const zoom=await readZoom(page);
+  await page.tap('#search');
+  await page.tap('#lookup .open-map');
+  await page.waitForSelector('#map-title');
+  await page.tap('dialog .close');
+  await page.waitForFunction(()=>location.hash==='#leaf/locate-water');
+  assert.equal(await readZoom(page),zoom);
+  await page.tap('#help');
+  await page.tap('#guide .open-map');
+  await page.waitForSelector('#map-title');
+  await page.setViewportSize({width:1200,height:850});
+  await page.tap('.expand');
+  await page.tap('[data-topic=precursor]');
+  await page.waitForFunction(()=>document.querySelector('#material').textContent.includes('Ribosome precursor'));
+  assert.deepEqual(errors,[]);
+});

@@ -1,0 +1,166 @@
+// Each search topic has one home. A repeated topic points to that branch
+// instead of expanding a second copy of the same model. Branches describe
+// related close-ups, including jumps between representative specimens.
+const atlasBranches=[
+  {
+    title:'Earth & landscapes',colour:'#245d82',
+    roots:'earth',
+    limits:'The map invents local detail. Streets and roofs lead to concrete. Buildings have no interiors. Snow skips the ice lattice.',
+    children:{
+      earth:'europe woodland farm city desert shore sea snow',europe:'france',france:'basin',
+      woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',
+      farm:'cropRows',cropRows:'@blade',
+      city:'street roof paving garden',street:'@concrete',roof:'@concrete',paving:'@concrete',garden:'@saplings',
+      desert:'dune',dune:'ripple',ripple:'duneGrain',duneGrain:'@quartz',
+      shore:'waterline pool',waterline:'contact',contact:'@water @quartz',pool:'@water',
+      sea:'bubble @water',bubble:'airWater',airWater:'@water',snow:'@water'
+    }
+  },
+  {
+    title:'Trees & forest floor',colour:'#4e692b',
+    roots:'tree forest',
+    limits:'The forest reuses a few temperate plants. Cone scales have no seeds, and the trees have no roots.',
+    children:{
+      tree:'shoot litter',shoot:'@blade',litter:'@forest',forest:'cone needle acorn twig moss @lichen @soil @pebble @blade',
+      cone:'coneScale',coneScale:'woodFibre sclereid',woodFibre:'lumenWood @woodWall',
+      needle:'needleCell sunken wax',acorn:'cup shell cotyledon',cotyledon:'reserveCell',
+      reserveCell:'starch',starch:'amylopectin',amylopectin:'starchUnit',
+      twig:'wood cork',wood:'tracheid',tracheid:'pit woodWall',woodWall:'lignin @cellulose',
+      cork:'corkCell',corkCell:'suberin',moss:'mossLeaf',mossLeaf:'costa mossCell'
+    }
+  },
+  {
+    title:'Soil, organisms & rock',colour:'#915322',
+    roots:'lichen soil pebble concrete',
+    limits:'Soil shows a few organisms. The rock sample uses quartz and hematite. Concrete omits the chemistry of the cement paste.',
+    children:{
+      lichen:'lobe',lobe:'alga hypha',hypha:'fungalWall',fungalWall:'chitin',chitin:'chitinSugar',
+      soil:'aggregate poreSpace sand film',sand:'@quartz',film:'bacterium @water',
+      bacterium:'bacterialWall bacterialRNA nucleoid',
+      pebble:'rockCrack quartz hematite',concrete:'@quartz',
+      quartz:'inclusion etchPit steps silica',inclusion:'@water',silica:'atomSi',atomSi:'@atom',
+      hematite:'ironOxide',ironOxide:'atomFe',atomFe:'@atom'
+    }
+  },
+  {
+    title:'Leaf & plant cell',colour:'#116856',
+    roots:'blade lower primaryWall cytoplasm vacuole',
+    limits:'The view follows the lower epidermis. It leaves out the inner leaf tissue and the vessels inside the veins.',
+    children:{
+      blade:'midrib vein petiole surface @outside',midrib:'@elongated',petiole:'@elongated',
+      surface:'cuticle @lower',lower:'elongated pavement stoma adjoining',
+      stoma:'pore guard',pore:'poreWall @outside',guard:'guardWall @chloroplast @cytoplasm',
+      pavement:'@primaryWall membrane @cytoplasm @vacuole @nucleus',adjoining:'middle @primaryWall',
+      primaryWall:'cellulose pectin',cellulose:'glucan',glucan:'celluloseC celluloseO',celluloseC:'@atom',
+      cytoplasm:'cytosol actin er golgi vesicle ribosome @mitochondrion',ribosome:'largeSubunit smallSubunit',
+      vacuole:'tonoplast glucose potassium chloride @water'
+    }
+  },
+  {
+    title:'Inside organelles',colour:'#745085',
+    roots:'nucleus mitochondrion chloroplast',
+    limits:'The internal layouts are schematic. Selected molecules use measured coordinates. The model omits motion and reactions.',
+    children:{
+      nucleus:'nuclearEnvelope nucleoplasm nucleolus chromatin',nuclearEnvelope:'nuclearPore',
+      nucleolus:'precursor rRNA',chromatin:'linker nucleosome',
+      nucleosome:'histone dna pair atomC atomN atomO atomP atomS',atomC:'@atom',
+      mitochondrion:'mitoEnvelope crista matrix',crista:'synthase',matrix:'atp @water',
+      chloroplast:'plastidEnvelope stroma bridge granum',stroma:'rubisco @atp',
+      granum:'stromalGap lumen thylakoid',thylakoid:'antenna',
+      antenna:'chlorophylla chlorophyllb',chlorophylla:'pigmentMg pigmentC pigmentN pigmentO',pigmentMg:'@atom'
+    }
+  },
+  {
+    title:'Air, water & atoms',colour:'#176980',
+    roots:'outside water atom',
+    limits:'The rings show electron counts. They omit the electronic density and chemical bonding. The view ends at protons and neutrons.',
+    children:{
+      outside:'gasN gasO gasAr gasCO2 gasH2O betweenGas',water:'waterH waterO',
+      waterH:'@atom',waterO:'@atom',atom:'electron atomicNucleus',atomicNucleus:'proton neutron'
+    }
+  }
+];
+
+// @ marks a cross-reference. The target lives elsewhere in the diagram.
+function buildAtlasMap(panel) {
+  const entries=new Map(atlasIndex.map(item=>[item.topic,item]));
+  const links=new Map();
+  const root=panel.querySelector('.branches');
+  function make(parent,tag,content) {
+    const obj=document.createElement(tag);
+    if(content) obj.textContent=content;
+    parent.append(obj);
+    return obj;
+  }
+  function expand(row,show) {
+    row.toggle.setAttribute('aria-expanded',String(show));
+    row.list.hidden=!show;
+  }
+  function jump(key) {
+    const node=links.get(key);
+    for(let n=node.parent;n;n=n.parent) expand(n,true);
+    if(node.toggle) expand(node,true);
+    node.link.focus({preventScroll:true});
+    node.link.scrollIntoView({block:'center'});
+  }
+  function branch(target,keys,children,parent) {
+    const list=make(target,'ul');
+    for(const token of keys.split(' ')) {
+      const shared=token.startsWith('@'),key=shared?token.slice(1):token;
+      const entry=entries.get(key);
+      const li=make(list,'li'),line=make(li,'div');
+      if(shared) {
+        const ref=make(line,'button','↗ '+entry.name);
+        ref.className='shared';
+        ref.title='Go to this branch';
+        ref.onclick=()=>jump(key);
+        ref.dataset.target=key;
+        continue;
+      }
+      const node={parent};
+      links.set(key,node);
+      if(children[key]) {
+        const toggle=node.toggle=make(line,'button');
+        toggle.className='fork';
+        toggle.setAttribute('aria-label','Branches of '+entry.name);
+        toggle.onclick=()=>expand(node,node.list.hidden);
+      }
+      const link=node.link=make(line,'a',entry.name);
+      link.dataset.topic=key;
+      link.href='#'+entry.id+'/locate-'+key;
+      if(node.toggle) {
+        node.list=branch(li,children[key],children,node);
+        expand(node,!parent && (key==='earth' || key==='forest' || key==='atom'));
+      }
+    }
+    return list;
+  }
+  const picker=panel.querySelector('select');
+  for(const group of atlasBranches) {
+    const section=make(root,'section');
+    section.style.setProperty('--tone',group.colour);
+    const heading=make(section,'h3',group.title);
+    picker.add(new Option(group.title,group.roots.split(' ')[0]));
+    const count=links.size;
+    branch(section,group.roots,group.children,null);
+    make(heading,'small',links.size-count);
+    make(section,'p',group.limits);
+  }
+  picker.onchange=()=>{
+    if(!picker.value) return;
+    jump(picker.value);
+    picker.selectedIndex=0;
+  };
+  panel.querySelector('.total').textContent=links.size+' topics';
+  const all=panel.querySelector('.expand');
+  all.onclick=()=>{
+    const show=!!root.querySelector('[aria-expanded=false]');
+    panel.closest('dialog').scrollTop=0;
+    for(const row of links.values()) if(row.toggle) expand(row,show);
+  };
+  panel.addEventListener('click',sync);
+  picker.addEventListener('change',sync);
+  function sync() {
+    all.textContent=root.querySelector('[aria-expanded=false]')?'Expand all':'Collapse all';
+  }
+}

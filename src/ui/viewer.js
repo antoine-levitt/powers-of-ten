@@ -736,8 +736,9 @@ function start() {
   }, {passive:false});
   const dialog = $('dialog');
   function openGuide(mode) {
-    for(const name of ['guide','compare','reading','lookup']) $('#'+name).hidden=mode!==name;
-    if(mode==='reading') dialog.setAttribute('aria-labelledby','reading-title');
+    for(const name of ['guide','compare','reading','lookup','atlas-map']) $('#'+name).hidden=mode!==name;
+    if(mode==='atlas-map') dialog.setAttribute('aria-labelledby','map-title');
+    else if(mode==='reading') dialog.setAttribute('aria-labelledby','reading-title');
     else if(mode==='lookup') dialog.setAttribute('aria-labelledby','lookup-title');
     else if(mode==='guide') dialog.setAttribute('aria-labelledby','guide-title');
     else dialog.removeAttribute('aria-labelledby');
@@ -812,8 +813,23 @@ function start() {
     }
     e.preventDefault();
   });
-  function route() {
+  let returnPath='#leaf/earth';
+  dialog.addEventListener('close',()=>{
+    if(location.hash==='#map' && !dialog.open) history.replaceState(null,'',returnPath);
+  });
+  async function route(event) {
     const [id,landmark,detail]=location.hash.slice(1).split('/');
+    if(id==='map') {
+      if(event?.oldURL) returnPath=new URL(event.oldURL).hash || '#leaf/earth';
+      if(!camera) await show('earth');
+      if(!camera || location.hash!=='#map') return;
+      interrupt();
+      const panel=$('#atlas-map');
+      if(!panel.querySelector('.branches').childElementCount) buildAtlasMap(panel);
+      openGuide('atlas-map');
+      return;
+    }
+    if(dialog.open) dialog.close();
     if(id==='leaf') return show(landmark,detail);
     if(id) history.replaceState(null,'','#leaf/earth');
     return show('earth');

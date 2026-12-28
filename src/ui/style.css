@@ -222,3 +222,44 @@ dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100p
 #glide-report {position:fixed; z-index:2; bottom:calc(var(--bottom) + 72px); left:50%;
   transform:translateX(-50%); pointer-events:none; white-space:pre; text-align:center;
   font:13px/1.5 system-ui; color:white; background:#061322e8; border-radius:10px; padding:7px 12px}
+
+.open-map {display:inline-block; padding:12px 0 4px; text-underline-offset:3px}
+dialog:has(#atlas-map:not([hidden])) {width:min(1160px,96vw); max-height:94dvh; padding:24px}
+#atlas-map h2 {font-size:36px}
+#atlas-map>p {margin:8px 0 14px; max-width:74ch}
+.tree-tools {display:flex; align-items:center; gap:9px; position:sticky; top:-24px; z-index:1; padding:9px 28px 9px 0; background:var(--paper)}
+.tree-tools select {min-width:0; max-width:225px; padding:7px; color:var(--ink); font:inherit; border:1px solid #879d96; border-radius:8px; background:var(--paper)}
+dialog:has(#atlas-map:not([hidden])) .close {z-index:2}
+#atlas-map .expand {flex:none; color:var(--paper); background:var(--ink); border-radius:20px; padding:8px 16px}
+.branches {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px; margin-top:20px; align-items:start}
+.branches section {border-top:3px solid var(--tone)}
+.branches h3 {display:flex; align-items:center; justify-content:space-between; margin:9px 0; gap:4px;
+  color:var(--tone); font:normal 22px/1.2 Georgia,serif; letter-spacing:-.4px}
+.branches h3 small {font-size:14px; color:inherit}
+.branches p {font-size:13px; line-height:1.45; color:#526065; margin:10px 0 0; border-top:1px solid #14293228; padding-top:9px}
+.branches ul {list-style:none; margin:0; padding:0; --step:18px; --mid:17px}
+.branches ul ul {margin-left:var(--step)}
+.branches li {position:relative}
+.branches li>div {display:flex; position:relative; align-items:flex-start; min-height:calc(2 * var(--mid))}
+.branches ul ul li:before,.branches ul ul li:after {content:""; position:absolute; left:calc(16px - var(--step)); top:0; border-left:1px solid #9faea6; bottom:0}
+.branches ul ul li:last-child:before {bottom:auto; height:var(--mid)}
+.branches ul ul li:after {width:calc(var(--step) - 13px); height:var(--mid); border-bottom:1px solid #9faea6; border-radius:0 0 0 4px}
+.branches a,.branches .shared {text-align:left; text-decoration:none; padding:7px 3px; line-height:20px; color:var(--ink)}
+.branches .shared {color:var(--tone); font-style:italic; padding-left:9px}
+.branches a:hover,.branches .shared:hover {text-decoration:underline; text-underline-offset:3px; color:#a5380f}
+.branches a:focus {background:#ffe0a6; outline:2px solid #de784d}
+.branches .fork {flex:none; width:32px; height:calc(2 * var(--mid)); color:var(--tone)}
+.branches .fork:before {content:'+'; width:20px; height:20px; border-radius:50%; font:18px/20px system-ui; background:color-mix(in srgb,var(--tone) 12%,transparent)}
+.branches .fork[aria-expanded=true]:before {content:'−'; background:var(--tone); color:white}
+.branches .fork:hover:before {outline:1px solid var(--tone)}
+.branches .fork+a {font-weight:550}
+.branches a:first-child {margin-left:8px}
+@media (max-width:980px) {.branches {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:670px) {
+  .tree-tools {top:-19px}
+  .branches {grid-template-columns:1fr}
+  .branches ul {--mid:21px}
+  .branches a,.branches .shared {padding-block:11px}
+  .branches .fork:before {width:25px; height:25px; line-height:24px}
+  dialog:has(#atlas-map:not([hidden])) {padding:19px}
+}

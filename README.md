@@ -1,6 +1,6 @@
 # Powers of Ten
 
-**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf)
+**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map) · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf)
 
 The atlas opens over Fontainebleau, south of Paris. Zoom at the centre
 or press **+** repeatedly to follow a single point from Earth to the
@@ -35,6 +35,11 @@ or its dot to inspect the labelled example. Choose **Read more** for an
 explanation and a note on what the model simplifies. Close it to return to
 the same point. All explanations are available offline. Optional links open
 the relevant measurements or molecular structures in a new tab.
+
+The [atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map) groups
+all searchable examples. Select **+** to open a branch. Arrows lead to
+shared examples, such as quartz in sand and concrete. Each group has a
+short note on the limits of the model.
 
 The magnifying glass or **/** searches the atlas.
 Select a result or press Enter to centre one example. The address identifies
@@ -580,6 +585,9 @@ explain the change. The comparison measures consistency, not accuracy.
 - `blade.js` constructs the outline and draws the uncut surface. `pavement.js`
   generates the shared walls and organelles. `leaf.js` shifts each view
   to a nearby frame in µm and maps inspection targets back into metres.
+- `src/ui/map.js` places each search topic in one branch. Prefix a topic
+  with `@` to link to its home from another branch. The browser test
+  checks that every topic occurs once and every reference resolves.
 - `search.js` locates one example of each guide topic using a physical
   offset from a named view or the specimen centre. Its browser test checks
   every result against the model at phone and desktop sizes.
@@ -591,7 +599,7 @@ explain the change. The comparison measures consistency, not accuracy.
   `cytoplasm.js` each share geometry between picking and rendering.
   `chemistry.js` and `materials.js` share atomic projections, symbols and
   hit testing between membranes, organelles and fluids.
-- `epidermis.js` uses the blade image for transmitted light while the
+- `epidermis.js` uses the generated blade for transmitted light while the
   surface relief appears. That illumination fades in the cutaway. At
   cell scale the cached and live views share the same organelle geometry.
   Membrane lanes resolve according to the screen spacing between sacs.
