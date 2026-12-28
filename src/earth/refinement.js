@@ -17,7 +17,7 @@ function landscapeRefinement(globe,satellite) {
   }
   function start(v,width,height,show) {
     if(!worker) {
-      const url='src/earth/land-worker.js?v=e9cd6b710226';
+      const url='src/earth/land-worker.js?v=39b5affc9c91';
       try {
         worker=new Worker(url);
         worker.onerror=fail;

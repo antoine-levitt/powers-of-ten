@@ -173,7 +173,7 @@ const duneField=(()=>{
 
 function sandSea(reference,absolute,detail) {
   const {wind,dune,ripple,phase,surface,grain,pitch}=duneField;
-  const {fraction,scene}=terrain;
+  const {fraction,scene,hash}=terrain;
   function location(p) {
     const q=absolute(p);
     return {x:q.x-reference.x,y:q.y-reference.y};

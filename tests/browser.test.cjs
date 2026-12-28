@@ -1475,6 +1475,17 @@ test('procedural desert measurements survive zoom and the grain projection agree
       for(let i=1;i<data.length;i+=4) {min=Math.min(min,data[i]);max=Math.max(max,data[i]);}
       photos.push(max-min);
     }
+    // A wide view at first crystal detail can intersect adjacent grains.
+    // Both the shoreline and the desert use the same clipping code here.
+    const transition=document.createElement('canvas');
+    transition.width=432;transition.height=600;
+    for(const topic of ['duneGrain','contact']) {
+      const c=new Camera(scene);
+      c.resize(transition.width,transition.height);
+      const {target}=atlasIndex.find(e=>e.topic===topic).view(scene,c);
+      c.place(target,c.middle,Math.log10(c.base/.128e-6));
+      draw.drawTo(transition.getContext('2d'),c.viewport,1);
+    }
     const angles=[],atoms=new Set();
     let hits=0,mismatches=0;
     for(const x of [0,.00036,-.00084]) {
