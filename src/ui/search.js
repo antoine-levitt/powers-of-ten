@@ -21,6 +21,11 @@ const atlasIndex=(()=>{
       const {w,h}=camera;
       return {target,pixel:pixel ?? (span ? span/Math.min(w,h) : scene.woodland(w,h))};
     }});
+  for(const [topic,name,terms] of [['moon','Moon','satellite lunar craters maria'],
+    ['earthMoon','Earth and Moon','space distance solar system orbit']]) entries.push({
+      id:'leaf',topic,name,terms,enclosing:true,planet:true,
+      view:(scene,camera)=>scene.space.view(topic,camera)
+    });
   for(const [topic,name,span] of earthViews) entries.push({
     id:'leaf',topic,name,terms:topic==='earth'?'world globe planet':'',enclosing:true,planet:true,
     view(scene,camera) {

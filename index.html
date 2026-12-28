@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Earth · Powers of Ten</title>
-  <link rel="stylesheet" href="src/ui/style.css?v=322d3de400c2">
+  <title>Powers of Ten</title>
+  <link rel="stylesheet" href="src/ui/style.css?v=6987c7fbc0e4">
   <script defer src="src/engine/interactive.js?v=16781a371260"></script>
-  <script defer src="src/engine/camera.js?v=e122566f5ac8"></script>
+  <script defer src="src/engine/camera.js?v=5193f45b5bd5"></script>
   <script defer src="src/engine/location.js?v=09246366fb4a"></script>
   <script defer src="src/engine/detail.js?v=2166d90489f0"></script>
   <script defer src="src/molecular/air.js?v=a2bb297b2fc1"></script>
@@ -36,27 +36,29 @@
   <script defer src="src/earth/landscape.js?v=1aef4f5c6846"></script>
   <script defer src="src/earth/desert.js?v=6e2f3726488b"></script>
   <script defer src="src/earth/shore.js?v=58cb6f72871f"></script>
-  <script defer src="src/forest/tree.js?v=2e8e55a4a655"></script>
+  <script defer src="src/forest/tree.js?v=c895c2dcc3c1"></script>
   <script defer src="src/earth/city.js?v=310253993bf4"></script>
-  <script defer src="src/earth/house.js?v=8f136a2ac913"></script>
-  <script defer src="src/earth/earth.js?v=1de9b899a7c7"></script>
-  <script defer src="src/earth/refinement.js?v=0de346d24510"></script>
-  <script defer src="src/earth/globe.js?v=8d4f98cad585"></script>
+  <script defer src="src/earth/house.js?v=2b50846ca22b"></script>
+  <script defer src="src/earth/earth.js?v=dbb45fc4ff87"></script>
+  <script defer src="src/earth/refinement.js?v=eedb7ca083af"></script>
+  <script defer src="src/earth/globe.js?v=a8fb58be7287"></script>
   <script defer src="src/forest/woodland.js?v=7442cffe5afc"></script>
-  <script defer src="src/leaf/epidermis.js?v=c6db2a10ac41"></script>
-  <script defer src="src/ui/labels.js?v=b5fef13867f7"></script>
+  <script defer src="src/leaf/epidermis.js?v=0f8ebc6a23bc"></script>
+  <script defer src="src/ui/labels.js?v=07c14a55ec72"></script>
   <script defer src="src/forest/forest-guide.js?v=721694baefc1"></script>
   <script defer src="src/molecular/atoms.js?v=ff783ca505e8"></script>
-  <script defer src="src/ui/guide.js?v=681f5e9c5dd3"></script>
-  <script defer src="src/ui/search.js?v=5e94ca876a01"></script>
-  <script defer src="src/ui/map.js?v=200bd81e5ae5"></script>
-  <script defer src="src/engine/renderer.js?v=ece21204974b"></script>
-  <script defer src="src/ui/viewer.js?v=e25562b2f400"></script>
+  <script defer src="src/space/system.js?v=f54fa1c6ac00"></script>
+  <script defer src="src/space/draw.js?v=46fc2b8a80d4"></script>
+  <script defer src="src/ui/guide.js?v=d998e630dfc6"></script>
+  <script defer src="src/ui/search.js?v=b253f3181da2"></script>
+  <script defer src="src/ui/map.js?v=15ae081c9908"></script>
+  <script defer src="src/engine/renderer.js?v=d38a11273d52"></script>
+  <script defer src="src/ui/viewer.js?v=72137e1df882"></script>
   <script defer src="src/engine/continuity.js?v=263c25607717"></script>
 </head>
 <body>
   <main id="atlas" inert>
-  <canvas id="view" aria-label="Earth, from space to atomic nuclei" tabindex="0"></canvas>
+  <canvas id="view" aria-label="Powers of Ten, from the Moon to atomic nuclei" tabindex="0"></canvas>
   <div id="shade"></div>
   <div id="link-status" class="surface" role="status"></div>
   <div id="glide-report" hidden></div>
@@ -88,6 +90,9 @@
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
   </aside>
+  <nav class="surface" id="space-nav" aria-label="Earth and Moon" hidden>
+    <button data-target="earth">Earth</button><button data-target="earthMoon">Both</button><button data-target="moon">Moon</button>
+  </nav>
   <button class="surface" id="roof" hidden>Lift roof</button>
   <div id="atom-key" hidden><strong></strong><span></span><small></small><button>Centre nucleus</button></div>
   <div id="pin" hidden></div>
@@ -160,7 +165,7 @@
     </section>
     <section id="guide" hidden>
       <small>Powers of Ten</small>
-      <h2 id="guide-title">From Earth to atomic nuclei</h2>
+      <h2 id="guide-title">From the Moon to atomic nuclei</h2>
       <a class="open-map" href="#map">Browse the atlas tree</a>
       <p>Imagine enlarging a leaf until a single cell, 30 micrometres across, fills a 10 cm screen. At that scale a 6 cm leaf would be 200 metres long.</p>
       <p>The atlas helps you build a sense of size by following one place across many scales. Each time you zoom in tenfold, you see a tenth of the width and a hundredth of the area.</p>

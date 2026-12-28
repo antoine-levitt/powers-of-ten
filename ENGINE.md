@@ -105,6 +105,13 @@ preview would give an incorrect image. The renderer must draw in the
 same projection. The rotated camera test in `tests/atlas.test.cjs` exercises
 the coordinate contract independently of a particular illustration.
 
+The Earth–Moon view uses a plane centred on Earth. Panning changes the
+position on that plane. A separate point on the globe records which
+longitude and latitude face the viewer. Keep that point when switching
+bodies or restoring a link. At `earthZoom` a point on Earth passes back
+to the globe's projection. The opening view can stay at `earthZoom`
+when a wider scene changes `minZoom`.
+
 ## Sharing a location
 
 A version 1 link records the shorter screen dimension in metres, a
@@ -120,6 +127,14 @@ offset measured from the atomic origin. Keep that offset separate all
 the way through decoding. Adding it to a planetary coordinate can lose
 the entire displacement to rounding. An enclosing scene can delegate
 Earth addresses in the same way. The search box only handles link syntax.
+
+The house uses two frames, `block` and `room`. Both have the same origin
+on the table. The choice of frame determines whether the roof is visible.
+The footprints in `src/earth/house.js` determine which surface owns a
+point and where to clip each drawing. Test a boundary by panning across
+it in both directions, sampling the drawing on either side and reopening
+the link on a screen of a different width. A correct label alone can
+hide a broken transform in the neighbouring drawing.
 
 ## Reusing an entire specimen
 

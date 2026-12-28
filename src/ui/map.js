@@ -4,10 +4,10 @@
 const atlasBranches=[
   {
     title:'Earth & landscapes',colour:'#245d82',
-    roots:'earth',
+    roots:'earthMoon',
     limits:'The map invents local detail. Streets and roofs lead to concrete. One house has a removable roof. Snow skips the ice lattice.',
     children:{
-      earth:'europe woodland farm city desert shore sea snow',europe:'france',
+      earthMoon:'earth moon',earth:'europe woodland farm city desert shore sea snow',europe:'france',
       woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
       city:'street roof paving garden house',house:'room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',roof:'@concrete',paving:'@concrete',garden:'@saplings',
@@ -130,7 +130,7 @@ function buildAtlasMap(panel) {
       link.href='#'+entry.id+'/locate-'+key;
       if(node.toggle) {
         node.list=branch(li,children[key],children,node);
-        expand(node,!parent && (key==='earth' || key==='forest' || key==='atom'));
+        expand(node,!parent && (key==='earthMoon' || key==='earth' || key==='forest' || key==='atom'));
       }
     }
     return list;

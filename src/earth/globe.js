@@ -192,6 +192,7 @@ function planetRenderer(scene,invalidate,child) {
         pending.delete(i);
         if(abort.signal.aborted) return;
         active.set(i,result);
+        draw.revision++;
         invalidate?.();
       },error=>{
         if(!abort.signal.aborted) console.warn('Using Earth preview',i,error.message);
@@ -243,6 +244,8 @@ function planetRenderer(scene,invalidate,child) {
     }
     c.restore();
   }
+  draw.satellite=satellite;
+  draw.revision=0;
   draw.refine=landscapeRefinement(globe,satellite);
   draw.cancel=()=>{abort.abort();gpu?.cancel();};
   return draw;

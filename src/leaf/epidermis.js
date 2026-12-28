@@ -738,7 +738,9 @@ function leafArtwork(scene,invalidate) {
 // visible to justify a full sheet, sample its half of the small atlas.
 function leafPlates(maps,invalidate) {
   const request=new AbortController();
-  const {preview}=maps, samplers={}, loading=new Set(), retryAfter={};
+  // The byte-limited image cache owns the decoded sheets. Eviction
+  // must also free any reductions that were built for that bitmap.
+  const {preview}=maps, reduced=new WeakMap(),loading=new Set(),retryAfter={};
   function small(index) {
     let sample;
     return width=>{
@@ -751,14 +753,20 @@ function leafPlates(maps,invalidate) {
       return sample(width);
     };
   }
-  samplers.relief=small(0);
-  samplers.tissue=small(1);
-  function want(name) {
-    if(loading.has(name) || performance.now()<retryAfter[name] || request.signal.aborted) return;
+  const fallback={relief:small(0),tissue:small(1)};
+  function sample(name,visible) {
+    if(!visible) return fallback[name];
+    const image=images.get(maps[name]);
+    if(image) {
+      if(!reduced.has(image)) reduced.set(image,filteredImage(image));
+      return reduced.get(image);
+    }
+    if(loading.has(name) || performance.now()<retryAfter[name] || request.signal.aborted) return fallback[name];
     loading.add(name);
     loadImage(maps[name],request.signal).then(image=>{
       if(request.signal.aborted) return;
-      samplers[name]=filteredImage(image);
+      loading.delete(name);
+      if(!images.get(maps[name])) retryAfter[name]=performance.now()+5000;
       invalidate?.();
     },error=>{
       if(request.signal.aborted) return;
@@ -766,12 +774,11 @@ function leafPlates(maps,invalidate) {
       loading.delete(name);
       retryAfter[name]=performance.now()+5000;
     });
+    return fallback[name];
   }
   return {
     at(k) {
-      if(k>=.11 && k<7) want('relief');
-      if(k>=.32 && k<14) want('tissue');
-      return samplers;
+      return {relief:sample('relief',k>=.11 && k<7),tissue:sample('tissue',k>=.32 && k<14)};
     },
     cancel:()=>request.abort()
   };

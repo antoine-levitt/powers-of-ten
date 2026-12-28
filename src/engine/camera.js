@@ -11,13 +11,15 @@ class Camera {
     // Keep the physical span of the short side across a phone rotation.
     // At home, refit the whole specimen to the new viewport instead.
     const wide=this.z<0 && this.z===this.minZoom;
+    const planet=this.z<0 && this.z===this.earthZoom && !this.centre?.site;
     const span=this.z!==0 && this.pixel*Math.min(this.w,this.h);
     this.w = w;
     this.h = h;
     this.base = this.scene.fit ?
       Math.max(this.scene.width/(w*.91),this.scene.height/(h*.79)) :
       Math.min(this.scene.width/w,this.scene.height/h);
-    if(wide) this.z=this.minZoom;
+    if(planet) this.z=this.earthZoom;
+    else if(wide) this.z=this.minZoom;
     else if(span) this.z=Math.max(this.minZoom,Math.min(this.maxZoom,Math.log10(this.base*Math.min(w,h)/span)));
     if (!this.centre) this.centre = this.home;
     this.navigation?.resize?.(this.centre);
@@ -30,7 +32,8 @@ class Camera {
   }
   // The familiar specimen framing stays at zero. An enclosing scene
   // extends the range below it without changing the existing zoom scale.
-  get minZoom() {
+  get minZoom() { return this.navigation?.minZoom?.() ?? this.earthZoom; }
+  get earthZoom() {
     return this.scene.overview ? Math.min(0,Math.log10(this.base/this.scene.overview(this.w,this.h))) : 0;
   }
   get forestZoom() {

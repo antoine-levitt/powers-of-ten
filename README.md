@@ -5,7 +5,17 @@
 The atlas opens over a forest in northern France. Zoom at the centre
 or press **+** repeatedly to follow a single point from Earth to the
 magnesium in a chlorophyll molecule, then keep going to its nucleus.
-Drag the globe to explore.
+Drag the globe to explore. Zoom out to see
+[Earth and the Moon](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-earthMoon)
+at their mean separation. The two discs and the gap share a scale.
+The lunar surface is an illustration.
+
+At the [house](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-house),
+choose **Lift roof** to see the living room. The
+[potted plant](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pot)
+on the table has leaves you can follow down to atoms. This is one
+invented block. A copied link remembers whether the roof is on.
+
 Try a [sandy shore](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore), the
 [open sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sea),
 [desert](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert),
@@ -95,7 +105,7 @@ See [Adding a landscape](ENGINE.md) for the rendering and inspection conventions
 
 - `index.html` loads the scripts in dependency order. `bundle.py` uses that same list for offline builds.
 - `src/engine/` contains the camera, drawing and geometry helpers. `src/ui/` contains the viewer, labels, search and guide.
-- `src/earth/`, `src/forest/`, `src/leaf/` and `src/molecular/` contain the models and their renderers.
+- `src/space/`, `src/earth/`, `src/forest/`, `src/leaf/` and `src/molecular/` contain the models and their renderers.
 - `assets/` holds map data, satellite images, leaf previews and molecular coordinates. `tools/` contains their generators.
 - `tests/` contains unit tests, browser checks and visual comparisons. `sizing/` contains performance measurements.
 - `archive/` preserves code from the cloth and print prototypes. The site loads neither prototype.
@@ -411,7 +421,7 @@ and [O₂](https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0).
 ## Archived prototypes
 
 The original cloth and print renderers remain in the repository for
-reference. The viewer and search now cover Earth alone.
+reference. The viewer and search cover Earth and the Moon.
 
 ### Cloth model
 
@@ -484,12 +494,10 @@ explain the change. The comparison measures consistency, not accuracy.
 
 ## How it works
 
-- `camera.js` maps metres to CSS pixels. The leaf views fit the whole specimen
-  at 1×. Paper and cloth fill the window and crop as needed. A 10× increase divides the width by ten.
-  The leaf retains its local origin and its 1× framing. The optional
-  `extent` and `overview` extend the camera beyond it. `woodland.js` places
-  the ground around it and shares anchors between labels and search.
-  The camera centre stays inside the enclosing rectangle.
+- `camera.js` maps metres to CSS pixels. The leaf fits the window at 1×.
+  A 10× increase divides the visible width by ten. The globe fits at
+  `earthZoom`, the initial view. The enclosing scene sets `minZoom` so
+  the camera can pull back far enough to include the Moon.
   During motion the leaf normally draws a padded preview of up to
   420,000 pixels. A small pan or zoom samples this original image while the field
   fits and the scale ratio stays within 0.81–1.23. A settled view gets a
@@ -541,9 +549,9 @@ explain the change. The comparison measures consistency, not accuracy.
   smaller images by successive 2× reductions and keeps the model's original
   origin and period. Water, air, chlorophyll and the polymer cutaway all
   use this filter.
-- `camera.js` also provides `interactiveRenderer`. Supply a drawing function
-  that accepts a target context, viewport, pixel ratio, optional trace and
-  preview flag. Any coarser preview must preserve the camera and model.
+- `interactive.js` provides `interactiveRenderer`. Supply a drawing function
+  that accepts a target context, viewport, pixel ratio and motion flag.
+  Any coarser preview must preserve the camera and model.
   The viewer caps motion previews at 420,000 pixels by default. It draws
   at full resolution after 75 ms of inactivity or at the end of an
   animation. Over regional terrain a worker can sharpen the image while
@@ -635,8 +643,9 @@ and repeat with `RENDERER=canvas`. These settings deliberately raise
 the preview pixel budget for the benchmark. In the viewer, append
 `?renderer=canvas` before the hash to disable the WebGL pass.
 
-Run `node --test tests/atlas.test.cjs` to check the weave, crystal, air, chlorophyll, coverage and camera
-without a browser. No packages are required. After bundling, run
+Run `node --test tests/atlas.test.cjs` to check the live models and camera
+without a browser. The weave tests run separately with
+`node --test archive/cloth.test.cjs`. No packages are required. After bundling, run
 `node --test tests/browser.test.cjs` for the optional integration checks. These
 use `playwright-core` and Chrome. Set `CHROME` to the browser executable if
 it lives elsewhere than `/usr/bin/google-chrome`. Without `playwright-core`

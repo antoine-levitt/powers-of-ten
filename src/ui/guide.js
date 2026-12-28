@@ -2,6 +2,7 @@
 // instance number. Keep measurements of the selected point on the hit itself.
 const fieldGuide=(()=>{
   const topics=new Map();
+  spaceGuide(add);
   earthGuide(add);
   atomGuide(add);
   add('house','The roof, walls and floor separate the inside of a house from the weather outside.',

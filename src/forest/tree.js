@@ -551,7 +551,7 @@ function stand(plant,land,absolute,{canopy,garden,crop=false}) {
       const view=plant.context(px,p,span,sample);
       return view.trail ? {...view,trail:view.trail.map(name=>name==='Forest'?'Garden':name)} : view;
     }
-    if(p.site?.habitat && px>overview) return px<canopyPixel?saplings:canopy;
+    if(p.site?.habitat && px>overview) return px<canopyPixel?{...saplings,note:'Below canopy'}:canopy;
     return plant.context(px,p,span,sample);
   }
   function inspect(p,px,level) {

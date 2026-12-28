@@ -16,7 +16,8 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   const within=(b,p)=>p.x>=b.x && p.x<b.x+b.w && p.y>=b.y && p.y<b.y+b.h;
   const overlap=(a,b)=>a.x+a.w>b.x && b.x+b.w>a.x && a.y+a.h>b.y && b.y+b.h>a.y;
   const covers=(a,b)=>within(a,b) && b.x+b.w<=a.x+a.w && b.y+b.h<=a.y+a.h;
-  const garden={habitat:'garden'},single={habitat:'pot',single:true};
+  const garden={...closed,x:closed.x+6,y:closed.y-2,habitat:'garden'};
+  const single={...closed,habitat:'pot',single:true};
   const plantPoint=p=>({x:p.x,y:p.y,site:single});
   const gardenPoint=p=>({x:p.x-6,y:p.y+2,site:garden});
   function local(p) {
@@ -64,7 +65,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
     if(!key || span>36) return city.context(px,p,span,hit);
     if(key==='pot') {
       if(span>.55) return span>4?objects.room:objects.table;
-      if(span>.09) return objects.pot;
+      if(span>.09 || px>=.00011) return objects.pot;
       return {...crop.context(px,plantPoint(p),span,hit),leafParent:'Potted plant',groundParent:'Plant pot'};
     }
     if(key==='table') {
@@ -117,7 +118,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
     if(close<1) {
       c.save();normal();
       c.globalAlpha=vector*(1-close);
-      drawBlock(c,on,px,area,overlap);
+      drawBlock(c,on,px,area);
       c.restore();
       if(close) {
         const g=buffer(w,h);
@@ -190,7 +191,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
 }
 
 // Building plan in the same metres as the footprints used for picking.
-function drawBlock(c,open,px,area,overlap) {
+function drawBlock(c,open,px,area) {
   const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
   const disc=(x,y,r,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
   const line=(x,y,u,v,d,color)=>{

@@ -149,7 +149,7 @@ function labelOverlay(svg,key) {
                          document.querySelector('aside').getBoundingClientRect().bottom)+8;
       const footer=document.querySelector('footer');
       const bottom=footer.offsetHeight ? footer.getBoundingClientRect().top-10 : camera.h-12;
-      const obstacles=[inspector,pin,document.querySelector('#roof'),document.querySelector('#atom-key')].filter(el=>!el.hidden).map(el=>{
+      const obstacles=[inspector,pin,document.querySelector('#space-nav'),document.querySelector('#roof'),document.querySelector('#atom-key')].filter(el=>!el.hidden).map(el=>{
         const {left,right,top,bottom}=el.getBoundingClientRect();
         return {left:left-7,right:right+7,top:top-7,bottom:bottom+7};
       });
@@ -210,11 +210,17 @@ function labelOverlay(svg,key) {
           removed.delete(group);
           group.removeAttribute('transform');
           const line={x1:a.x,y1:a.y,x2:b.x,y2:b.y};
+          if(a.clearance) {
+            const length=Math.hypot(b.x-a.x,b.y-a.y);
+            const t=Math.min(.92,a.clearance/length);
+            line.x1+=t*(b.x-a.x);line.y1+=t*(b.y-a.y);
+          }
           const text=node('text',{x:left+7,y:b.y+size*.33,'font-size':size});
           text.textContent=name;
           const lines=[node('line',{...line,class:'halo'}),node('line',line)];
           const rect=node('rect',{x:left,y:b.y-height/2,width:w,height,rx:3});
-          group.replaceChildren(...lines,node('circle',{cx:a.x,cy:a.y,r:3}),rect,text);
+          const dot=a.clearance?[]:[node('circle',{cx:a.x,cy:a.y,r:3})];
+          group.replaceChildren(...lines,...dot,rect,text);
           const margin=camera.w<600?12:24;
           last.labels.push({name,landmark:a.landmark,detail:a.detail,point:a.previous?.point ?? camera.world(a),left,y:b.y,
             fixed:left===margin || left+w===camera.w-margin,

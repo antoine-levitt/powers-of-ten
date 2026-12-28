@@ -1310,7 +1310,10 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
     assert.ok(frames.names.indexOf(name)>=0 && frames.names.indexOf(name)<75 && frames.names.lastIndexOf(name)>75,name+' missing on round trip');
   assert.ok(frames.points.includes('Magnesium · Mg'));
   assert.equal(frames.points[74],'Proton');
-  assert.equal(frames.names.at(-1),'Earth');
+  assert.ok(frames.names.slice(75).includes('Earth'));
+  assert.equal(frames.names.at(-1),'Earth and Moon');
+  await page.tap('#home');
+  await page.waitForSelector('#stage span:text-is("Earth")');
   assert.equal(await readZoom(page),start);
   assert.deepEqual(errors,[]);
 });
@@ -1356,6 +1359,8 @@ test('arbitrary world positions keep their material, atomic precision and return
       c.place({x,y,site},c.middle,c.scene.maxZoom);
       for(let z=c.scene.maxZoom;z>c.minZoom;z-=.29) zoom(z);
       zoom(c.minZoom);
+      if(!c.centre.site?.space) failures.push([lon,lat,'no outer frame']);
+      zoom(c.earthZoom);
       if(c.centre.site || Math.hypot(c.centre.x-centre.x,c.centre.y-centre.y)>.0001)
         failures.push([lon,lat,'drift']);
     }
@@ -2201,12 +2206,15 @@ test('atlas tree covers the search index once and follows shared branches',
   });
   assert.deepEqual(issues,[]);
   await page.tap('.expand');
+  await page.tap('button[aria-label="Branches of Earth and Moon"]');
   await page.tap('button[aria-label="Branches of Earth"]');
   await page.tap('button[aria-label="Branches of Snowfield"]');
   await page.tap('[data-target=water]:visible');
   await page.tap('[data-topic=water]');
   await page.waitForSelector('#atlas-map',{state:'hidden'});
   await page.waitForFunction(()=>document.querySelector('#material').textContent.includes('Water'));
+  // The article is synchronous, the ruler updates on the next paint.
+  await page.evaluate(()=>new Promise(requestAnimationFrame));
   const zoom=await readZoom(page);
   await page.tap('#search');
   await page.tap('#lookup .open-map');
@@ -2457,6 +2465,16 @@ test('city boundaries, enclosure and a reversible roof agree across visits',
     };
     const city=scene.globe.position(-74,40.71);
     const street=at({...city,x:city.x+74},.019);
+    // Both renderers must agree on the kerb, including the garden's local origin.
+    at({...city,x:city.x+71},.012);
+    const image=document.createElement('canvas');
+    image.width=c.w;image.height=c.h;
+    const g=image.getContext('2d',{willReadFrequently:true});
+    specimens.leaf.draw.drawTo(g,c.viewport,1);
+    const sample=x=>Array.from(g.getImageData(c.middle.x+x/c.pixel,c.middle.y,1,1).data);
+    const [grass,asphalt]=[sample(0),sample(2)];
+    if(!(grass[1]>grass[0]+5 && Math.abs(asphalt[1]-asphalt[0])<12 && asphalt[3]===255))
+      throw Error('Incorrect garden and road pixels '+JSON.stringify([grass,asphalt]));
     const garden=at({...city,x:city.x+71},.019);
     const fromGarden=at(c.world({x:c.middle.x+3/.019,y:c.middle.y}),.019);
     const route=[-.8,2,3.8,6,12,6,3.8,2,-.8].map(x=>
@@ -2484,5 +2502,56 @@ test('city boundaries, enclosure and a reversible roof agree across visits',
   assert.doesNotMatch(results.stoma[2],/Chloroplast/);
   assert.equal(results.inclusion[1],'water',JSON.stringify(results.inclusion));
   assert.deepEqual(results.roof,['roof','roof']);
+  assert.deepEqual(errors,[]);
+});
+
+test('Earth and Moon share one scale and preserve the facing hemisphere across a flight',
+  {skip:!chromium && 'requires playwright-core',timeout:24000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:780},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(5200);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{
+    async writeText(link){window.copied=link;}
+  }}));
+  await page.goto(atlasURL+'#leaf/locate-earthMoon');
+  await page.waitForSelector('#labels.visible text:text-is("Moon")');
+  const results=await page.evaluate(()=>{
+    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(390,780);
+    const target=scene.globe.position(137,-32);
+    c.place(target,c.middle,c.earthZoom);
+    const facing=scene.space.view('moon',c).target.site.facing;
+    if(Math.hypot(facing.x-target.x,facing.y-target.y)>1e-6) throw Error('Lunar search rotated Earth');
+    c.place(c.world(c.middle),c.middle,c.earthZoom-1);
+    const view=scene.space.view('earthMoon',c);
+    c.place(view.target,c.middle,Math.log10(c.base/view.pixel));
+    const a=scene.space.view('earth',c),b=scene.space.view('moon',c);
+    const distance=Math.abs(c.screen(a.target).y-c.screen(b.target).y)*c.pixel;
+    const link=atlasLocation.parse(atlasLocation.link(c),scene);
+    const other=atlasLocation.restore(scene,1280,720,link);
+    const spanError=Math.abs(other.pixel*720-c.pixel*390);
+    other.place(scene.space.view('earth',other).target,other.middle,other.earthZoom);
+    return {distance,spanError,drift:Math.hypot(other.centre.x-target.x,other.centre.y-target.y)};
+  });
+  assert.ok(Math.abs(results.distance-384400000)<1e-5);
+  assert.ok(results.spanError<1e-5 && results.drift<1e-6);
+  await page.tap('[data-target=moon]');
+  await page.waitForSelector('#stage span:text-is("Moon")');
+  await page.waitForTimeout(600);
+  await page.tap('#copy-location');
+  const link=await page.evaluate(()=>window.copied);
+  assert.match(link,/\/space,/);
+  await page.tap('#space-nav [data-target=earth]');
+  await page.waitForSelector('#space-nav',{state:'hidden'});
+  await page.waitForSelector('#stage span:text-is("Earth")');
+  await page.keyboard.press('-');
+  await page.waitForSelector('#space-nav');
+  await page.goto(atlasURL+'#'+link.split('#')[1]);
+  await page.waitForSelector('#stage span:text-is("Moon")');
+  await page.tap('#space-nav [data-target=earthMoon]');
+  await page.waitForSelector('#labels.visible text:text-is("Earth")');
+  await page.waitForSelector('#labels.visible text:text-is("Moon")');
   assert.deepEqual(errors,[]);
 });

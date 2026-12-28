@@ -33,13 +33,13 @@ async function loadImage(src,signal) {
 }
 const specimens = {
   leaf: {
-    label:'Earth, from space to atomic nuclei',
+    label:'Powers of Ten, from the Moon to atomic nuclei',
     async make(signal) {
       const [preview,sheet]=await Promise.all([
         loadImage('assets/leaf/epidermis-preview.webp?v=b17565454ea9',signal),
         loadImage('assets/earth/overview.webp?v=46e9f034059d',signal)
       ]);
-      return withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet));
+      return earthMoon(withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
     },
     renderer:atlasRenderer
   }
@@ -139,14 +139,14 @@ function start() {
       clearPoint();
       if(restored) camera=restored;
       else {
-        if(!lastCentre) camera.place(scene.globe.start,camera.middle,camera.minZoom);
+        if(!lastCentre) camera.place(scene.globe.start,camera.middle,camera.earthZoom);
         notice('This location could not be restored.');
       }
       lastCentre=null;
       redraw();
     } else if(scene.globe && ['earth','woodland'].includes(landmark)) {
       clearPoint();
-      if(landmark==='earth') camera.place(scene.globe.start,camera.middle,camera.minZoom);
+      if(landmark==='earth') camera.place(scene.globe.start,camera.middle,camera.earthZoom);
       else camera.place(camera.home,camera.middle,camera.forestZoom);
       redraw();
     } else if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
@@ -238,10 +238,12 @@ function start() {
     const remaining=nextStop()-camera.z;
     $('#closer').hidden = remaining<=.001;
     $('#closer').firstChild.textContent = atMolecule?'Explore atom ':remaining<.999 ? 'Zoom in ' : 'Zoom in 10× ';
-    if(selected && selected.site!==camera.centre.site && scene.globe)
-      selected=scene.globe.relative(selected,camera.centre.site);
+    if(selected && selected.site!==camera.centre.site && scene.globe) {
+      if(inSpace(selected) || inSpace(camera.centre)) clearPoint();
+      else selected=scene.globe.relative(selected,camera.centre.site);
+    }
     const level=scene.stage?.(camera.pixel,selected ?? camera.centre) ?? 0;
-    if(selected && level!==inspectedLevel) {
+    if(selected && (level?.pixel ?? level)!==(inspectedLevel?.pixel ?? inspectedLevel)) {
       describe(level);
     }
     if(atMolecule && !Object.hasOwn(isotopes,atomSymbol(inspectedDetail??{}))) $('#closer').hidden=true;
@@ -283,6 +285,7 @@ function start() {
       key.querySelector('span').textContent=counts;
       key.querySelector('button').hidden=distance(centre,centre.site.focus)<camera.pixel*centre.site.short*.14;
     }
+    spaceNav.hidden=!inSpace(centre);
     const block=scene.globe.models.block;
     roof.hidden=!block.visible(camera);
     if(!roof.hidden) {
@@ -291,7 +294,7 @@ function start() {
     }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
-    const trail=context.caption;
+    const trail=context.note ? [context.caption,context.note].filter(Boolean).join(' · ') : context.caption;
     if($('#ancestry').textContent!==trail) $('#ancestry').textContent=trail;
     if($('#stage span').textContent!==context.title) $('#stage span').textContent=context.title;
     const target=$('#pin').hidden ? sample : inspectedDetail;
@@ -312,7 +315,7 @@ function start() {
     redraw();
   }
   function inspect(point,open=!compact.matches,label) {
-    if(!label && scene.globe && distance(point,camera.middle)*camera.pixel>scene.globe.R)
+    if(!label && !inSpace(camera.centre) && scene.globe && distance(point,camera.middle)*camera.pixel>scene.globe.R)
       return clearPoint();
     selected = label?.point ?? camera.world(point);
     selectedLabel?.group.classList.remove('selected');
@@ -357,6 +360,7 @@ function start() {
     if(selected.site?.atom) $('#position').textContent=result.observation;
     else if(element) $('#position').textContent=element[0]+' · atomic number '+element[2].reduce((n,k)=>n+k);
     else if(result.measure && result.observation) $('#position').textContent=result.observation;
+    else if(inSpace(selected)) $('#position').textContent='Earth and Moon';
     else if(level?.pixel!==undefined) {
       const {lat,lon}=scene.globe.angles(scene.globe.absolute(selected));
       const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
@@ -409,7 +413,11 @@ function start() {
     if(location.hash && location.hash!==path) history.pushState(null,'',path);
     previousTap=null;
     clearPoint();
-    const goal=wideHome==='earth' ? camera.minZoom : wideHome ? camera.forestZoom : 0;
+    if(inSpace(camera.centre)) {
+      if(wideHome==='earth') return travel('earth');
+      camera.place(scene.globe.start,camera.middle,camera.earthZoom);
+    }
+    const goal=wideHome==='earth' ? camera.earthZoom : wideHome ? camera.forestZoom : 0;
     zoom(goal,camera.middle,480+Math.max(0,Math.abs(camera.z-goal)-3)*115,true);
   }
   function step(direction) {
@@ -422,6 +430,30 @@ function start() {
     camera.place({...camera.centre.site.focus,site:camera.centre.site},camera.middle,camera.z);
     redraw();
   };
+  const spaceNav=$('#space-nav');
+  function travel(topic) {
+    interrupt();clearPoint();
+    const from=camera.centre;
+    const {target,pixel}=scene.space.view(topic,camera);
+    const start=performance.now(),z=camera.z,to=Math.log10(camera.base/pixel);
+    const dx=target.x-from.x,dy=target.y-from.y;
+    // Pull back far enough to keep the departure visible in transit.
+    const bottom=Math.min(z,to,Math.log10(camera.base*camera.h/(1.65*Math.hypot(dx,dy))));
+    function move(f) {
+      const t=f*f*(3-2*f);
+      const zoom=bottom+(t<.5?z-bottom:to-bottom)*(1-2*t)**2;
+      camera.place({...target,x:from.x+dx*t,y:from.y+dy*t},camera.middle,zoom);
+    }
+    if(reduced.matches) move(1);
+    else animation=now=>{
+      const t=Math.max(0,Math.min(1,(now-start)/1150));
+      move(t);
+      if(t===1) animation=null;
+      else redraw();
+    };
+    redraw();
+  }
+  spaceNav.onclick=e=>{if(e.target.dataset.target) travel(e.target.dataset.target);};
   const roof=$('#roof');
   roof.onclick=()=>{
     interrupt();clearPoint();
@@ -450,6 +482,13 @@ function start() {
   function zoomAnchor(p) {
     if(!scene.globe) return p;
     const r=distance(p,camera.middle);
+    if(inSpace(camera.centre)) {
+      for(const y of [0,-lunarDistance]) {
+        const centre=camera.screen({site:camera.centre.site,x:0,y});
+        if(distance(p,centre)<22) return centre;
+      }
+      return p;
+    }
     if(r*camera.pixel>scene.globe.R) return camera.middle;
     if(camera.centre.site?.atom) {
       const centre=camera.screen({...nearestAtom(camera.world(p)),site:camera.centre.site});

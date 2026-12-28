@@ -368,7 +368,11 @@ function onEarth(leaf,sheet) {
   function context(c,sample,p=c.centre) {
     if(local(p,c.pixel)) return leaf.context(c,sample);
     const span=c.pixel*Math.min(c.w,c.h);
-    if(terrainOpacity(c.pixel)>=.5) return landscape(p,c.pixel,span,sample);
+    if(terrainOpacity(c.pixel)>=.5) {
+      const current=landscape(p,c.pixel,span,sample);
+      if(!p.site && c.pixel>=earthScale.stand) return {...current,note:'Illustrated terrain'};
+      return current;
+    }
     return regions[region(absolute(p),span)];
   }
   function* labelPoints(c) {

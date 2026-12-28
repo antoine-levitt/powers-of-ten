@@ -267,3 +267,9 @@ dialog:has(#atlas-map:not([hidden])) .close {z-index:2}
 #roof {position:fixed;top:calc(var(--top) + 70px);left:50%;transform:translateX(-50%);padding:10px 18px;font-weight:650;gap:9px}
 #roof::before {content:'';width:10px;height:10px;border-top:2px solid;border-left:2px solid;transform:translateY(3px) rotate(45deg);color:#ab4b24}
 #roof[aria-pressed=true]::before {transform:translateY(-3px) rotate(225deg)}
+
+#space-nav {position:fixed;top:calc(var(--top) + 68px);left:50%;transform:translateX(-50%);display:flex;
+  align-items:center;background:#152536dc;border:1px solid #809eb755;color:#e5f4ff;border-radius:22px}
+#space-nav button {padding:10px 15px;font-size:14px;font-weight:550;min-height:40px}
+#space-nav button:hover {color:#ffd7b6}
+#space-nav button+button {border-left:1px solid #809eb744}
