@@ -1588,10 +1588,61 @@ test('one landscape contains fields, forest and town with fixed positions throug
       zoom(c.centre,pixel);
       if(Math.hypot(target.x-c.centre.x,target.y-c.centre.y)>1e-6) atoms.push('drift');
     }
+    // A held gesture keeps using the original world anchor. Crossing
+    // the local origin must not spawn another plant on every frame.
+    for(const key of ['woodland','farm']) {
+      const {target}=atlasIndex.find(e=>e.topic===key).view(scene,c);
+      const pointer={x:142,y:224};
+      let site;
+      for(const px of [.04,.031,.018,.006,.0031,.0029,.0006,.009,.031,.04]) {
+        c.place(target,pointer,Math.log10(c.base/px));
+        const q=c.screen(target);
+        if(Math.hypot(q.x-pointer.x,q.y-pointer.y)>1e-5) throw Error('anchor drift');
+        if(px<.032) {
+          site??=c.centre.site;
+          if(!site?.habitat || c.centre.site!==site) throw Error('plant moved');
+        }
+      }
+    }
     return {checks,counts,atoms};
   });
   for(const type of ['farm','city','woodland']) assert.ok(results.counts[type]>5,JSON.stringify(results));
   assert.ok(results.checks.every(r=>r.topic===r.close && !r.change),JSON.stringify(results));
   assert.deepEqual(results.atoms,['pigmentMg','waterO']);
+  assert.deepEqual(errors,[]);
+});
+
+test('procedural cone retains its scales through zoom and opens into wood tissue',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-cone');
+  await page.waitForSelector('#stage span:text-is("Pine cone")');
+  const topics=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+    canvas.width=canvas.height=215;c.resize(215,215);
+    const {target}=atlasIndex.find(e=>e.topic==='cone').view(scene,c);
+    function frame(px) {
+      c.place(target,c.middle,Math.log10(c.base/px));
+      draw.drawTo(g,c.viewport,1);
+      const topic=scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic;
+      return {topic,rgba:g.getImageData(0,0,215,215).data};
+    }
+    for(const boundary of [33e-6,26e-6,12e-6,6e-6,3.5e-6]) {
+      const a=frame(boundary*1.0001),b=frame(boundary*.9999);
+      let delta=0;
+      for(let i=0;i<a.rgba.length;i++) delta+=Math.abs(a.rgba[i]-b.rgba[i]);
+      if(delta/a.rgba.length>3) throw Error('discontinuity at '+boundary);
+    }
+    return [.00027,45e-6,4e-6,45e-6,.00027].map(px=>frame(px).topic);
+  });
+  assert.deepEqual(topics.slice(0,2),['cone','coneScale']);
+  assert.ok(['woodFibre','sclereid'].includes(topics[2]),JSON.stringify(topics));
+  assert.deepEqual(topics.slice(3),['coneScale','cone']);
   assert.deepEqual(errors,[]);
 });

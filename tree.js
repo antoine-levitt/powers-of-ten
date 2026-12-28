@@ -1,7 +1,7 @@
 // An overhead botanical illustration. Positions are metres. Branches
 // and ground objects use local millimetres, blades use their own metres.
-function youngTree(site,relative,leaf) {
-  const local=p=>relative(p,site);
+function youngTree(site,relative,leaf,crop=false) {
+  const local=p=>p.site?.habitat?p:relative(p,site);
   const {blade,floor}=leaf;
   const {scene}=terrain;
   const crown=scene('tree','Young tree','Forest');
@@ -55,7 +55,7 @@ function youngTree(site,relative,leaf) {
   }
   function grow(list) {
     const root={x:-.11,y:.15};
-    for(let i=0;i<7;i++) {
+    if(!crop) for(let i=0;i<7;i++) {
       const a=(i-.5)*tau/7+.24*(rand()-.5),length=.51+.19*rand();
       const limb=segment(list,root,polar(root,a,length),42,11,125*(rand()-.5));
       for(let j=0;j<5;j++) {
@@ -69,9 +69,22 @@ function youngTree(site,relative,leaf) {
       }
     }
     // A shoot above the central fork places an actual leaf over the
-    // crosshair. Zooming there reaches the same chlorophyll as the leaf view.
+    // view centre. Zooming there reaches the same chlorophyll as the leaf view.
     const tip=bladeAt({x:0,y:0},.47,4,false,leaf.views.magnesium().target);
     const stalk=tip.pose.world(base.x,base.y);
+    if(crop) {
+      // Rows of young plants, with the same leaf geometry at every scale.
+      for(let i=-4;i<=4;i++) for(let j=-10;j<=10;j++) {
+        if(!i && !j) continue;
+        const u=.4*i+.025*(rand()-.5),v=.152*j+.048*(rand()-.5);
+        const p={x:stalk.x+.946*v-.324*u,y:stalk.y+.324*v+.946*u};
+        const phase=rand()*tau;
+        for(let l=0;l<8;l++) list.push(bladeAt(p,phase+l*2.4,1+(rand()*5|0)));
+      }
+      for(let j=0;j<7;j++) list.push(bladeAt(stalk,.47+(j+1)*tau/8,1+j%5));
+      list.push(tip);
+      return;
+    }
     const along=segment(list,root,stalk,7,2.4,-12);
     for(let i=0;i<6;i++) list.push(bladeAt(along(.14+i*.145),.64+(i%2?.95:-.95),1+i%5));
     list.push(tip);
@@ -100,7 +113,62 @@ function youngTree(site,relative,leaf) {
       list.push({field:'cup',pose,path:cup,x,y,radius:.013});
     }
   }
+  const coneCentre={x:.069,y:-.064};
+  // Project successive turns of a helix onto the visible side of the
+  // cone. Each scale owns the same outline for drawing and picking.
+  function pineCone(list,x,y,angle,length) {
+    const pose=placement(x,y,angle,.001),path=new Path2D(),scales=[];
+    path.ellipse(0,length*.055,length*.173,length*.417,0,0,tau);
+    for(let i=0;i<94;i++) {
+      const t=i/94,a=i*2.39996323,side=Math.sin(a),front=Math.cos(a);
+      if(front<-.31) continue;
+      const r=length*(.115+.094*t)*Math.sin(Math.PI*(.03+.94*t))**.62;
+      const u=r*side,v=length*(.86*t-.393)+r*front*.24;
+      const size=length*(.052+.036*Math.sin(Math.PI*t))*(.92+.16*rand());
+      const m=new DOMMatrix().translate(u,v).rotate(38*side+5*rand())
+        .scale(size*(.6+.44*front),size);
+      function shape(d) {
+        const part=new Path2D();
+        part.addPath(new Path2D(d),m);
+        return part;
+      }
+      const plate=shape('M-1 -.5 Q-.9 -1 .11 -1.32 Q.89 -1.05 1 -.58 L.6 .46 L0 1.15 L-.73 .28 Z');
+      path.addPath(plate);
+      scales.push({path:plate,light:front-.46*side+.38*rand(),
+        face:shape('M-.94 -.54 Q-.84 -.99 .1 -1.26 Q.86 -1 .94 -.58 L.16 .04 L-.57 -.14 Z'),
+        ridge:shape('M-.94 -.54 Q-.84 -.99 .1 -1.26 L.72 -.95 L.08 -.99 Z'),
+        point:shape('M-.35 -.52 L.08 -.88 L.38 -.52 L.02 -.35 Z'),
+        grain:shape('M-.69 -.23 L-.14 .48 M-.37 -.09 L-.1 .29 M.64 -.22 L.23 .5')});
+    }
+    // Intersect the actual outline with its long axis so the ruler
+    // includes the tips of the scales at either end.
+    function end(sign) {
+      let lo=0,hi=length*.65;
+      for(let i=0;i<14;i++) {
+        const d=(lo+hi)/2;
+        if(probe.isPointInPath(path,0,sign*d)) lo=d;
+        else hi=d;
+      }
+      return sign*lo;
+    }
+    list.push({field:'cone',pose,path,scales,x,y,radius:length*.00062,top:end(-1),bottom:end(1)});
+  }
+  function pineNeedles(list,p,a) {
+    for(const side of [-1,1]) {
+      const length=49+rand()*29,bend=9*rand()-3;
+      const pose=placement(p.x,p.y,a+side*.13,.001),path=new Path2D(),glint=new Path2D();
+      path.moveTo(0,-.52);path.quadraticCurveTo(length/2,bend-1,length,0);
+      path.quadraticCurveTo(length/2,bend+1,0,.52);path.closePath();
+      glint.moveTo(0,-.23);glint.quadraticCurveTo(length/2,bend-.6,length,0);
+      glint.quadraticCurveTo(length/2,bend,0,.06);glint.closePath();
+      list.push({field:'needle',pose,path,glint,...pose.world(length/2,bend/2),radius:length*.00055});
+    }
+  }
   function scatter(list) {
+    if(crop) {
+      for(let i=0;i<110;i++) object(list,'pebble',period*(rand()-.5),period*(rand()-.5),2+rand()**3*16);
+      return;
+    }
     for(let i=0;i<20;i++)
       object(list,'moss',period*(rand()-.5),period*(rand()-.5),30+rand()*74);
     for(let i=0;i<47;i++)
@@ -118,6 +186,15 @@ function youngTree(site,relative,leaf) {
     object(list,'pebble',.048,.053,21);
     object(list,'acorn',0,0,12);
     list.push(bladeAt({x:-.035,y:.04},-.74,7,true));
+    for(let i=0;i<28;i++) {
+      const p={x:period*(rand()-.5),y:period*(rand()-.5)};
+      if(Math.hypot(p.x,p.y)>.21) pineNeedles(list,p,tau*rand());
+    }
+    pineNeedles(list,{x:.021,y:-.033},-1.42);
+    pineNeedles(list,{x:.048,y:-.018},-.52);
+    pineCone(list,-.285,.23,-.83,55);
+    pineCone(list,.37,.31,1.58,78);
+    pineCone(list,coneCentre.x,coneCentre.y,.63,68);
   }
   let tree,ground,probe;
   // Label layout probes many points per frame. Bin the crown once,
@@ -126,6 +203,7 @@ function youngTree(site,relative,leaf) {
   const key=(i,j)=>i+64*j;
   function prepare() {
     if(tree) return;
+    probe=document.createElement('canvas').getContext('2d');
     tree=[];ground=[];
     grow(tree);scatter(ground);
     // Keep the forks behind the blades. A fork drawn over a neighbouring
@@ -140,7 +218,6 @@ function youngTree(site,relative,leaf) {
         }
     }
     for(const o of ground) o.fallen=true;
-    probe=document.createElement('canvas').getContext('2d');
   }
   const visible=(o,p,w,h)=>Math.abs(o.x-p.x)<=w+o.radius && Math.abs(o.y-p.y)<=h+o.radius;
   function tiles(p,w,h,visit) {
@@ -165,6 +242,7 @@ function youngTree(site,relative,leaf) {
     return found??{p};
   }
   function target(topic) {
+    if(topic==='cone') return {x:period+coneCentre.x,y:coneCentre.y,site};
     if(topic==='litter') return {x:site.x+period,y:site.y};
     if(topic==='shoot') {
       // The more open northwestern shoot shows the alternating nodes.
@@ -174,7 +252,7 @@ function youngTree(site,relative,leaf) {
     }
     return {x:site.x,y:site.y};
   }
-  const names={twig:'Twig',moss:'Moss',pebble:'Pebble',acorn:'Acorn',cup:'Acorn cup'};
+  const names={cone:'Pine cone',needle:'Pine needle',twig:'Twig',moss:'Moss',pebble:'Pebble',acorn:'Acorn',cup:'Acorn cup'};
   function item(o) {
     if(!o) return soil;
     if(o.field==='twig' && o.width>10) return {...crown,title:'Branch'};
@@ -194,18 +272,29 @@ function youngTree(site,relative,leaf) {
       return {...parent,observation:'Leaf length · '+(100*length).toFixed(1)+' cm',
         measure:{axis,start,end:start+length,offset}};
     }
-    if(px>42e-6) return parent;
-    return {...floor.detail.inspect(o?.field??'soil',q,level,parent),illustration:true};
+    if(o?.field==='cone') {
+      if(px>8e-6) {
+        const {u,v}=o.pose.local(p.x,p.y);
+        if(px<=90e-6 && o.scales.some(s=>probe.isPointInPath(s.path,u,v))) return scene('coneScale','Cone scale');
+        const axis={x:-o.pose.sn,y:o.pose.cs};
+        return {...parent,observation:'Cone length · '+((o.bottom-o.top)/10).toFixed(1)+' cm',
+          measure:{axis,start:(o.top-v)*.001,end:(o.bottom-v)*.001,offset:u*.001}};
+      }
+    } else if(px>42e-6) return parent;
+    return {...floor.detail.inspect(o?.field==='cone'?'bundles':o?.field??'soil',q,level,parent),illustration:true};
   }
   function context(px,point,span,sample) {
     const p=local(point);
+    if(crop && span>.14) return scene('farm','Farmland','Earth');
     if(span>.53 && Math.hypot(p.x,p.y)<1.17) return crown;
     const {o}=pick(p);
-    if(px>=.00011) return o && !o.fallen ? shoot : litter;
+    if(o?.field==='cone' && span<.13 && span>=.006) return scene('cone','Pine cone','Forest','Leaf litter');
+    if(crop && (!o || o.fallen) && px>42e-6) return scene('farm','Farmland','Earth');
+    if(px>=.00011) return o && !o.fallen ? (crop?scene('farm','Farmland','Earth'):shoot) : litter;
     if(!sample) sample=inspect(point,px,leaf.stage(px));
     if(o?.field==='blade') {
       const parent=leaf.context({pixel:px,w:span/px,h:span/px,z:0},sample);
-      const trail=span>.00065?[o.fallen?'Leaf litter':'Leafy shoot','Leaf']:undefined;
+      const trail=span>.00065?[o.fallen?'Leaf litter':crop?'Farmland':'Leafy shoot','Leaf']:undefined;
       return {...parent,trail,illustration:true};
     }
     if(sample.ground) {
@@ -248,7 +337,7 @@ function youngTree(site,relative,leaf) {
     prepare();
     if(c.pixel<.001) {
       const q={x:p.x-period*Math.round(p.x/period),y:p.y-period*Math.round(p.y/period)};
-      for(const o of ground) if(o.field==='acorn' && visible(o,q,c.w*c.pixel/2,c.h*c.pixel/2))
+      for(const o of ground) if((o.field==='acorn' || o.field==='cone' || o.field==='needle') && visible(o,q,c.w*c.pixel/2,c.h*c.pixel/2))
         yield {x:c.centre.x+(o.x-q.x),y:c.centre.y+(o.y-q.y),site:c.centre.site};
     }
     for(const o of tree) if(o.width>=10 && visible(o,p,c.w*c.pixel/2,c.h*c.pixel/2))
@@ -281,7 +370,7 @@ function youngTree(site,relative,leaf) {
     g.fillStyle=light;g.fill(side);
     g.lineCap='round';
     g.strokeStyle='#ffe39788';g.lineWidth=11;
-    for(let i=0;i<7;i++) {
+    if(!crop) for(let i=0;i<7;i++) {
       const y=320+i*160,x=358+.00024*(y-976)**2;
       for(const d of [-1,1]) {
         g.beginPath();g.moveTo(x,y);
@@ -308,7 +397,21 @@ function youngTree(site,relative,leaf) {
     }
     c.fillStyle='#584030';
     if(shadow) {c.fill(o.path);return;}
-    if(o.field==='twig') {
+    if(o.field==='cone') {
+      c.fillStyle='#42251c';c.fill(o.path);
+      c.lineJoin='round';
+      for(const s of o.scales) {
+        c.fillStyle=s.light>.85?'#a35930':'#703b24';c.fill(s.path);
+        c.strokeStyle='#432318';c.lineWidth=.43;c.stroke(s.path);
+        c.strokeStyle='#572717ad';c.lineWidth=.18;c.stroke(s.grain);
+        c.fillStyle=s.light>1.3?'#e7ae68':s.light>.6?'#cc874a':'#a35c32';c.fill(s.face);
+        c.fillStyle=s.light>.6?'#ffda90':'#d49858';c.fill(s.ridge);
+        c.fillStyle='#71391f';c.fill(s.point);
+      }
+    } else if(o.field==='needle') {
+      c.fillStyle='#565424';c.fill(o.path);
+      c.fillStyle='#d5ad4a';c.fill(o.glint);
+    } else if(o.field==='twig') {
       c.fill(o.path);
       c.fillStyle='#b9814b';c.fill(o.glint);
     } else if(o.field==='acorn') {
@@ -365,13 +468,43 @@ function youngTree(site,relative,leaf) {
     m.globalCompositeOperation='source-in';m.fillStyle='#372f26';m.fillRect(0,0,n/2,n/2);
     return canopy={leaves:filteredImage(c),shadow:filteredImage(mask),centre};
   }
-  function macro(c,p,step,pixel,w,h) {
+  function macro(c,p,step,pixel,w,h,{ground=1,foliage=1}={}) {
     const k=1/step,a=w*step/2,b=h*step/2;
+    const far=refinement(pixel,.0006,.004);
+    const real=refinement(1/pixel,4600,23000);
+    if(ground) {
+      c.save();
+      c.globalAlpha=ground;
+      groundLayer(c,p,k,pixel,w,h,real,far);
+      c.restore();
+    }
+    const offset=.014+far*.027;
+    if(!crop && step>=.002) {
+      const {leaves,shadow,centre}=crownImage(),width=2.56*k;
+      const x=w/2+(centre.x-p.x)*k-width/2,y=h/2+(centre.y-p.y)*k-width/2;
+      c.globalAlpha=.17*foliage;
+      c.drawImage(shadow(width),x+offset*k,y+offset*1.35*k,width,width);
+      c.globalAlpha=foliage;
+      c.drawImage(leaves(width),x,y,width,width);
+      return;
+    }
+    for(const shadow of [offset,0]) {
+      c.globalAlpha=foliage*(shadow ? .17 : 1);
+      for(const o of tree) if(visible(o,p,a+shadow*1.4,b+shadow*1.4)) {
+        if(crop && foliage<1) {
+          const fade=1-refinement(Math.hypot(o.x,o.y),.85,1.58);
+          c.globalAlpha=foliage*(shadow?.17:1)*(fade+(1-fade)*foliage);
+        }
+        drawItem(c,o,p,k,w,h,shadow,real);
+      }
+    }
+    c.resetTransform();
+  }
+  function groundLayer(c,p,k,pixel,w,h,real,far) {
     const paper=groundPattern(),pattern=c.createPattern(paper,'repeat');
     const size=period*k/paper.width;
     pattern.setTransform(new DOMMatrix([size,0,0,size,w/2-(p.x%period)*k,h/2-(p.y%period)*k]));
     c.resetTransform();c.fillStyle=pattern;c.fillRect(0,0,w,h);
-    const real=refinement(1/pixel,4600,23000);
     if(pixel>.0018) {
       // The distant floor repeats the same objects as the close view.
       if(!overview) {
@@ -384,35 +517,20 @@ function youngTree(site,relative,leaf) {
       pattern.setTransform(new DOMMatrix([s,0,0,s,w/2-((p.x%period)+period/2)*k,h/2-((p.y%period)+period/2)*k]));
       c.fillStyle=pattern;c.fillRect(0,0,w,h);
     } else drawGround(c,p,k,w,h,real);
-    const far=refinement(pixel,.0006,.004);
     c.resetTransform();
     c.fillStyle='rgba(240,219,168,'+(.74*far)+')';c.fillRect(0,0,w,h);
     const x=w/2+(.01-p.x)*k,y=h/2+(.2-p.y)*k;
     const shade=c.createRadialGradient(x,y,.12*k,x,y,1.31*k);
     shade.addColorStop(0,'#49352260');shade.addColorStop(.7,'#70513237');shade.addColorStop(1,'#71543500');
     c.fillStyle=shade;c.fillRect(0,0,w,h);
-    const offset=.014+far*.027;
-    if(step>=.002) {
-      const {leaves,shadow,centre}=crownImage(),width=2.56*k;
-      const x=w/2+(centre.x-p.x)*k-width/2,y=h/2+(centre.y-p.y)*k-width/2;
-      c.globalAlpha=.22;
-      c.drawImage(shadow(width),x+offset*k,y+offset*1.35*k,width,width);
-      c.globalAlpha=1;
-      c.drawImage(leaves(width),x,y,width,width);
-      return;
-    }
-    for(const shadow of [offset,0]) {
-      c.globalAlpha=shadow ? .17 : 1;
-      for(const o of tree) if(visible(o,p,a+shadow*1.4,b+shadow*1.4)) drawItem(c,o,p,k,w,h,shadow,real);
-    }
-    c.resetTransform();
   }
   function drawGround(c,p,k,w,h,real) {
+    const opacity=c.globalAlpha;
     const a=w/(2*k),b=h/(2*k);
     tiles(p,a,b,q=>{
       for(const o of ground) if(visible(o,q,a+.006,b+.006)) {
-        c.globalAlpha=.29;drawItem(c,o,q,k,w,h,.003,0);
-        c.globalAlpha=1;drawItem(c,o,q,k,w,h,0,real);
+        c.globalAlpha=.29*opacity;drawItem(c,o,q,k,w,h,.003,0);
+        c.globalAlpha=opacity;drawItem(c,o,q,k,w,h,0,real);
       }
     });
     c.resetTransform();
@@ -480,17 +598,17 @@ function youngTree(site,relative,leaf) {
         c.resetTransform();
       }
       if(isLeaf) bladeLayer(c,o,q,v,dpr,child.draw);
-      else floor.detail.paint(o.field,c,view,dpr,child.section);
+      else floor.detail.paint(o.field==='cone'?'bundles':o.field,c,view,dpr,child.section);
       c.restore();
     }
   }
   let wide;
-  function paint(c,v,dpr,point,alpha,moving,child) {
+  function paint(c,v,dpr,point,alpha,moving,child,transition) {
     prepare();
     const p=local(point),{width:w,height:h}=c.canvas;
     c.save();c.resetTransform();c.globalAlpha=1;
-    if(v.pixel>=6e-6) {
-      if(alpha===1) macro(c,p,v.pixel/dpr,v.pixel,w,h);
+    if(v.pixel>=3.5e-6) {
+      if(alpha===1) macro(c,p,v.pixel/dpr,v.pixel,w,h,transition);
       else {
         wide??=document.createElement('canvas');
         if(wide.width!==w || wide.height!==h) {wide.width=w;wide.height=h;}
@@ -498,7 +616,18 @@ function youngTree(site,relative,leaf) {
         c.globalAlpha=alpha;c.drawImage(wide,0,0);c.globalAlpha=1;
       }
     }
-    if(v.pixel<26e-6) micro(c,p,v,dpr,child);
+    if(v.pixel<=12e-6) micro(c,p,v,dpr,child);
+    else if(v.pixel<33e-6) {
+      // Composite the surface as one layer. The tissue patterns use
+      // different pitches and can already be opaque when first sampled.
+      wide??=document.createElement('canvas');
+      if(wide.width!==w || wide.height!==h) {wide.width=w;wide.height=h;}
+      const g=wide.getContext('2d');
+      g.resetTransform();g.globalAlpha=1;g.drawImage(c.canvas,0,0);
+      micro(g,p,v,dpr,child);
+      c.resetTransform();c.globalAlpha=1-refinement(v.pixel,12e-6,33e-6);
+      c.drawImage(wide,0,0);
+    }
     c.restore();
   }
   return {paint,context,inspect,labelAt,labels,pick,target,maxLabelPixel:.012};

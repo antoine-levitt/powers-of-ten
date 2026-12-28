@@ -304,6 +304,16 @@ function planetRenderer(scene,invalidate,child) {
   photos.wood=photos.woodland;
   function landscape(c,v,dpr,p,alpha,needed,moving) {
     const type=globe.kind(p),region=globe.regional(type,v.pixel);
+    if(p.site?.habitat) {
+      // Draw the same landscape on both sides of the coordinate rebase.
+      // Leaves resolve over it before the ground beneath them appears.
+      const ground=1-refinement(v.pixel,.00065,.0035);
+      const foliage=1-refinement(v.pixel,.002,type==='crop'?.009:.025);
+      const plants=()=>globe.models[type].paint(c,v,dpr,p,1,moving,child,{ground,foliage});
+      if(ground<1) globe.land.paint(c,v,dpr,globe.absolute(p),1,moving,foliage?plants:null);
+      else plants();
+      return;
+    }
     if(type==='snow' && v.pixel<1e-9) {
       c.globalAlpha=1;
       if(v.pixel>1e-9/16) globe.land.paint(c,{...v,defer:null},dpr,globe.absolute(p),1,moving);

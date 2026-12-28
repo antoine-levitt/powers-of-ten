@@ -45,6 +45,12 @@ const atlasIndex=(()=>{
   const terms={cone:'conifer pinecone',needle:'pine needles',pebble:'rock stone',twig:'wood branch',
     acorn:'oak seed',lichen:'fungus',soil:'earth humus dirt',moss:'bryophyte'};
   for(const [topic,name] of woodlandObjects) {
+    if(topic==='cone') {
+      entries.push({id:'leaf',topic,name,terms:terms[topic],enclosing:true,planet:true,view(scene,{w,h}){
+        return {target:scene.globe.models.tree.target(topic),pixel:.104/Math.min(w,h)};
+      }});
+      continue;
+    }
     entries.push({id:'leaf',topic,name,terms:terms[topic],overview:true,view(scene){
       return {target:scene.floor.anchors.get(topic),pixel:topic==='lichen'?53e-6:115e-6};
     }});

@@ -78,7 +78,7 @@ function forestGuide(add) {
   add('coneScale',
     'Each woody scale of a pine cone protects developing seeds. When the scales spread apart, mature seeds can escape.',
     'Water changes the dimensions of the cell walls. The scale bends because its tissues expand by different amounts along its length.',
-    'The scales repeat. Fibres and stone cells share one overhead view, and the seeds have already fallen.',cone);
+    'The model shows fibres and stone cells side by side in a repeating pattern. It leaves out the seeds.',cone);
   add('woodFibre',
     'Long cells with thick walls reinforce the scale. Many of these cells run in the same direction.',
     'The alignment of cellulose fibres in the walls affects how much a cell changes length as it absorbs water. This helps the whole scale respond to humidity.',

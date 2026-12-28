@@ -78,7 +78,8 @@ image used on the globe. `landscape.js` combines these inputs with latitude
 and procedural variation. Field boundaries, tree crowns, snow, streets and
 buildings are invented. The colour rules can mistake grass for crops and
 bare ground for desert. Local scenes reuse representative materials.
-Farmland leads into the leaf model. Snow shows H₂O molecules without an
+Rows of young plants in the fields and a branching tree in the forest
+both lead into the leaf model. Snow shows H₂O molecules without an
 ice lattice. The Fontainebleau woodland and Namib shore have their own
 examples. Close-up textures can repeat, with a narrow overlap at the edges.
 
@@ -177,7 +178,9 @@ rotates the anatomy with it. All leaves use one 6.1 cm example with the
 underside facing up. The tree is invented and its branches lie in a plane.
 
 The [leaf litter](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-litter)
-beside the crown repeats every 1.28 m. The acorns, twigs, moss, pebbles
+beside the crown repeats every 1.28 m. Each [pine cone](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cone)
+has a spiral of overlapping scales. Zoom in on a scale to reach wood
+fibres and stone cells. The pine needles, acorns, twigs, moss, pebbles
 and soil reuse the microscopic models from the forest floor. Fallen
 leaves change colour but keep the same cells as leaves on the tree.
 

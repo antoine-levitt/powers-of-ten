@@ -35,6 +35,12 @@ point. The inspector uses the same function. The `regional` factor in
 Keep procedural features anchored in world coordinates during this blend.
 The town, woodland and fields in the farmland view test the boundaries.
 
+The camera and terrain sampler use the same gradually flattening projection.
+For fields and forest, the gesture anchor establishes a local origin before
+the plant is visible. Keep that origin for subsequent frames of the gesture.
+The terrain raster draws the plant after each blit, including the deferred
+high-resolution pass. Otherwise that pass would erase the plant.
+
 The large map chooses a setting. Within a setting the visible materials
 can vary from point to point. Usually the hard part is deciding which
 physical features have to survive a transition. A photograph can supply

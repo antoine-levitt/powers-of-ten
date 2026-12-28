@@ -36,17 +36,16 @@ class Camera {
   get pixel() { return this.base * 10 ** -this.z; }
   get middle() { return {x:this.w / 2, y:this.h / 2}; }
   world({x,y}) {
-    if(this.scene.globe && this.pixel>180)
-      return this.scene.globe.offset(this.centre,(x-this.w/2)*this.pixel,(y-this.h/2)*this.pixel);
+    const t=this.scene.globe?.curvature(this.pixel);
+    if(t) return this.scene.globe.offset(this.centre,(x-this.w/2)*this.pixel,(y-this.h/2)*this.pixel,false,t);
     return {site:this.centre.site,x:this.centre.x + (x - this.w / 2) * this.pixel,
             y:this.centre.y + (y - this.h / 2) * this.pixel};
   }
   screen(point) {
-    const {x,y}=point;
-    if(point.site && point.site!==this.centre.site)
-      return this.screen(this.scene.globe.absolute(point));
-    if(this.scene.globe && this.pixel>180) {
-      const q=this.scene.globe.screen(this.centre,{x,y});
+    const globe=this.scene.globe,t=globe?.curvature(this.pixel);
+    const {x,y}=globe ? globe.relative(point,this.centre.site) : point;
+    if(t) {
+      const q=globe.screen(this.centre,{x,y},t);
       return {x:this.w/2+q.x/this.pixel,y:this.h/2+q.y/this.pixel};
     }
     return {x:this.w / 2 + (x - this.centre.x) / this.pixel,
@@ -58,7 +57,8 @@ class Camera {
     const {width,height,extent,globe} = this.scene;
     if(globe) {
       const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
-      if(this.pixel>180) this.centre=globe.offset(globe.absolute(anchor),dx,dy,true);
+      const t=globe.curvature(this.pixel);
+      if(t) this.centre=globe.offset(globe.absolute(anchor),dx,dy,true,t);
       else this.centre=globe.place(anchor,dx,dy,this.pixel,this.centre.site);
       return;
     }

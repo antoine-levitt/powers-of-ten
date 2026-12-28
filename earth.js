@@ -7,30 +7,37 @@ function earthProjection(origin) {
   const angles=p=>({lon:lon0+(p.x-origin.x)/K,lat:lat0-(p.y-origin.y)/R});
   const wrap=x=>Math.abs(x)<=Math.PI ? x : x-2*Math.PI*Math.round(x/(2*Math.PI));
   const latitude=y=>Math.max(-Math.PI/2,Math.min(Math.PI/2,y));
-  function screen(c,p) {
-    const {lon,lat}=angles(c),q=angles(p);
-    const x=Math.cos(q.lat)*Math.cos(q.lon-lon),y=Math.sin(q.lat);
+  // Flatten the projection by increasing the radius of a virtual
+  // sphere. Stretch its longitude parameter towards the local metre
+  // grid at the same time. Picking and drawing use the same inverse.
+  const curvature=px=>refinement(px,24,330);
+  function screen(c,p,t=1) {
+    if(!t) return {x:p.x-c.x,y:p.y-c.y};
+    const centre=angles(c),q=angles(p),lat=centre.lat*t;
+    const k=R+(K-R)*t;
+    const a=wrap(q.lon-centre.lon)*t*K/k,b=q.lat*t;
+    const x=Math.cos(b)*Math.cos(a),y=Math.sin(b);
     if(x*Math.cos(lat)+y*Math.sin(lat)<0) return {x:-1e8,y:-1e8};
-    return {x:R*Math.cos(q.lat)*Math.sin(q.lon-lon),y:R*(x*Math.sin(lat)-y*Math.cos(lat))};
+    return {x:R/t*Math.cos(b)*Math.sin(a),y:R/t*(x*Math.sin(lat)-y*Math.cos(lat))};
   }
-  // With inverse=true solve for a new view centre given a fixed point
-  // under the pointer. The opposite operation maps a pixel to the globe.
-  function offset(p,dx,dy,inverse=false) {
+  function offset(p,dx,dy,inverse=false,t=1) {
     if(!dx && !dy) return {...p};
-    const {lon,lat}=angles(p),d=Math.hypot(dx,dy),k=Math.max(R,d*1.000001);
+    if(!t) return {x:p.x+(inverse?-dx:dx),y:p.y+(inverse?-dy:dy)};
+    const centre=angles(p),lat=centre.lat*t,k=Math.max(R/t,Math.hypot(dx,dy)*1.000001);
     const x=dx/k,y=-dy/k,z=Math.sqrt(Math.max(0,1-x*x-y*y));
     const asin=v=>Math.asin(Math.max(-1,Math.min(1,v)));
     let a,b;
     if(inverse) {
       b=latitude(asin(Math.sin(lat)/Math.hypot(z,y))-Math.atan2(y,z));
-      a=lon-Math.atan2(x,z*Math.cos(b)-y*Math.sin(b));
+      a=-Math.atan2(x,z*Math.cos(b)-y*Math.sin(b));
     } else {
       b=asin(y*Math.cos(lat)+z*Math.sin(lat));
-      a=lon+Math.atan2(x,z*Math.cos(lat)-y*Math.sin(lat));
+      a=Math.atan2(x,z*Math.cos(lat)-y*Math.sin(lat));
     }
-    return {x:origin.x+wrap(a-lon0)*K,y:origin.y+(lat0-b)*R};
+    const lon=centre.lon+a*(R+(K-R)*t)/(K*t);
+    return {x:origin.x+wrap(lon-lon0)*K,y:origin.y+(lat0-latitude(b/t))*R};
   }
-  return {R,origin,angles,position,screen,offset,
+  return {R,origin,angles,position,screen,offset,curvature,
     overview:(w,h)=>2*R/Math.min(w*.88,h*.76)};
 }
 
@@ -127,6 +134,7 @@ function onEarth(leaf,sheet,procedural=true) {
   const shore={...globe.position(...namib),kind:'shore',focus:{x:0,y:0}};
   const tree={x:origin.x+64,y:origin.y,kind:'tree',focus:{x:0,y:0}};
   function kind(p) {
+    if(p.site?.habitat) return p.site.habitat==='farm'?'crop':'tree';
     if(p.site) return p.site.kind;
     if(Math.abs(p.x-tree.x)<11 && Math.abs(p.y-tree.y)<11) return tree.kind;
     const dy=p.y-shore.y;
@@ -136,6 +144,21 @@ function onEarth(leaf,sheet,procedural=true) {
   // Rebase once at ground level. Deep pans, the pin, and all geometry
   // then use centimetre-sized coordinates independent of longitude.
   function place(anchor,dx,dy,px,current) {
+    // Anchor a specimen while it is still invisible. Its branches can
+    // then resolve in the same position throughout a zoom or a reversal.
+    // A continuous pinch can still carry its original world-space
+    // anchor after the camera has crossed into specimen coordinates.
+    if(px<.032 && current?.habitat && !anchor.site && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
+      anchor=relative(anchor,current);
+    if(px<.032 && anchor.site?.habitat)
+      return {x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
+    if(px<.032 && !anchor.site && distance(anchor)>1000) {
+      const habitat=kind(anchor);
+      if(habitat==='wood' || habitat==='farm') {
+        const site={x:anchor.x,y:anchor.y,kind:'wood',habitat,focus:{x:0,y:0}};
+        return {x:-dx,y:-dy,site};
+      }
+    }
     if(px>=.003) {
       const q=absolute(anchor);
       return {x:q.x-dx,y:q.y-dy};
@@ -170,15 +193,15 @@ function onEarth(leaf,sheet,procedural=true) {
     return (1-refinement(px,start/12,start))*refinement(r,680,950);
   }
   // Fade down to a single close-up only once its features are large.
-  const closeScale={farm:.003,city:.024,wood:.085,sea:.55,shore:5,desert:1.6};
+  const closeScale={farm:.0006,city:.003,wood:.0006,sea:.55,shore:5,desert:1.6};
   function regional(type,px) {
-    if(type==='tree') return 0;
+    if(type==='tree' || type==='crop') return 0;
     if(type==='snow') return 1;
     const low=closeScale[type];
     return refinement(px,low,low*7);
   }
   const dunes=sandSea(globe.position(4,24),absolute,leaf.floor?.detail);
-  const models={shore:sandyShore(shore,relative,leaf.floor?.detail),tree:youngTree(tree,relative,leaf)};
+  const models={shore:sandyShore(shore,relative,leaf.floor?.detail),tree:youngTree(tree,relative,leaf),crop:youngTree(tree,relative,leaf,true)};
   if(procedural) models.desert=dunes;
   const local=(p,px)=>px<.00076 && kind(p)==='wood';
   const illustration=terrain.scene;
@@ -192,6 +215,7 @@ function onEarth(leaf,sheet,procedural=true) {
     const type=kind(p);
     if(type==='farm') return farm;
     if(type==='snow') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Snowfield') : snow;
+    if(p.site?.habitat && px>.005) return p.site.habitat==='farm'?farm:illustration('canopy','Forest canopy','Earth','Forest');
     if(models[type]) return models[type].context(px,p,span,sample);
     if(type==='sea') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Open sea') : sea;
     if(type==='wood') {
@@ -229,6 +253,7 @@ function onEarth(leaf,sheet,procedural=true) {
     const px=-level-5;
     if(blend(p,px)<.5) return regions[region(absolute(p),px*640)];
     const type=kind(p);
+    if(p.site?.habitat && px>.005) return landscape(p,px);
     if(models[type]) return models[type].inspect(p,px,leaf.stage(px));
     const parent=landscape(p,px);
     if(type==='wood' || type==='farm' || px>1e-7) return parent;
@@ -267,6 +292,7 @@ function onEarth(leaf,sheet,procedural=true) {
 
     if(blend(p,px)>=.5) {
       const type=kind(p);
+      if(p.site?.habitat && px>.005) return;
       if(px>.08 && regional(type,px)>.5 && type!=='shore') {
         const hit=landscape(p,Math.max(px,1));
         if(anchor) anchor.detail=hit;

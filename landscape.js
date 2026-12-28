@@ -82,16 +82,16 @@ function landscapes(globe,cover,tones) {
     const snow=slopes.map(s=>[1/s,fade(s/12,s/2)*refinement(pixel,s/750,s/125)]);
     const q={relief:0};
     const ice=fade(.000014,.00016);
-    const fixedSnow=pixel<.003; // Only the snow model continues below this scale.
+    const curvature=globe.curvature(pixel);
+    const shoots=fade(.06,.56),tips=fade(.008,.075);
     return (data,j,rowY)=>{
-      const mapped=pixel>180;
       for(let i=0,k=j*w*4;i<w;i++,k+=4) {
         let x=x0+(i+.5)*dx,y=rowY;
-        if(mapped) {
-          const point=globe.offset(centre,x-centre.x,y-centre.y);
+        if(curvature) {
+          const point=globe.offset(centre,x-centre.x,y-centre.y,false,curvature);
           x=point.x;y=point.y;
         }
-        const type=fixedSnow?5:sample(x,y,q);
+        const type=sample(x,y,q);
         let r,g,b,l=q.relief*31;
         if(type===0) {
           const shore=q.coast;
@@ -217,8 +217,15 @@ function landscapes(globe,cover,tones) {
                 if(z>best) {best=z;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
               }
             }
-            l+=crowns*(best<0?-41:shade)+leaves*(noise(x/1.1,y/1.1)*42+noise(x/2.5,y/2.5)*29);
-            r+=crowns*13;g+=crowns*12;
+            // Smaller tufts give the large crowns a broken edge. Keep
+            // their lighting as finer scales of foliage come into view.
+            const tuft=noise(x/1.1,y/1.1),branch=noise(x/2.5,y/2.5);
+            const spray=shoots?noise(x/.34,y/.34)*shoots:0;
+            const tip=tips?noise(x/.085,y/.085)*tips:0;
+            const cover=clip(.5+9*best+leaves*(tuft+.75*branch)+spray*.65);
+            l+=crowns*mix(-39,shade,cover)+leaves*(tuft*42+branch*29);
+            l+=(spray*45+tip*36)*(.52+cover*.48);
+            r+=crowns*13+spray*15;g+=crowns*12+tip*8;
           }
         }
         data[k]=r+l;data[k+1]=g+l;data[k+2]=b+l*.76;data[k+3]=255;
@@ -226,8 +233,11 @@ function landscapes(globe,cover,tones) {
     };
   }
   const render=terrain.raster({preview:24500,blend:105000});
-  function paint(c,v,dpr,p,alpha,moving) {
-    render(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p));
+  // At plant scale most of the terrain lies behind the foliage.
+  const backdrop=terrain.raster({preview:12500,full:105000});
+  function paint(c,v,dpr,p,alpha,moving,overlay) {
+    const draw=overlay ? backdrop : render;
+    draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p),overlay);
   }
   return {kind,paint};
 }

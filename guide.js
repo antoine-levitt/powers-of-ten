@@ -32,7 +32,7 @@ const fieldGuide=(()=>{
   add('cone',
     'A pine cone carries seeds on overlapping woody scales.',
     'In many pines the scales spread apart in dry weather and curl back together when damp. Two layers of tissue in a scale swell by different amounts as they take up water. The scale can keep moving after its cells die.',
-    ground+' The cone stays open in the model.',['How pine cones open and close','https://pmc.ncbi.nlm.nih.gov/articles/PMC2838359/']);
+    'The model arranges scales along a spiral and omits the seeds. The length is measured along the central axis of the illustrated cone.',['How pine cones open and close','https://pmc.ncbi.nlm.nih.gov/articles/PMC2838359/']);
   add('acorn',
     'An acorn is the fruit of an oak. Its hard shell usually encloses one seed.',
     'Two thick seed leaves hold food reserves. As the seed germinates, these reserves support the young root and shoot until the first green leaves can supply enough sugar.',
@@ -52,7 +52,7 @@ const fieldGuide=(()=>{
   add('needle',
     'A pine needle is a narrow leaf. Its waxy outer coating helps reduce water loss.',
     'Many pines keep each set of needles for several years. As older needles fall, they build up a layer of litter that gradually decomposes.',
-    ground+' The needle is dry. Only a few needles have individual outlines.');
+    'The fallen needles are dry. The model shows a few pairs in detail.');
   add('pebble',
     'A pebble is a small piece of rock. It may contain grains of several minerals.',
     'As rock fragments travel in moving water, they collide and scrape against each other. Sharp corners wear away relatively quickly, leaving a rounder shape.',

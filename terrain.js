@@ -22,7 +22,7 @@ const terrain=(()=>{
   // can keep its preview while it computes the final image in short runs.
   function raster({preview=38000,full=465000,blend=full}={}) {
     let canvas,scratch;
-    return (c,view,dpr,centre,alpha,moving,prepare)=>{
+    return (c,view,dpr,centre,alpha,moving,prepare,overlay)=>{
       const {width,height}=c.canvas;
       canvas??=document.createElement('canvas');
       const g=canvas.getContext('2d');
@@ -45,6 +45,9 @@ const terrain=(()=>{
           c.save();c.resetTransform();c.globalAlpha=alpha;
           c.drawImage(canvas,0,0,width,height);
           c.restore();
+          // A deferred pass replaces the preview. Its foreground has
+          // to be redrawn in the same frame, including on direct links.
+          overlay?.();
           if(!later) scratch=image;
           return true;
         }

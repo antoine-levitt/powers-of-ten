@@ -629,15 +629,30 @@ function leafRenderer(canvas,scene,invalidate) {
     section(tile.getContext('2d'),{min:scene.centre,pixel:1e-6/12},2/12,true);
     return filteredImage(tile);
   }
+  let litter;
   function draw(ctx,viewport,dpr,trace,moving) {
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
-    const material=viewport.site && viewport.site.kind!=='wood';
+    const material=viewport.site && (viewport.site.habitat || viewport.site.kind!=='wood');
     if(ground && !scene.floor.image && !material && pixel<.12 &&
         (!planet || scene.globe.kind({x:min.x+w*pixel/(2*dpr),y:min.y+h*pixel/(2*dpr),site:viewport.site})==='wood'))
       ground.warm();
     if(planet && (material || pixel>.00048)) {
       planet(ctx,viewport,dpr,moving);
       if(material || pixel>=.003) return;
+      // The ground illustration and leaf have their own shadows and
+      // opaque passes. Fade them in as a single layer over the clearing.
+      if(pixel>.0008) {
+        litter??=document.createElement('canvas');
+        if(litter.width!==w || litter.height!==h) {litter.width=w;litter.height=h;}
+        const layer=litter.getContext('2d');
+        layer.clearRect(0,0,w,h);
+        drawBlade(layer,viewport,dpr,false);
+        ctx.save();ctx.resetTransform();
+        ctx.globalAlpha=1-refinement(pixel,.0008,.003);
+        ctx.drawImage(litter,0,0);ctx.restore();
+        return;
+      }
+      litter=null;
     }
     drawBlade(ctx,viewport,dpr,false);
   }

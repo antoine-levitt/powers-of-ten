@@ -246,6 +246,19 @@ test('globe projection keeps a drag anchored across the dateline and into a dist
     const q=camera.screen(target);
     assert.ok(Math.hypot(q.x-pointer.x,q.y-pointer.y)<1e-8);
   }
+  for(const latitude of [-62,0,72]) {
+    const target=globe.position(-40,latitude),pointer={x:315,y:256};
+    let before;
+    for(const pixel of [340,330,285,180.01,179.99,90,35,24.01,24,17]) {
+      camera.place(target,pointer,Math.log10(camera.base/pixel));
+      const q=camera.screen(target);
+      assert.ok(Math.hypot(q.x-pointer.x,q.y-pointer.y)<1e-6);
+      const p=camera.world(pointer);
+      assert.ok(Math.hypot(p.x-target.x,p.y-target.y)<1e-5);
+      if(pixel===180.01) before=camera.centre;
+      if(pixel===179.99) assert.ok(Math.hypot(before.x-camera.centre.x,before.y-camera.centre.y)<50);
+    }
+  }
   const z=Math.log10(camera.base/8);
   camera.place(origin,camera.middle,z);
   for(const x of [5800,5900,6100,6300,5800,5400]) {
