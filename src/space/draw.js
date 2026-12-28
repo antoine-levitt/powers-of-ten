@@ -114,6 +114,7 @@ function spaceRenderer(globe,planet,invalidate) {
     g.fillStyle=fade;g.fillRect(x-r,y-r,r*2,r*2);
   }
   return (g,v,dpr)=>{
+    if(v.site.ring) return saturnRings.closeup(g,v,dpr);
     const {width:w,height:h}=g.canvas,step=v.pixel/dpr;
     const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};
     const x=-v.min.x/step,y=-v.min.y/step,m=y-lunarDistance/step;

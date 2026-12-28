@@ -69,6 +69,12 @@ function placeLabels(groups,width,top,bottom,obstacles,measure,bounds) {
           tryLabel(a,left,y,score);
         }
       }
+      // A lone landmark at the edge should not need a leader across
+      // the entire specimen just to reach the opposite margin.
+      if(a.landmark && groups.size===1) {
+        const left=Math.round(Math.max(margin,Math.min(width-margin-w,a.x-w/2)));
+        for(const dy of [-78,78]) tryLabel(a,left,Math.round(a.y+dy),cost+60);
+      }
       // Use the margins above or below a specimen that fills the width.
       if(bounds) for(const dir of [-1,1]) {
         const edge=dir<0?bounds.top:bounds.bottom;

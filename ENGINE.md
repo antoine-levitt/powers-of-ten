@@ -122,9 +122,14 @@ when a wider scene changes `minZoom`.
 
 The positions in `src/space/bodies.js` are in metres. Drawing, hit testing
 and gesture snapping share the marker visibility rule. At Saturn a metre
-is still distinguishable in these coordinates. To go to molecular scales,
-first establish a local origin as on Earth. Keep the high-resolution
-planet textures incremental. The interactive renderer gives them time
+is still distinguishable in these coordinates. A molecule is not.
+The ring sample switches to a local origin before the field is 1.25 m
+wide. Its address stores the sample offset, the ring origin in orbital
+coordinates and the facing point on Earth separately. Subtract the origins
+before adding local offsets. The atomic frame can then wrap either a ring
+fragment or an Earth specimen without knowing what lies above it.
+
+Keep the high-resolution planet textures incremental. The interactive renderer gives them time
 slices and synchronous captures can finish the same generator directly.
 
 ## Sharing a location

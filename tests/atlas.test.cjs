@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const source = ['src/engine/camera.js','src/engine/detail.js','src/molecular/air.js','src/molecular/water.js','src/engine/regions.js','assets/molecules/lhcii-data.js','src/molecular/antenna.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
-const {Camera,air,water,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,water,placement,modelCoverage,antennaField})');
+const {Camera,air,water,iceWater,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,water,iceWater,placement,modelCoverage,antennaField})');
 test('pinching about a moving midpoint preserves the selected world point',()=>{
   const camera = new Camera({width:.04,height:.08,focus:.02,maxZoom:8});
   camera.resize(390,844);
@@ -90,6 +90,24 @@ test('water geometry, periodicity and atom picking use the same coordinates',()=
     assert.ok(Math.abs(angle-104.4776)<1e-8);
     assert.equal(at(x,y),'Oxygen · O');
     assert.equal(at(x+a.x+water.size,y+a.y-water.size),'Hydrogen · H');
+  }
+});
+
+test('the projected ice layer has hexagonal coordination across both repeat seams',()=>{
+  const {size,height,molecules}=iceWater;
+  const near=(d,w)=>d-w*Math.round(d/w);
+  for(const p of molecules) {
+    const neighbours=molecules.filter(q=>{
+      const d=Math.hypot(near(p.x-q.x,size),near(p.y-q.y,height));
+      return Math.abs(d-.26)<1e-10;
+    });
+    assert.equal(neighbours.length,3);
+    for(const a of p.atoms) {
+      const point={x:(p.x+a.x-size)*1e-9,y:(p.y+a.y+height)*1e-9};
+      const hit=iceWater.inspect(point,5,{title:'Ice',layers:[]});
+      assert.equal(hit.topic,'water'+a.symbol);
+      assert.ok(Math.hypot(hit.offsetAtom.x,hit.offsetAtom.y)<1e-21);
+    }
   }
 });
 

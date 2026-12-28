@@ -1,23 +1,39 @@
-// A single illustrative layer of H₂O in nm. The O–H geometry is fixed.
-// The positions are a hard-core random pattern, not a liquid simulation.
-function waterLayer() {
-  const size=4.8, distance=.09578, half=104.4776*Math.PI/360;
+// Projected molecular centres in nm. Liquid and ice use the same
+// isolated H₂O symbol and the same geometry for picking and drawing.
+function waterLayer(frozen=false) {
+  const pitch=.26,row=Math.sqrt(3)*pitch;
+  const size=frozen?18*pitch:4.8,height=frozen?10*row:size;
+  const distance=.09578,half=104.4776*Math.PI/360;
   const oxygen={symbol:'O',name:'Oxygen',r:.074,colors:['#ffe6b7','#f35430','#811533']};
   const hydrogen={symbol:'H',name:'Hydrogen',r:.041,colors:['#ffffff','#edf4ed','#598aa1']};
   const molecules=[];
   let seed=880;
   const rand=()=>(seed=(1664525*seed+1013904223)>>>0)/4294967296;
-  const gap=d=>Math.min(Math.abs(d),size-Math.abs(d));
-  for(let i=0;i<4600 && molecules.length<202;i++) {
-    const x=rand()*size,y=rand()*size,angle=rand()*2*Math.PI;
-    if(molecules.some(m=>gap(m.x-x)**2+gap(m.y-y)**2<.266**2)) continue;
+  function molecule(x,y,angle) {
     const arms=[angle-half,angle+half].map(a=>({x:distance*Math.cos(a),y:distance*Math.sin(a),...hydrogen}));
     molecules.push({x,y,atoms:[...arms,{x:0,y:0,...oxygen}]});
   }
+  if(frozen) {
+    // One puckered layer of ice Ih viewed along the hexagonal axis.
+    // The projected O–O spacing is about .275 * sqrt(8/9) nm.
+    // Rotate the H₂O symbols for legibility, not proton ordering.
+    for(let i=0;i<6;i++) for(let j=0;j<10;j++) for(const shift of [0,.5]) {
+      const x=3*pitch*(i+shift),y=row*(j+shift);
+      molecule(x,y,Math.PI/3+.12*(rand()-.5));
+      molecule(x+pitch,y,Math.PI/6+.12*(rand()-.5));
+    }
+  } else {
+    const gap=d=>Math.min(Math.abs(d),size-Math.abs(d));
+    for(let i=0;i<4600 && molecules.length<202;i++) {
+      const x=rand()*size,y=rand()*size,angle=rand()*2*Math.PI;
+      if(molecules.some(m=>gap(m.x-x)**2+gap(m.y-y)**2<.266**2)) continue;
+      molecule(x,y,angle);
+    }
+  }
   function visit(x,y,w,h,fn) {
     for(let i=Math.floor((x-.15)/size);i<=(x+w+.15)/size;i++)
-      for(let j=Math.floor((y-.15)/size);j<=(y+h+.15)/size;j++) {
-        const dx=i*size-x,dy=j*size-y;
+      for(let j=Math.floor((y-.15)/height);j<=(y+h+.15)/height;j++) {
+        const dx=i*size-x,dy=j*height-y;
         for(const m of molecules) {
           const u=m.x+dx,v=m.y+dy;
           if(u>=-.15 && v>=-.15 && u<=w+.15 && v<=h+.15) fn(m,u,v);
@@ -49,11 +65,11 @@ function waterLayer() {
     return {offsetAtom,title:atom ? atom.name+' · '+atom.symbol : 'Water · H₂O',
       topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title,fluidTopic:fluid.topic,...bond};
   }
-  return {size,molecules,visit,inspect,pickPixel:6e-12};
+  return {size,height,molecules,visit,inspect,pickPixel:6e-12};
 }
-const water=waterLayer();
+const water=waterLayer(),iceWater=waterLayer(true);
 
-function waterRenderer() {
+function waterRenderer(water,background) {
   let sample;
   function paint(ctx,x,y,w,h,k,res,accept) {
     water.visit(x,y,w,h,(m,u,v)=>{
@@ -87,20 +103,92 @@ function waterRenderer() {
     const w=ctx.canvas.width,h=ctx.canvas.height;
     const opacity=refinement(res,1,16);
     ctx.save();ctx.resetTransform();
-    ctx.fillStyle='#135469';ctx.globalAlpha=opacity;ctx.fillRect(0,0,w,h);
+    ctx.fillStyle=background;ctx.globalAlpha=opacity;ctx.fillRect(0,0,w,h);
     if(k<320 && res<160) {
       if(!sample) {
         const tile=document.createElement('canvas');
-        tile.width=tile.height=1152;
-        paint(tile.getContext('2d'),0,0,water.size,water.size,tile.width/water.size,0);
+        tile.width=1152;tile.height=Math.round(tile.width*water.height/water.size);
+        paint(tile.getContext('2d'),0,0,water.size,water.height,tile.width/water.size,0);
         sample=filteredImage(tile);
       }
       const tile=sample(water.size*k);
       const pattern=ctx.createPattern(tile,'repeat'),s=water.size*k/tile.width;
-      pattern.setTransform(new DOMMatrix([s,0,0,s,-(x%water.size)*k,-(y%water.size)*k]));
+      pattern.setTransform(new DOMMatrix([s,0,0,water.height*k/tile.height,-(x%water.size)*k,-(y%water.height)*k]));
       ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
     } else paint(ctx,x,y,w/k,h/k,k,res,viewport.acceptWater);
     ctx.restore();
   };
 }
-const drawWater=waterRenderer();
+const drawWater=waterRenderer(water,'#135469');
+const drawIceMolecules=waterRenderer(iceWater,'#284668');
+
+// A representative growing face of ice Ih. Micrometres in the plane.
+// A step is far thinner than its width on screen. The rim emphasises
+// the edge between successive layers, like contrast microscopy.
+const iceSurface=(()=>{
+  const pitch=72;
+  const islands=[
+    [-4,1,[23,18,14.2,11,8.35,6.6,5.1,4,2.4,.75]],
+    [22,-20,[11,8,4,3]],[-16,29,[6,3]],[24,18,[9,8,5.5,2]],
+    [-29,-23,[8,5,3.8,1.3]],[22,-4,[2.8,1.7]],[-2,-28,[4.3,1.9]]
+  ];
+  const steps=[];
+  for(const [x,y,radii] of islands) for(const [i,r] of radii.entries()) {
+    const radius=a=>r*(1+.028*Math.cos(6*a)+.019*Math.sin(3*a+i)+.046*Math.sin(2*a+y));
+    steps.push({x,y,r,radius});
+  }
+  // Put one step edge through the reference molecule.
+  const bias=steps[7].radius(0);
+  for(const step of steps) {step.x+=4-bias;step.y-=1;}
+  function outline(step) {
+    if(step.path) return step.path;
+    const path=new Path2D();
+    for(let i=0;i<256;i++) {
+      const t=i*Math.PI/128,r=step.radius(t);
+      path.lineTo(r*Math.cos(t),r*Math.sin(t));
+    }
+    path.closePath();
+    return step.path=path;
+  }
+  function inspect(p,px,crystal) {
+    if(px<.2e-9) return iceWater.inspect(p,px<iceWater.pickPixel?5:4,crystal);
+    if(px>1.8e-7) return crystal;
+    for(const step of steps) {
+      const x=p.x*1e6-step.x,y=p.y*1e6-step.y;
+      const u=x-pitch*Math.round(x/pitch),v=y-pitch*Math.round(y/pitch);
+      if(Math.abs(Math.hypot(u,v)-step.radius(Math.atan2(v,u)))<px*4e6)
+        return {...crystal,topic:'iceStep',title:'Growth step',observation:'Illustrative ice surface'};
+    }
+    return crystal;
+  }
+  function paint(c,v,dpr) {
+    const px=v.pixel;
+    if(px>4e-7) return;
+    if(px>.2e-9) {
+      const alpha=refinement(1/px,1/4e-7,1/1e-7)*refinement(px,.2e-9,1e-9);
+      const k=1e-6*dpr/px,w=c.canvas.width/k,h=c.canvas.height/k;
+      const x=v.min.x*1e6,y=v.min.y*1e6;
+      c.save();c.resetTransform();c.globalAlpha=alpha;
+      c.fillStyle='#7798b6';c.fillRect(0,0,c.canvas.width,c.canvas.height);
+      c.scale(k,k);
+      for(const step of steps) {
+        const r=step.r*1.12;
+        const u=step.x-x,a=u+pitch*Math.ceil((-u-r)/pitch);
+        const t=step.y-y,b=t+pitch*Math.ceil((-t-r)/pitch);
+        for(let i=a;i<w+r;i+=pitch) for(let j=b;j<h+r;j+=pitch) {
+          const path=outline(step);
+          c.save();c.translate(i,j);
+          c.fillStyle='#edffff25';c.fill(path);
+          c.lineWidth=2.2*px*1e6;
+          c.strokeStyle='#3d6c9077';c.stroke(path);
+          c.translate(-px*1e6,-px*1e6);
+          c.lineWidth=1.1*px*1e6;c.strokeStyle='#f0fcffd9';c.stroke(path);
+          c.restore();
+        }
+      }
+      c.restore();
+    }
+    drawIceMolecules(c,v,dpr);
+  }
+  return {paint,inspect};
+})();

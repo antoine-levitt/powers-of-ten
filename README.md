@@ -11,7 +11,9 @@ at their mean separation. Keep zooming out to see the
 [Solar System](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-solar).
 Double-tap a small planet marker to approach it. Try zooming in on
 [Saturn’s rings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-rings)
-until the band resolves into separate pieces of ice.
+until the band resolves into separate pieces of ice. Keep going into
+the central [fragment](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-ringIce)
+to see an [ice crystal](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-iceCrystal).
 
 At the [house](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-house),
 zoom in to see the living room. The roof fades as the house fills the
@@ -165,8 +167,15 @@ The [crop rows](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-crop
 and [saplings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-saplings)
 both lead into the leaf model.
 At close range you can pan from one plant to another. The spacing
-between crop rows is 40 cm in the model. Snow shows H₂O molecules without an
-ice lattice. The Namib shore has its own example. Close-up textures can repeat, with a narrow overlap at the edges.
+between crop rows is 40 cm in the model. Snow and a fragment in Saturn’s
+rings share an example of [growth steps](https://pmc.ncbi.nlm.nih.gov/articles/PMC2993344/)
+and one projected layer of [hexagonal ice](https://www.its.caltech.edu/~atomic/snowcrystals/ice/ice.htm).
+The steps illustrate laboratory observations. The model arranges the
+oxygen centres in six-sided rings and uses isolated H₂O symbols for
+legibility. It omits hydrogen ordering and the other layers of the crystal.
+
+The Namib shore has its own example. Close-up textures can repeat,
+with a narrow overlap at the edges.
 
 At ground level `earth.js` stores a geographic anchor and starts measuring
 distances in the local sample. The camera can keep a subnanometre offset

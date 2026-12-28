@@ -5,10 +5,10 @@ const atlasBranches=[
   {
     title:'Solar System & Earth',colour:'#245d82',
     roots:'solar',
-    limits:'The map invents local detail. Streets and roofs lead to concrete. One roof fades to reveal a furnished room. Snow skips the ice lattice.',
+    limits:'The map invents local detail. Streets and roofs lead to concrete. One roof fades to reveal a furnished room. Ice shows one layer of the crystal.',
     children:{
       solar:'sun inner jovian saturn uranus neptune',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
-      saturn:'rings',rings:'ringIce',
+      saturn:'rings',rings:'ringIce',ringIce:'iceCrystal',iceCrystal:'iceStep @water',
       earthMoon:'earth moon',earth:'europe woodland farm city desert shore sea snow',europe:'france',
       woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
@@ -16,7 +16,7 @@ const atlasBranches=[
       person:'hand',hand:'fingerprint',fingerprint:'sweatPore corneocyte',sweatPore:'@water',
       desert:'dune',dune:'ripple',ripple:'duneGrain',duneGrain:'@quartz',
       shore:'waterline pool',waterline:'contact',contact:'@water @quartz',pool:'@water',
-      sea:'bubble @water',bubble:'airWater',airWater:'@water',snow:'@water'
+      sea:'bubble @water',bubble:'airWater',airWater:'@water',snow:'@iceCrystal'
     }
   },
   {

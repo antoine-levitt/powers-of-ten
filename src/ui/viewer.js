@@ -39,7 +39,7 @@ const specimens = {
         loadImage('assets/leaf/epidermis-preview.webp?v=b17565454ea9',signal),
         loadImage('assets/earth/overview.webp?v=46e9f034059d',signal)
       ]);
-      return solarSystem(withAtoms(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
+      return withAtoms(solarSystem(onEarth(forestFloor({...makeLeaf(),maps:{preview,relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
     },
     renderer:atlasRenderer
   }
@@ -417,6 +417,8 @@ function start() {
     if(location.hash && location.hash!==path) history.pushState(null,'',path);
     previousTap=null;
     clearPoint();
+    if(camera.centre.site?.atom && inSpace(camera.centre.site.source))
+      camera.place(camera.centre.site.source,camera.middle,scene.maxZoom);
     if(inSpace(camera.centre)) {
       if(wideHome==='earth') return travel('earth');
       camera.place(scene.globe.start,camera.middle,camera.earthZoom);
@@ -440,7 +442,8 @@ function start() {
     const from=camera.centre;
     const {target,pixel}=scene.space.view(topic,camera);
     const start=performance.now(),z=camera.z,to=Math.log10(camera.base/pixel);
-    const dx=target.x-from.x,dy=target.y-from.y;
+    const offset=camera.navigation.offset(from,target,camera.pixel);
+    const {x:dx,y:dy}=offset;
     // As the view widens, translate by a fraction of the visible width.
     // Linear interpolation would lose a small planet on the first frame.
     const short=Math.min(camera.w,camera.h);
@@ -458,7 +461,7 @@ function start() {
       const progress=(camera.base*10**-zoom-near)/(far-near || 1);
       const fraction=leaving ? progress : 1-progress;
       const k=split===0 || split===1 ? fraction : leaving ? fraction/2 : .5+fraction/2;
-      camera.place({...target,x:from.x+dx*k,y:from.y+dy*k},camera.middle,zoom);
+      camera.place({site:from.site,x:from.x+dx*k,y:from.y+dy*k},camera.middle,zoom);
     }
     if(reduced.matches) move(1);
     else animation=now=>{

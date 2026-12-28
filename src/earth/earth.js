@@ -116,19 +116,19 @@ const landscapeViews=[
 
 function snowfield(land,absolute) {
   const snow=terrain.scene('snow','Snowfield','Earth');
-  const ice=terrain.scene('water','Water · H₂O','Earth','Snowfield');
-  function context(px) {return px<.013e-9 ? ice : snow;}
+  const ice=terrain.scene('iceCrystal','Ice crystal','Earth','Snowfield');
+  function context(px) {return px<3e-7 ? ice : snow;}
   function inspect(p,px) {
-    if(px>1e-7) return snow;
-    return {...water.inspect(p,px<water.pickPixel ? 5 : px<.2e-9 ? 4 : 3,snow),illustration:true};
+    if(px>3e-7) return snow;
+    return {...iceSurface.inspect(p,px,ice),illustration:true};
   }
   function paint(c,v,dpr,p,alpha,moving) {
     c.globalAlpha=1;
-    if(v.pixel>1e-9/16) land.paint(c,{...v,defer:null},dpr,absolute(p),1,moving);
+    if(v.pixel>1e-7) land.paint(c,{...v,defer:null},dpr,absolute(p),1,moving);
     else {c.fillStyle='#cee3ef';c.fillRect(0,0,c.canvas.width,c.canvas.height);}
-    drawWater(c,v,dpr);
+    iceSurface.paint(c,v,dpr);
   }
-  return {paint,context,inspect,maxLabelPixel:1e-7,regionalOnly:true,mapAbove:1e-9};
+  return {paint,context,inspect,maxLabelPixel:1e-7,regionalOnly:true,mapAbove:4e-7};
 }
 
 // Metres per CSS pixel. These are transitions between coordinate
@@ -183,7 +183,7 @@ function onEarth(leaf,sheet) {
   function materialSite(kind,p) {
     let focus=origin;
     if(kind==='sea' || kind==='snow') {
-      const oxygen=water.molecules[0];
+      const oxygen=(kind==='snow'?iceWater:water).molecules[0];
       focus={x:oxygen.x*1e-9,y:oxygen.y*1e-9};
     } else if(kind!=='wood') focus=leaf.floor.detail.silicon;
     return {x:p.x,y:p.y,kind,focus};
@@ -517,7 +517,7 @@ function earthGuide(add) {
     'The model shows the young trees from above and leaves out the taller trees. Three branching patterns repeat, with small variations in the distance between trunks. The plants are examples from a temperate woodland.');
   add('snow','A snowfield is a continuous expanse of snow. Wind moves loose snow across the surface and builds long ridges.',
     'Fresh snow contains many small ice crystals separated by air. Light scatters repeatedly at their surfaces, which makes the snow appear white. Under the weight of later snowfalls, the spaces between grains can shrink and the snow can turn to ice.',
-    'Bright regions in the satellite image suggest snow or ice. The ridges, shadows and rounded grains are invented. The molecular view illustrates H₂O and omits the crystal structure of ice.');
+    'Bright regions in the satellite image suggest snow or ice. The ridges, shadows and rounded grains are invented. The molecular view shows a single layer of a hexagonal ice crystal.');
   cityGuide(add,example,naturalEarth);
   add('woodland','A forest is a community of trees and the organisms that live among them.',
     'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',

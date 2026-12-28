@@ -12,6 +12,7 @@ function solarSystem(parent) {
   const jovian=terrain.scene('jovian','Jupiter and its moons','Solar System');
   const rings=terrain.scene('rings','Rings of Saturn','Solar System','Saturn');
   const ice=terrain.scene('ringIce','Ice fragment','Saturn','Rings of Saturn');
+  const crystal=terrain.scene('iceCrystal','Ice crystal','Rings of Saturn','Ice fragment');
   const scenes=new Map();
   for(const b of solarBodies) {
     const group=b===worlds.earth || b.host===worlds.earth ? pair :
@@ -25,7 +26,8 @@ function solarSystem(parent) {
   const zoomFor=(c,span)=>Math.log10(c.base*short(c)/span);
   const fit=(c,width)=>width/Math.min(c.w*.89,Math.max(c.h*.51,c.h-285));
   function view(topic,c) {
-    const frame=inSpace(c.centre)?c.centre.site:site(c.centre?globe.absolute(c.centre):globe.start);
+    const from=c.centre?.site?.source ?? c.centre;
+    const frame=site(inSpace(from)?from.site.facing:from?globe.absolute(from):globe.start);
     const b=worlds[topic];
     let point=b,pixel;
     if(topic==='earth') pixel=parent.overview(c.w,c.h);
@@ -38,6 +40,10 @@ function solarSystem(parent) {
     } else if(topic==='solar' || topic==='inner') {
       point=worlds.sun;
       pixel=fit(c,(topic==='solar'?61:3.14)*astronomicalUnit);
+    } else if(topic==='iceCrystal' || topic==='iceStep') {
+      frame.ring=saturnRings.focus;
+      point={x:0,y:0};
+      pixel=(topic==='iceStep'?27e-6:3.6e-9)/short(c);
     } else if(topic==='rings' || topic==='ringIce') {
       point=saturnRings.focus;
       pixel=(topic==='rings'?55e6:7)/short(c);
@@ -46,13 +52,19 @@ function solarSystem(parent) {
     return {target:{site:frame,x:point.x,y:point.y},pixel};
   }
   function project(p,frame) {
-    if(inSpace(p)) return {...p,site:frame};
+    if(inSpace(p)) {
+      const a=p.site.ring ?? {x:0,y:0},b=frame.ring ?? {x:0,y:0};
+      // Subtract origins first. Adding an absolute orbital position to
+      // the local offset before subtraction would erase the offset.
+      return {x:(a.x-b.x)+p.x,y:(a.y-b.y)+p.y,site:frame};
+    }
     return {...globe.screen(frame.facing,globe.absolute(p)),site:frame};
   }
   function ground(p) {
     return inSpace(p)?globe.offset(p.site.facing,p.x,p.y):p;
   }
   function closest(p,range=Infinity,pixel=0) {
+    if(p.site?.ring) return range===Infinity ? worlds.saturn : undefined;
     let found;
     for(const b of solarBodies) {
       const d=distanceFrom(p,b);
@@ -62,18 +74,19 @@ function solarSystem(parent) {
   }
   function navigation(c) {
     const nav=parent.navigation(c);
-    const plane=(p,z)=>z<c.earthZoom-1e-10 || inSpace(p) && distanceFrom(p,worlds.earth)>R;
+    const plane=(p,z)=>z<c.earthZoom-1e-10 || inSpace(p) && (p.site.ring || distanceFrom(p,worlds.earth)>R);
     function minSpan(p) {
       if(!inSpace(p)) return nav.minSpan(p);
+      if(p.site.ring) return saturnRings.particle(p)?0:1;
       const b=closest(p);
       if(b===worlds.earth && distanceFrom(p,b)<=R) return 0;
-      if(b===worlds.saturn && saturnRings.contains(p)) return 1;
+      if(b===worlds.saturn && saturnRings.contains(p)) return saturnRings.particle(p)?0:1;
       // Preserve a nearby landmark when the user aims at empty sky.
       const gap=Math.max(0,distanceFrom(p,b)-b.r);
       return Math.max(2.2*gap,b===worlds.earth?2*R:.75*b.r);
     }
     function limit(p,z) {
-      if(!plane(p,z)) return nav.limit(ground(p),z);
+      if(!plane(p,z) || p.site?.ring || inSpace(p) && saturnRings.contains(p)) return z;
       return Math.min(z,zoomFor(c,1));
     }
     function place(centre,p,dx,dy,px) {
@@ -83,7 +96,13 @@ function solarSystem(parent) {
       }
       if(!inSpace(p) && !dx && !dy)
         return {x:0,y:0,site:site(globe.absolute(p))};
-      const frame=inSpace(p)?p.site:inSpace(centre)?centre.site:site(globe.absolute(centre));
+      let frame=inSpace(p)?p.site:inSpace(centre)?centre.site:site(globe.absolute(centre));
+      if(px*short(c)<1.25 && (frame.ring || inSpace(p) && saturnRings.contains(p))) {
+        if(!frame.ring) frame={...frame,ring:saturnRings.origin(p)};
+        const q=project(p,frame);
+        return {x:q.x-dx,y:q.y-dy,site:frame};
+      }
+      if(frame.ring) frame=site(frame.facing);
       const q=project(p,frame);
       const edge=32*astronomicalUnit;
       const clamp=(a,b)=>Math.max(b-edge,Math.min(b+edge,a));
@@ -103,16 +122,23 @@ function solarSystem(parent) {
     encode(p) {
       if(!inSpace(p)) return parent.address.encode(p);
       const {x,y}=p.site.facing;
-      return [{x:p.x,y:p.y},{type:'space',x,y}];
+      const frames=[{x:p.x,y:p.y}];
+      if(p.site.ring) frames.push({type:'ring',...p.site.ring});
+      frames.push({type:'space',x,y});
+      return frames;
     },
     decode(span,frames) {
-      const [p,f]=frames;
+      const p=frames[0],f=frames.at(-1),ring=frames[1]?.type==='ring'?frames[1]:null;
       if(f?.type!=='space') return parent.address.decode(span,frames);
-      if(frames.length!==2 || span<.999 || span>2.001*orbitSpan ||
+      if(ring && (span>100 || !saturnRings.contains({x:ring.x+p.x,y:ring.y+p.y}) ||
+          Math.max(Math.abs(p.x),Math.abs(p.y))>1e4)) return;
+      if(frames.length!==(ring?3:2) || !ring && span<.999 || span>2.001*orbitSpan ||
         Math.max(Math.abs(f.x),Math.abs(f.y))>5e7 ||
         Math.max(Math.abs(p.x),Math.abs(p.y))>34*astronomicalUnit) return;
       return (c,z)=>{
-        c.place({...p,site:site({x:f.x,y:f.y})},c.middle,z);
+        const frame=site({x:f.x,y:f.y});
+        if(ring) frame.ring={x:ring.x,y:ring.y};
+        c.place({...p,site:frame},c.middle,z);
         return true;
       };
     }
@@ -126,6 +152,7 @@ function solarSystem(parent) {
   }
   function neighbourhood(c) {
     const p=c.centre,span=c.pixel*short(c);
+    if(p.site.ring) return 'saturn';
     const area=region(p,span);
     if(area===pair || area===jovian) return area.topic;
     if(span<4e9 && distanceFrom(p,worlds.saturn)<saturnRings.outer+span) return 'saturn';
@@ -147,6 +174,10 @@ function solarSystem(parent) {
   function inspect(p,level) {
     if(!inSpace(p)) return parent.inspect(p,level);
     const px=level.pixel,b=closest(p,Infinity,px);
+    if(p.site.ring) {
+      if(!saturnRings.particle(p)) return rings;
+      return px<.000012?iceSurface.inspect(p,px,crystal):ice;
+    }
     if(b===worlds.saturn && saturnRings.contains(p))
       return px<.06 && saturnRings.particle(p)?ice:rings;
     if(distanceFrom(p,b)<=Math.max(b.r,px*7)) return detail(b,p);
@@ -158,6 +189,7 @@ function solarSystem(parent) {
   function context(c,hit,p=c.centre) {
     if(!inSpace(p)) return parent.context(c,hit,p);
     const span=c.pixel*short(c),b=closest(p);
+    if(p.site.ring) return hit===rings?rings:c.pixel<.000012?crystal:ice;
     if(b===worlds.saturn && span<140e6 && saturnRings.contains(p))
       return span<12 && hit.topic==='ringIce'?ice:rings;
     if(span<b.r*(b===worlds.saturn?10:9) && distanceFrom(p,b)<b.r+span*.43)
@@ -168,11 +200,18 @@ function solarSystem(parent) {
   function* labelPoints(c) {
     if(!inSpace(c.centre)) return yield* parent.labelPoints(c);
     const site=c.centre.site;
+    if(site.ring) return;
     for(const {x,y,title} of solarBodies) yield {x,y,site,title};
     if(c.pixel<3e6) yield {...saturnRings.focus,site,title:rings.title};
   }
   function labelAt(p,px,gaps,anchor) {
     if(!inSpace(p)) return parent.labelAt(p,px,gaps,anchor);
+    if(p.site.ring) {
+      if(px>1.8e-7) return;
+      const hit=inspect(p,{pixel:px});
+      if(hit.offsetAtom || hit.topic==='iceStep') {anchor.detail=hit;return hit.title;}
+      return;
+    }
     if(!anchor?.landmark) return;
     const b=closest(p),ring=anchor.landmark===rings.title;
     const hit=ring?rings:scenes.get(b);
@@ -182,7 +221,10 @@ function solarSystem(parent) {
     anchor.detail=ring?hit:detail(b,p);
     return hit.title;
   }
-  return {...parent,navigation,address,context,stage,inspect,labelPoints,labelAt,space:{view,closest,neighbourhood,approach}};
+  const absolute=p=>inSpace(p)?p.site.facing:globe.absolute(p);
+  const relative=(p,frame)=>frame?.space ? project(p,frame) : globe.relative(ground(p),frame);
+  return {...parent,globe:{...globe,absolute,relative},navigation,address,context,stage,inspect,
+    labelPoints,labelAt,space:{view,closest,neighbourhood,approach}};
 }
 function spaceGuide(add) {
   solarGuide(add);

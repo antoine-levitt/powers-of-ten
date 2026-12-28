@@ -48,28 +48,52 @@ const saturnRings=(()=>{
     }
     return pieces;
   }
-  function particle(p) {
-    const dx=p.x-focus.x,dy=p.y-focus.y;
-    for(const q of sample()) {
-      const x=dx-q.x,y=dy-q.y;
-      if((x-period*Math.round(x/period))**2+(y-period*Math.round(y/period))**2<=q.r*q.r) return q;
-    }
+  // At close range keep coordinates relative to the nearest repeat of
+  // the ice sample. An astronomical coordinate cannot resolve an atom.
+  function origin(p) {
+    return {x:focus.x+period*Math.round((p.x-focus.x)/period),
+            y:focus.y+period*Math.round((p.y-focus.y)/period)};
   }
-  function ice(c,i,x,y,r) {
-    c.save();c.translate(x,y);c.scale(r,r);
-    const seed=terrain.hash(i,341);
-    c.rotate((seed%100-50)*.009);
-    c.scale(.62+(seed>>>16)/172000,1);
-    const pts=[];
+  function shape(q,i) {
+    if(q.shape) return q.shape;
+    const seed=terrain.hash(i,341),angle=(seed%100-50)*.009;
+    const stretch=.62+(seed>>>16)/172000,pts=[];
     for(let j=0;j<12;j++) {
       const t=j*Math.PI/6,k=.72+(terrain.hash(i,j)%280)*.001;
       pts.push([k*Math.cos(t),k*Math.sin(t)]);
     }
+    const path=new Path2D();
+    for(const a of pts) path.lineTo(...a);
+    path.closePath();
+    return q.shape={pts,path,angle,stretch,seed};
+  }
+  // Share the outline and the repeat convention between the mask and
+  // the picker. After switching frames one repeat exceeds the viewport.
+  function* nearby(p,reach=0) {
+    const dx=p.site?.ring?p.x:p.x-focus.x,dy=p.site?.ring?p.y:p.y-focus.y;
+    const wrap=d=>d-period*Math.round(d/period);
+    for(const [i,q] of sample().entries()) {
+      const x=wrap(dx-q.x),y=wrap(dy-q.y);
+      if(x*x+y*y<=(q.r+reach)**2) yield {q,x,y,...shape(q,i)};
+    }
+  }
+  let pen;
+  function particle(p) {
+    for(const {q,x,y,path,angle,stretch} of nearby(p)) {
+      const cs=Math.cos(angle),sn=Math.sin(angle);
+      pen??=document.createElement('canvas').getContext('2d');
+      if(pen.isPointInPath(path,(cs*x+sn*y)/(q.r*stretch),(cs*y-sn*x)/q.r)) return q;
+    }
+  }
+  function ice(c,i,x,y,r) {
+    c.save();c.translate(x,y);c.scale(r,r);
+    const {pts,angle,stretch,seed}=shape(pieces[i],i);
+    c.rotate(angle);c.scale(stretch,1);
     const face=(pts,fill)=>{
       c.beginPath();for(const p of pts) c.lineTo(...p);
       c.closePath();c.fillStyle=fill;c.fill();
     };
-    face(pts,'#99a5b0');
+    face(pts,'#99a5b0');c.clip();
     for(let j=0;j<12;j++) face([pts[j],pts[(j+1)%12],[-.26,-.27]],
       ['#7b8498','#556780','#3f5166','#626d84','#959eaf','#c7d0d5',
        '#e5eceb','#fcf8ec','#edece5','#dce3e5','#b6c1ca','#91a3b8'][j]);
@@ -89,7 +113,8 @@ const saturnRings=(()=>{
   function chunks(c,p,step) {
     const {width:w,height:h}=c.canvas;
     const local=a=>a-period*Math.floor(a/period);
-    const left=local(p.x-focus.x-w*step/2),top=local(p.y-focus.y-h*step/2);
+    const base=p.site?.ring ? {x:0,y:0} : focus;
+    const left=local(p.x-base.x-w*step/2),top=local(p.y-base.y-h*step/2);
     const size=period/step;
     const render=(ctx,k,x,y,width,height)=>{
       for(const [i,q] of sample().entries()) {
@@ -167,5 +192,74 @@ const saturnRings=(()=>{
       c.save();c.globalAlpha=resolve*alpha;chunks(c,p,step);c.restore();
     }
   }
-  return {draw,contains,coordinates,focus,particle,outer};
+  // Camera-sized mask. Once the view fits within a fragment, avoid
+  // sending the whole metre-sized polygon to Canvas at atomic zoom.
+  function mask(c,p,step) {
+    const {width:w,height:h}=c.canvas,reach=.5*Math.hypot(w,h)*step;
+    const clip=new Path2D();
+    let any=false;
+    for(const {q,x,y,path,angle,stretch} of nearby(p,reach)) {
+      if(Math.hypot(x,y)+reach<q.r*stretch*.69) return true;
+      const matrix=new DOMMatrix().translate(w/2-x/step,h/2-y/step)
+        .rotate(angle*180/Math.PI).scale(q.r*stretch/step,q.r/step);
+      clip.addPath(path,matrix);
+      any=true;
+    }
+    if(any) c.clip(clip);
+    return any;
+  }
+  // Raster reductions when many grains fit, exact outlines close up.
+  let grain;
+  function crystalGrains(c,v,step) {
+    const size=768,pitch=.008;
+    if(!grain) {
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=size;
+      const g=tile.getContext('2d'),cells=[];
+      g.fillStyle='#9eb5cf';g.fillRect(0,0,size,size);
+      periodicCells(size,15,583,({x,y,path,t})=>{
+        const color='hsl('+(206+18*t)+' 39% '+(71+21*t)+'%)';
+        g.fillStyle=color;g.fill(path(.99));g.strokeStyle='#ffffffba';g.stroke(path(.98));
+        if(x>=0 && x<size && y>=0 && y<size)
+          cells.push({x,y,color,body:path(.99),rim:path(.98)});
+      });
+      grain={image:filteredImage(tile),cells};
+    }
+    const {width:w,height:h}=c.canvas;
+    const k=pitch/(step*size),x=v.min.x*size/pitch,y=v.min.y*size/pitch;
+    c.save();
+    c.globalAlpha=refinement(1/v.pixel,1/.00025,1/.000018);
+    if(k<1.6) {
+      const tile=grain.image(size*k);
+      const fill=c.createPattern(tile,'repeat');
+      fill.setTransform(new DOMMatrix().translate(-(x%size)*k,-(y%size)*k).scale(k*size/tile.width));
+      c.fillStyle=fill;c.fillRect(0,0,w,h);
+    } else {
+      c.fillStyle='#9eb5cf';c.fillRect(0,0,w,h);
+      c.scale(k,k);c.strokeStyle='#ffffffba';
+      const reach=2*size/15;
+      for(const cell of grain.cells) {
+        const a=size*Math.ceil((x-cell.x-reach)/size)-x;
+        const b=size*Math.ceil((y-cell.y-reach)/size)-y;
+        for(let i=a;i+cell.x<w/k+reach;i+=size) for(let j=b;j+cell.y<h/k+reach;j+=size) {
+          c.save();c.translate(i,j);c.fillStyle=cell.color;
+          c.fill(cell.body);c.stroke(cell.rim);c.restore();
+        }
+      }
+    }
+    c.restore();
+  }
+  function closeup(c,v,dpr) {
+    const {width:w,height:h}=c.canvas,step=v.pixel/dpr;
+    const p={x:v.min.x+w*step/2,y:v.min.y+h*step/2,site:v.site};
+    c.save();c.resetTransform();
+    c.fillStyle='#040a15';c.fillRect(0,0,w,h);
+    if(v.pixel>.000018) chunks(c,p,step);
+    if(v.pixel<.00025 && mask(c,p,step)) {
+      if(v.pixel>1e-7) crystalGrains(c,v,step);
+      iceSurface.paint(c,v,dpr);
+    }
+    c.restore();
+  }
+  return {draw,closeup,contains,coordinates,focus,origin,particle,outer};
 })();

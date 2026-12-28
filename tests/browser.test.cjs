@@ -2212,6 +2212,7 @@ test('atlas tree covers the search index once and follows shared branches',
   await page.tap('button[aria-label="Branches of Earth and Moon"]');
   await page.tap('button[aria-label="Branches of Earth"]');
   await page.tap('button[aria-label="Branches of Snowfield"]');
+  await page.tap('[data-target=iceCrystal]:visible');
   await page.tap('[data-target=water]:visible');
   await page.tap('[data-topic=water]');
   await page.waitForSelector('#atlas-map',{state:'hidden'});
@@ -2765,4 +2766,58 @@ test('dragging across a local detail limit preserves scale, pinch direction and 
     return [];
   });
   assert.deepEqual(result,[]);
+});
+
+test('an ice fragment keeps molecular offsets across astronomical and atomic frames',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:780},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4500);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-ringIce');
+  await page.waitForSelector('#stage span:text-is("Ice fragment")');
+  const results=await page.evaluate(()=>{
+    const {scene}=specimens.leaf;
+    const c=new Camera(scene);c.resize(390,780);
+    const {target,pixel}=scene.space.view('ringIce',c);
+    const at=(p,span)=>c.move(p,c.middle,Math.log10(c.base*c.w/span));
+    c.place(target,c.middle,Math.log10(c.base/pixel));
+    const cameraTopic=q=>scene.inspect(q.centre,scene.stage(q.pixel,q.centre)).topic;
+    const issues=[];
+    for(const span of [3,.82,.001,4e-7,1.3e-9,1.2e-10,1.3e-14]) {
+      at(c.centre,span);
+      const link=atlasLocation.parse(atlasLocation.link(c),scene);
+      const other=link && atlasLocation.restore(scene,1280,720,link);
+      if(Math.abs(c.pixel*c.w/span-1)>1e-7 || !other ||
+         Math.abs(other.pixel*720/span-1)>1e-7 || cameraTopic(other)!==cameraTopic(c))
+        issues.push(['round trip',span,c.pixel,other?.pixel]);
+    }
+    if(c.centre.site.atom?.name!=='Oxygen-16') issues.push(['oxygen',cameraTopic(c)]);
+    const projected=c.screen(target);
+    if(!(Math.hypot(projected.x-c.middle.x,projected.y-c.middle.y)<.01))
+      issues.push(['lost orbital anchor',projected]);
+    at(c.centre,1.1e-9);
+    const h=iceWater.molecules[0].atoms[0];
+    const point={x:h.x*1e-9,y:h.y*1e-9,site:c.centre.site};
+    at(point,2e-10);
+    if(c.centre.site.atom?.symbol!=='H') issues.push(['hydrogen',cameraTopic(c)]);
+    at(c.centre,1e-14);
+    const link=atlasLocation.link(c);
+    const d=atlasLocation.restore(scene,390,780,atlasLocation.parse(link,scene));
+    if(d.centre.site.atom?.symbol!=='H') issues.push('restored hydrogen');
+    at(d.centre.site.source,1.1e-9);
+    if(Math.hypot(c.centre.x-point.x,c.centre.y-point.y)>1e-17) issues.push('lost O–H offset');
+    at(c.centre,7);
+    if(c.centre.site.ring || Math.hypot(c.centre.x-target.x,c.centre.y-target.y)>.0005)
+      issues.push('wrong fragment');
+    return {link,issues};
+  });
+  assert.deepEqual(results.issues,[]);
+  await page.goto(atlasURL+'#'+results.link.split('#')[1]);
+  await page.waitForSelector('#atom-key strong:has-text("Hydrogen")');
+  await page.tap('#home');
+  await page.waitForSelector('#stage span:text-is("Earth")');
+  assert.deepEqual(errors,[]);
 });

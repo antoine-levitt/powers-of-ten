@@ -60,7 +60,9 @@ const solarTopics=[
     b===worlds.moon?'satellite lunar craters maria':b===worlds.sun?'star fusion photosphere':
     b.host===worlds.jupiter?'galilean moon satellite jupiter':'planet']),
   ['rings','Rings of Saturn','ice particles Cassini division B ring'],
-  ['ringIce','Ice fragment','Saturn ring particle']
+  ['ringIce','Ice fragment','Saturn ring particle'],
+  ['iceCrystal','Ice crystal','water frozen hexagonal ice snow H2O'],
+  ['iceStep','Growth step','ice terrace layer crystal surface']
 ];
 const spaceFacts={
   sun:['The Sun is a star. Its gravity keeps the planets in orbit.',
@@ -135,5 +137,13 @@ function solarGuide(add) {
     ['Ring boundaries · USGS','https://planetarynames.wr.usgs.gov/Page/Rings?rings=saturn']);
   add('ringIce','Individual pieces of ice orbit Saturn. From far away their reflected light blends into a continuous band.',
     'Ring material ranges from fine dust to blocks many metres across. Even in the broad main rings, the layer of particles is typically only about ten metres thick.',
-    'This sample represents a few sizes of ice in a single layer. It omits dust, collisions and orbital motion. The shapes and spacing are invented.',rings);
+    'This sample represents a few sizes of ice in a single layer. It omits dust, collisions and orbital motion. The shapes and spacing are invented. We choose a fragment of crystalline water ice for the close-up.',rings);
+  add('iceStep','A crystal can grow one layer at a time. The edge of a partly formed layer is called a growth step.',
+    'Water molecules can attach to a step and extend the layer sideways. On a flat face of hexagonal ice, a single step can be just 0.37 nanometres high.',
+    'The shapes show how layers can spread over a growing crystal in a laboratory. We exaggerate the contrast at each edge. The same example is used for snow and ring ice. It does not imply these features have been observed on Saturn’s ring particles.',
+    ['Microscopy of ice growth · Sazaki et al.','https://pmc.ncbi.nlm.nih.gov/articles/PMC2993344/']);
+  add('iceCrystal','In the most common form of ice on Earth, water molecules form a repeating network of six-sided rings.',
+    'Each oxygen has four neighbouring oxygens arranged around it like the corners of a tetrahedron. This open structure helps explain why ordinary ice is less dense than liquid water.',
+    'We project one layer of hexagonal ice onto the screen. The oxygen positions show its symmetry. The bent H₂O symbols use the geometry of an isolated molecule. Their orientations are chosen for readability and do not show the hydrogen bonds between layers.',
+    ['The structure of ice · Caltech','https://www.its.caltech.edu/~atomic/snowcrystals/ice/ice.htm']);
 }
