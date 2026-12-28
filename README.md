@@ -40,7 +40,7 @@ At any [house](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-house
 zoom in to see the living room. The roof fades as the house fills the
 screen. The
 [potted plant](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pot)
-on the table has leaves you can follow down to atoms. All houses share one floor plan and garden.
+on the table has leaves you can follow down to atoms. Houses and flats share a furnished room and garden. Taller buildings cast longer shadows.
 
 A [person in the garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
 is lying on a [woven blanket](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fabric).
@@ -62,7 +62,7 @@ or [forest](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-woodland
 
 On a phone, pinch to zoom or double-tap and hold the second tap.
 Slide down to zoom in and up to zoom out. Two quick taps zoom in 3×.
-Press and hold a label or object to inspect it. The trail at the bottom
+Tap a label or press and hold an object to inspect it. The trail at the bottom
 right describes the scene around the centre of the screen. Tap it to read
 about that scene. For example, in the [magnesium view](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
 the current scene is Chlorophyll a. Choose **Inspect pin** in the article
@@ -195,7 +195,15 @@ the 2024 MODIS survey. The satellite photograph and the classification
 are independent. `landscape.js` varies the boundaries locally and adds
 small patches of woodland to fields. Streets, buildings and individual
 plants are invented. The geographic survey is too coarse to locate
-them. Local scenes reuse representative materials.
+them. The [roads](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-road)
+join nearby settlements and meet through streets at the edge of town.
+The survey identifies [needleleaf](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-needleleaf)
+and [evergreen broadleaf](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-evergreen)
+forests. For bare ground we use nearby ice, latitude and the size of the
+barren area to choose between sand and [exposed rock](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-outcrop).
+
+Local scenes reuse representative materials. A [grass blade](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-grass)
+in a meadow or on a lawn leads to a strip of green leaf cells.
 The [crop rows](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cropRows)
 and [saplings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-saplings)
 both lead into the leaf model.

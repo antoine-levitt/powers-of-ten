@@ -725,12 +725,11 @@ function start() {
           travel(scene.space.approach(body,camera.pixel));
         else zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
       } else {
-        if(e.pointerType!=='touch' && !compact.matches) {
-          // A reset or wheel event can change the camera before its next
-          // paint. Never project the old labels into the new view.
-          const label=camera.centre===lastCentre ? labels.hit(tap,camera) : null;
-          inspect(tap,true,label);
-        }
+        // A map tap dismisses the card on touch screens. A caption
+        // is an explicit target, even on a compact desktop window.
+        const mobile=e.pointerType==='touch' || compact.matches;
+        const label=camera.centre===lastCentre ? labels.hit(tap,camera,mobile) : null;
+        if(label || !mobile) inspect(tap,true,label);
         previousTap={...tap,time:e.timeStamp,type:e.pointerType};
       }
     } else if(e.type==='pointerup') {

@@ -271,6 +271,13 @@ topic and trail in `frames.json`. A changed topic or trail fails the run,
 as does a mean absolute difference above 0.5 per RGBA channel on the
 0–255 scale. Inspect both images when the change is intentional.
 
+For a timed sample use `ATLAS_PROFILE=1 node tests/journeys.cjs /tmp/atlas-profile - junction lawn pine`.
+The extra `profile.json` records each view link, horizontal span in metres,
+first draw and median of three warm redraws in milliseconds. These are
+synchronous Canvas 2D measurements at 390 × 720, including a one-pixel
+readback. The first draw can include asset loading. The interactive viewer
+uses previews and background refinement, so measure gesture latency separately.
+
 The `coast` route crosses the satellite blend in both directions. The
 `swell` and `dunes` routes cover the intervals between the map and the
 first visible waves and dunes. Compare stops on either side of a change

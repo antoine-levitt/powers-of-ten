@@ -44,7 +44,10 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
     }};
     if(key==='silicon') {
       const atom=sites.findLast(a=>a.el==='Si');
-      fields[key].focus={x:atom.x*1e-9,y:atom.y*1e-9};
+      fields[key].focus=(offset=0)=>({
+        x:(atom.x+w*Math.round(offset/w))*1e-9,
+        y:(atom.y+h*Math.round(offset/h))*1e-9
+      });
     }
   }
 

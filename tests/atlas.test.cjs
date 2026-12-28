@@ -166,7 +166,7 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
 });
 
 const drawing=['src/engine/camera.js','src/engine/interactive.js','src/engine/detail.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
-const landscapes=['src/earth/terrain.js','src/earth/landscape.js','src/earth/desert.js','src/earth/shore.js','src/forest/meadow.js','src/forest/tree.js','src/earth/city.js','src/human/figure.js','src/human/fingerprint.js','src/human/cotton.js','src/human/materials.js','src/human/person.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const landscapes=['src/earth/terrain.js','src/earth/roads.js','src/earth/landscape.js','src/earth/desert.js','src/earth/shore.js','src/forest/meadow.js','src/forest/tree.js','src/earth/city.js','src/human/figure.js','src/human/fingerprint.js','src/human/cotton.js','src/human/materials.js','src/human/person.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/../src/earth/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
   coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/../assets/earth/cover.js','utf8')+'\n;coverRuns')});
@@ -585,7 +585,7 @@ test('map passes increase in resolution and cover exactly the same world rectang
 test('each landscape has a drawing at every scale and only complete maps go to the worker',()=>{
   const {onEarth,landscapeViews}=makeEarth;
   const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
-    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0}}}});
+    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0},outcrop:{x:0,y:0}}}});
   const {globe}=scene,visited=new Set();
   const anchors=landscapeViews.map(([name,,lon,lat,,,east=0])=>{
     const p=globe.position(lon,lat);
@@ -623,10 +623,11 @@ test('each landscape has a drawing at every scale and only complete maps go to t
 
 test('survey separates built areas and fields from nearby forest and barren ground',()=>{
   const {globe}=makeEarth.onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
-    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0}}}});
+    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0},outcrop:{x:0,y:0}}}});
   const kind=(lon,lat)=>globe.land.kind(globe.position(lon,lat));
   for(const [lon,lat,k] of [[2.61,48.43,'wood'],[2.35,48.86,'city'],[12.48,41.9,'city'],
-       [9.19,45.46,'city'],[4,24,'desert'],[-59.702,-38.609,'farm'],[122,-26,'wild']])
+       [9.19,45.46,'city'],[4,24,'desert'],[8.25,46.55,'outcrop'],[-68,-24,'desert'],
+       [-59.702,-38.609,'farm'],[122,-26,'wild']])
     assert.equal(kind(lon,lat),k,lon+', '+lat);
   function fraction(west,south,width,height,match) {
     let count=0;
@@ -635,5 +636,33 @@ test('survey separates built areas and fields from nearby forest and barren grou
     return count/800;
   }
   assert.ok(fraction(1.25,46.6,2.4,2,'desert')<.005);
+  assert.equal(fraction(6,45,6,2,'desert'),0);
+  assert.ok(fraction(6,45,6,2,'outcrop')>0);
   assert.ok(fraction(9,44,3.8,2,'city')<.2);
+});
+
+test('a country road joins a town street and shares the same position in both map passes',()=>{
+  const scene=makeEarth.onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
+    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0},outcrop:{x:0,y:0}}}});
+  const {globe}=scene;
+  const [,,lon,lat]=makeEarth.landscapeViews.find(([topic])=>topic==='road');
+  const centre=globe.position(lon,lat);
+  const at=p=>scene.inspect(p,scene.stage(.18,p)).topic;
+  assert.equal(at(centre),'road');
+  assert.notEqual(at({...centre,y:centre.y+8}),'road');
+  const bounds={pixel:.18,w:41,h:1,x0:centre.x-20.5*.18,y0:centre.y-.09,dx:.18,dy:.18};
+  function scan(quick) {
+    const data=new Uint8ClampedArray(4*bounds.w);
+    globe.land.prepare(bounds,centre,quick)(data,0,centre.y);
+    return data;
+  }
+  const pixels=scan(false);
+  assert.ok(pixels[20*4+3]===255 && pixels[20*4+2]>pixels[20*4]);
+  const entrance=globe.position(2.45065625,48.65918461);
+  const crossing=new Set();
+  for(let i=-20;i<=60;i++) crossing.add(at({...entrance,x:entrance.x+i}));
+  assert.deepEqual([...crossing],['street','road']);
+  // Drop the regional cache and regenerate it from a different view.
+  at(globe.position(-93.5,42));
+  assert.deepEqual(scan(true),pixels);
 });

@@ -107,6 +107,10 @@ function forestFields(leaf) {
     // draws all of them in depth order. Clip it once to their union.
     const layers=[];
     for(const z of zones) {
+      // A named feature on a surface can share the underlying tissue.
+      // Keep its inspection mask without clipping or repainting that tissue.
+      const back=layers.at(-1);
+      if(back && !back.path && !back.frame && !z.frame && back.next===z.next) continue;
       if(z.next!=='organelle') layers.push(z);
       else {
         if(layers.at(-1)?.next!=='organelle') layers.push({next:z.next,path:new Path2D()});
@@ -290,8 +294,13 @@ function forestFields(leaf) {
   forestChemistry(api,leaf);
   const composite=fieldComposite(fields,'clod','pores','siliceous');
   const accelerated=pixel=>composite.status==='ready' && pixel>=.3e-6 && pixel<=1.1e-6;
-  const focus=fields.silicon.focus;
-  const silicon={x:focus.x-shift,y:focus.y-shift};
+  function siliconSite(nm) {
+    const focus=fields.silicon.focus(nm);
+    return {x:focus.x-shift,y:focus.y-shift};
+  }
+  // The pebble has a dark grain boundary at the origin. Centre the
+  // exposed rock example on a silicon site inside its central crystal.
+  const silicon=siliconSite(0),outcrop=siliconSite(fields.pebble.size*500);
   const soilOpacity=pixel=>opacity(fields.soil,pixel);
-  return {inspect,paint,fields,silicon,composite,accelerated,soilOpacity,get resident(){return tiles.size;}};
+  return {inspect,paint,fields,silicon,outcrop,composite,accelerated,soilOpacity,get resident(){return tiles.size;}};
 }

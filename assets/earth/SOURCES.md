@@ -52,10 +52,23 @@ python3 bundle.py
 The dominant nonurban cover in each 0.1° cell is stored alongside
 four urban flags at 0.05°. We bridge narrow patches of water surrounded
 by development. The browser perturbs the boundaries and adds smaller
-wooded patches among fields. Barren areas share a sand model, including
-some regions that would have exposed rock. Open vegetation groups
+wooded patches among fields. Open vegetation groups
 grassland, wetland, savanna and scrub. The same sampler drives the worker,
 main canvas and point inspection.
+
+The forest vote groups evergreen broadleaf (IGBP 2) with deciduous
+broadleaf, mixed forest and woody savanna (4, 5 and 8). Within that
+group, a majority of evergreen broadleaf votes selects an evergreen
+stand. Needleleaf forest (1 and 3) has its own vote. Only the dominant
+cover comes from the survey. The plants below the canopy are examples.
+
+MODIS groups barren surfaces together. To choose between two illustrations,
+we use sand where at least one third of the surrounding 15 × 15 cells are
+barren, the surrounding 7 × 7 cells contain no permanent snow or ice and
+the latitude is within 55° of the equator. Other barren cells show
+[exposed rock](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-outcrop).
+This heuristic keeps isolated Alpine outcrops distinct from extensive desert
+terrain. It cannot determine rainfall, elevation or the composition of a rock.
 
 The [sandy shore](../../README.md#sandy-shore) takes its origin from
 the intersection of the Natural Earth land polygon with latitude

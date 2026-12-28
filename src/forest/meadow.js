@@ -20,7 +20,7 @@ function meadowGrass(list,period,rand) {
     const x=(rand()-.5)*period,y=(rand()-.5)*period;
     const pose=placement(x,y,rand()*6.28,.001);
     const path=new Path2D(),leaves=[];
-    const dry=rand()<.37;
+    const pale=rand()<.37;
     const length=32+rand()*53;
     for(let j=0;j<14;j++) {
       const blade=new Path2D(),mid=new Path2D();
@@ -35,11 +35,11 @@ function meadowGrass(list,period,rand) {
       leaves.push({leaf,vein});
     }
     list.push({x,y,pose,path,field:'grass',radius:length*.0011,paint(c) {
-      const colors=dry?['#aa7b40','#bc994f','#cead58','#f1cd77']:['#54612f','#7d8932','#929e3c','#b3bc4e'];
+      const colors=pale?['#7c8935','#9da247','#afba58','#d6cf77']:['#54612f','#7d8932','#929e3c','#b3bc4e'];
       for(let j=0;j<leaves.length;j++) {
         const {leaf,vein}=leaves[j];
         c.fillStyle=colors[j%4];c.fill(leaf);
-        c.strokeStyle=dry?'#fff39ba1':'#dfed8899';c.lineWidth=.25;c.stroke(vein);
+        c.strokeStyle=pale?'#fff39ba1':'#dfed8899';c.lineWidth=.25;c.stroke(vein);
       }
     }});
   }

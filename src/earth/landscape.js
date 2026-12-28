@@ -61,8 +61,25 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
   const {hash,noise,clip,ease,fraction}=terrain;
   const origin=globe.position(-180,90),end=globe.position(180,-90);
   const sx=7200/(end.x-origin.x),sy=3600/(end.y-origin.y);
-  const kinds=['sea','wood','desert','city','farm','snow','wild','wood'];
+  const kinds=['sea','wood','desert','city','farm','snow','wild','wood','outcrop','wood'];
   const mix=(a,b,t)=>a+(b-a)*t;
+  // In a street or a field of view a few metres wide, every pixel
+  // often uses the same survey class. Bound both the bilinear footprint
+  // and its maximum displacement (0.25 cells) before skipping lookups.
+  function uniformCover({x0,y0,dx,dy,w,h,pixel}) {
+    if(pixel>=24 || !h) return;
+    const west=Math.floor((x0-origin.x)*sx-.75);
+    const north=Math.floor((y0-origin.y)*sy-.75);
+    const east=Math.floor((x0+w*dx-origin.x)*sx-.25)+1;
+    const south=Math.floor((y0+h*dy-origin.y)*sy-.25)+1;
+    const k=cover(west,north);
+    for(let i=west;i<=east;i++) for(let j=north;j<=south;j++)
+      if(cover(i,j)!==k) return;
+    return k;
+  }
+  function reliefAt(x,y) {
+    return noise(x/1800,y/1800)+.45*noise(x/490,y/490)+.21*noise(x/110,y/110);
+  }
   function sample(x,y,out) {
     // Deform the class boundaries in world space. Do not interpolate
     // class numbers or infer land use from the colour of the photograph.
@@ -72,7 +89,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const a=cover(i,j),b=cover(i+1,j),c=cover(i,j+1),d=cover(i+1,j+1);
     if(!(a|b|c|d)) return out.kind=0;
     let kind=a;
-    const relief=noise(x/1800,y/1800)+.45*noise(x/490,y/490)+.21*noise(x/110,y/110);
+    const relief=reliefAt(x,y);
     out.relief=relief;
     if(a!==b || a!==c || a!==d) {
       const fx=clip(u-i-.5+.19*relief+.03*noise(x/52,y/52));
@@ -83,6 +100,10 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
       if(a!==c && b!==c && weight(c)>best) {kind=c;best=weight(c);}
       if(a!==d && b!==d && c!==d && weight(d)>best) kind=d;
     }
+    return refineCover(kind,x,y,out);
+  }
+  function refineCover(kind,x,y,out) {
+    const {relief}=out;
     // Small woods and shelterbelts break up cultivated areas. They
     // cannot generate a different climate or a built-up region.
     if(kind===4 && relief+.38*noise(x/3200,y/3200)<-.46) kind=1;
@@ -96,7 +117,12 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     return out.kind=kind;
   }
   const probe={};
-  const kind=p=>kinds[sample(p.x,p.y,probe)];
+  const roads=regionalRoads(origin,sx,sy,cover,sample,city);
+  function kind(p,px=Infinity) {
+    const k=sample(p.x,p.y,probe);
+    if(k && k!==3 && px<24 && roads.hit(p)) return 'road';
+    return kinds[k];
+  }
   // Layers disappear below their sampling limit without changing phase.
   const crops=[[172,184,80],[214,185,103],[136,157,63],[191,159,92],[113,146,69],
     [219,199,124],[151,169,74],[174,137,80],[204,177,89],[131,164,89]];
@@ -162,7 +188,9 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
   let foliage;
   function prepare(bounds,centre,quick=false) {
     const {w,x0,dx,pixel}=bounds;
+    const roadRow=roads.prepare(bounds);
     const grid=quick && mapQuality.grid(pixel) ? previewGrid(bounds) : null;
+    const uniform=grid ? undefined : uniformCover(bounds);
     const fade=(a,b)=>1-refinement(pixel,a,b);
     const plots=fade(65,400),hedges=fade(2,12),furrows=fade(.044,.19),plants=fade(.012,.053);
     // Below two samples per period, use the mean canopy coverage
@@ -179,9 +207,9 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const whorls=fade(.091,.65);
     const stands=fade(26,140)*(1-crowns);
     const resolveCrowns=crowns && (!grid || dx<6);
-    const slopes=[5200,1100,240,54,11,2.4,.51,.11,.023,.005,.001,.0002]
-      .filter(s=>s>pixel*2 && s<pixel*750);
-    const snow=slopes.map(s=>[1/s,fade(s/12,s/2)*refinement(pixel,s/750,s/125)]);
+    const ridges=[5200,1100,240,54,11,2.4,.51,.11,.023,.005,.001,.0002]
+      .map((s,i)=>[1/s,fade(s/12,s/2)*refinement(pixel,s/750,s/125),i%2?.47:-.71])
+      .filter(([,weight])=>weight>0);
     const q={relief:0};
     const ice=fade(.000014,.00016);
     const curvature=globe.curvature(pixel);
@@ -200,13 +228,20 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const detail=(1-refinement(canopyStep,.035,.115))*refinement(pixel,.005,.015);
     const groups=.76*(1-refinement(canopyStep,.116,.34))*refinement(pixel,.04,.13);
     return (data,j,rowY)=>{
+      roadRow?.trace(rowY);
       for(let i=0,k=j*w*4;i<w;i++,k+=4) {
         let x=x0+(i+.5)*dx,y=rowY;
         if(curvature) {
           const point=globe.offset(centre,x-centre.x,y-centre.y,false,curvature);
           x=point.x;y=point.y;
         }
-        const type=grid?grid(i,j,x,y,q):sample(x,y,q);
+        let type;
+        if(uniform===undefined) type=grid?grid(i,j,x,y,q):sample(x,y,q);
+        else {
+          q.relief=uniform ? reliefAt(x,y) : 0;
+          type=refineCover(uniform,x,y,q);
+        }
+        if(roadRow && roadRow.covered(i,type)) {data[k+3]=255;continue;}
         let r,g,b,l=q.relief*(31-18*regional);
         if(type===0) {
           // Open water has no terrain shading. Only add the waves
@@ -224,11 +259,22 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
           }
           r=18+133*glint;g=80+17*swell+102*glint;
           b=117+12*swell+80*glint;
+        } else if(type===8) {
+          // Abrupt changes of slope pick out the lit faces of rock.
+          // Alternate directions to break up long parallel ridges.
+          let light=0;
+          for(let index=0;index<ridges.length;index++) {
+            const f=ridges[index][0],a=ridges[index][1],skew=ridges[index][2];
+            const u=(x+skew*y)*f,v=(y-skew*x)*f;
+            const h=noise(u,v*.7),face=noise(u+.2,v*.7)-noise(u-.2,v*.7);
+            light+=a*(78*h+63*face*(clip(.5+h*24)-.5)*2-24*clip(1-26*Math.abs(h)));
+          }
+          r=144;g=139;b=134;l+=light;
         } else if(type===5) {
           // Long wind-sculpted ridges, shaded on their downwind side.
           let slope=0;
-          for(let index=0;index<snow.length;index++) {
-            const f=snow[index][0],a=snow[index][1];
+          for(let index=0;index<ridges.length;index++) {
+            const f=ridges[index][0],a=ridges[index][1];
             const u=(x+.46*y)*f,v=(y-.46*x)*f;
             const t=u+.72*noise(u*.47,v*.58);
             slope+=a*(noise(t+.24,v*.34)-noise(t-.24,v*.34));
@@ -302,6 +348,8 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
           const warmth=clip(.43+noise(x/2700,y/2700)*.72);
           if(type===6) {
             r=136+warmth*52;g=142+warmth*23;b=77+warmth*6;
+          } else if(type===9) {
+            r=19+warmth*32;g=79+warmth*35;b=64-warmth*18;
           } else if(type===7) {
             r=28+warmth*20;g=70+warmth*22;b=61-warmth*8;
           } else {
@@ -338,7 +386,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
               for(let xx=Math.floor(u)-1;xx<=Math.floor(u)+1;xx++) {
                 const h=hash(xx,yy),a=u-shift-xx-.28-(h&255)*.0017;
                 const d=v-yy-.28-((h>>8)&255)*.0017;
-                const z=(type===6 ? -.16 : type===7 ? .08 : .19)+(h>>>24)*.00154-a*a-d*d;
+                const z=(type===6 ? -.16 : type===7 ? .08 : type===9 ? .29 : .19)+(h>>>24)*.00154-a*a-d*d;
                 if(z>best) {best=z;crown=h;east=a;south=d;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
               }
             }
@@ -388,6 +436,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
         }
         data[k]=r+l;data[k+1]=g+l;data[k+2]=b+l*.76;data[k+3]=255;
       }
+      roadRow?.paint(data,j,rowY);
     };
   }
   const render=terrain.raster({preview:mapQuality.preview,blend:mapQuality.blend});
@@ -397,5 +446,9 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const draw=overlay || (alpha<1 && v.pixel<earthScale.reference[1]) ? backdrop : render;
     draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p,moving),overlay);
   }
-  return {kind,paint,planting,prepare,stalk,needleleaf:p=>sample(p.x,p.y,probe)===7};
+  function forestType(p) {
+    const cover=sample(p.x,p.y,probe);
+    return cover===7?'conifer':cover===9?'evergreen':'tree';
+  }
+  return {kind,paint,planting,prepare,stalk,forestType};
 }

@@ -2,7 +2,7 @@
 // The leaf's organelles can be placed in any living cell in these fields.
 const forestNames={
   atomSi:'Silicon · Si',atomFe:'Iron · Fe',
-  mossLeaf:'Moss leaf',costa:'Moss midrib',mossCell:'Moss leaf cell',
+  mossLeaf:'Moss leaf',costa:'Moss midrib',mossCell:'Moss leaf cell',grassCell:'Grass leaf cell',
   chloroplast:'Chloroplast',nucleus:'Nucleus',mitochondrion:'Mitochondrion',
   cytoplasm:'Cytoplasm',vacuole:'Vacuole',primaryWall:'Primary cell wall',
   lobe:'Lichen lobe',hypha:'Fungal hypha',fungalWall:'Fungal cell wall',
@@ -73,32 +73,33 @@ function forestBiology({tile,polygon,oval,tau,random}) {
       }
     }
     zone('mossLeaf','mossCells');
-    zone('costa','ribCells',veins);
+    zone('costa','mossCells',veins);
   });
 
   // One plane of photosynthetic cells. Keep the fluid and the cell wall
   // continuous between organelles. Organelles share the leaf's deeper data.
-  function mossCells(rib) {
+  function leafCells(grass=false) {
     return ({c,size,zone,fill,stroke,radial,organelle})=>{
       c.fillStyle='#427442';c.fillRect(0,0,size,size);
       zone('primaryWall','cellulose');
       const list=[];
-      cells(size,rib?12:8,rib?2:4,({x,y,inset,seed})=>{
+      cells(size,grass?10:8,4,({x,y,inset,seed})=>{
         const outline=inset(.68);
-        fill(outline,radial(x,y,24,'#d7f0a3','#96ce70','#386f51'));
+        fill(outline,grass ? radial(x,y+15*(seed()-.5),37+seed()*13,'#c7e494','#90c76a','#619659') :
+          radial(x,y,24,'#d7f0a3','#96ce70','#386f51'));
         stroke(outline,'#ffffb953',1.8);
         stroke(outline,'#eefaba',.42);
-        zone('mossCell','sap',outline);
+        zone(grass?'grassCell':'mossCell','sap',outline);
         list.push({x,y,seed});
       });
       const chloroplasts=[],nuclei=[],mitos=[];
       for(const {x,y,seed} of list) {
         const side=seed()<.5?1:-1,offset=5*(seed()-.5);
         nuclei.push([x+side*(1+1.6*seed()),y+offset,3.05,2.4,seed()*tau]);
-        const count=(rib?10:12)+Math.floor(4*seed()),phase=seed()*tau;
+        const count=(grass?10:12)+Math.floor(4*seed()),phase=seed()*tau;
         for(let i=0;i<count;i++) {
           const a=phase+tau*(i+.39*seed())/count;
-          const u=x+(rib?4:5.7+seed()*2.9)*Math.cos(a),v=y+(rib?25:10+seed()*6)*Math.sin(a);
+          const u=x+(grass?6+seed()*1.7:5.7+seed()*2.9)*Math.cos(a),v=y+(grass?13+seed()*5:10+seed()*6)*Math.sin(a);
           chloroplasts.push([u,v,1.94+.34*seed(),1.42,a+1.24+.64*seed()]);
           mitos.push([u-2*Math.cos(a),v-2*Math.sin(a),.68,.28,seed()*tau]);
         }
@@ -107,8 +108,30 @@ function forestBiology({tile,polygon,oval,tau,random}) {
         for(const p of items) organelle(name,...p);
     };
   }
-  tile('mossCells',-2,4,192,mossCells(false),1024);
-  tile('ribCells',-2,4,192,mossCells(true));
+  tile('mossCells',-2,4,192,leafCells(),1024);
+
+  // A representative strip of blade with longitudinal veins. The
+  // finer field shows chloroplast-bearing tissue beneath the skin.
+  tile('grass',-3,21,1440,({c,size,zone,stroke})=>{
+    const seed=random(4179);
+    c.fillStyle='#82a83e';c.fillRect(0,0,size,size);
+    for(let i=0;i<60;i++) {
+      const x=(i+.5)*size/60,bend=3+seed()*4;
+      const path=new Path2D();
+      path.moveTo(x,0);
+      path.bezierCurveTo(x+bend,size/3,x-bend,2*size/3,x,size);
+      if(i%12===6) {
+        stroke(path,'#47672da8',66);
+        stroke(path,'#c9d660',48);
+        stroke(path,'#eeef9c',13);
+      } else {
+        stroke(path,i%3?'#457e3666':'#dde68980',9+seed()*8);
+        stroke(path,'#e1e98470',2);
+      }
+    }
+    zone(null,'grassCells');
+  });
+  tile('grassCells',-2,5,240,leafCells(true),1024);
 
   tile('lichen',-3,21,4200,({c,size,zone,fill,stroke,radial})=>{
     const rand=random(512);
@@ -340,35 +363,38 @@ function forestTimber({tile,polygon,oval,tau,random,cells}) {
     }
   });
 
-  tile('needle',-3,25,580,({c,size,zone,fill,stroke,radial})=>{
-    c.fillStyle='#894423';c.fillRect(0,0,size,size);
-    zone('needleCell','needleSkin');
-    // Slanted rows on the exposed face of the needle.
-    for(let i=-16;i<32;i++) {
-      const path=new Path2D();path.moveTo(i*size/16,0);path.lineTo((i-16)*size/16,size);
-      stroke(path,'#c28544',19);stroke(path,'#f6cf8155',6);
-    }
-    for(let j=0;j<6;j++) for(let i=0;i<3;i++) {
-      const x=(i/3-j/6+.08)*size,y=(j+.43)*size/6;
-      for(const u of [x,x+size]) {
-        const p=oval(u,y,37,22,-.785);
-        fill(p,radial(u,y,29,'#462d2a','#906045','#e2c991'));
-        stroke(p,'#efd297',2);
-        for(const s of [-1,1]) fill(oval(u+5*s,y+5*s,24,7,-.785),'#98562b');
-        zone('sunken','waxLayer',p);
+  for(const green of [false,true]) {
+    const skin=green?'greenNeedleSkin':'needleSkin';
+    tile(green?'greenNeedle':'needle',-3,25,580,({c,size,zone,fill,stroke,radial})=>{
+      c.fillStyle=green?'#1f5343':'#894423';c.fillRect(0,0,size,size);
+      zone('needleCell',skin);
+      // Slanted rows on the exposed face of the needle.
+      for(let i=-16;i<32;i++) {
+        const path=new Path2D();path.moveTo(i*size/16,0);path.lineTo((i-16)*size/16,size);
+        stroke(path,green?'#528844':'#c28544',19);stroke(path,'#f6cf8155',6);
       }
-    }
-  });
-  tile('needleSkin',-1,2.5,160,({c,size,zone,stroke,fill})=>{
-    c.fillStyle='#623f28';c.fillRect(0,0,size,size);
-    zone('woodWall','woodWall');
-    for(let i=-8;i<16;i++) for(let j=-1;j<=1;j++) {
-      const x=i*20,y=(j+.5*(i&1))*size;
-      const p=polygon([[x-y+3,y],[x-y+18,y],[x-y-140,y+157],[x-y-154,y+157]]);
-      fill(p,i%2?'#c89151':'#ad7438');stroke(p,'#f7d683',.84);
-      zone('needleCell','waxLayer',p);
-    }
-  });
+      for(let j=0;j<6;j++) for(let i=0;i<3;i++) {
+        const x=(i/3-j/6+.08)*size,y=(j+.43)*size/6;
+        for(const u of [x,x+size]) {
+          const p=oval(u,y,37,22,-.785);
+          fill(p,radial(u,y,29,'#462d2a','#906045','#e2c991'));
+          stroke(p,'#efd297',2);
+          for(const s of [-1,1]) fill(oval(u+5*s,y+5*s,24,7,-.785),green?'#356951':'#98562b');
+          zone('sunken','waxLayer',p);
+        }
+      }
+    });
+    tile(skin,-1,2.5,160,({c,size,zone,stroke,fill})=>{
+      c.fillStyle=green?'#285840':'#623f28';c.fillRect(0,0,size,size);
+      zone('woodWall','woodWall');
+      for(let i=-8;i<16;i++) for(let j=-1;j<=1;j++) {
+        const x=i*20,y=(j+.5*(i&1))*size;
+        const p=polygon([[x-y+3,y],[x-y+18,y],[x-y-140,y+157],[x-y-154,y+157]]);
+        fill(p,green?(i%2?'#71a251':'#528446'):(i%2?'#c89151':'#ad7438'));stroke(p,'#f7d683',.84);
+        zone('needleCell','waxLayer',p);
+      }
+    });
+  }
   tile('waxLayer',0,.22,22,({c,size,zone,fill,stroke})=>{
     c.fillStyle='#20616b';c.fillRect(0,0,size,size);zone('wax','wax');
     const rand=random(364);

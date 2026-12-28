@@ -246,12 +246,12 @@ function labelOverlay(svg,key) {
     },100);
   }
   // The overlay stays transparent to drags, wheel and touch gestures.
-  // Read the transformed bounds only on a completed mouse click.
-  function hit(p,camera) {
+  // Read the transformed bounds only after a completed tap or click.
+  function hit(p,camera,captionOnly=false) {
     if(!last || !svg.classList.contains('visible') || parseFloat(svg.style.opacity)<.5) return;
     return last.labels.find(item=>{
       const r=item.rect.getBoundingClientRect(), a=camera.screen(item.point);
-      return (p.x>=r.left && p.x<=r.right && p.y>=r.top && p.y<=r.bottom) ||
+      return (p.x>=r.left && p.x<=r.right && p.y>=r.top && p.y<=r.bottom) || !captionOnly &&
         Math.hypot(p.x-a.x,p.y-a.y)<=8;
     });
   }

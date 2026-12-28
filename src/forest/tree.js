@@ -2,6 +2,7 @@
 // and ground objects use local millimetres, blades use their own metres.
 function youngTree(site,relative,leaf,mode='tree') {
   const meadow=mode==='meadow',crop=meadow || mode==='crop';
+  const evergreen=mode==='evergreen',conifer=mode==='conifer';
   const local=p=>p.site?.habitat?p:relative(p,site);
   const {blade,floor}=leaf;
   const {scene}=terrain;
@@ -26,7 +27,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     const pose=at(p,angle,anchor);
     return {pose,index,fallen,field:'blade',...pose.world(leaf.centre.x,leaf.centre.y),radius:.038};
   }
-  const {segment,object,pineCone,pineNeedles,drawItem,groundPattern}=forestArt(rand,blade,crop);
+  const {segment,object,pineCone,pineNeedles,pineSpray,drawItem,groundPattern}=forestArt(rand,blade,crop);
   // Alternate leaves along a curved shoot. Forks start on the parent
   // curve, so a change in its shape carries all its descendants with it.
   function spray(list,p,a,length,tone) {
@@ -42,18 +43,39 @@ function youngTree(site,relative,leaf,mode='tree') {
   const tipAngle=.47;
   const tipPose=at({x:0,y:0},tipAngle,leaf.views.magnesium().target);
   const stalk=tipPose.world(base.x,base.y);
+  // Successive tiers get shorter towards the tip. Retain one broadleaf
+  // sapling at the stand origin so the central leaf keeps its address.
+  function pine(list,root,variant) {
+    for(let tier=0;tier<3;tier++) {
+      const count=9-tier,turn=rand()*tau;
+      for(let i=0;i<count;i++) {
+        const a=turn+(i+.33*rand())*tau/count;
+        const d=(.71-.21*tier)*(.86+rand()*.28)*(variant===1?1:.78);
+        const along=segment(list,root,polar(root,a,d),18-5*tier,2,rand()*54-27);
+        for(let j=0;j<7;j++) {
+          const end=j===6;
+          const start=along(end ? .79 : .32+j*.098);
+          const angle=end?a:a+(j%2?1:-1)*(.73+.4*rand());
+          const length=(end ? .21 : .35-.03*j)*d;
+          segment(list,start,polar(start,angle,length),4,1,0);
+          pineSpray(list,start,angle,length,tier);
+        }
+      }
+    }
+  }
   function grow(list,variant=0) {
     const root={x:-.11,y:.15};
-    const limbs=7-variant;
+    if(conifer && variant) return pine(list,root,variant);
+    const limbs=(evergreen?8:conifer?4:7)-variant;
     if(!crop) for(let i=0;i<limbs;i++) {
-      const a=(i-.5)*tau/limbs+variant*.83+.24*(rand()-.5);
-      const length=.51+.19*rand()-variant*.082;
-      const limb=segment(list,root,polar(root,a,length),42,11,125*(rand()-.5));
+      const a=(i-.5)*tau/limbs+variant*.83+(evergreen ? .57 : .24)*(rand()-.5);
+      const length=.51+.19*rand()-variant*.082-(evergreen && i%3===1 ? .26 : 0);
+      const limb=segment(list,root,polar(root,a,length),evergreen?32:42,11,125*(rand()-.5));
       for(let j=0;j<5;j++) {
         const angle=a+(j===4?0:(j%2?1:-1)*(.78+rand()*.39));
         const start=limb(.31+j*.1725);
         const fork=segment(list,start,polar(start,angle,.21+rand()*.068),13,4,50*(rand()-.5));
-        const tone=(rand()*4)|0;
+        const tone=(rand()*(evergreen?2:4))|0;
         for(const [t,b] of [[.28,-1],[.5,1],[.78,-.72],[1,.29]]) {
           if(!variant || rand()>.12*variant)
             spray(list,fork(t),angle+b+rand()*.38-.19,.112+.065*rand(),tone);
@@ -80,7 +102,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     // Only the worldwide sample extends into a stand of saplings.
     // The named specimen has a clearing reserved for its litter.
     if(!p.site?.habitat) return visit(tree,p);
-    const pitch=1.84,w=a+1.6,h=b+1.65;
+    const pitch=evergreen?1.67:conifer?1.56:1.84,w=a+1.6,h=b+1.65;
     for(let j=Math.ceil((p.y-h)/pitch);j*pitch<=p.y+h;j++) {
       const shift=(j&1)*.5;
       for(let i=Math.ceil((p.x-w)/pitch-shift);(i+shift)*pitch<=p.x+w;i++) {
@@ -139,15 +161,30 @@ function youngTree(site,relative,leaf,mode='tree') {
       const along=segment(list,p,polar(p,a,.1+rand()*.15),7,3,rand()*34-17);
       segment(list,along(.65),polar(along(.65),a-.73,.064),3,1,6);
     }
-    const conifer=mode==='conifer';
-    for(let i=0;i<(conifer?9:55);i++)
+    for(let i=0;i<(conifer?9:evergreen?95:55);i++)
       list.push(bladeAt({x:period*(rand()-.5),y:period*(rand()-.5)},rand()*tau,6+(rand()*3|0),true));
-    for(let i=0;i<(conifer?0:14);i++)
+    if(!conifer && !evergreen) for(let i=0;i<14;i++)
       object(list,'acorn',period*(rand()-.5),period*(rand()-.5),12);
     object(list,'moss',-.071,-.033,59);
     object(list,'pebble',.048,.053,21);
-    if(!conifer) object(list,'acorn',0,0,12);
+    if(!conifer && !evergreen) object(list,'acorn',0,0,12);
     list.push(bladeAt({x:-.035,y:.04},-.74,7,true));
+    if(evergreen) {
+      // Shoots of a trailing woody vine. Each internode picks up where
+      // the previous one ended, so the leaves remain attached at any zoom.
+      for(let j=0;j<7;j++) {
+        let a=tau*(j+rand())/7,p=polar({x:0,y:0},a,.62);
+        a+=Math.PI;
+        for(let i=0;i<9;i++) {
+          a+=rand()*1.7-.85;
+          const next=polar(p,a,.051+rand()*.045);
+          segment(list,p,next,6,6,(rand()-.5)*27);
+          list.push(bladeAt(next,a+Math.PI/2+(i%2?1:-1)*(.85+.6*rand()),rand()*4|0));
+          p=next;
+        }
+      }
+      return;
+    }
     for(let i=0;i<(conifer?115:28);i++) {
       const p={x:period*(rand()-.5),y:period*(rand()-.5)};
       if(Math.hypot(p.x,p.y)>.21) pineNeedles(list,p,tau*rand());
@@ -181,14 +218,14 @@ function youngTree(site,relative,leaf,mode='tree') {
       }
       for(const list of varieties) crowns.set(list,{});
     } else indexCrown(tree);
-    for(const o of ground) o.fallen=true;
+    for(const o of ground) if(o.field!=='blade') o.fallen=true;
   }
   function indexCrown(list) {
     const bins=new Map();
     crowns.set(list,{bins,limbs:list.filter(o=>o.width>=10)});
     // Keep the forks behind the blades. A fork drawn over a neighbouring
     // leaf can look as if the stem grows out of the middle of that leaf.
-    list.sort((a,b)=>(a.field==='blade')-(b.field==='blade'));
+    list.sort((a,b)=>(a.field!=='twig')-(b.field!=='twig'));
     for(const o of list) {
       for(let i=bin(o.x-o.radius);i<=bin(o.x+o.radius);i++)
         for(let j=bin(o.y-o.radius);j<=bin(o.y+o.radius);j++) {
@@ -237,6 +274,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     return {x:site.x,y:site.y};
   }
   const names={ladybird:'Ladybird',grass:'Grass',cone:'Pine cone',needle:'Pine needle',lichen:'Lichen',twig:'Twig',moss:'Moss',pebble:'Pebble',acorn:'Acorn',cup:'Acorn cup'};
+  const tissue=o=>o?.tissue??o?.field??'soil';
   function item(o) {
     if(!o) return soil;
     if(o.field==='twig' && o.width>10) return {...crown,title:'Branch'};
@@ -256,7 +294,7 @@ function youngTree(site,relative,leaf,mode='tree') {
       return {...parent,observation:'Leaf length · '+(100*length).toFixed(1)+' cm',
         measure:{axis,start,end:start+length,offset}};
     }
-    if(o?.paint) return parent;
+    if(o?.field==='ladybird') return parent;
     if(o?.field==='cone') {
       if(px>8e-6) {
         const {u,v}=o.pose.local(p.x,p.y);
@@ -266,7 +304,7 @@ function youngTree(site,relative,leaf,mode='tree') {
           measure:{axis,start:(o.top-v)*.001,end:(o.bottom-v)*.001,offset:u*.001}};
       }
     } else if(level< -3) return parent;
-    return {...floor.detail.inspect(o?.field==='cone'?'bundles':o?.field??'soil',q,level,parent),illustration:true};
+    return {...floor.detail.inspect(tissue(o),q,level,parent),illustration:true};
   }
   function context(px,point,span,sample) {
     const p=local(point);
@@ -275,7 +313,8 @@ function youngTree(site,relative,leaf,mode='tree') {
     const {o}=pick(p);
     if(span>.53 && o && !o.fallen) return crown;
     if(o?.field==='cone' && span<.13 && span>=.006) return scene('cone','Pine cone','Forest','Leaf litter');
-    if(o?.paint && span<(o.field==='grass'?.065:.032)) return item(o);
+    if(o?.field==='ladybird' && span<.032) return item(o);
+    if(o?.field==='grass' && span<.065 && span>=.001) return item(o);
     if(meadow && px>=.00011) return patch;
     if(crop && px>=.00011) return scene('cropRows','Crop rows','Earth','Farmland');
     if(px>=.00011) return o && !o.fallen ? shoot : litter;
@@ -286,7 +325,8 @@ function youngTree(site,relative,leaf,mode='tree') {
     }
     if(sample.ground) {
       const parent=leaf.context({pixel:px,w:span/px,h:span/px,z:0},sample);
-      return {...parent,groundParent:meadow?'Grass and low plants':crop?'Farmland':'Leaf litter',illustration:true};
+      const groundParent=meadow?'Grass and low plants':crop?'Farmland':o && !o.fallen?'Leafy shoot':'Leaf litter';
+      return {...parent,groundParent,illustration:true};
     }
     return item(o);
   }
@@ -532,9 +572,9 @@ function youngTree(site,relative,leaf,mode='tree') {
       // Restoring that illustration within the exact silhouette also
       // handles compound paths (overlapping cone scales) without XOR.
       if(base && !full) c.drawImage(base,0,0);
-      if(o.paint) drawItem(c,o,q,k,w,h,0,1);
+      if(o.field==='ladybird') drawItem(c,o,q,k,w,h,0,1);
       else if(isLeaf) bladeLayer(c,o,q,v,dpr,child.draw);
-      else floor.detail.paint(o.field==='cone'?'bundles':o.field,c,view,dpr,child.section);
+      else floor.detail.paint(tissue(o),c,view,dpr,child.section);
       c.restore();
     }
   }
@@ -568,7 +608,7 @@ function youngTree(site,relative,leaf,mode='tree') {
   }
   function minSpan(p) {
     const {o}=pick(p);
-    return o?.field==='ladybird'?.009:o?.field==='grass'?.006:0;
+    return o?.field==='ladybird'?.009:0;
   }
   return {paint,context,inspect,labelAt,labels,pick,target,stalk,minSpan,maxLabelPixel:.012};
 }
@@ -715,7 +755,7 @@ function forestArt(rand,blade,crop=false) {
       }
       return sign*lo;
     }
-    list.push({field:'cone',pose,path,scales,x,y,radius:length*.00062,top:end(-1),bottom:end(1)});
+    list.push({field:'cone',tissue:'bundles',pose,path,scales,x,y,radius:length*.00062,top:end(-1),bottom:end(1)});
   }
   function pineNeedles(list,p,a) {
     for(const side of [-1,1]) {
@@ -727,6 +767,27 @@ function forestArt(rand,blade,crop=false) {
       glint.quadraticCurveTo(length/2,bend,0,.06);glint.closePath();
       list.push({field:'needle',pose,path,glint,...pose.world(length/2,bend/2),radius:length*.00055});
     }
+  }
+  // Bundle each shoot's needles into one silhouette for drawing, picking
+  // and microscopic clipping. Shared starting points mark pairs of needles.
+  function pineSpray(list,p,a,length,tier) {
+    const pose=placement(p.x,p.y,a,.001),path=new Path2D(),glint=new Path2D();
+    const d=length*1000;
+    for(let i=0;i<d/5;i++) {
+      const x=d-i*5,angle=(i%2?1:-1)*(.46+.44*rand()+i*.008);
+      for(const s of [-1,1]) {
+        const phi=angle+s*.13,l=48+rand()*27,u=Math.cos(phi),v=Math.sin(phi);
+        const tipX=x+l*u,tipY=l*v,bend=3*rand()-1;
+        const mx=(x+tipX)*.5-v*bend,my=tipY*.5+u*bend;
+        path.moveTo(x+.58*v,-.58*u);
+        path.quadraticCurveTo(mx+v,my-u,tipX,tipY);
+        path.quadraticCurveTo(mx-v,my+u,x-.58*v,.58*u);path.closePath();
+        glint.moveTo(x,0);
+        glint.quadraticCurveTo(mx+.63*v,my-.63*u,tipX,tipY);
+        glint.quadraticCurveTo(mx,my,x,0);
+      }
+    }
+    list.push({field:'needle',tissue:'greenNeedle',pose,path,glint,tier,...pose.world(d/2,0),radius:length/2+.076});
   }
   // A small palette of botanical drawings shares the blade's
   // silhouette. At higher magnification the original surface takes over.
@@ -787,8 +848,8 @@ function forestArt(rand,blade,crop=false) {
         c.fillStyle='#71391f';c.fill(s.point);
       }
     } else if(o.field==='needle') {
-      c.fillStyle='#565424';c.fill(o.path);
-      c.fillStyle='#d5ad4a';c.fill(o.glint);
+      c.fillStyle=['#154134','#166252','#347455'][o.tier]??'#565424';c.fill(o.path);
+      c.fillStyle=o.tier==null?'#d5ad4a':'#b0d46a';c.fill(o.glint);
     } else if(o.field==='twig') {
       c.fill(o.path);
       c.fillStyle='#b9814b';c.fill(o.glint);
@@ -843,5 +904,5 @@ function forestArt(rand,blade,crop=false) {
     }
     earth=filteredImage(c);return earth(width);
   }
-  return {segment,object,pineCone,pineNeedles,drawItem,groundPattern};
+  return {segment,object,pineCone,pineNeedles,pineSpray,drawItem,groundPattern};
 }

@@ -2,12 +2,12 @@
 // The frame stores an absolute address, while molecular offsets stay local.
 function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   function frame(span,origin=city.origin) {
-    const {plan,style,lane,crossing,code}=origin.plan?origin:city.lot(origin);
-    return {x:origin.x,y:origin.y,plan,style,lane,crossing,code,kind:'block',focus:{x:0,y:0},opening:1-refinement(span,12,22)};
+    const {plan,style,lane,crossing,code,occupied}=origin.plan?origin:city.lot(origin);
+    return {x:origin.x,y:origin.y,plan,style,lane,crossing,code,occupied,kind:'block',focus:{x:0,y:0},opening:1-refinement(span,12,22)};
   }
   const closed=frame(24);
   const detail=leaf.floor?.detail;
-  const visitor=picnicScene();
+  const visitor=picnicScene(leaf);
   const box=(x,y,w,h)=>({x,y,w,h});
   const lot=box(-9,-10,29,20);
   const door=box(3.7,1,.33,1.2);
@@ -26,12 +26,14 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     const site=anchor.site;
     if(site && site.kind!=='block') return;
     const x=anchor.x-dx,y=anchor.y-dy;
-    if(site && x>=-10 && x<20 && y>=-13 && y<13)
+    if(site?.occupied && x>=-10 && x<20 && y>=-13 && y<13)
       return {x,y,site:frame(span,site)};
     const point=absolute({x,y,site});
     if(land.kind(point)!=='city') return;
     const origin=city.lot(point);
-    if(!origin.occupied) return;
+    // The street does not change renderer when the adjoining house
+    // gives way to a park. Green ground still enters the tree model.
+    if(!origin.occupied && city.habitat(point)==='garden') return;
     return {x:x+((site?.x??0)-origin.x),y:y+((site?.y??0)-origin.y),site:frame(span,origin)};
   }
   const scene=terrain.scene;
@@ -46,7 +48,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     street:scene('street','Street','Earth','City')
   };
   function surface(p) {
-    if(!within(lot,p)) return;
+    if(!p.site.occupied || !within(lot,p)) return;
     if(visitor.inside(p)) return 'picnic';
     const key=city.parcel(p.site,p.x,p.y);
     if(key==='roof') {
@@ -65,14 +67,18 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     if(key==='garden' && px<.005) return tree.inspect(gardenPoint(p),px,level);
     if(key==='table') return px>1.3e-6 ? objects.table :
       detail.inspect('wood',p,level,objects.table);
-    if(px<.00054 && key!=='pot' && key!=='garden') return city.inspect(p,px,level);
+    if(px<city.surfacePixel && key!=='pot' && key!=='garden') return city.inspect(p,px,level);
+    if(key==='roof' && p.site.plan.use) {
+      const {use,storeys}=p.site.plan;
+      return {...objects.roof,observation:use+' · '+storeys+' storeys'};
+    }
     return objects[key];
   }
   function context(px,p,span,hit) {
     const key=surface(p);
     if(!key || span>36) return city.context(px,p,span,hit);
     if(key==='roof') return objects.house;
-    if(key==='picnic') return span>5.8 ? objects.garden : visitor.context(p,span,px);
+    if(key==='picnic') return span>5.8 ? objects.garden : visitor.context(p,span,px,hit);
     if(key==='pot') {
       if(span>.55) return span>4?objects.room:objects.table;
       if(span>.09 || px>=.00011) return objects.pot;
@@ -102,7 +108,37 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     return hit.title;
   };
   const stamps=new Map();
-  function street(c,p,area,k,alpha) {
+  // Unbuilt parcels also have to meet the road at the kerb.
+  function openParcel(c,site) {
+    const key=site.park ? -1-(site.code%3) : -4;
+    if(!stamps.has(key)) {
+      const tile=document.createElement('canvas');
+      tile.width=200;tile.height=260;
+      const g=tile.getContext('2d');
+      g.fillStyle=site.park?'#799350':'#c5bca9';g.fillRect(0,0,200,260);
+      if(site.park) {
+        const rand=sampleRandom(142-key);
+        for(let i=0;i<19;i++) {
+          const x=18+158*rand(),y=16+222*rand(),r=8+19*rand();
+          for(let j=0;j<14;j++) {
+            const a=j*2.4,t=Math.sqrt(j/14)*r*.77;
+            g.fillStyle=j===0?'#34462673':Math.sin(a)+Math.cos(a)>0?'#416237':j%3?'#54753d':'#799341';
+            g.beginPath();
+            g.arc(x+(j?t*Math.cos(a):6),y+(j?t*Math.sin(a):8),j?r*.4:r,0,Math.PI*2);g.fill();
+          }
+        }
+      } else {
+        g.strokeStyle='#ac9f8d';g.lineWidth=.6;
+        for(let i=0;i<260;i+=12) {
+          g.beginPath();g.moveTo(0,i);g.lineTo(200,i);g.stroke();
+          g.beginPath();g.moveTo(i,0);g.lineTo(i,260);g.stroke();
+        }
+      }
+      stamps.set(key,tile);
+    }
+    c.drawImage(stamps.get(key),-10,-13,20,26);
+  }
+  function street(c,p,area,k,alpha,map,distant) {
     function tile(site) {
       const key=site.style*3+(site.lane?2:Number(site.crossing));
       if(stamps.has(key)) return stamps.get(key);
@@ -118,23 +154,38 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       return stamp;
     }
     const {width:w,height:h}=city;
+    const lots=[];
+    let regional=false;
+    for(let i=Math.floor((area.x+10)/w);i*w-10<area.x+area.w;i++)
+      for(let j=Math.floor((area.y+13)/h);j*h-13<area.y+area.h;j++) {
+        const x=i*w,y=j*h;
+        const origin={x:p.site.x+x,y:p.site.y+y};
+        if(land.kind(origin)!=='city') {regional=true;continue;}
+        lots.push({x,y,site:city.lot(origin)});
+      }
+    // A cross street lies outside both house footprints. Complete the
+    // parcels here instead of sampling an entire landscape behind them.
+    if(regional || alpha<1) map(!regional);
+    else {
+      c.fillStyle='#c7b9a2';c.fillRect(0,0,c.canvas.width,c.canvas.height);
+    }
     c.save();
     c.setTransform(k,0,0,k,-area.x*k,-area.y*k);
     c.globalAlpha=alpha;
-    for(let i=Math.floor((area.x-lot.x)/w);i*w+lot.x<area.x+area.w;i++)
-      for(let j=Math.floor((area.y-lot.y)/h);j*h+lot.y<area.y+area.h;j++) {
-        const x=i*w,y=j*h;
-        const origin={x:p.site.x+x,y:p.site.y+y};
-        const site=city.lot(origin);
-        if(!site.occupied || land.kind(origin)!=='city') continue;
-        c.drawImage(tile(site),x+lot.x,y+lot.y,lot.w,lot.h);
-      }
+    for(const {x,y,site} of lots) {
+      c.save();c.translate(x,y);
+      if(!site.occupied) openParcel(c,site);
+      drawStreet(c,site);
+      if(site.occupied && (x || y || distant))
+        c.drawImage(tile(site),lot.x,lot.y,lot.w,lot.h);
+      c.restore();
+    }
     c.restore();
   }
   function paint(c,v,dpr,p,alpha,moving,child) {
     const px=v.pixel,k=dpr/px,w=c.canvas.width,h=c.canvas.height;
     const area=box(p.x-w/(2*k),p.y-h/(2*k),w/k,h/k);
-    if(covers(visitor.box,area)) return visitor.paint(c,v,dpr,p);
+    if(p.site.occupied && covers(visitor.box,area)) return visitor.paint(c,v,dpr,p,child);
     const outer=absolute(p);
     const normal=()=>c.setTransform(k,0,0,k,-area.x*k,-area.y*k);
     const clip=b=>{
@@ -143,16 +194,16 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       }
     };
     const close=1-refinement(px,.00021,.00147);
-    const vector=1-refinement(px,.08,.24);
-    const map=()=>{
+    const vector=1-refinement(px,.165,.24);
+    const map=(underlay=false)=>{
       if(close) city.paint(c,v,dpr);
-      if(close<1) land.paint(c,{...v,defer:null},dpr,outer,1-close,moving);
+      if(close<1) land.paint(c,{...v,defer:null},dpr,outer,1-close,moving || underlay);
     };
-    if(vector<1 || !covers(lot,area)) map();
     // Paint neighbouring lots too. Only the lot in focus needs the
     // full vector paths, the opening roof and sub-millimetre materials.
-    const distant=px>=.045 && !p.site.opening;
-    if(!covers(lot,area) || distant) street(c,p,area,k,vector);
+    const distant=!p.site.occupied || px>=.045 && !p.site.opening;
+    if(!covers(lot,area) || distant) street(c,p,area,k,vector,map,distant);
+    else if(vector<1) map();
     if(distant || !overlap(lot,area)) return;
     const on=p.site.opening ?? 0;
     const beds=gardenBeds(p.site.plan);
@@ -204,7 +255,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       } else tree.paint(c,{...v,defer:null},dpr,q,1,moving,child);
       c.restore();
     }
-    if(overlap(visitor.box,area)) visitor.paint(c,v,dpr,p);
+    if(overlap(visitor.box,area)) visitor.paint(c,v,dpr,p,child);
     if(!tableVisible || px>.006) return;
     if(!inPot) {
       c.save();clip(table);
@@ -246,8 +297,31 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       c.moveTo(-1.32,t);c.bezierCurveTo(-.5,t+.009*Math.sin(i*.08),.3,t+.004,.92,t);c.stroke();
     }
   }
-  return {frame,local,surface,objects,context,inspect,paint,labels,labelAt,minSpan:visitor.minSpan,maxLabelPixel:.09,
+  return {frame,local,surface,objects,context,inspect,paint,labels,labelAt,minSpan:p=>p.site.occupied?visitor.minSpan(p):0,maxLabelPixel:.09,
     localLabels:true,raster:px=>px>.0001};
+}
+
+// Roads occupy the full 30 × 26 m parcel. The first and last three
+// metres join the neighbouring row. Keep paint out of the junction.
+function drawStreet(c,{lane,north,crossing}) {
+  const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
+  const paint='#eee5c3',road='#626568';
+  const pad=.6/c.getTransform().a;
+  if(lane) {
+    box(12.5,-13-pad,5,26+2*pad,'#707271');
+    for(const x of [12.5,17.4]) box(x,-13,.1,26,'#aaa59a');
+  } else {
+    box(10,-13-pad,10,26+2*pad,road);
+    box(10,-13,.2,26,'#d7cdb5');box(10.2,-13,.1,26,'#44444a');
+    for(let i=-8;i<(crossing?6:12);i+=4) box(14.94,i,.12,2.1,paint);
+    if(crossing) for(let i=0;i<10;i++) box(10.7+i*.89,6.65,.51,2.8,'#e7e4d9');
+  }
+  for(const end of [-1,1]) {
+    if(!(end<0?north:crossing)) continue;
+    box(-10-pad,end<0?-13-pad:10,30+2*pad,3+pad,road);
+    box(-10,end<0?-10.13:10,19.95,.13,'#c9bdab');
+    for(let x=-10;x<8;x+=4) box(x,end*13-.065,2.1,.13,paint);
+  }
 }
 
 // Building plan in the same metres as the footprints used for picking.
@@ -261,7 +335,39 @@ function drawBlock(c,open,px,area,{style,lane,crossing,plan:{left,end}},roofOnly
     box(x,y,w,h,fill);c.lineWidth=d;c.strokeStyle=edge;c.strokeRect(x,y,w,h);
   };
   const roof=(x,y,w,h)=>{
-    box(x+.36,y+.52,w,h,'#503a3290');
+    const shade=style===4 ? 1.9 : style===5 ? 1.1 : .52;
+    box(x+shade*.7,y+shade,w,h,'#503a3290');
+    if(style===4 || style===5) {
+      const shop=style===5;
+      rect(x+.11,y+.11,w-.22,h-.22,shop?'#d9cdb9':'#8a9e9c','#ede8da',.22);
+      for(let j=1;j<h-1;j++) line(x+.3,y+j,x+w-.3,y+j,.023,'#47545977');
+      // Roof access, light wells and a row of extractor fans.
+      rect(x+.7,y+1,2.6,3.8,'#647177','#f2e7d4',.16);
+      rect(x+1.6,y+1.3,1.3,2.8,'#a8c2c7','#384757',.09);
+      for(let j=0;j<3;j++) {
+        const u=x+4.8+1.86*j;
+        rect(u,y+.8,1.27,1.27,'#677577','#dde2d8',.12);
+        disc(u+.64,y+1.44,.45,'#3f5055');
+        for(let i=0;i<5;i++) line(u+.27,y+1.18+.13*i,u+1.01,y+1.18+.13*i,.041,'#bed1c9');
+      }
+      for(let j=0;j<3;j++) {
+        rect(x+1.1+j*3.1,y+h-3.23,2.54,1.86,'#52727b','#f4e5cf',.12);
+        for(let i=1;i<=3;i++) box(x+1.1+j*3.1+i*.63,y+h-3.2,.056,1.8,'#b1cece');
+      }
+      if(shop) for(let j=0;j<24;j++) box(x+w-.95,y+.6+j*.4,.92,.4,j%2?'#b04732':'#f6e2b2');
+      return;
+    }
+    if(style===6 || style===7) {
+      const slate=style===6;
+      box(x,y,w,h,slate?'#546674':'#98512d');
+      box(x,y,w/2,h,slate?'#899aa7':'#d78344');
+      for(let j=.24;j<h;j+=.24) box(x,y+j,w,.032,'#3a303863');
+      for(let i=.24;i<w;i+=slate?.52:.22) box(x+i,y,.044,h,'#ffecdb57');
+      box(x+w/2-.14,y,.28,h,slate?'#46515b':'#743626');
+      box(x+w/2-.1,y,.08,h,'#ecdaba');
+      for(const u of [x+1,x+w-2.7]) rect(u,y+2,1.7,2.4,'#405767','#c5ccbe',.13);
+      return;
+    }
     if(style===2) {
       rect(x+.1,y+.1,w-.2,h-.2,'#bdb59f','#f3e8cf',.2);
       for(let i=1;i<w-1;i++) line(x+i,y+.3,x+i,y+h-.3,.026,'#918f84');
@@ -317,14 +423,7 @@ function drawBlock(c,open,px,area,{style,lane,crossing,plan:{left,end}},roofOnly
       box(x+.01,y+.012,.575,.012,'#f5eddb');
     }
   }
-  if(lane) {
-    box(12.5,-12,5,24,'#707271');
-    for(const x of [12.5,17.4]) box(x,-12,.1,24,'#aaa59a');
-  } else {
-    box(10,-12,10,24,'#626568');box(10,-12,.2,24,'#d7cdb5');box(10.2,-12,.1,24,'#44444a');
-    for(let i=-12;i<12;i+=4) box(14.94,i,.12,2.1,'#eee5c3');
-    if(crossing) for(let i=0;i<10;i++) box(10.7+i*.89,6.65,.51,2.8,'#e7e4d9');
-  }
+  drawStreet(c,{lane,crossing});
   box(-8,-8,18,16,'#7f9957');
   for(let i=0;i<620;i++) {
     const h=terrain.hash(i,41);

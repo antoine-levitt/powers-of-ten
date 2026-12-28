@@ -8,7 +8,7 @@ function forestGuide(add) {
   add('costa',
     'The thicker strip of tissue along the middle of a moss leaf is called the costa. It helps support the leaf.',
     'In some mosses the costa also conducts water. Other mosses have a short costa, a divided one or none at all.',
-    'The model uses longer cells for the costa and omits the layers underneath.',moss);
+    'The model shows the same surface cells across the whole leaf. It omits the deeper layers of the costa.',moss);
   add('mossCell',
     'A moss leaf cell contains many chloroplasts. These capture energy from light and use it to help make sugars.',
     'In a thin moss leaf, light can reach the chloroplasts directly. In many larger plants the cells that do most of the photosynthesis lie beneath a separate protective layer.',
@@ -127,11 +127,11 @@ function forestGuide(add) {
   add('needleCell',
     'Long epidermal cells cover the surface of a pine needle. A waxy coating helps these cells limit evaporation.',
     'Many pines grow in places where water can be hard to obtain, including cold soils where much of it freezes. Limiting water loss helps needles survive these conditions.',
-    'The needle is dry and fallen. The model follows its surface coating and omits the living tissues of a fresh needle.',wax);
+    'We use one model of the surface coating for both green and fallen needles. We omit the tissues beneath the skin.',wax);
   add('sunken',
     'A sunken stoma is a gas exchange pore set in a depression in the surface of a leaf.',
     'In many pines the depressions occur in rows. Wax deposits around the opening can change how readily liquid water reaches the pore.',
-    'The model follows the wax in the depression. The pore is inactive in this fallen needle.',wax);
+    'We show the wax in the depression and leave out the opening and closing of the pore.',wax);
   add('wax',
     'Plant wax is a mixture of water-repelling substances on the outer surface of a plant.',
     'Many wax molecules have long chains of carbon and hydrogen. Their packing and the shapes of the deposits affect how readily droplets wet the surface.',

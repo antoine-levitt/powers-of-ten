@@ -6,10 +6,14 @@ const fingerTips=[[409.5,95,0],[361,67,-.31],[387,86,-.11],[434.5,86,.1],[474,22
   .map(([x,y,a],i)=>({x,y,a,seed:[0,-2,-1,1,2][i],point:{x:picnic.x+x*.001,y:picnic.y+y*.001}}));
 const fingertip=fingerTips[0].point;
 const onPicnic=(x,y)=>({x:picnic.x+x/1000,y:picnic.y+y/1000});
+// At the centre of a water oxygen in the example grass cell. Retain
+// its sub-nanometre offset so a straight zoom reaches the nucleus.
+const lawnPoint={x:-2.94500000019764,y:-5.91500000028036};
 const humanViews=[
   ['person','Person',picnic,1.58,'human adult body picnic garden'],
   ['blanket','Picnic blanket',{x:picnic.x-.49,y:picnic.y+.2},.44,'garden fabric'],
-  ['grass','Grass',onPicnic(-845,135),.09,'lawn turf blades garden'],
+  ['grass','Grass',lawnPoint,.09,'lawn turf blades garden'],
+  ['grassCell','Grass leaf cell',lawnPoint,.000136,'blade chloroplast mesophyll'],
   ['fabric','Woven fabric',onPicnic(-489.65,200.55),.008,'cloth weave cotton blanket thread yarn warp weft'],
   ['cotton','Cotton fibre',onPicnic(-489.65,200.55),.000088,'cellulose cotton fiber yarn weave'],
   ['denim','Denim',onPicnic(-123,146.2),.006,'jeans trousers cloth twill fabric'],
@@ -21,11 +25,12 @@ const humanViews=[
   ['corneocyte','Corneocyte',{x:fingertip.x+.00014,y:fingertip.y},.000125,'dead skin cell keratin'],
   ['sweatPore','Sweat pore',fingertip,.00039,'skin perspiration sweat water']
 ];
-function picnicScene() {
+function picnicScene(leaf) {
+  const detail=leaf.floor?.detail;
   const scenes={};
   const material=picnicMaterials(),cotton=cottonSample();
   const trail={person:['City','Garden'],blanket:['City','Garden'],hand:['Garden','Person'],
-      cotton:['Woven fabric','Yarn'],grass:['City','Garden'],fabric:['Garden','Picnic blanket'],denim:['Garden','Person'],hair:['Garden','Person'],
+      cotton:['Woven fabric','Yarn'],grass:['City','Garden'],grassCell:['Garden','Grass'],fabric:['Garden','Picnic blanket'],denim:['Garden','Person'],hair:['Garden','Person'],
       handBack:['Garden','Person'],fingernail:['Person','Back of hand'],
       fingerprint:['Person','Hand'],sweatPore:['Hand','Fingerprint'],corneocyte:['Hand','Fingerprint']};
   for(const [key,title] of humanViews) {
@@ -76,7 +81,7 @@ function picnicScene() {
     if(key==='sweatPore' && px<1e-9) {
       return water.inspect(molecule(p,finger(p).opening),px<water.pickPixel?5:px<.2e-9?4:3,liquid);
     }
-    if(key==='grass') return scenes.grass;
+    if(key==='grass') return px<8e-6 ? detail.inspect('grass',p,leaf.stage(px),scenes.grass) : scenes.grass;
     if(textile(key) && px<2.8e-7) return cotton.inspect(p,key,px);
     if(key==='blanket' && px<.000084) return scenes.fabric;
     if(key==='fabric' && px<=.0066) return {...scenes.fabric,trail:['Garden','Person']};
@@ -97,8 +102,12 @@ function picnicScene() {
     }
     return scenes[key];
   }
-  function context(p,span,px) {
+  function context(p,span,px,hit) {
     const key=part(p);
+    if(key==='grass' && hit?.ground) {
+      const view=leaf.context({pixel:px,w:span/px,h:span/px,z:0},hit);
+      return {...view,groundParent:'Garden',illustration:true};
+    }
     if(key==='grass' || key==='person') return scenes[key];
     if(textile(key) && span<.00017) return cotton.context(p,key,span);
     if(key==='blanket') return span<.032?scenes.fabric:scenes.blanket;
@@ -114,13 +123,16 @@ function picnicScene() {
   }
   function minSpan(p) {
     if(!inside(p)) return 0;
-    return {hand:.035,handBack:.032,fingernail:.013,hair:.00014,grass:.009,
+    return {hand:.035,handBack:.032,fingernail:.013,hair:.00014,grass:0,
       blanket:0,fabric:0,denim:0,person:.24,fingerprint:.000052,sweatPore:0}[part(p)];
   }
-  function paint(c,v,dpr,p) {
+  function paint(c,v,dpr,p,child) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
-    const cloth=px<4.6e-7 && part(p);
+    const cloth=px<33e-6 && part(p);
+    const grass=cloth==='grass' && detailOpacity(21e-6,px);
+    const cells=()=>detail.paint('grass',c,v,dpr,child.section);
+    if(grass===1) return cells();
     if(textile(cloth) && px<=1.2e-7) return cotton.paint(c,p,cloth,px,dpr);
     const opening=r<.03 && finger(p)?.opening;
     if(opening && .001*r+Math.hypot(p.x-opening.x,p.y-opening.y)<opening.r*.5) {
@@ -158,7 +170,10 @@ function picnicScene() {
       }
     }
     c.restore();
-    if(textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
+    if(grass) {
+      c.save();cells();c.restore();
+    }
+    if(px<4.6e-7 && textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
   }
   // Show the next recognisable feature without pointing through the
   // subject at distant vegetation or clothing.

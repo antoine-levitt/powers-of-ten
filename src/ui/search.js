@@ -56,7 +56,7 @@ const atlasIndex=(()=>{
     }
   });
   for(const [topic,name,point,span,terms] of humanViews) entries.push({
-    id:'leaf',topic,name,terms,enclosing:true,planet:true,
+    id:'leaf',topic,name,terms,enclosing:topic!=='grassCell',planet:true,
     view(scene,camera) {
       const site=scene.globe.models.block.frame(span);
       const pixel=topic==='person'?Math.max(1.58/camera.w,2.95/camera.h):span/Math.min(camera.w,camera.h);

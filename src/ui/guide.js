@@ -27,8 +27,11 @@ const fieldGuide=(()=>{
     'In this example each blue thread passes over three pale threads and under one. The next blue thread repeats this pattern one crossing further along.',weaving);
   add('grass','A blade of grass is a long, narrow leaf. Its veins run alongside one another for most of its length.',
     'A lawn can grow back after mowing because grass leaves grow from near their base. Cutting off the tips leaves much of the growing tissue in place.',
-    'The lawn shows overlapping blades from above. Their widths and bends vary. The close view stops at the veins.',
+    'The blades overlap. At high magnification one example strip stands in for any blade in the lawn or meadow. Its veins run vertically regardless of the angle of the original blade.',
     ['Grass leaves · Oregon State University','https://forages.oregonstate.edu/regrowth/grass-structures/function']);
+  add('grassCell','Inside a grass blade, cells full of chloroplasts use light to make sugars. This green tissue is called the mesophyll.',
+    'Veins carry water into the leaf and take sugars away. Carbon dioxide reaches the cells through small air spaces connected to pores in the surface.',
+    'The view passes through the surface to a single layer of green cells. It leaves out the air spaces and the specialised cells that surround each vein. The organelles use the same examples as the broad leaf.');
   add('hair','A hair is a flexible shaft made mostly of keratin, a protein also found in nails.',
     'Flat, overlapping cells form the outer layer of a hair, called the cuticle. They protect the thicker inner cortex, where pigment gives the hair its colour.',
     'These hairs are roughly 70 micrometres wide. We show a small group of strands running in the same direction. The edges of the cuticle cells are emphasised.',
@@ -54,7 +57,7 @@ const fieldGuide=(()=>{
     'The opening is about a tenth of a millimetre across. We show a wet pore and use a sample of pure water for the molecular view. The gland and duct are hidden beneath the surface.',ridges);
   add('house','The roof, walls and floor separate the inside of a house from the weather outside.',
     'The walls carry the weight of the roof down to the foundations. A beam above a doorway transfers the load to the wall on either side.',
-    'As you zoom in, the roof fades to reveal the ground floor. The houses share one invented floor plan and garden.');
+    'The roof fades to reveal a furnished room. Taller buildings cast longer shadows. The model omits the other floors, including any shop below the flat.');
   add('room','A doorway connects this room to the garden path and the street.',
     'The windows admit daylight. A plant near a window uses light energy to make sugars from water and carbon dioxide.',
     'The walls stay in place as the roof fades. The table and plant have internal detail. The other furniture is shown only in outline and shares the underlying floor sample.');
@@ -113,7 +116,7 @@ const fieldGuide=(()=>{
   add('needle',
     'A pine needle is a narrow leaf. Its waxy outer coating helps reduce water loss.',
     'Many pines keep each set of needles for several years. As older needles fall, they build up a layer of litter that gradually decomposes.',
-    'The fallen needles are dry. The model shows a few pairs in detail.');
+    'The model groups the needles in pairs. Green needles on a branch and dry ones in the litter share the same example of a waxy surface.');
   add('pebble',
     'A pebble is a small piece of rock. It may contain grains of several minerals.',
     'As rock fragments travel in moving water, they collide and scrape against each other. Sharp corners wear away relatively quickly, leaving a rounder shape.',

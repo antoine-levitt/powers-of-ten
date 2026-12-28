@@ -641,7 +641,9 @@ test('phone labels point to distinct structures, avoid each other and ignore old
   await settled('Midrib','Petiole');
   const label=await page.locator('#labels text:text-is("Midrib")').boundingBox();
   await page.touchscreen.tap(label.x+4,label.y+5);
-  assert.ok(await page.isHidden('#inspect') && await page.isHidden('#pin'));
+  await page.waitForSelector('#inspect:not([hidden])');
+  assert.match(await page.textContent('#material'),/Midrib/);
+  assert.ok(await page.isVisible('#pin'));
   assert.equal(await page.locator('#labels').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   await page.evaluate(()=>localStorage.setItem('atlas.labels','off'));
   await page.reload();
@@ -1341,7 +1343,7 @@ test('arbitrary world positions keep their material, atomic precision and return
     const failures=[];
     for(const [lon,lat,kind,atom] of [
       [0,0,'sea','waterO'],[-146,-9,'sea','waterO'],[76,-14,'sea','waterO'],
-      [122,-26,'wood','pigmentMg'],[12,23,'desert','atomSi'],
+      [122,-26,'wood','pigmentMg'],[12,23,'desert','atomSi'],[8.25,46.55,'outcrop','atomSi'],
       [139.7,35.6,'city','atomSi'],[-74,40.71,'city','pigmentMg'], // garden inside the urban mask
       [-60,-2,'wood','pigmentMg'],[12,61,'wood','pigmentMg']
     ]) {
@@ -1520,6 +1522,34 @@ test('a waterline keeps liquid and crystal on screen with measurements in both m
   assert.deepEqual(errors,[]);
   assert.deepEqual(status.errors,[]);
   assert.ok(Object.values(status.counts).every(n=>n>20),JSON.stringify(status.counts));
+});
+
+test('forest composition and microscopic plant samples survive restoring a ground address',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:712}});
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const results=await page.evaluate(()=>{
+    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(390,712);
+    const sample=(p,px)=>{
+      c.place(p,c.middle,Math.log10(c.base/px));
+      const saved=atlasLocation.parse(atlasLocation.link(c),scene);
+      const other=atlasLocation.restore(scene,c.w,c.h,saved);
+      return scene.inspect(other.centre,scene.stage(other.pixel,other.centre)).topic;
+    };
+    const routes=[];
+    for(const [name,x] of [['needleleaf',1.11039],['evergreen',0],['meadow',.13886]]) {
+      const {target}=atlasIndex.find(e=>e.topic===name).view(scene,c);
+      sample(target,.002);
+      const p={x,y:0,site:c.centre.site};
+      routes.push([scene.globe.kind(p),sample(p,.00017),sample(p,1e-6),sample(p,5e-11)]);
+    }
+    return routes;
+  });
+  assert.deepEqual(results,[['conifer','needle','needleCell','wax'],
+    ['evergreen','blade','lower','chlorophylla'],['meadow','grass','grassCell','water']]);
 });
 
 test('rotated tree leaves retain their length and cellular coordinates down to magnesium',
@@ -2491,6 +2521,15 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
       throw Error('Incorrect garden and road pixels '+JSON.stringify([grass,asphalt]));
     const garden=at({...city,x:city.x+71},.019);
     const fromGarden=at(c.world({x:c.middle.x+3/.019,y:c.middle.y}),.019);
+    // A crossing has stripes at the kerb, never through the middle.
+    // The full junction used to be filled a second time by the map.
+    const junction=atlasLocation.parse('#view/1/17.04887081950538,14.41432322972844,12.860051842960175/block,389425.4513275577,240872.86441530043',scene);
+    const savedCrossing=atlasLocation.restore(scene,c.w,c.h,junction);
+    at(savedCrossing.centre,savedCrossing.pixel);
+    specimens.leaf.draw.drawTo(g,c.viewport,1);
+    const middle=g.getImageData(c.w/2-36,c.h/2-37,72,74).data;
+    for(let i=0;i<middle.length;i+=4)
+      if(middle[i]>135 || middle[i]<70) throw Error('Junction has stray road markings');
     const roofViews=[24,17,12,17,24].map(span=>{
       const view=at(get('house').target,span/c.w);
       specimens.leaf.draw.drawTo(g,c.viewport,1);
@@ -2773,6 +2812,14 @@ test('all five fingertips retain their sweat pore, water molecule and nucleus af
       const colours=new Set();
       for(let i=0;i<rgb.length;i+=28) colours.add(rgb[i]+rgb[i+1]*256+rgb[i+2]*65536);
       if(colours.size<5) throw Error('Missing close-up on '+topic);
+    }
+    const lawn=atlasIndex.find(e=>e.topic==='grass').view(scene,c).target;
+    step(lawn,.09);
+    for(const [span,expected] of [[.00016,'grassCell'],[8e-9,'water'],[5.7e-10,'waterO'],[10e-15,'proton']]) {
+      c.move(c.centre,c.middle,Math.log10(c.base*c.w/span));
+      const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      if(hit.topic!==expected) throw Error('Grass at '+span+' m reached '+hit.topic);
+      centre();
     }
     for(const id of ['fabric','denim','cotton']) {
       const {target}=atlasIndex.find(e=>e.topic===id).view(scene,c);
