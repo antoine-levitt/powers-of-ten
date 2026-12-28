@@ -8,10 +8,31 @@ const fieldGuide=(()=>{
   const ridges=['Fingerprint ridges and grip · PNAS','https://pmc.ncbi.nlm.nih.gov/articles/PMC7749313/'];
   add('person','A person 1.75 metres tall measures 1,750 millimetres from head to heel. An adult hand is about a tenth of that length.',
     'A fingertip is about as wide as thirty fingerprint ridges laid side by side. Each ridge, in turn, is several skin cells wide.',
-    'This adult is lying on a blanket, seen from above. The figure is about 1.75 metres long. The open hand has the most detail. The other hand, clothing and face are surface illustrations.');
+    'This adult is lying on a blanket, seen from above. The figure is about 1.75 metres long. One palm faces upwards. The hand resting on the chest shows the nails instead. Clothing and hair use representative samples.');
   add('blanket','A blanket separates the body from damp grass and slows heat loss to the ground.',
     'Air trapped between fibres conducts heat slowly. Compressing a blanket squeezes out some of this air and reduces the insulation.',
-    'This is a pattern on a flat sheet. The weave and individual fibres are omitted.');
+    'The blanket is flat. At close range we show a plain weave, with a larger spacing between threads than in the shirt.');
+  const weaving=['Basic woven fabrics · CottonWorks','https://cottonworks.com/learning-hub/weaving/basic-woven-fabric-designs/'];
+  add('fabric','Woven fabric consists of two sets of threads that cross each other. Each thread is a bundle of fibres.',
+    'The loom holds one set of threads, the warp, under tension. The weft passes across the warp. In a plain weave, a weft thread passes alternately over and under successive warp threads.',
+    'The blanket and shirt share a plain weave. We show the twist of the fibres, with regular spacing and no loose ends.',weaving);
+  add('denim','The diagonal lines in denim come from the way the threads cross in a twill weave.',
+    'In many blue jeans the warp threads are dyed with indigo and the weft threads are left pale. More of the blue threads show on the outside than on the inside.',
+    'In this example each blue thread passes over three pale threads and under one. The next blue thread repeats this pattern one crossing further along.',weaving);
+  add('grass','A blade of grass is a long, narrow leaf. Its veins run alongside one another for most of its length.',
+    'A lawn can grow back after mowing because grass leaves grow from near their base. Cutting off the tips leaves much of the growing tissue in place.',
+    'The lawn shows overlapping blades from above. Their widths and bends vary. The close view stops at the veins.',
+    ['Grass leaves · Oregon State University','https://forages.oregonstate.edu/regrowth/grass-structures/function']);
+  add('hair','A hair is a flexible shaft made mostly of keratin, a protein also found in nails.',
+    'Flat, overlapping cells form the outer layer of a hair, called the cuticle. They protect the thicker inner cortex, where pigment gives the hair its colour.',
+    'These hairs are roughly 70 micrometres wide. We show a small group of strands running in the same direction. The edges of the cuticle cells are emphasised.',
+    ['The structure of people’s hair','https://pmc.ncbi.nlm.nih.gov/articles/PMC4201279/']);
+  add('handBack','The tendons on the back of the hand connect muscles in the forearm to the fingers.',
+    'When those muscles contract, the tendons pull the fingers straight. Other tendons on the palm side bend the fingers.',
+    'This hand rests palm down. We show the surface of the skin and the nails. The tendons are under the skin.');
+  add('fingernail','The hard plate of a fingernail protects the fingertip and supports it when you pick up a small object.',
+    'New cells form under the skin at the base of the nail. As they fill with keratin and harden, older cells move towards the tip. The pink colour comes from blood vessels in the tissue beneath the plate.',
+    'The light crescent at the base varies in size and can be hard to see on some fingers. We emphasise it here.');
   add('hand','The human thumb can turn to face the fingertips. This lets us hold small objects between two soft pads.',
     'Touch receptors in the skin respond to pressure and movement. When an object starts to slip, signals from the fingers help adjust the force of the grip.',
     'The open hand is shown palm upwards. Each fingertip uses a variation of the same ridge pattern.',ridges);

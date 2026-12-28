@@ -5,9 +5,16 @@ const palmCentre={x:picnic.x+.4095,y:picnic.y+.008};
 const fingerTips=[[409.5,95,0],[361,67,-.31],[387,86,-.11],[434.5,86,.1],[474,22,.75]]
   .map(([x,y,a],i)=>({x,y,a,seed:[0,-2,-1,1,2][i],point:{x:picnic.x+x*.001,y:picnic.y+y*.001}}));
 const fingertip=fingerTips[0].point;
+const onPicnic=(x,y)=>({x:picnic.x+x/1000,y:picnic.y+y/1000});
 const humanViews=[
   ['person','Person',picnic,1.58,'human adult body picnic garden'],
   ['blanket','Picnic blanket',{x:picnic.x-.49,y:picnic.y+.2},.44,'garden fabric'],
+  ['grass','Grass',onPicnic(-845,135),.09,'lawn turf blades garden'],
+  ['fabric','Woven fabric',onPicnic(-490,200),.008,'cloth weave cotton blanket thread yarn warp weft'],
+  ['denim','Denim',onPicnic(-123,146),.006,'jeans trousers cloth twill fabric'],
+  ['hair','Hair',onPicnic(-51,-838),.0014,'head hair strands cuticle keratin'],
+  ['handBack','Back of hand',onPicnic(-15,-304),.225,'fingers nails knuckles right hand'],
+  ['fingernail','Fingernail',onPicnic(68,-327),.039,'finger nail keratin'],
   ['hand','Hand',palmCentre,.19,'palm fingers thumb'],
   ['fingerprint','Fingerprint',fingertip,.019,'fingertip finger skin ridge'],
   ['corneocyte','Corneocyte',{x:fingertip.x+.00014,y:fingertip.y},.000125,'dead skin cell keratin'],
@@ -15,14 +22,17 @@ const humanViews=[
 ];
 function picnicScene() {
   const scenes={};
+  const material=picnicMaterials();
   const trail={person:['City','Garden'],blanket:['City','Garden'],hand:['Garden','Person'],
+      grass:['City','Garden'],fabric:['Garden','Picnic blanket'],denim:['Garden','Person'],hair:['Garden','Person'],
+      handBack:['Garden','Person'],fingernail:['Person','Back of hand'],
       fingerprint:['Person','Hand'],sweatPore:['Hand','Fingerprint'],corneocyte:['Hand','Fingerprint']};
   for(const [key,title] of humanViews) {
     scenes[key]=terrain.scene(key,title,...trail[key]);
   }
   const liquid=terrain.scene('water','Water · H₂O','Fingerprint','Sweat pore');
-  const box={x:picnic.x-.65,y:picnic.y-1.06,w:1.3,h:2.12};
-  const inside=p=>Math.abs(p.x-picnic.x)<.65 && Math.abs(p.y-picnic.y)<1.06;
+  const box={x:picnic.x-1.05,y:picnic.y-1.41,w:2.1,h:2.82};
+  const inside=p=>Math.abs(p.x-picnic.x)<1.05 && Math.abs(p.y-picnic.y)<1.41;
   const mm=(p,origin)=>({x:1000*(p.x-origin.x),y:1000*(p.y-origin.y)});
   let art,pen;
   const pads=new Map();
@@ -65,6 +75,9 @@ function picnicScene() {
     if(key==='sweatPore' && px<1e-9) {
       return water.inspect(molecule(p,finger(p).opening),px<water.pickPixel?5:px<.2e-9?4:3,liquid);
     }
+    if(key==='grass') return scenes.grass;
+    if(key==='blanket' && px<.000084) return scenes.fabric;
+    if(key==='fabric') return {...scenes.fabric,trail:['Garden','Person']};
     if(key==='person') {
       const start=picnic.y-p.y-.88;
       return {...scenes.person,observation:'Head to heel · about 1.75 m',
@@ -84,8 +97,12 @@ function picnicScene() {
   }
   function context(p,span,px) {
     const key=part(p);
-    if(key==='blanket' || key==='person') return scenes[key];
+    if(key==='grass' || key==='person') return scenes[key];
+    if(key==='blanket') return span<.032?scenes.fabric:scenes.blanket;
+    if(key==='fabric' && span<.53) return {...scenes.fabric,trail:['Garden','Person']};
     if(span>.53) return scenes.person;
+    if(key==='fingernail') return span>.066?scenes.handBack:scenes.fingernail;
+    if(key==='handBack' || key==='denim' || key==='hair') return scenes[key];
     if(span>.064 || key==='hand') return scenes.hand;
     if(key==='fingerprint' && span<.00021) return scenes.corneocyte;
     if(span>.0012 || key==='fingerprint') return scenes.fingerprint;
@@ -94,7 +111,8 @@ function picnicScene() {
   }
   function minSpan(p) {
     if(!inside(p)) return 0;
-    return {hand:.035,blanket:.22,person:.24,fingerprint:.000052,sweatPore:0}[part(p)];
+    return {hand:.035,handBack:.032,fingernail:.013,hair:.00014,grass:.009,
+      blanket:.0007,fabric:.00055,denim:.00055,person:.24,fingerprint:.000052,sweatPore:0}[part(p)];
   }
   function paint(c,v,dpr,p) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
@@ -114,16 +132,17 @@ function picnicScene() {
     for(const layer of art.layers) {
       // The shadow lies on the cloth and beneath the figure. These
       // silhouettes use the same paths as the corresponding body parts.
-      if(shadow && layer.topic!=='blanket') {
+      if(shadow && layer.topic!=='blanket' && layer.topic!=='grass') {
         shadow=false;
         if(k<5) {
           c.save();c.translate(8,10);c.fillStyle='#653a2719';
-          for(const q of art.layers) if(q.fill && q.topic!=='blanket') c.fill(q.path);
+          for(const q of art.layers) if(q.fill && q.topic!=='blanket' && q.topic!=='grass') c.fill(q.path);
           c.restore();
         }
       }
       if(layer.fill) {c.fillStyle=layer.fill;c.fill(layer.path);}
       if(layer.stroke) {c.strokeStyle=layer.stroke;c.lineWidth=layer.width;c.stroke(layer.path);}
+      material(c,layer,k,a,r);
     }
     if(k>3) {
       c.clip(art.palm);
@@ -137,7 +156,8 @@ function picnicScene() {
   // Show the next recognisable feature without pointing through the
   // subject at distant vegetation or clothing.
   const allowed=new Map([
-    [scenes.person.title,['hand','blanket']],
+    [scenes.person.title,['hand','handBack','hair','blanket','fabric','denim','grass']],
+    [scenes.handBack.title,['fingernail','fabric']],
     [scenes.hand.title,['fingerprint','blanket']],
     [scenes.fingerprint.title,['sweatPore','corneocyte']],
     [scenes.sweatPore.title,['corneocyte','water']],

@@ -2746,6 +2746,18 @@ test('all five fingertips retain their sweat pore, water molecule and nucleus af
       draw.drawTo(g,c.viewport,1);
       return Array.from(g.getImageData(c.middle.x,c.middle.y,1,1).data).slice(0,3);
     };
+    // Check illustrated materials at their actual gesture stops. An
+    // untextured silhouette can have the correct label but no detail.
+    for(const topic of ['hair','grass','denim','fabric','fingernail','handBack']) {
+      const {target,pixel}=atlasIndex.find(e=>e.topic===topic).view(scene,c);
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      c.move(c.centre,c.middle,c.z+2);
+      centre();
+      const rgb=g.getImageData(115,305,160,170).data;
+      const colours=new Set();
+      for(let i=0;i<rgb.length;i+=28) colours.add(rgb[i]+rgb[i+1]*256+rgb[i+2]*65536);
+      if(colours.size<5) throw Error('Missing close-up on '+topic);
+    }
     const tests=[];
     for(const {point} of fingerTips) {
       const topics=[step({...point,site:scene.globe.models.block.frame(.19)},.19)];

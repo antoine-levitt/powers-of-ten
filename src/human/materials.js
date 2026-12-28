@@ -1,0 +1,154 @@
+// Coordinates in millimetres, shared with the outline of the figure.
+// Tile in specimen space so the threads and hairs stay put during zoom.
+function picnicMaterials() {
+  const tiles=new Map();
+  function pattern(c,key,mm,pixels,draw) {
+    if(!tiles.has(key)) {
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=pixels;
+      const g=tile.getContext('2d');
+      g.scale(pixels/mm,pixels/mm);
+      draw(g,mm);
+      const paint=c.createPattern(tile,'repeat');
+      paint.setTransform(new DOMMatrix().scale(mm/pixels));
+      tiles.set(key,paint);
+    }
+    return tiles.get(key);
+  }
+
+  // Transparent shadows and highlights retain the colour of the garment.
+  function weave(g,size,twill) {
+    const pitch=size/8;
+    g.scale(pitch,pitch);
+    function thread(vertical,top,i,j) {
+      g.save();
+      g.translate(i+.5,j+.5);
+      if(vertical) g.rotate(Math.PI/2);
+      const light=g.createLinearGradient(0,-.46,0,.46);
+      light.addColorStop(0,'#1c0c0780');
+      light.addColorStop(.24,'#fffada58');
+      light.addColorStop(.56,'#fff5b811');
+      light.addColorStop(1,'#19090199');
+      g.beginPath();g.rect(-.5,-.46,1,.92);g.clip();
+      g.fillStyle=light;g.fillRect(-.5,-.5,1,1);
+      if(twill && !vertical) {
+        g.fillStyle='#ffefd399';g.fillRect(-.5,-.5,1,1);
+      }
+      const seed=terrain.hash(i,twill && vertical?0:j);
+      for(let f=-13;f<=13;f++) {
+        const y=f*.056+(seed%13)*.002;
+        g.beginPath();g.moveTo(-.5,y-.224);g.quadraticCurveTo(.12,y+.03,.5,y+.224);
+        g.lineWidth=.016;
+        g.strokeStyle=f%3?'#3f210f4a':'#ffffed99';g.stroke();
+      }
+      if(!top) {g.fillStyle='#29160785';g.fillRect(-.5,-.5,1,1);}
+      g.restore();
+    }
+    for(let i=0;i<8;i++) for(let j=0;j<8;j++) {
+      const above=twill?((i-j)&3)!==0:(i+j)%2===0;
+      // The centre of each crossing belongs to one continuous yarn.
+      g.fillStyle='#190d06cc';g.fillRect(i,j,1,1);
+      thread(!above,false,i,j);
+      g.clearRect(i+(above?.04:0),j+(above?0:.04),above?.92:1,above?1:.92);
+      thread(above,true,i,j);
+    }
+  }
+  function strands(g,size) {
+    g.fillStyle='#211619';g.fillRect(0,0,size,size);
+    const count=21;
+    for(let h=-3;h<count+3;h++) {
+      const n=(h+count)%count,seed=terrain.hash(n,7);
+      const r=.031+(seed%9)*.001;
+      const x=y=>h*size/count+.094*Math.sin(2*Math.PI*y/size+n*.31)+
+        .033*Math.sin(4*Math.PI*y/size+n*8)+.026*Math.cos(2*Math.PI*y/size+seed);
+      for(const [w,shift,colour] of [[r,0,'#1c1216'],[r*.92,0,n%3?'#59372e':'#422628'],[r*.62,-r*.15,'#85533b'],[r*.24,-r*.33,'#bb8761']]) {
+        g.beginPath();
+        for(let i=-1;i<=101;i++) g.lineTo(x(i*size/100)+shift,i*size/100);
+        g.strokeStyle=colour;g.lineWidth=2*w;g.stroke();
+      }
+      // The free edges of the cuticle cells overlap across the shaft.
+      const cells=158+seed%39;
+      for(let i=-1;i<=cells;i++) {
+        const j=terrain.hash(n,(i+cells)%cells);
+        const y=(i+.48*(j%11)/11)*size/cells,a=x(y),z=j%10*.0011;
+        g.beginPath();g.moveTo(a-r,y);
+        g.bezierCurveTo(a-r/2,y+z,a+.014,y-.007,a+r,y+.002);
+        g.lineWidth=.00135;g.strokeStyle='#200e1288';g.stroke();
+      }
+    }
+  }
+  function lawn(g,s,view) {
+    g.fillStyle='#426032';g.fillRect(0,0,s,s);
+    for(let i=0;i<760;i++) {
+      const h=terrain.hash(i,22),x=s*(h&65535)/65536,y=s*(h>>>16)/65536;
+      const length=19+h%38,width=1.3+(h%17)*.085,curve=8*Math.sin(i*12);
+      for(const u of [x,x>s/2?x-s:x+s]) for(const v of [y,y>s/2?y-s:y+s]) {
+        if(u< -60 || u>s+60 || v< -60 || v>s+60) continue;
+        if(view && Math.hypot(u-view.x,v-view.y)>view.r+length+4) continue;
+        g.save();g.translate(u,v);g.rotate(i*2.39+Math.cos(i*.38));
+        const blade=new Path2D();
+        blade.moveTo(-width,0);
+        blade.bezierCurveTo(curve*.25-width,-length*.32,curve-width,-length*.83,curve,-length);
+        blade.bezierCurveTo(curve+width,-length*.84,curve*.25+width,-length*.32,width,0);
+        blade.closePath();
+        g.fillStyle='#28381980';g.translate(.7,1.3);g.fill(blade);g.translate(-.7,-1.3);
+        g.globalAlpha=.48+.52*i/760;
+        g.fillStyle=['#7fa045','#638240','#8fa840','#91b252','#618331','#b3c95c'][h%6];g.fill(blade);
+        g.clip(blade);
+        for(let j=-3;j<=3;j++) {
+          const a=j*width/4;
+          g.beginPath();g.moveTo(a,0);g.bezierCurveTo(curve*.25+a,-length*.32,curve+a,-length*.83,curve,-length);
+          g.lineWidth=j?.067:.21;g.strokeStyle=j<0?'#36491d66':'#f3fc9299';g.stroke();
+        }
+        g.restore();
+      }
+    }
+  }
+  function paint(c,layer,k,a,r) {
+    const {topic,path}=layer;
+    // At high magnification, avoid generating or painting a textile
+    // behind a fingertip or an entire lawn underneath the blanket.
+    if(k>24000) return;
+    if(topic==='grass' && Math.abs(a.x)+r<650 && Math.abs(a.y)+r<1060) return;
+    if(topic==='hair' && (a.y-r> -630 || Math.abs(a.x)>180+r)) return;
+    if(topic==='denim' && (a.y+r< -155 || a.y-r>760)) return;
+    if(topic==='fabric' && (a.y+r< -695 || a.y-r> -45)) return;
+
+    if(topic==='grass') {
+      if(k<.23) return;
+      c.globalAlpha=refinement(k,.23,1.2);
+      const s=193;
+      if(k>7 && r<s) {
+        // Use the very same paths as the overview tile once the veins
+        // are wide enough to see. Clip each repeat at the tile boundary.
+        c.save();c.clip(path);
+        for(let x=Math.floor((a.x-r)/s)*s;x<a.x+r;x+=s)
+          for(let y=Math.floor((a.y-r)/s)*s;y<a.y+r;y+=s) {
+            c.save();c.translate(x,y);
+            c.beginPath();c.rect(0,0,s,s);c.clip();
+            lawn(c,s,{x:a.x-x,y:a.y-y,r});
+            c.restore();
+          }
+        c.restore();return;
+      }
+      c.fillStyle=pattern(c,'grass',s,960,lawn);
+    } else if(topic==='hair') {
+      if(k<8) return;
+      c.globalAlpha=refinement(k,8,65);
+      c.fillStyle=pattern(c,'hair',1.56,1344,strands);
+    } else if(topic==='blanket' || topic==='fabric' || topic==='denim') {
+      if(k<1.6) return;
+      const twill=topic==='denim';
+      c.globalAlpha=refinement(k,1.6,13);
+      c.fillStyle=pattern(c,topic,topic==='blanket'?5.6:3.2,576,(g,s)=>weave(g,s,twill));
+    } else return;
+    if(layer.fill) c.fill(path);
+    if(layer.stroke) {
+      c.lineWidth=layer.width;
+      c.strokeStyle=c.fillStyle;
+      c.stroke(path);
+    }
+    c.globalAlpha=1;
+  }
+  return paint;
+}

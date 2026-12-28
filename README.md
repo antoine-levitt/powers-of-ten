@@ -24,7 +24,12 @@ screen. The
 on the table has leaves you can follow down to atoms. All houses share one floor plan and garden.
 
 A [person in the garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
-is lying on a blanket. Follow the [open hand](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-hand)
+is lying on a [woven blanket](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fabric).
+Compare its weave with [denim](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-denim),
+or zoom in on the [grass](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-grass),
+[hair](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-hair)
+and [fingernails](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fingernail).
+Follow the [open hand](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-hand)
 to a [fingerprint](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fingerprint).
 The ridges resolve into flat skin cells and the [sweat pores](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sweatPore)
 lead to the water model. We keep the overhead view throughout.

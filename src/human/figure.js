@@ -2,7 +2,7 @@
 // layered paths. The topmost filled path also owns the point under it.
 function restingFigure() {
   const layers=[];
-  let topic='blanket';
+  let topic='grass';
   function shape(d,fill,stroke,width=1) {
     const path=typeof d==='string'?new Path2D(d):d;
     layers.push({path,fill,stroke,width,topic});
@@ -14,6 +14,10 @@ function restingFigure() {
     return shape(path,fill);
   }
   const pen=(d,color,width)=>shape(d,null,color,width);
+  const lawn=new Path2D();
+  lawn.rect(-1050,-1410,2100,2820);
+  shape(lawn,'#82994a');
+  topic='blanket';
   const blanket=new Path2D();blanket.rect(-650,-1060,1300,2120);
   shape(blanket,'#eee0bc');
   for(const s of [-1,1]) {
@@ -38,6 +42,7 @@ function restingFigure() {
   const jeans='#27516a',deep='#143547',seam='#6990a1';
   const ochre='#d98927',fold='#ad551f',sun='#f0ac40';
   const hair='#392a2e';
+  topic='denim';
   // Legs and shoes. Offset ankles and a bent knee break the symmetry.
   shape('M-164 -151 Q-199 -60 -181 34 L-221 305 Q-237 367 -214 429 L-172 753 L-51 741 L-58 403 Q-60 334 -44 292 L-6 55 L96 333 L214 717 L330 672 L238 286 L173 1 Q152 -97 128 -143Z',jeans,deep,8);
   shape('M-169 -95 Q-134 -32 -51 -60 L1 5 L-56 318 L-86 405 L-69 718 L-102 722 L-124 399 L-93 346 L-166 387 L-100 327 L-67 13 Q-137 -4 -169 -95Z','#1a4059');
@@ -46,6 +51,7 @@ function restingFigure() {
   pen('M-166 -81 Q-133 -64 -108 -110 M75 -99 Q100 -56 156 -62 M-167 -48 L-209 331 L-215 385 L-166 702 M153 -50 L219 286 L303 658',seam,4);
   pen('M-201 359 L-129 346 M-202 386 L-154 366 M129 318 L196 294 M159 311 L219 328','#4e7887',6);
   shape('M-174 680 L-56 665 L-49 737 L-169 754Z M201 653 L316 627 L335 688 L217 724Z','#497187',deep,6);
+  topic='person';
   function shoe(x,y,angle) {
     const from=layers.length;
     shape('M-51 -30 Q-55 -62 -7 -55 L36 -44 Q59 -29 56 19 L47 138 Q32 170 -25 155 Q-71 150 -68 98Z','#fff2ce','#463d39',7);
@@ -59,6 +65,7 @@ function restingFigure() {
     }
   }
   shoe(-129,722,19);shoe(275,682,-34);
+  topic='fabric';
   // Shirt and the arm extending along the right edge of the blanket.
   shape('M97 -611 Q192 -626 226 -529 L336 -344 Q361 -300 379 -201 L436 -86 L353 -51 Q302 -126 270 -218 L219 -304 L135 -441Z',ochre,'#7e4129',7);
   shape('M193 -464 L285 -313 L323 -311 L291 -283 L326 -275 L306 -257 L371 -85 L349 -81 L229 -284Z',fold);
@@ -69,23 +76,28 @@ function restingFigure() {
   shape('M-83 -524 Q9 -509 85 -582 L49 -457 L-72 -451Z M-103 -151 L10 -169 L104 -154 L-52 -124Z',sun);
   pen('M-185 -120 Q-20 -89 138 -127 M-151 -185 Q-21 -178 56 -205 M24 -272 L118 -327 M-188 -552 L-158 -452','#944722',5);
   shape('M-142 -633 Q-44 -457 62 -645 L22 -682 L-96 -685Z','#713728');
+  topic='person';
   shape('M-105 -741 L-115 -638 Q-42 -550 32 -644 L19 -730Z',skin);
   shape('M-104 -727 L29 -713 L18 -653 L-56 -612 L-109 -644Z',shade);
   pen('M-139 -634 Q-44 -488 58 -644',sun,17);
   // Head, ears, hair and cast shadows, turned slightly to one side.
   const head=layers.length;
+  topic='hair';
   oval(-33,-758,102,115,hair);
   for(let i=0;i<19;i++) oval(-33+Math.cos(i*.32)*83,-774+Math.sin(i*.32)*83,23+5*Math.sin(i),23,hair);
+  topic='person';
   oval(-112,-738,17,28,skin,-.29);oval(45,-739,16,26,skin,.18);
   shape('M-112 -803 Q-56 -865 31 -803 Q57 -760 31 -703 L1 -666 Q-27 -636 -59 -657 L-100 -709Z',skin,line,3);
   shape('M-95 -744 Q-83 -776 -87 -794 L-36 -816 L14 -799 L18 -776 L-17 -751 L-41 -717 L-74 -699Z',light);
   shape('M24 -785 Q30 -740 4 -694 L-38 -656 Q6 -648 31 -704 L43 -767Z','#a3593e');
+  topic='hair';
   shape('M-112 -740 L-132 -804 L-86 -854 Q14 -888 52 -813 L42 -740 L13 -791 Q-38 -812 -80 -796 L-98 -761Z',hair);
   for(let i=0;i<14;i++){
     const x=-119+i*12,y=-805-18*Math.sin(i*.24)+5*Math.sin(i*9);
     oval(x,y,16,22,i%3?'#3c2b2c':'#493137',.35);
   }
   pen('M-98 -826 Q-69 -853 -43 -845 M-44 -836 Q-26 -855 -10 -836','#684442',6);
+  topic='person';
   pen('M-92 -759 Q-76 -771 -53 -759 M-17 -758 Q3 -767 14 -758','#492b29',6);
   pen('M-90 -744 Q-72 -731 -57 -744 M-14 -743 Q0 -732 14 -744','#412627',4);
   shape('M-37 -754 L-50 -716 L-27 -711 L-24 -722Z','#a45539');
@@ -95,12 +107,30 @@ function restingFigure() {
   for(const layer of layers.slice(head)) {
     const path=new Path2D();path.addPath(layer.path,turn);layer.path=path;
   }
+  topic='fabric';
   // Opposite arm rests across the body.
   shape('M-185 -608 Q-243 -595 -255 -504 L-320 -315 Q-351 -217 -256 -212 L-92 -250 L-103 -347 L-202 -339 L-163 -477',ochre,'#7c3d21',7);
   shape('M-182 -445 L-212 -324 L-282 -306 L-234 -354 L-203 -483Z M-315 -262 L-265 -240 L-114 -283 L-110 -253 L-256 -215Z',fold);
   pen('M-222 -521 L-287 -339 M-256 -281 L-148 -303',sun,19);
+  topic='handBack';
   shape('M-149 -339 L-76 -338 L-22 -379 Q-12 -385 -8 -374 L-30 -341 L47 -358 Q67 -360 57 -343 L6 -328 L73 -338 Q94 -333 74 -319 L19 -309 L73 -311 Q84 -307 75 -297 L14 -288 L53 -287 Q69 -282 55 -271 L-68 -263 L-141 -277Z',skin,shade,4);
   pen('M-46 -327 L-12 -346 M-36 -308 L22 -320 M-32 -292 L8 -299',light,6);
+  // The other hand rests palm down. Shape each nail in finger axes.
+  pen('M-34 -345 L-16 -350 M-32 -320 L31 -335 M-41 -300 L38 -304 M-45 -279 L30 -280','#914431',1.2);
+  for(const [x,y,a,w] of [[-19,-366,-.86,5],[45,-348,-.28,5.9],[68,-327,-.21,6],[69,-304,-.06,5.5],[47,-279,.04,4.6]]) {
+    const transform=new DOMMatrix().translate(x,y).rotate(a*180/Math.PI).scale(w/6);
+    const start=layers.length;
+    pen('M-22 -6 q-2 5 0 11 M-25 -5 q-2 4 0 9','#914431',.76);
+    topic='fingernail';
+    shape('M-5 -5 Q-11 -.5 -5 5 Q3 6 9 4 Q10 0 9 -4 Q2 -6 -5 -5Z','#e7a287','#913f2b',.77);
+    shape('M6 -4 Q8 0 6 4 L9 4 Q10 0 9 -4Z','#fff2ce');
+    shape('M-5 -4 Q-9 0 -5 4 Q-1 0 -5 -4Z','#f1c1a8');
+    pen('M-2 -3 L4 -3','#ffe8d6',.82);
+    for(const layer of layers.slice(start)) {
+      const path=new Path2D();path.addPath(layer.path,transform);layer.path=path;
+    }
+  }
+  topic='fabric';
   shape('M-183 -353 L-127 -355 L-110 -249 L-162 -239Z M324 -115 L414 -155 L434 -95 L350 -57Z','#d98027',fold,6);
   pen('M-138 -341 L-121 -265 M349 -80 L417 -111','#ffd37b',5);
   topic='hand';
