@@ -62,16 +62,20 @@ function makeAir() {
   }
   // The gaps between gas molecules are much larger than the atoms.
   // Take a few anchors directly from the visible particles in one pass.
-  function labelPoints(camera) {
+  function labelPoints(camera,accept) {
     if(camera.pixel>.03e-9) return [];
-    const {title}=camera.scene.inspect(camera.centre,4);
-    if(title!=='Air between molecules' && !gases.some(g=>g.name===title)) return [];
+    if(!accept) {
+      const {title}=camera.scene.inspect(camera.centre,4);
+      if(title!=='Air between molecules' && !gases.some(g=>g.name===title)) return [];
+    }
     const {min,max}=camera.viewport;
     const points=[],counts=new Map();
     visit(min.x*1e9,min.y*1e9,(max.x-min.x)*1e9,(max.y-min.y)*1e9,(gas,u,v)=>{
       const n=counts.get(gas) || 0;
       if(n>=6) return;
-      points.push({x:min.x+u*1e-9,y:min.y+v*1e-9});
+      const p={x:min.x+u*1e-9,y:min.y+v*1e-9};
+      if(accept && !accept(p)) return;
+      points.push(p);
       counts.set(gas,n+1);
     });
     return points;

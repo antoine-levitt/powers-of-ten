@@ -1296,7 +1296,7 @@ test('arbitrary world positions keep their material, atomic precision and return
     for(const [lon,lat,kind,atom] of [
       [0,0,'sea','waterO'],[-146,-9,'sea','waterO'],[76,-14,'sea','waterO'],
       [122,-26,'desert','atomSi'],[12,23,'desert','atomSi'],
-      [139.7,35.6,'city','atomSi'],[-74,40.71,'city','atomSi'],
+      [139.7,35.6,'city','atomSi'],[-74,40.71,'city','pigmentMg'], // garden inside the urban mask
       [-60,-2,'wood','pigmentMg'],[12,61,'wood','pigmentMg']
     ]) {
       const centre=g.position(lon,lat);
@@ -1639,6 +1639,18 @@ test('procedural cone retains its scales through zoom and opens into wood tissue
       for(let i=0;i<a.rgba.length;i++) delta+=Math.abs(a.rgba[i]-b.rgba[i]);
       if(delta/a.rgba.length>3) throw Error('discontinuity at '+boundary);
     }
+    // A smooth crossfade can still reveal the wrong material.
+    const detail=scene.floor.detail,paint=detail.paint;
+    for(const px of [19e-6,10e-6,6e-6]) {
+      const normal=frame(px).rgba;
+      detail.paint=(key,...args)=>{if(key!=='soil') paint(key,...args);};
+      const hidden=frame(px).rgba;
+      detail.paint=paint;
+      for(let y=70;y<145;y++) for(let x=70*4;x<145*4;x++) {
+        const i=y*215*4+x;
+        if(Math.abs(normal[i]-hidden[i])>1) throw Error('soil visible through wood at '+px);
+      }
+    }
     return [.00027,45e-6,4e-6,45e-6,.00027].map(px=>frame(px).topic);
   });
   assert.deepEqual(topics.slice(0,2),['cone','coneScale']);
@@ -1700,6 +1712,10 @@ test('neighbouring plants survive pans, an overview detour and zooms into leaf t
       if(!point) throw Error('no neighbouring leaf in '+key);
       const hit=at(point,.00018);
       const before=ctx.getImageData(0,0,215,215).data;
+      if(key==='farm') {
+        const cell=at(point,.85e-6),trail=sceneTrail(scene,scene.context(c,cell),cell);
+        if(!trail.includes('Farmland') || trail.includes('Forest floor')) throw Error('lost crop origin '+trail);
+      }
       const atom=at(point,1e-12);
       const world=g.absolute(point);
       at(target,.06);
@@ -1713,5 +1729,50 @@ test('neighbouring plants survive pans, an overview detour and zooms into leaf t
     return results;
   });
   assert.deepEqual(results,[['farm','blade','pigmentMg'],['woodland','blade','pigmentMg']]);
+  assert.deepEqual(errors,[]);
+});
+
+test('ocean and city preserve the chosen surface through the molecular view',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:432,height:768},reducedMotion:'reduce'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-bubble');
+  await page.waitForSelector('#stage span:text-is("Air bubble")',{timeout:5000});
+  const result=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+    canvas.width=580;canvas.height=420;c.resize(580,420);
+    const target=topic=>atlasIndex.find(e=>e.topic===topic).view(scene,c).target;
+    const at=p=>scene.inspect(p,scene.stage(c.pixel,p));
+    function zoom(p,px) {
+      c.place(p,c.middle,Math.log10(c.base/px));
+      draw.drawTo(g,c.viewport,1);
+      return at(c.centre).topic;
+    }
+    zoom(target('bubble'),12e-6);
+    const left=at(c.world({x:240,y:210})),right=at(c.world({x:340,y:210}));
+    const diameter=left.measure.end-left.measure.start;
+    const edge=zoom(c.centre,1e-7);
+    const particle=at(c.world({x:450,y:390}));
+    const oxygen=zoom(c.centre,1e-12);
+    const gas=at(c.world({x:20,y:10}));
+    const city=[zoom(target('city'),.008)];
+    for(const px of [.00012,5e-6,1e-12]) city.push(zoom(c.centre,px));
+    // A repeat boundary used to leave a strip of unresolved material.
+    const row=g.getImageData(0,210,580,1).data;
+    const margins=[0,480].map(x=>new Set(Array.from({length:100},(_,i)=>row[(x+i)*4])).size);
+    return {sides:[left.topic,right.topic],diameter,edge,particle:particle.topic,oxygen,gas:gas.gasTopic,city,margins};
+  });
+  assert.deepEqual(result.sides,['bubble','sea']);
+  assert.ok(Math.abs(result.diameter-.002)<1e-12);
+  assert.equal(result.edge,'airWater');
+  assert.equal(result.particle,'quartz');
+  assert.equal(result.oxygen,'waterO');
+  assert.equal(result.gas,'bubble');
+  assert.deepEqual(result.city,['paving','concrete','quartz','atomSi']);
+  assert.ok(result.margins.every(count=>count>4),JSON.stringify(result));
   assert.deepEqual(errors,[]);
 });

@@ -103,6 +103,8 @@ const landscapeViews=[
   ['waterline','Waterline',...namib,.0000052,'wet sand swash water line grains'],
   ['contact','Water and quartz',...namib,.0038e-9,'interface liquid solid H2O SiO2 contact'],
   ['sea','Open sea',-36,38,.11,'ocean waves Atlantic'],
+  ['bubble','Air bubble',-36,38,.000012,'ocean foam air diameter'],
+  ['airWater','Air–water interface',-36,38,.019e-9,'surface gas liquid molecules'],
   ['desert','Desert',4,24,1.3,'Sahara'],
   ['dune','Sand dune',4,24,.36,'dunes slip face windward'],
   ['ripple','Wind ripples',4,24,.00095,'ripple crest trough'],
@@ -111,6 +113,10 @@ const landscapeViews=[
   ['cropRows','Crop rows',...fieldSite,.0062,'plants planting row spacing field agriculture'],
   ['snow','Snowfield',-43,72,8,'snow Greenland ice sheet frozen'],
   ['city','City',2.35,48.86,1.1,'Paris urban buildings'],
+  ['street','Street',2.35,48.86,.03,'road crossing',-38],
+  ['roof','Roof',2.35,48.86,.024,'building tile',14],
+  ['garden','Garden',-74,40.71,.016,'green space trees'],
+  ['paving','Concrete paving',2.35,48.86,.008,'pavers street sidewalk paving slabs'],
   ['concrete','Concrete',2.35,48.86,.00012,'roof aggregate cement'],
   ['woodland','Forest',...forestSite,2,'woodland trees Amazon'],
   ['saplings','Saplings',...forestSite,.0066,'grove forest young trees']
@@ -147,20 +153,24 @@ function onEarth(leaf,sheet,procedural=true) {
   }
   // Rebase once at ground level. Deep pans, the pin, and all geometry
   // then use centimetre-sized coordinates independent of longitude.
+  function habitatAt(p) {
+    const region=kind(p);
+    return region==='city' && land.urban(p)==='garden' ? 'garden' : region;
+  }
   function place(anchor,dx,dy,px,current) {
     // Anchor a specimen while it is still invisible. Its branches can
     // then resolve in the same position throughout a zoom or a reversal.
     // A continuous pinch can still carry its original world-space
     // anchor after the camera has crossed into specimen coordinates.
     if(px<.032 && current?.habitat && !anchor.site &&
-       Math.hypot(anchor.x-current.x,anchor.y-current.y)<100 && kind(anchor)===current.habitat)
+       Math.hypot(anchor.x-current.x,anchor.y-current.y)<100 && habitatAt(anchor)===current.habitat)
       anchor=relative(anchor,current);
     if(px<.032 && anchor.site?.habitat)
       return {x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
     if(px<.032 && !anchor.site && distance(anchor)>1000) {
-      const habitat=kind(anchor);
-      if(habitat==='wood' || habitat==='farm') {
-        const site={x:anchor.x,y:anchor.y,kind:'wood',habitat,focus:{x:0,y:0}};
+      const habitat=habitatAt(anchor);
+      if(habitat==='wood' || habitat==='farm' || habitat==='garden') {
+        const site={x:anchor.x,y:anchor.y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0}};
         if(habitat==='farm') {
           site.rows=land.planting(anchor);
           site.x=site.rows.x;site.y=site.rows.y;
@@ -202,13 +212,14 @@ function onEarth(leaf,sheet,procedural=true) {
     return (1-refinement(px,start/12,start))*refinement(r,680,950);
   }
   // Fade down to a single close-up only once its features are large.
-  const closeScale={farm:.0006,city:.003,wood:.0006,sea:.55,shore:5,desert:1.6};
+  const closeScale={farm:.0006,city:.00021,wood:.0006,sea:.55,shore:5,desert:1.6};
   function regional(type,px) {
     if(type==='tree' || type==='crop') return 0;
     if(type==='snow') return 1;
     const low=closeScale[type];
     return refinement(px,low,low*7);
   }
+  const ocean=openWater(leaf.floor?.detail,leaf.stage);
   const dunes=sandSea(globe.position(4,24),absolute,leaf.floor?.detail);
   const models={shore:sandyShore(shore,relative,leaf.floor?.detail),tree:youngTree(tree,relative,leaf),crop};
   if(procedural) models.desert=dunes;
@@ -221,15 +232,28 @@ function onEarth(leaf,sheet,procedural=true) {
   const sea=illustration('sea','Open sea','Earth');
   const city=illustration('city','City','Earth');
   const concrete=illustration('concrete','Concrete','Earth','City');
+  const surfaces={
+    paving:illustration('paving','Concrete paving','Earth','City'),
+    street:illustration('street','Street','Earth','City'),
+    garden:illustration('garden','Garden','Earth','City'),
+    roof:illustration('roof','Roof','Earth','City')
+  };
+  function citySurface(p) {return surfaces[land.urban(absolute(p))];}
   const wood=illustration('woodland','Forest','Earth');
   function landscape(p,px,span=640*px,sample) {
     const type=kind(p);
     if(type==='farm') return farm;
     if(type==='snow') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Snowfield') : snow;
     if(type==='crop' && (px>.005 || span>.14)) return cropRows;
+    if(p.site?.habitat==='garden') {
+      if(px>.014) return surfaces.garden;
+      const view=px>.005?saplings:models.tree.context(px,p,span,sample);
+      if(view===saplings) return {...view,trail:['City','Garden']};
+      return view.trail ? {...view,trail:view.trail.map(name=>name==='Forest'?'Garden':name)} : view;
+    }
     if(p.site?.habitat && px>.005) return px<.014?saplings:illustration('canopy','Forest canopy','Earth','Forest');
     if(models[type]) return models[type].context(px,p,span,sample);
-    if(type==='sea') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Open sea') : sea;
+    if(type==='sea') return px<.000045 && p.site ? ocean.context(px,p,span) : sea;
     if(type==='wood') {
       if(px<.02) return illustration('clearing','Woodland clearing','Forest','Forest canopy');
       if(px<.32) return illustration('canopy','Forest canopy','Earth','Forest');
@@ -243,7 +267,8 @@ function onEarth(leaf,sheet,procedural=true) {
     }
     if(px<.14e-9) return illustration('silica','Silicon–oxygen network','Concrete','Quartz');
     if(px<.000002) return illustration('quartz','Quartz','City','Concrete');
-    return px<.012 ? concrete : city;
+    if(px<.00054) return concrete;
+    return px<.035?citySurface(p):city;
   }
   function region(p,span) {
     const r=distance(p);
@@ -274,7 +299,13 @@ function onEarth(leaf,sheet,procedural=true) {
         measure:{axis,start,end:start+spacing}};
     }
     if(p.site?.habitat && px>.005) return landscape(p,px);
+    if(type==='sea' && p.site && px<.000045) return ocean.inspect(p,px);
     if(models[type]) return models[type].inspect(p,px,leaf.stage(px));
+    if(type==='city') {
+      if(px>.00054) return px<1?citySurface(p):city;
+      if(px>85e-6) return concrete;
+      return {...leaf.floor.detail.inspect('concrete',p,leaf.stage(px),concrete),illustration:true};
+    }
     const parent=landscape(p,px);
     if(type==='wood' || type==='farm' || px>1e-7) return parent;
     if(type==='sea' || type==='snow') return {...water.inspect(p,px<.004e-9 ? 5 : px<.2e-9 ? 4 : 3,type==='snow'?snow:sea),illustration:true};
@@ -289,6 +320,7 @@ function onEarth(leaf,sheet,procedural=true) {
   function* labelPoints(c) {
     if(local(c.centre,c.pixel)) return yield* leaf.labelPoints(c);
     if(blend(c.centre,c.pixel)>=.5) {
+      if(c.centre.site?.kind==='sea' && c.pixel<.000045) yield* ocean.labels(c);
       const model=models[kind(c.centre)];
       if(model) yield* model.labels(c);
       return;
@@ -313,17 +345,22 @@ function onEarth(leaf,sheet,procedural=true) {
     if(blend(p,px)>=.5) {
       const type=kind(p);
       if(p.site?.habitat && px>.005) return;
+      if(type==='city' && px<.72 && px>.00054) {
+        const hit=citySurface(p);
+        if(anchor) anchor.detail=hit;
+        return hit.title;
+      }
       if(px>.08 && regional(type,px)>.5 && type!=='shore') {
         const hit=landscape(p,Math.max(px,1));
         if(anchor) anchor.detail=hit;
         return hit.title;
       }
-      if(type==='wood' || px>(models[type]?.maxLabelPixel ?? 1e-7)) return;
+      if(type==='wood' || px>(type==='sea'?.000045:type==='city'?.000085:models[type]?.maxLabelPixel ?? 1e-7)) return;
       if(models[type]?.labelAt) return models[type].labelAt(p,px,gaps,anchor);
       const hit=inspect(p,stage(px,p));
       if(hit.todo) gaps?.add(hit.todo);
       if(hit.title===(anchor?.context ?? landscape(p,px).title)) return;
-      if(type==='sea' && hit.topic==='water' && px<.012e-9) return;
+      if(type==='sea' && (hit.topic==='betweenGas' || hit.topic==='water' && px<.012e-9)) return;
       if(anchor) anchor.detail=hit;
       return hit.title;
     }
@@ -335,7 +372,7 @@ function onEarth(leaf,sheet,procedural=true) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,globe:{...globe,sheet,dunes,tree,models,land,regional,kind,blend,place,absolute,relative,local,region,distance},extent,
+  return {...leaf,globe:{...globe,sheet,dunes,tree,models,land,ocean,regional,kind,blend,place,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 
@@ -412,7 +449,13 @@ function earthGuide(add) {
     'The O–H bond length and the spacing of the quartz crystal come from experimental measurements. Both drawings use the same length scale. The quartz is projected onto a plane and the water is a single layer. We omit salt, the chemistry of the surface and the way nearby water molecules rearrange. The boundary only separates the two drawings.');
   add('sea','The ocean surface moves as winds transfer energy to the water.',
     'A wave can travel a long distance while individual water molecules move only a little with each passing crest. Salt dissolves in seawater as electrically charged particles called ions.',
-    example+' The molecular view shows pure water. Bubbles and suspended specks give a sense of scale before the molecules appear. Their sizes and abundance are illustrative. Dissolved salt is omitted.');
+    example+' The molecular view shows pure water. A cluster of bubbles and suspended quartz fragments has been arranged to show a range of sizes. Their spacing and abundance are invented. Dissolved salt is omitted.');
+  add('bubble','A bubble is a pocket of gas surrounded by liquid. Breaking waves trap air in seawater.',
+    'A bubble can rise because the water it displaces weighs more than the gas inside it. Gas can also dissolve into the surrounding liquid.',
+    'The model shows round bubbles of several sizes near a breaking wave. The bright rim represents reflected light. The measurement spans the full diameter.');
+  add('airWater','The surface of a bubble separates two fluids. Molecules are much closer together in liquid water than in the gas inside the bubble.',
+    'Water molecules can leave the liquid and enter the bubble as vapour. Molecules of oxygen and nitrogen can move in the other direction and dissolve in the water.',
+    'The interface is fixed. The model omits dissolved salts and the motion of the molecules. Colours distinguish the two sides.');
   add('desert','A desert is a region that receives very little precipitation. Only some deserts have large expanses of sand.',
     'The sand in a dune can come from far away. In the Namib, for example, the Orange River carried sediment to the Atlantic coast. Wind later blew quartz sand inland.',
     'The map uses colour to estimate dry ground. Every desert opens into an invented sand sea. Its dimensions draw on measurements from several different places.',
@@ -443,10 +486,22 @@ function earthGuide(add) {
     'Bright regions in the satellite image suggest snow or ice. The ridges, shadows and rounded grains are invented. The molecular view illustrates H₂O and omits the crystal structure of ice.');
   add('city','Buildings and paved surfaces cover much of the ground in a city.',
     'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
-    example+' The urban areas come from a coarse map that can miss small towns. The blocks, streets and roofs are generated. A concrete roof represents the building material at close range.',naturalEarth);
+    example+' The urban areas come from a coarse map that can miss small towns. The blocks, streets and roofs are generated. Built surfaces use a representative concrete sample. Green spaces lead to a stand of young trees.',naturalEarth);
+  add('garden','Plants cool a city by shading surfaces and releasing water vapour through their leaves.',
+    'Rain can soak into garden soil. Some of that water enters roots and travels up the stems to the leaves.',
+    'The green spaces are invented. The close view uses the same small trees and ground cover as the woodland.');
+  add('street','A street carries people and vehicles and also channels rainwater.',
+    'Water runs off a paved surface towards drains. A slight slope helps keep puddles from forming.',
+    'The streets are generated. We use concrete as an example of a paving material and omit paint and the layers below the surface.');
+  add('roof','A roof keeps rain out of a building and carries water towards its edges or drains.',
+    'Overlapping tiles let water run downhill from one tile to the next. Tiles can be made from clay, concrete or stone.',
+    'The roof shapes and colours are invented. The close view uses concrete as a sample roofing material.');
+  add('paving','Paving slabs distribute the weight of people and vehicles over the ground beneath them.',
+    'Joints separate neighbouring slabs. This lets a damaged slab be replaced without removing a whole path.',
+    'The model uses rectangular concrete slabs about 60 cm long and 40 cm wide. It omits the layers underneath and shows a worn surface with exposed grains.');
   add('concrete','Concrete contains grains of sand and larger pieces of stone held together by hardened cement paste.',
     'When water reacts with cement, new minerals grow around the grains. These products bind the mixture into a solid. The sand and stone make up its aggregate.',
-    'The microscopic view follows a quartz grain in the aggregate. Cement paste has a different composition and structure.');
+    'The model follows quartz in coarse fragments and in fine sand. The finest view uses a quartz sample throughout. It omits the chemistry of the surrounding cement paste.');
   add('woodland','A forest is a community of trees and the organisms that live among them.',
     'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',
     example+' The darker parts of the satellite image tend to become forest. The tree crowns are invented. At close range we use the same temperate woodland plants in every climate.');

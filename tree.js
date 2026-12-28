@@ -357,12 +357,11 @@ function youngTree(site,relative,leaf,crop=false) {
     if(!sample) sample=inspect(point,px,leaf.stage(px));
     if(o?.field==='blade') {
       const parent=leaf.context({pixel:px,w:span/px,h:span/px,z:0},sample);
-      const trail=span>.00065?[o.fallen?'Leaf litter':crop?'Farmland':'Leafy shoot','Leaf']:undefined;
-      return {...parent,trail,illustration:true};
+      return {...parent,leafParent:o.fallen?'Leaf litter':crop?'Farmland':'Leafy shoot',illustration:true};
     }
     if(sample.ground) {
       const parent=leaf.context({pixel:px,w:span/px,h:span/px,z:0},sample);
-      return {...parent,illustration:true};
+      return {...parent,groundParent:crop?'Farmland':'Leaf litter',illustration:true};
     }
     return item(o);
   }
@@ -643,7 +642,7 @@ function youngTree(site,relative,leaf,crop=false) {
     c.setTransform(cs/scale,sn/scale,-sn/scale,cs/scale,w/2,h/2);
     c.drawImage(scratch,-width/2,-height/2);
   }
-  function micro(c,p,v,dpr,child) {
+  function micro(c,p,v,dpr,child,base) {
     const {width:w,height:h}=c.canvas,k=dpr/v.pixel;
     const a=w/(2*k),b=h/(2*k),r=Math.hypot(a,b);
     const view={...v,min:{x:p.x-a,y:p.y-b},max:{x:p.x+a,y:p.y+b}};
@@ -683,6 +682,10 @@ function youngTree(site,relative,leaf,crop=false) {
         c.clip(isLeaf?blade.boundary:o.path);
         c.resetTransform();
       }
+      // Each visible object refines its own opaque illustration.
+      // Restoring that illustration within the exact silhouette also
+      // handles compound paths (overlapping cone scales) without XOR.
+      if(base && !full) c.drawImage(base,0,0);
       if(isLeaf) bladeLayer(c,o,q,v,dpr,child.draw);
       else floor.detail.paint(o.field==='cone'?'bundles':o.field,c,view,dpr,child.section);
       c.restore();
@@ -702,7 +705,7 @@ function youngTree(site,relative,leaf,crop=false) {
         c.globalAlpha=alpha;c.drawImage(wide,0,0);c.globalAlpha=1;
       }
     }
-    if(v.pixel<=12e-6) micro(c,p,v,dpr,child);
+    if(v.pixel<3.5e-6) micro(c,p,v,dpr,child);
     else if(v.pixel<33e-6) {
       // Composite the surface as one layer. The tissue patterns use
       // different pitches and can already be opaque when first sampled.
@@ -710,7 +713,7 @@ function youngTree(site,relative,leaf,crop=false) {
       if(wide.width!==w || wide.height!==h) {wide.width=w;wide.height=h;}
       const g=wide.getContext('2d');
       g.resetTransform();g.globalAlpha=1;g.drawImage(c.canvas,0,0);
-      micro(g,p,v,dpr,child);
+      micro(g,p,v,dpr,child,c.canvas);
       c.resetTransform();c.globalAlpha=1-refinement(v.pixel,12e-6,33e-6);
       c.drawImage(wide,0,0);
     }

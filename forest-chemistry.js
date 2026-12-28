@@ -163,7 +163,8 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
       },
       paint(c,v,dpr,alpha) {
         wall??=wallRenderer(leaf.wall);
-        const wood=timber && ((ctx)=>fields.aromatic.paint(ctx,v,dpr,refinement(.11e-9/v.pixel,.55,1.9)));
+        const lignin=refinement(.11e-9/v.pixel,.55,1.9);
+        const wood=timber && (ctx=>{if(lignin) fields.aromatic.paint(ctx,v,dpr,lignin);});
         paintPattern(c,wall(c,v,dpr,false,wood),alpha);
       }};
   }

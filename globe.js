@@ -296,7 +296,6 @@ function planetRenderer(scene,invalidate,child) {
   const styles={
     sea:{index:11,color:'#11556b',sizes:[100000,3300,100,2.4]},
     desert:{index:12,color:'#deaa62',sizes:[95000,2300,23,.019]},
-    city:{index:13,color:'#b3aba1',sizes:[37000,900,23,.13]},
     wood:{index:6,color:'#3f5530',sizes:[45000,4500,690,110,18,5]}
   };
   const photos={};
@@ -308,7 +307,7 @@ function planetRenderer(scene,invalidate,child) {
       // Draw the same landscape on both sides of the coordinate rebase.
       // Leaves resolve over it before the ground beneath them appears.
       const ground=1-refinement(v.pixel,.00065,.0035);
-      const foliage=1-refinement(v.pixel,.004,type==='crop' ? .009 : .025);
+      const foliage=1-refinement(v.pixel,type==='crop' ? .004 : .008,type==='crop' ? .009 : .031);
       const plants=()=>globe.models[type].paint(c,v,dpr,p,1,moving,child,{ground,foliage});
       if(ground<1) globe.land.paint(c,v,dpr,globe.absolute(p),1,moving,foliage?plants:null);
       else plants();
@@ -327,6 +326,11 @@ function planetRenderer(scene,invalidate,child) {
     if(region) globe.land.paint(c,v,dpr,globe.absolute(p),alpha*region,moving);
   }
   function closeUp(c,v,dpr,p,alpha,needed,moving,type) {
+    if(type==='city') {
+      c.globalAlpha=1;
+      c.fillStyle='#bcad99';c.fillRect(0,0,c.canvas.width,c.canvas.height);
+      return scene.floor.detail.paint('concrete',c,v,dpr);
+    }
     const model=globe.models[type];
     if(model) return model.paint(c,v,dpr,p,alpha,moving,child);
     const {index,color,sizes}=styles[type];
@@ -340,6 +344,7 @@ function planetRenderer(scene,invalidate,child) {
       c.globalAlpha=amount;
       c.fillStyle=pattern;c.fillRect(0,0,w,h);
     }
+    if(type==='sea' && v.pixel<=1/24000) return globe.ocean.paint(c,v,dpr);
     const micro=type==='sea'?refinement(1/v.pixel,1e3,1e5):
       type==='wood'?0:refinement(1/v.pixel,1e5,1e7);
     if(micro<1) {
@@ -373,7 +378,7 @@ function planetRenderer(scene,invalidate,child) {
     wash.addColorStop(1,sea?'#0c3f59':'#678885');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
     c.globalAlpha=1;
-    const scales=sea?[.08,.003,.00012,.000005]:[.00068,.000047];
+    const scales=sea?[.08]:[.00068,.000047];
     for(const span of scales) {
       const k=span/v.pixel;
       const opacity=refinement(k,90,760)*(1-refinement(k,2100,26000));
@@ -382,7 +387,7 @@ function planetRenderer(scene,invalidate,child) {
       repeat(tile,span*.5,opacity*(sea ? .75 : 1),p.x,p.y);
     }
     c.globalAlpha=1;
-    if(sea) drawWater(c,v,dpr);
+    if(sea) globe.ocean.paint(c,v,dpr);
     else scene.floor.detail.paint('silicaSteps',c,v,dpr);
   }
   function draw(c,v,dpr,moving) {

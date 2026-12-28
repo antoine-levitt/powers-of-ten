@@ -46,6 +46,58 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
     for(const p of dark) zone('hematite','ferric',p);
   });
 
+  // A concrete surface with exposed mineral fragments. The large
+  // quartz fragment contains the reference point. Its smaller neighbours
+  // and the intervening sand use the same crystal renderer.
+  tile('concrete',-4,470,28000,({c,size,zone,fill,stroke})=>{
+    const rand=random(651);
+    c.fillStyle='#bcad99';c.fillRect(0,0,size,size);
+    zone('concrete','mortar');
+    for(let i=0;i<3200;i++) {
+      const x=rand()*size,y=rand()*size,r=12+rand()**3*109;
+      fill(oval(x,y,r,.78*r,rand()*tau),i%3?'#68544455':'#fff4d996');
+    }
+    // Place large fragments first, then fill gaps with smaller chips.
+    // Test distances on a torus so fragments cannot overlap at a seam.
+    const fragments=[{x:1100,y:1850,r:1790}];
+    const distance=d=>d-size*Math.round(d/size);
+    for(let i=0;i<520;i++) {
+      const x=rand()*size,y=rand()*size,r=290+1600*(1-i/520)**3;
+      if(fragments.some(p=>distance(p.x-x)**2+distance(p.y-y)**2<(p.r+r+65)**2)) continue;
+      fragments.push({x,y,r});
+    }
+    for(const {x,y,r} of fragments) {
+      const aspect=.67+.31*rand();
+      const phi=rand()*tau,points=[];
+      for(let m=0;m<9;m++) {
+        const a=phi+tau*(m+.3*rand())/9,d=r*(.84+.16*rand());
+        points.push([Math.cos(a)*d,Math.sin(a)*d*aspect]);
+      }
+      const shade=rand();
+      const copies=a=>a<r?[a,a+size]:a+r>size?[a,a-size]:[a];
+      for(const u of copies(x)) for(const v of copies(y)) {
+        const corners=points.map(([a,b])=>[u+a,v+b]);
+        const p=polygon(corners);
+        const tone=c.createLinearGradient(u-.6*r,v-r,u+.6*r,v+r);
+        tone.addColorStop(0,shade<.5?'#e4cca4':'#c3d1c8');
+        tone.addColorStop(1,shade<.5?'#957451':'#5c737c');
+        fill(p,tone);
+        fill(polygon(corners.slice(1,5)),'#fff6d633');
+        fill(polygon(corners.slice(5,9)),'#45384825');
+        stroke(p,'#57453c99',42);
+        zone('quartz','siliceous',p);
+      }
+    }
+  },1024,2000);
+  tile('mortar',-3,19,3600,({c,size,fill,zone,radial})=>{
+    c.fillStyle='#a59c8d';c.fillRect(0,0,size,size);
+    zone('concrete','silicaSteps');
+    grains(size,13,({path,x,y,t,r})=>{
+      const p=path(.48+.42*t);
+      fill(p,radial(x,y,r,'#fbedd5',t<.42?'#c2976c':'#84999e','#58504a'));
+      zone('quartz','siliceous',p);
+    });
+  });
   // Colour changes within a crystal represent lighting. Dark fissures
   // have a separate, air-filled interior.
   for(const iron of [false,true]) tile(iron?'ferric':'siliceous',-1,2.1,185,({size,c,zone,stroke,fill,radial})=>{
@@ -77,17 +129,17 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
 
   // Nested surface steps and dissolution pits on a representative
   // crystal face. Shading describes relief, not different minerals.
-  for(const iron of [false,true]) tile(iron?'ironSteps':'silicaSteps',1,.065,7,({size,c,zone,fill,stroke})=>{
+  for(const iron of [false,true]) tile(iron?'ironSteps':'silicaSteps',1,.065,7,({size,c,zone})=>{
+    const relief=[];
     const tint=iron?'#854933':'#3e6e82',light=iron?'#ed9a65':'#91c5c7';
-    c.fillStyle=tint;c.fillRect(0,0,size,size);
     zone('steps',iron?'iron':'silicon');
-    for(let i=0;i<45;i++) {
+    for(let i=-1;i<=45;i++) {
       const p=new Path2D();
-      for(let j=0;j<=32;j++) {
+      for(let j=-1;j<=33;j++) {
         const a=tau*j/32;
-        p.lineTo(j*size/32,(i+.5)*size/45+.16*Math.sin(a+i*.14)+.035*Math.cos(3*a));
+        p.lineTo(j*size/32,(i+.5)*size/45+.16*Math.sin(a+i*tau/45)+.035*Math.cos(3*a));
       }
-      stroke(p,'#19304155',.035);stroke(p,light+'95',.016);
+      relief.push({p,light:light+'95'});
     }
     if(!iron) {
       const rand=random(720);
@@ -95,12 +147,23 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
         const x=.6+rand()*5.8,y=.6+rand()*5.8,r=.09+rand()*.45;
         for(let i=0;i<5;i++) {
           const p=polygon([0,1,2].map(n=>[x+r*(1-i*.17)*Math.sin(tau*n/3),y+r*(1-i*.17)*Math.cos(tau*n/3)]));
-          fill(p,'#193a5340');stroke(p,'#acd9d985',.016);
+          relief.push({p,pit:true,light:'#acd9d985'});
           if(!i) zone('etchPit','silicon',p);
         }
       }
     }
-  });
+    function draw(ctx) {
+      ctx.fillStyle=tint;ctx.fillRect(-.01,-.01,size+.02,size+.02);
+      ctx.lineJoin='round';
+      for(const {p,pit,light} of relief) {
+        if(pit) {ctx.fillStyle='#193a5340';ctx.fill(p);}
+        else {ctx.strokeStyle='#19304155';ctx.lineWidth=.035;ctx.stroke(p);}
+        ctx.strokeStyle=light;ctx.lineWidth=.016;ctx.stroke(p);
+      }
+    }
+    draw(c);
+    return draw;
+  },1024);
 
   tile('soil',-3,14,4000,({c,size,zone,fill,stroke,radial})=>{
     c.fillStyle='#261d29';c.fillRect(0,0,size,size);

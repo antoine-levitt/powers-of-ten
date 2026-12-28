@@ -108,6 +108,24 @@ const cytoplasm=cytoplasmLayer();
 function cytoplasmRenderer() {
   const {size,network,visit}=cytoplasm;
   let sample,field;
+  const lobes=new Map();
+  function sprite(colors) {
+    const key=colors[0];
+    if(lobes.has(key)) return lobes.get(key);
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=96;
+    const c=tile.getContext('2d');
+    c.setTransform(48,0,0,48,48,48);
+    shade(c,colors);
+    lobes.set(key,tile);
+    return tile;
+  }
+  function shade(c,colors) {
+    const g=c.createRadialGradient(-.26,-.34,.04,0,0,1.05);
+    g.addColorStop(0,colors[0]);g.addColorStop(.58,colors[1]);g.addColorStop(1,colors[2]);
+    c.fillStyle=g;
+    c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();
+  }
   function paint(c,x,y,k,viewport,dpr) {
     const w=c.canvas.width/k,h=c.canvas.height/k;
     const waterPattern=viewport?.pixel<.25e-9 && c.createPattern(c.canvas,'no-repeat');
@@ -143,10 +161,9 @@ function cytoplasmRenderer() {
       c.setTransform(k,0,0,k,k*u,k*v);
       if(!bead) c.rotate(p.angle);
       c.scale(p.a ?? 2.4,p.b ?? 2.4);
-      const shade=c.createRadialGradient(-.26,-.34,.04,0,0,1.05);
-      shade.addColorStop(0,colors[0]);shade.addColorStop(.58,colors[1]);shade.addColorStop(1,colors[2]);
-      c.fillStyle=shade;
-      c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();
+      // Hundreds of subunits share four appearances in the wide view.
+      if(k<4) c.drawImage(sprite(colors),-1,-1,2,2);
+      else shade(c,colors);
       if(viewport && viewport.pixel<1e-9/58) {
         c.resetTransform();
         materials.field(bead?'actin':'rna').paint(c,viewport,dpr,p=>{c.fillStyle=p;c.fill()});
@@ -161,7 +178,7 @@ function cytoplasmRenderer() {
     if(viewport.pixel>=1e-9) {
       if(!sample) {
         const tile=document.createElement('canvas');
-        tile.width=tile.height=size*1.5;
+        tile.width=tile.height=size;
         const c=tile.getContext('2d');
         c.fillStyle='#92c789';c.fillRect(0,0,tile.width,tile.height);
         paint(c,0,0,tile.width/size);

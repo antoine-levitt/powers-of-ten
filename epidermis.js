@@ -704,7 +704,7 @@ function leafRenderer(canvas,scene,invalidate) {
     const ridge=surface ? blade.ridgeRelation(min,w/scale*1e-6,h/scale*1e-6) : -1;
     // The reduced-resolution gesture preview can use the tissue image
     // longer. Keep the same settled transition on high-DPI screens.
-    const detail=refinement(Math.min(scale,k),10,19);
+    const detail=refinement(Math.min(scale,k),4.8,14);
     if(ridge!==1) {
       if(detail) {
         section(ctx,viewport,dpr);
@@ -799,8 +799,8 @@ function leafPlates(maps,invalidate) {
   }
   return {
     at(k) {
-      if(k>=.22 && k<7) want('relief');
-      if(k>=.72 && k<19) want('tissue');
+      if(k>=.11 && k<7) want('relief');
+      if(k>=.32 && k<14) want('tissue');
       return samplers;
     },
     cancel:()=>request.abort()

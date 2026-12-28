@@ -107,6 +107,27 @@ function wallRenderer(model) {
   ball('O',['#fff0bf','#ff6141','#92152e']);
   ball('P',['#fffbd3','#ecaa44','#864223']);
 
+  // At the onset of atomic detail a glucose spans just a few pixels.
+  // Cache the two screw orientations, including the link to the next
+  // residue. Shear along the strand tangent until individual sites resolve.
+  const residues=new Map();
+  function residue(sign) {
+    if(residues.has(sign)) return residues.get(sign);
+    const tile=document.createElement('canvas');
+    tile.width=64;tile.height=80;
+    const c=tile.getContext('2d');
+    c.setTransform(80,0,0,80,12,40);
+    c.beginPath();
+    for(const [m,n] of bonds) {
+      c.moveTo(sites[m].x,sign*sites[m].y);c.lineTo(sites[n].x,sign*sites[n].y);
+    }
+    c.strokeStyle='#92ada5';c.lineWidth=.032;c.stroke();
+    for(const {x,y,r,el} of sites.slice(0,-1))
+      c.drawImage(sprites[el],x-r,sign*y-r,2*r,2*r);
+    residues.set(sign,tile);
+    return tile;
+  }
+
   // Each orientation repeats independently. Filter a small aligned tile
   // instead of tracing every sugar across a micrometre-wide viewport.
   const tiles=new Map();
@@ -212,6 +233,17 @@ function wallRenderer(model) {
           if(!atoms) continue;
           g.globalAlpha=atoms;
           const first=Math.floor((u-a-.6)/step),last=Math.ceil((u+a+.6)/step);
+          if(k<60) {
+            for(let j=first;j<=last;j++) {
+              const t=j*step-u,z=Y(t)+offset;
+              if(Math.abs(z)>b+.55) continue;
+              const slope=(Y(t+step)-Y(t))/step;
+              g.save();g.transform(1,slope,0,1,t,z);
+              g.drawImage(residue(orientation(j)),-.15,-.5,.8,1);
+              g.restore();
+            }
+            continue;
+          }
           const points=[];
           g.beginPath();
           for(let j=first;j<=last;j++) {

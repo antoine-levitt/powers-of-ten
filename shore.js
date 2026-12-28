@@ -269,3 +269,146 @@ function sandyShore(site,relative,detail) {
   }
   return {context,inspect,labels,paint,edge,waves,basin,maxLabelPixel:14};
 }
+
+// A small patch of foam. Place one edge just outside the reference
+// water molecule. Coordinates remain in the local sample down to atoms.
+function openWater(detail,stage) {
+  const {scene}=terrain;
+  const sea=scene('sea','Seawater','Earth','Open sea');
+  const bubble=scene('bubble','Air bubble','Earth','Open sea');
+  const edge=scene('airWater','Air–water interface','Open sea','Air bubble');
+  const liquid=scene('water','Water · H₂O','Earth','Open sea');
+  const ox=water.molecules[0].x*1e-9,oy=water.molecules[0].y*1e-9;
+  const circles=[
+    [-.8,-.6,1],[.98,-1.2,.37],[-.38,1.04,.47],[.67,.61,.143],
+    [.54,.93,.068],[.61,-.58,.082],[.35,-.65,.043],[.23,-.074,.042],
+    [-.09,.24,.051],[.065,.097,.012],[.057,-.004,.008],[-.008,.03,.004],
+    [2.4,1.8,.89],[.72,2.4,.51],[-2.63,1.3,.57],[2.5,-2.9,1.07],
+    [-2.4,-3.9,1.58],[1.21,-.19,.28],[-3.4,.1,.48],[-2.6,-1.32,.36]
+  ].map(([x,y,r])=>({x:ox+x*.001-.8*.17e-9,y:oy+y*.001-.6*.17e-9,r:r*.001}));
+  function closest(p) {
+    let circle,d=Infinity;
+    for(const a of circles) {
+      const t=Math.hypot(p.x-a.x,p.y-a.y)-a.r;
+      if(t<d) {d=t;circle=a;}
+    }
+    return {circle,d};
+  }
+  // A sparse sample of suspended mineral dust. Store each outline in
+  // metres so the drawing, hit test and transition to quartz agree.
+  const dust=scene('quartz','Suspended quartz','Open sea','Seawater');
+  const grains=[
+    [160,110,24],[72,-34,11],[16,18,4.7],[-13,39,4],[33,7,3.8],
+    [5.3,-1.7,.88],[-1.4,6,.64],[1.35,1.05,.42],[.34,-.16,.093],
+    [-.045,.24,.046],[.062,.035,.012]
+  ].map(([u,v,r],i)=>{
+    const x=ox+u*1e-6,y=oy+v*1e-6;
+    const points=Array.from({length:7},(_,j)=>{
+      const phi=i*2.7+j*Math.PI*2/7,d=r*1e-6*(.88+.12*Math.sin(i+j*4));
+      return [x+d*Math.cos(phi),y+.79*d*Math.sin(phi)];
+    });
+    return {x,y,r:r*1e-6,points};
+  }).filter(a=>closest(a).d>a.r);
+  function grainAt(p,px) {
+    return grains.find(({x,y,r,points})=>r>px && Math.abs(p.x-x)<r && Math.abs(p.y-y)<r &&
+      points.every(([u,v],i)=>{
+        const [a,b]=points[(i+1)%points.length];
+        return (a-u)*(p.y-v)>=(b-v)*(p.x-u);
+      }));
+  }
+  function context(px,p,span) {
+    const grain=grainAt(p,px);
+    if(grain && grain.r>span*.45) return dust;
+    const {d}=closest(p);
+    if(Math.abs(d)<.48*span) return px>1.1e-6?bubble:edge;
+    if(d<0) return bubble;
+    return px<.2e-9?liquid:sea;
+  }
+  const fits=(x,y)=>closest({x,y}).d>.14e-9;
+  function inspect(p,px) {
+    const grain=grainAt(p,px);
+    if(grain) return px<1e-7 && grain.r>15*px && detail
+      ? detail.inspect('silicaSteps',p,stage(px),dust) : dust;
+    const {circle:a,d}=closest(p);
+    if(d<=0 && px<air.pickPixel)
+      return {...air.inspect(p,4,'Air bubble','bubble'),illustration:true};
+    if(d>0 && px<.2e-9)
+      return {...water.inspect(p,px<.004e-9?5:4,sea,px<=1e-9/160?fits:null),illustration:true};
+    if(px<1.1e-6 && Math.abs(d)<1.5*px) return edge;
+    if(d>1.5*px) return sea;
+    return {...bubble,measure:{axis:{x:1,y:0},start:a.x-p.x-a.r,end:a.x-p.x+a.r,offset:a.y-p.y},
+      observation:'Diameter · '+(a.r>=.0005?(2000*a.r).toFixed(1)+' mm':Math.round(2e6*a.r)+' µm')};
+  }
+  function* labels(c) {
+    // A view centred on the water can contain gas as well. Sample
+    // molecule positions on the gas side instead of relying on a grid.
+    for(const p of air.labelPoints(c,q=>closest(q).d<0)) yield {...p,site:c.centre.site};
+    for(const a of grains) if(a.r>4*c.pixel) yield {x:a.x,y:a.y,site:c.centre.site};
+    for(const a of circles) if(a.r>6*c.pixel) yield {x:a.x,y:a.y,site:c.centre.site};
+  }
+  function paint(c,v,dpr) {
+    const {width:w,height:h}=c.canvas,px=v.pixel,step=px/dpr;
+    const alpha=refinement(1/px,2200,24000);
+    if(!alpha) return;
+    c.save();c.resetTransform();c.globalAlpha=alpha;
+    const wash=c.createLinearGradient(0,0,w,h);
+    wash.addColorStop(0,'#30889b');wash.addColorStop(1,'#0e526c');
+    c.fillStyle=wash;c.fillRect(0,0,w,h);
+    if(px<1e-9) drawWater(c,{...v,acceptWater:fits},dpr);
+    for(const a of circles) {
+      const x=(a.x-v.min.x)/step,y=(a.y-v.min.y)/step,r=a.r/step;
+      if(r<.6 || x+r<0 || y+r<0 || x-r>w || y-r>h) continue;
+      c.save();
+      const depth=Math.hypot(x-w/2,y-h/2)-r,half=Math.hypot(w,h)/2;
+      if(depth>half) {c.restore();continue;}
+      // Use scanline intersections for the highly magnified arc. A
+      // canvas circle millions of pixels wide loses subpixel precision.
+      if(r>4*half) {
+        const path=terrain.mask([row=>{
+          const d=row-a.y;
+          if(Math.abs(d)>a.r) return null;
+          const dx=Math.sqrt((a.r-d)*(a.r+d));
+          return {left:a.x-dx,right:a.x+dx};
+        }],v.min,step,w,h);
+        if(!path) {c.restore();continue;}
+        if(path!==true) c.clip(path);
+        c.fillStyle='#15394b';c.fillRect(0,0,w,h);
+        drawAir(c,v,dpr);
+      } else {
+        const near=refinement(r/half,.55,3.8);
+        const radial=c.createRadialGradient(x,y,0,x,y,r);
+        radial.addColorStop(0,'#245971');radial.addColorStop(.69,'#133b53');
+        radial.addColorStop(.89,'#5995a6');radial.addColorStop(.97,'#c7ffff');
+        radial.addColorStop(1,'#103b54');
+        c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.clip();
+        c.fillStyle=radial;c.fillRect(0,0,w,h);
+        c.globalAlpha=alpha*(1-near);
+        c.fillStyle='#e2ffff';c.beginPath();c.ellipse(x-.47*r,y-.58*r,.27*r,.072*r,-.72,0,Math.PI*2);c.fill();
+        c.fillStyle='#8fe2ed';c.beginPath();c.arc(x+.43*r,y+.57*r,.074*r,0,Math.PI*2);c.fill();
+        c.globalAlpha=alpha*near;c.fillStyle='#15394b';c.fillRect(0,0,w,h);
+        if(px<.5e-6) drawAir(c,v,dpr);
+      }
+      c.restore();
+    }
+    for(const a of grains) {
+      const x=(a.x-v.min.x)/step,y=(a.y-v.min.y)/step,r=a.r/step;
+      if(r<.7 || x+r<0 || y+r<0 || x-r>w || y-r>h) continue;
+      c.save();c.beginPath();
+      for(const [u,t] of a.points) c.lineTo((u-v.min.x)/step,(t-v.min.y)/step);
+      c.closePath();c.clip();
+      const shade=c.createLinearGradient(x-r,y-r,x+r,y+r);
+      shade.addColorStop(0,'#fff9ce');shade.addColorStop(.55,'#c2af7e');shade.addColorStop(1,'#563c3d');
+      const amount=detail && px<1.2e-7 ? refinement(r/dpr,9,25) : 0;
+      c.fillStyle=shade;c.fillRect(0,0,w,h);
+      if(amount) {
+        detail.paint('silicaSteps',c,v,dpr);
+        c.globalAlpha=1-amount;
+        c.fillStyle=shade;c.fillRect(0,0,w,h);
+      }
+      c.strokeStyle='#fff7bd';c.lineWidth=r*.09;c.stroke();
+      c.restore();
+    }
+    c.restore();
+  }
+  return {context,inspect,labels,paint};
+}

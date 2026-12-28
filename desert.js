@@ -287,7 +287,7 @@ function sandSea(reference,absolute,detail) {
       let l=0;
       for(let n=0;n<bands.length;n++) l+=bands[n](i+.5,j+.5);
       const grit=noise(x/step,y/step)*(1-f)+noise(x*2/step,y*2/step)*f;
-      l+=grit*(.18+(beach ? 0 : .16*waves*(1-stones)));
+      l+=grit*(.18*(1-.84*stones)+(beach ? 0 : .16*waves*(1-stones)));
       if(streaks) {
         const u=x*wind.x+y*wind.y,v=y*wind.x-x*wind.y;
         l+=streaks*(noise(u*.17,v*1.5)*.11+noise(u*.4,v*5)*.062);
@@ -297,13 +297,23 @@ function sandSea(reference,absolute,detail) {
         const a=grain(x,y,cell);
         const t=(a.id>>>20)/4096;
         const light=-(a.x*.46+a.y*.72);
-        const bevel=clip(a.edge*6+.14-.76*a.r);
-        const rim=clip(1-Math.abs(a.edge-.14)*11);
+        // Keep the grain boundary fixed. Recess the corners and
+        // taper the rim where wear has rounded a projecting tip.
+        const wear=clip((a.r-.31-.08*t)*4.1);
+        const bevel=clip(a.edge*5.4+.12-.48*a.r-wear*wear*.95);
+        const rim=clip(1-Math.abs(a.edge-.12-.14*wear)*10);
         const glint=clip(1-33*((a.x+.16)**2+(a.y+.24)**2));
         const reflection=clip(.52+light+.42*noise(x/pitch*7,y/pitch*7));
         const facets=noise(x/pitch*9,y/pitch*9)+.46*noise(x/pitch*32,y/pitch*32);
         l+=stones*(.75*t-.19+.78*light-.38*a.r-.78*(1-bevel)
           +rim*(.17+light*.66)+glint*.42+facets*(.12+reflection*.32));
+        if(pixel<4e-6) {
+          const u=(x+.42*y)*1e6,v=(y-.42*x)*1e6;
+          const relief=noise(u/18,v/7)+.54*noise(u/3,v/2);
+          const groove=clip(1-10*Math.abs(noise(u/48,v/12)+.09*relief));
+          const fine=pixel<.55e-6 ? noise(u/.82,v/.58)*refinement(.55e-6/pixel,1,4) : 0;
+          l+=refinement(4e-6/pixel,1,4)*(.28*relief-.22*groove+.17*fine);
+        }
         pale=stones*(.62*t*t+.48*reflection*reflection);
       }
       const cool=quartz*.8,shine=Math.max(0,l-.09);

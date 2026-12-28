@@ -688,9 +688,9 @@ function sceneTrail(scene,current,sample) {
     if(current.trail) path=current.trail;
     else if(index>=0) path=earthViews.slice(0,index).map(row=>row[1]);
     else if(topic==='forest') path=['Forest canopy','Woodland clearing'];
-    else if(sample.ground) path=['Forest floor',sample.origin,...sample.lineage.map(h=>h.title)];
+    else if(sample.ground) path=[current.groundParent ?? 'Forest floor',sample.origin,...sample.lineage.map(h=>h.title)];
     else {
-      path=['Forest floor','Leaf'];
+      path=[current.leafParent ?? 'Forest floor','Leaf'];
       if(topic==='blade') path.pop();
       else if(!['surface','lower','midrib','petiole','vein','outside'].includes(topic)) {
         path.push('Epidermis');

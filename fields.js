@@ -25,8 +25,8 @@ function forestFields(leaf) {
   // Register before building. The sample is a filtered image of a single
   // repeat. Its resolution never affects the inspector or the next level.
   const tiles=new Map();
-  function tile(key,level,pitch,size,build,n=768) {
-    fields[key]={level,pitch,size,get(){
+  function tile(key,level,pitch,size,build,n=768,phase=0) {
+    fields[key]={level,pitch,size,phase,get(){
       let model=tiles.get(key);
       if(model) tiles.delete(key);
       else model=makeTile(size,build,n);
@@ -80,7 +80,7 @@ function forestFields(leaf) {
       }
       zone(type,'organelle',p);
     }
-    build({c,size,zone,fill,stroke,radial,organelle});
+    const redraw=build({c,size,zone,fill,stroke,radial,organelle});
     const sample=filteredImage(canvas);
     // Inspection distinguishes each organelle, but section() already
     // draws all of them in depth order. Clip it once to their union.
@@ -92,7 +92,7 @@ function forestFields(leaf) {
         layers.at(-1).path.addPath(z.path);
       }
     }
-    return {size,zones,layers,parts,sample};
+    return {size,zones,layers,parts,sample,redraw};
   }
 
   // A leaf and its surroundings have a common world origin. Shift the
@@ -109,9 +109,9 @@ function forestFields(leaf) {
         hit=field.inspect(point,level,hit);
         break;
       }
-      const {size,zones,parts}=field.get();
-      const x=localPoint ? size/2+localPoint.u : mod(point.x*1e6,size);
-      const y=localPoint ? size/2+localPoint.v : mod(point.y*1e6,size);
+      const {size,zones,parts}=field.get(),phase=field.phase;
+      const x=localPoint ? size/2+localPoint.u : mod(point.x*1e6+phase,size);
+      const y=localPoint ? size/2+localPoint.v : mod(point.y*1e6+phase,size);
       let z;
       for(let i=zones.length-1;i>=0;i--) {
         const item=zones[i];
@@ -167,14 +167,36 @@ function forestFields(leaf) {
         c.save();field.paint(c,v,dpr,alpha);c.restore();
         return;
       }
-      const {size,layers,parts,sample}=field.get();
+      const {size,layers,parts,sample,redraw}=field.get(),phase=field.phase;
       // A placed child is a single sample centred inside its parent
       // outline. Its finer materials still share world coordinates.
       const centre=pose?.local(0,0);
-      const x=centre ? size/2+centre.u : mod(v.min.x*1e6+w/(2*k),size);
-      const y=centre ? size/2+centre.v : mod(v.min.y*1e6+h/(2*k),size);
+      const x=centre ? size/2+centre.u : mod(v.min.x*1e6+w/(2*k)+phase,size);
+      const y=centre ? size/2+centre.v : mod(v.min.y*1e6+h/(2*k)+phase,size);
       const cs=pose?.cs ?? 1,sn=pose?.sn ?? 0;
+      // Neighbouring repeats must own whole pixels. Rounded screen
+      // bounds also avoid precision loss at atomic magnification.
+      function clipTile(tx,ty) {
+        const l=Math.max(0,Math.round(tx)),t=Math.max(0,Math.round(ty));
+        const r=Math.min(w,Math.round(tx+k*size)),b=Math.min(h,Math.round(ty+k*size));
+        c.resetTransform();c.beginPath();c.rect(l,t,r-l,b-t);c.clip();
+      }
       function base(blend=alpha) {
+        // Vector relief stays sharp between the last texture sample
+        // and the first visible lattice. Repeat only the visible tiles.
+        if(redraw && size*k>1800 && blend===1 && !pose) {
+          const left=Math.floor((x+x0)/size),right=Math.floor((x+x1)/size);
+          const top=Math.floor((y+y0)/size),bottom=Math.floor((y+y1)/size);
+          for(let i=left;i<=right;i++) for(let j=top;j<=bottom;j++) {
+            c.save();c.globalAlpha=1;
+            const tx=w/2-k*(x-i*size),ty=h/2-k*(y-j*size);
+            clipTile(tx,ty);
+            c.setTransform(k,0,0,k,tx,ty);
+            redraw(c);
+            c.restore();
+          }
+          return;
+        }
         const image=sample(size*k),scale=size*k/image.width;
         const pattern=c.createPattern(image,'repeat');
         pattern.setTransform(new DOMMatrix([scale*cs,scale*sn,-scale*sn,scale*cs,
@@ -213,11 +235,11 @@ function forestFields(leaf) {
           if(!active && !painted) continue;
           c.save();
           if(!single || mask) {
-            c.setTransform(k*cs,k*sn,-k*sn,k*cs,w/2-k*(u*cs-t*sn),h/2-k*(u*sn+t*cs));
-            if(!single) {
-              c.beginPath();c.rect(0,0,size,size);c.clip();
+            if(!single) clipTile(w/2-k*u,h/2-k*t);
+            if(mask) {
+              c.setTransform(k*cs,k*sn,-k*sn,k*cs,w/2-k*(u*cs-t*sn),h/2-k*(u*sn+t*cs));
+              c.clip(mask);
             }
-            if(mask) c.clip(mask);
             c.resetTransform();
           }
           // Restore surface colour under a partially resolved foreground.
