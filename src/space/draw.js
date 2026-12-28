@@ -128,19 +128,18 @@ function spaceRenderer(globe,planet,invalidate) {
     }
     // Draw the same orbits during a pan, with the smaller orbits
     // emerging as the distance between them becomes legible.
-    const sx=(worlds.sun.x-v.min.x)/step,sy=(worlds.sun.y-v.min.y)/step;
-    const radius=astronomicalUnit/v.pixel;
-    if(radius>4 && radius<50000) {
-      g.lineWidth=dpr;
-      for(const b of solarBodies) if(b.orbit) {
-        const r=b.orbit/step;
-        if(Math.abs(Math.hypot(sx-w/2,sy-h/2)-r)>Math.hypot(w,h)/2) continue;
-        g.globalAlpha=refinement(r/dpr,4,22)*(1-refinement(radius,1300,50000));
-        g.strokeStyle='#88afd473';
-        g.beginPath();g.arc(sx,sy,r,0,Math.PI*2);g.stroke();
-      }
-      g.globalAlpha=1;
+    g.lineWidth=dpr;
+    for(const b of solarBodies) {
+      if(!b.host || b===worlds.moon) continue;
+      const r=b.orbit/step;
+      if(r<4*dpr || r>5e4*dpr) continue;
+      const sx=(b.host.x-v.min.x)/step,sy=(b.host.y-v.min.y)/step;
+      if(Math.abs(Math.hypot(sx-w/2,sy-h/2)-r)>Math.hypot(w,h)/2) continue;
+      g.globalAlpha=refinement(r/dpr,4,22)*(1-refinement(r/dpr,1300,50000));
+      g.strokeStyle='#88afd473';
+      g.beginPath();g.arc(sx,sy,r,0,Math.PI*2);g.stroke();
     }
+    g.globalAlpha=1;
     for(const b of solarBodies) {
       const cx=(b.x-v.min.x)/step,cy=(b.y-v.min.y)/step,r=b.r/step;
       const reach=Math.max(16*dpr,r*(b===worlds.saturn?2.36:b===worlds.sun?3:1.08));

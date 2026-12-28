@@ -7,7 +7,7 @@ const atlasBranches=[
     roots:'solar',
     limits:'The map invents local detail. Streets and roofs lead to concrete. One roof fades to reveal a furnished room. Snow skips the ice lattice.',
     children:{
-      solar:'sun inner jupiter saturn uranus neptune',inner:'mercury venus earthMoon mars',
+      solar:'sun inner jovian saturn uranus neptune',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
       saturn:'rings',rings:'ringIce',
       earthMoon:'earth moon',earth:'europe woodland farm city desert shore sea snow',europe:'france',
       woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',

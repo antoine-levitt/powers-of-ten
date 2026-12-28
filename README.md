@@ -133,8 +133,10 @@ and outer planets share a scale. Coloured markers identify bodies too
 small to see. The orbits are circles with radii from the
 [JPL orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html).
 Planet sizes use [JPL mean radii](https://ssd.jpl.nasa.gov/planets/phys_par.html).
-The angles are chosen to keep the planets distinct. The only moon included
-is Earth's. The other worlds have procedural illustrations of their
+The angles are chosen to keep the planets distinct. The atlas includes Earth’s Moon and the
+[four Galilean moons](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-jovian),
+using [orbital radii](https://ssd.jpl.nasa.gov/sats/elem/) from JPL.
+The other worlds have procedural illustrations of their
 large-scale features. The [ring boundaries](https://planetarynames.wr.usgs.gov/Page/Rings?rings=saturn)
 use measured distances from Saturn. The finer bands and the ice fragments
 are invented.

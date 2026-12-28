@@ -14,7 +14,9 @@ function* planetDisc(body,size) {
     jupiter:[120,57,38,151,179,164],saturn:[161,120,70,100,111,120],
     uranus:[63,148,174,134,103,84],neptune:[28,76,151,80,122,98],
     venus:[172,88,31,104,161,169],mercury:[87,79,80,128,124,118],
-    mars:[110,44,28,155,119,76],sun:[221,69,4,50,157,94]
+    mars:[110,44,28,155,119,76],sun:[221,69,4,50,157,94],
+    io:[135,62,18,151,192,87],europa:[123,70,42,126,171,182],
+    ganymede:[63,48,42,157,155,145],callisto:[46,42,45,104,101,93]
   }[id];
   for(let j=0,k=0;j<size;j++) {
     if(j%8===0) yield;
@@ -46,12 +48,26 @@ function* planetDisc(body,size) {
         } else if(id==='saturn') mix=.52+.35*band-.24*Math.abs(lat)+streak*.56;
         else {
           const storm=((u+.31)/.2)**2+((v-.21)/.095)**2;
-          mix=(id==='uranus'?.65:.4)+.11*band+.07*Math.sin(10*lat)+.48*streak;
+          mix=(id==='uranus' ? .65 : .4)+.11*band+.07*Math.sin(10*lat)+.48*streak;
           if(id==='neptune') {
             mix-=.32*Math.exp(-storm);
             white=.64*clip(8*(noise(u*3,lat*86)+.14*b-.33))*clip(.36+.6*Math.sin(lat*16));
           }
         }
+      } else if(id==='io') {
+        mix=.69+.38*a+.42*b+.2*f+.16*dust;
+        white=clip((a-b-.2)*1.6)*.65;
+      } else if(id==='europa') {
+        mix=.9+.23*a+.14*b+.08*f+.08*dust;
+        const band=noise(u*3.4+f*.08,v*3.4+b*.23);
+        mix-=.34*clip((band-.11)*4);
+      } else if(id==='ganymede') {
+        const bright=clip(5*(a+.5*b+.13*f+.04));
+        const direction=noise(u*2.7,v*2.7)>.05 ? .7*u+v : u-.22*v;
+        const grooves=.09*Math.sin(206*(direction-.08*a-.022*b));
+        mix=.28+bright*(.38+grooves)+.23*b+.17*dust+.12*f;
+      } else if(id==='callisto') {
+        mix=.4+.2*a+.25*b+.27*f+.52*dust;
       } else if(id==='sun') {
         mix=.68+.22*a+.21*b+.29*f+.39*dust;
         light=.67+.36*Math.sqrt(z);
@@ -71,16 +87,65 @@ function* planetDisc(body,size) {
     }
   }
   c.putImageData(image,0,0);
-  if(id==='mercury' || id==='mars') {
+  if(id==='europa') {
+    // Networks of gently curving fractures in the ice.
+    c.save();c.translate(size/2,size/2);c.scale(size/2,size/2);
+    c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.clip();
+    const random=sampleRandom(4012);
+    for(let i=0;i<190;i++) {
+      if(i%52===0) yield;
+      c.save();c.rotate(random()*Math.PI*2);c.translate(2*random()-1,random()*1.8-.9);
+      const n=8+Math.floor(random()**3*95),dy=(random()-.5)*.00044;
+      const path=new Path2D();
+      for(let j=0;j<n;j++)
+        path.lineTo(.018*j,dy*j*j+.007*Math.sin(j/4+i)+.004*random());
+      c.lineWidth=.004+.018*random()**3;
+      c.strokeStyle='#ac614048';c.stroke(path);
+      c.lineWidth=.003;
+      c.strokeStyle='#6b382e91';c.stroke(path);
+      c.translate(0,.005);c.strokeStyle='#fff9e26b';c.stroke(path);c.restore();
+    }
+    c.restore();
+  }
+  const craters={mercury:2900,mars:310,callisto:3900,ganymede:520,io:125}[id];
+  if(craters) {
     c.translate(size/2,size/2);c.scale(size/2,size/2);
     c.beginPath();c.arc(0,0,1,0,2*Math.PI);c.clip();
-    for(let i=0;i<(id==='mars'?320:3300);i++) {
+    for(let i=0;i<craters;i++) {
       if(i%180===0) yield;
-      const h=terrain.hash(i,49),angle=(h&65535)/65536*2*Math.PI,d=Math.sqrt((h>>>16)/65536);
-      const r=.002+.037*(terrain.hash(i,7)/4294967296)**13;
+      const h=terrain.hash(i,craters),angle=(h&65535)/65536*2*Math.PI,d=Math.sqrt((h>>>16)/65536);
+      const scale=terrain.hash(i,7)/4294967296;
+      const r=id==='io' ? .004+.044*scale**3 :
+        id==='callisto' ? .002+.032*scale**27 : .002+.037*scale**13;
       c.save();c.rotate(angle);c.translate(d,0);c.scale(r*Math.sqrt(1-d*d),r);
-      c.fillStyle='#37202b47';c.beginPath();c.arc(0,0,1,0,2*Math.PI);c.fill();
-      c.strokeStyle='#ffe6bb73';c.lineWidth=.2;c.beginPath();c.arc(0,0,1,-.8-angle,2.1-angle);c.stroke();
+      if(id==='io') {
+        // Irregular dark flows and broader deposits around volcanic vents.
+        c.rotate(i);c.scale(1,.38+(h%13)/22);
+        const plume=c.createRadialGradient(0,0,.4,0,0,3.8);
+        plume.addColorStop(0,'#a13e25d9');plume.addColorStop(1,'#da421900');
+        c.fillStyle=plume;c.fillRect(-4,-4,8,8);
+        c.beginPath();
+        for(let j=0;j<20;j++) {
+          const t=j*Math.PI/10,s=.72+.35*Math.sin(3*t+i)+.22*Math.cos(7*t-i);
+          c.lineTo(s*Math.cos(t),s*Math.sin(t));
+        }
+        c.fillStyle='#42241dd8';c.fill();
+      } else {
+        const frost=id==='callisto';
+        if(frost && r>.022) {
+          c.strokeStyle='#ffefd643';c.lineWidth=.14;c.beginPath();
+          for(let j=0;j<24;j++) {
+            const t=j*2.4+i,s=1.1+2.7*noise(j,i);
+            c.moveTo(0,0);c.lineTo(s*Math.cos(t),s*Math.sin(t));
+          }
+          c.stroke();
+        }
+        c.fillStyle=frost && r<.009 ? '#f0e2d38a' : '#37202b47';
+        c.beginPath();c.arc(0,0,1,0,2*Math.PI);c.fill();
+        c.strokeStyle=frost ? '#fff1db9a' : '#ffe6bb73';
+        c.lineWidth=frost ? .32 : .2;
+        c.beginPath();c.arc(0,0,1,-.8-angle,2.1-angle);c.stroke();
+      }
       c.restore();
     }
   }

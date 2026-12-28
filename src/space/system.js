@@ -9,13 +9,16 @@ function solarSystem(parent) {
   const solar=terrain.scene('solar','Solar System');
   const inner=terrain.scene('inner','Inner planets','Solar System');
   const pair=terrain.scene('earthMoon','Earth and Moon','Solar System');
+  const jovian=terrain.scene('jovian','Jupiter and its moons','Solar System');
   const rings=terrain.scene('rings','Rings of Saturn','Solar System','Saturn');
   const ice=terrain.scene('ringIce','Ice fragment','Saturn','Rings of Saturn');
   const scenes=new Map();
   for(const b of solarBodies) {
-    const group=b===worlds.earth || b===worlds.moon ? pair : b.au && b.au<2 ? inner : solar;
+    const group=b===worlds.earth || b.host===worlds.earth ? pair :
+      b===worlds.jupiter || b.host===worlds.jupiter ? jovian : b.au && b.au<2 ? inner : solar;
     const scene=terrain.scene(b.topic,b.title,group.title);
     if(b.au) scene.observation=b.au+' au from the Sun';
+    else if(b.host) scene.observation=(b.orbit/1000).toLocaleString('en')+' km from '+b.host.title;
     scenes.set(b,scene);
   }
   const short=c=>Math.min(c.w,c.h);
@@ -29,6 +32,9 @@ function solarSystem(parent) {
     else if(topic==='earthMoon') {
       point={x:0,y:-D/2};
       pixel=D/Math.max(c.h*.54,c.h-330);
+    } else if(topic==='jovian') {
+      point=worlds.jupiter;
+      pixel=fit(c,2.1*worlds.callisto.orbit);
     } else if(topic==='solar' || topic==='inner') {
       point=worlds.sun;
       pixel=fit(c,(topic==='solar'?61:3.14)*astronomicalUnit);
@@ -111,13 +117,27 @@ function solarSystem(parent) {
   const stage=(px,p)=>inSpace(p)?{pixel:px}:parent.stage(px,p);
   function region(p,span) {
     if(span<3e9 && distanceFrom(p,worlds.earth)<D+span) return pair;
+    if(span<13e9 && distanceFrom(p,worlds.jupiter)<worlds.callisto.orbit+span) return jovian;
     if(span<5*astronomicalUnit && distanceFrom(p,worlds.sun)<2*astronomicalUnit) return inner;
     return solar;
+  }
+  function neighbourhood(c) {
+    const p=c.centre,span=c.pixel*short(c);
+    const area=region(p,span);
+    if(area===pair || area===jovian) return area.topic;
+    if(span<4e9 && distanceFrom(p,worlds.saturn)<saturnRings.outer+span) return 'saturn';
+    return 'solar';
+  }
+  // Approach a group first if its members cannot yet be picked apart.
+  function approach(b,pixel) {
+    if(b===worlds.sun && bodyVisibility(worlds.earth,pixel)<.5) return 'inner';
+    if(b===worlds.jupiter && bodyVisibility(worlds.io,pixel)<.5) return 'jovian';
+    return b.topic;
   }
   function detail(b,p) {
     const scene=scenes.get(b);
     if(!b.orbit) return scene;
-    const axis={x:(b.x-worlds.sun.x)/b.orbit,y:(b.y-worlds.sun.y)/b.orbit};
+    const axis={x:(b.x-b.host.x)/b.orbit,y:(b.y-b.host.y)/b.orbit};
     const x=b.x-p.x,y=b.y-p.y,end=x*axis.x+y*axis.y;
     return {...scene,measure:{axis,start:end-b.orbit,end,offset:y*axis.x-x*axis.y}};
   }
@@ -159,7 +179,7 @@ function solarSystem(parent) {
     anchor.detail=ring?hit:detail(b,p);
     return hit.title;
   }
-  return {...parent,navigation,address,context,stage,inspect,labelPoints,labelAt,space:{view,closest}};
+  return {...parent,navigation,address,context,stage,inspect,labelPoints,labelAt,space:{view,closest,neighbourhood,approach}};
 }
 function spaceGuide(add) {
   solarGuide(add);

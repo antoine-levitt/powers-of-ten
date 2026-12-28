@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Powers of Ten</title>
-  <link rel="stylesheet" href="src/ui/style.css?v=221dd74e9b3c">
+  <link rel="stylesheet" href="src/ui/style.css?v=dc8796ffb305">
   <script defer src="src/engine/interactive.js?v=16781a371260"></script>
   <script defer src="src/engine/camera.js?v=5193f45b5bd5"></script>
   <script defer src="src/engine/location.js?v=09246366fb4a"></script>
@@ -50,16 +50,16 @@
   <script defer src="src/ui/labels.js?v=667f06d2bfa3"></script>
   <script defer src="src/forest/forest-guide.js?v=721694baefc1"></script>
   <script defer src="src/molecular/atoms.js?v=de348aed5b9a"></script>
-  <script defer src="src/space/bodies.js?v=4345af5100ab"></script>
+  <script defer src="src/space/bodies.js?v=2ecfb65b4efd"></script>
   <script defer src="src/space/rings.js?v=73da56e6afd0"></script>
-  <script defer src="src/space/system.js?v=6605a49a8efc"></script>
-  <script defer src="src/space/discs.js?v=444239a6b4fd"></script>
-  <script defer src="src/space/draw.js?v=ab01ecd60551"></script>
+  <script defer src="src/space/system.js?v=7d2985a50bdf"></script>
+  <script defer src="src/space/discs.js?v=1c4dd674da25"></script>
+  <script defer src="src/space/draw.js?v=dd9fad78e652"></script>
   <script defer src="src/ui/guide.js?v=9804173497d0"></script>
   <script defer src="src/ui/search.js?v=119d1d3d529a"></script>
-  <script defer src="src/ui/map.js?v=4528720cc191"></script>
+  <script defer src="src/ui/map.js?v=d78d77b043f9"></script>
   <script defer src="src/engine/renderer.js?v=09eb5f57b751"></script>
-  <script defer src="src/ui/viewer.js?v=7ffb3f2d58fe"></script>
+  <script defer src="src/ui/viewer.js?v=ed4de33a691b"></script>
   <script defer src="src/engine/continuity.js?v=263c25607717"></script>
 </head>
 <body>
@@ -97,8 +97,15 @@
     </button>
   </aside>
   <nav class="surface" id="space-nav" aria-label="Solar System views" hidden>
-    <button data-target="earth">Earth</button><button data-target="earthMoon">Both</button><button data-target="moon">Moon</button>
-    <button data-target="inner">Inner planets</button><button data-target="solar">Solar System</button>
+    <button data-areas="solar earthMoon" data-target="earth">Earth</button>
+    <button data-areas="earthMoon" data-target="earthMoon">Both</button>
+    <button data-areas="earthMoon" data-target="moon">Moon</button>
+    <button data-areas="solar" data-target="inner">Inner planets</button>
+    <button data-areas="jovian" data-target="jupiter">Jupiter</button>
+    <button data-areas="jovian" data-target="jovian">Moons</button>
+    <button data-areas="saturn" data-target="saturn">Saturn</button>
+    <button data-areas="saturn" data-target="rings">Rings</button>
+    <button data-target="solar">Solar System</button>
   </nav>
   <div id="atom-key" hidden><strong></strong><span></span><small></small><button>Centre nucleus</button></div>
   <div id="pin" hidden></div>

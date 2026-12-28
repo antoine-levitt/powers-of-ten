@@ -2606,14 +2606,20 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
     }
     for(const body of solarBodies) {
       const p=visit(body.topic);
-      const rgb=render();
-      if(Math.max(...rgb)<45) results.push(['dark disc',body.topic,rgb]);
+      render();
+      // A single centre pixel can land in a shadow or on a star.
+      const patch=ctx.getImageData(c.middle.x-10,c.middle.y-10,20,20).data;
+      let lit=0;
+      for(let i=0;i<patch.length;i+=4)
+        if(Math.max(patch[i],patch[i+1],patch[i+2])>40) lit++;
+      if(lit<300) results.push(['dark disc',body.topic,lit]);
       if(body.orbit) {
-        const d=Math.hypot(p.x-worlds.sun.x,p.y-worlds.sun.y);
-        if(Math.abs(d-body.au*149597870700)>.01) results.push(['distance',body.topic,d]);
+        const d=Math.hypot(p.x-body.host.x,p.y-body.host.y);
+        const expected=body.au ? body.au*149597870700 : body.orbit;
+        if(Math.abs(d-expected)>.01) results.push(['distance',body.topic,d]);
       }
     }
-    for(const key of ['solar','inner','earthMoon','saturn','ringIce']) {
+    for(const key of ['solar','inner','earthMoon','saturn','ringIce','jovian','europa']) {
       const p=visit(key);
       const link=atlasLocation.parse(atlasLocation.link(c),scene);
       const q=atlasLocation.restore(scene,1400,768,link);
@@ -2643,6 +2649,20 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
   assert.equal(await page.textContent('#stage span'),'Solar System');
   await tap();
   await page.waitForSelector('#stage span:text-is("Saturn")');
+  await page.tap('#space-nav [data-target="rings"]');
+  await page.waitForSelector('#stage span:text-is("Rings of Saturn")');
+  await page.tap('#space-nav [data-target="solar"]');
+  async function approach(name,title) {
+    const b=await page.waitForSelector('#labels.visible text:text-is("'+name+'")');
+    const {x,y,width,height}=await b.boundingBox();
+    for(let i=0;i<2;i++) await page.touchscreen.tap(x+width/2,y+height/2);
+    await page.waitForSelector('#stage span:text-is("'+title+'")');
+  }
+  await approach('Jupiter','Jupiter and its moons');
+  await approach('Europa','Europa');
+  await page.tap('#space-nav [data-target="jovian"]');
+  await approach('Jupiter','Jupiter');
+  await page.tap('#space-nav [data-target="solar"]');
   await page.tap('#space-nav [data-target="inner"]');
   await page.waitForSelector('#stage span:text-is("Inner planets")');
   await page.waitForSelector('#labels.visible text:text-is("Mars")');

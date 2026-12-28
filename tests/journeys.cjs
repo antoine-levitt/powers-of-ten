@@ -11,6 +11,7 @@ if(!out || base && path.resolve(out)===path.resolve(base))
 // metres per CSS pixel or a pan by a fraction of the viewport.
 const routes={
   touch:['sweatPore',.0036,.00051,.000045,5e-6,9e-7,1.3e-7,2e-8,1.5e-9,1.2e-10,1e-12,1e-13,1e-17],
+  europa:['europa',2.55e10,8e7,1.1e7,3e6,1e6,7e4,1e4],
   orbits:['solar',2.7e10,6e9,1.4e9,3e8,5e7,4.7e6],
   rings:['rings',1e6,140000,8200,510,37,2,.48,.12,.026,.008],
   house:['house',.065,.047,.042,.034,.022,.005,.001,.00011,1e-6,1e-10,1e-12],

@@ -268,11 +268,8 @@ dialog:has(#atlas-map:not([hidden])) .close {z-index:2}
   align-items:center;background:#152536dc;border:1px solid #809eb755;color:#e5f4ff;border-radius:22px}
 #space-nav button {padding:10px 15px;font-size:14px;font-weight:550;min-height:40px}
 #space-nav button:hover {color:#ffd7b6}
-#space-nav button+button {border-left:1px solid #809eb744}
+#space-nav button:not([hidden]) ~ button {border-left:1px solid #809eb744}
 #space-nav {white-space:nowrap}
-#space-nav.local [data-target="inner"],
-#space-nav:not(.local) [data-target="moon"],
-#space-nav:not(.local) [data-target="earthMoon"] {display:none}
 @media (max-width:430px) {
   #space-nav button {padding:9px 11px;font-size:13px}
 }

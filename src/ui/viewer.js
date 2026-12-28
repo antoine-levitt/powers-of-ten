@@ -288,8 +288,12 @@ function start() {
     }
     spaceNav.hidden=!inSpace(centre);
     if(!spaceNav.hidden) {
-      const near=distanceFrom(centre,worlds.earth)<2e9 && camera.pixel*Math.min(camera.w,camera.h)<3e9;
-      spaceNav.classList.toggle('local',near);
+      const area=scene.space.neighbourhood(camera);
+      if(spaceNav.dataset.area!==area) {
+        spaceNav.dataset.area=area;
+        for(const button of spaceNav.children)
+          button.hidden=!!button.dataset.areas && !button.dataset.areas.split(' ').includes(area);
+      }
     }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
@@ -697,7 +701,8 @@ function start() {
         const label=inSpace(camera.centre) && labels.hit(tap,camera);
         const body=inSpace(camera.centre) && scene.space.closest(label?.point ?? camera.world(tap),16*camera.pixel,camera.pixel);
         if(label?.detail?.topic==='rings') travel('rings');
-        else if(body && body.r<5*camera.pixel) travel(body.topic);
+        else if(body && (label || body.r<5*camera.pixel))
+          travel(scene.space.approach(body,camera.pixel));
         else zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);
       } else {
         if(e.pointerType!=='touch' && !compact.matches) {
