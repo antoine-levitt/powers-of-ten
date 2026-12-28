@@ -460,11 +460,29 @@ function start() {
   // Keep the last pair even when a slow frame spans the sampling window.
   function sampleMotion(point,time) {
     const {samples}=gesture;
-    const windowMs=pointers.size===2 ? 160 : 110;
+    const windowMs=pointers.size===2 ? 340 : 110;
     // The two pointer moves in one touch frame often share a timestamp.
     if(samples.length>1 && samples.at(-1).time===time) samples.pop();
     while(samples.length>1 && time-samples[0].time>windowMs) samples.shift();
     samples.push({point,time,z:camera.z});
+  }
+  function pinchVelocity(samples,first,last,release) {
+    // Hands slow as the fingers spread. Use the speed of the broader
+    // stroke even when the last few frames change scale by very little.
+    // A deliberate reversal still takes precedence over that history.
+    const tail=last.z-first.z;
+    const recent=Math.abs(tail)>.02 ? tail/Math.max(48,last.time-first.time) : 0;
+    const start=samples[0],change=last.z-start.z;
+    if(Math.abs(change)<.10 || recent*change<0) return recent;
+
+    // Stationary touch events and subpixel jitter should not defeat a
+    // hold to brake. Allow a short taper at the end of a moving pinch.
+    let i=samples.length-1;
+    while(i>0 && Math.abs(last.z-samples[i-1].z)<.008) i--;
+    if(release-samples[i].time>170) return 0;
+    const average=change/Math.max(90,last.time-start.time);
+    const carry=Math.min(.002,1.45*Math.abs(average));
+    return Math.sign(change)*Math.max(Math.abs(recent),carry);
   }
   function glide(time) {
     const {pinch}=gesture;
@@ -487,13 +505,13 @@ function start() {
     if(pinch && time-pinch.release>180) return;
     const pause=(pinch?.release ?? time)-last.time;
     const weight=Math.min(1,pinch ? (170-pause)/95 : (110-pause)/65);
-    if(weight<=0 || last.time-first.time>(pinch?260:200)) return;
+    if(weight<=0 || last.time-first.time>(pinch?380:200)) return;
     const rate=weight/Math.max(pinch?48:24,last.time-first.time);
     const vx=(last.point.x-first.point.x)*rate;
     const vy=(last.point.y-first.point.y)*rate;
-    const vz=(last.z-first.z)*rate;
+    const vz=pinch ? weight*pinchVelocity(samples,first,last,pinch.release) : (last.z-first.z)*rate;
     const speed=Math.hypot(vx,vy);
-    const zooming=Math.abs(vz)>.00035 && (!pinch || Math.abs(last.z-first.z)>.02);
+    const zooming=Math.abs(vz)>.00035;
     if(!zooming && speed<.13) return;
 
     // The initial slope of the cubic is 3. Continue at release speed,
@@ -579,7 +597,7 @@ function start() {
     if(gesture.pinch) {
       // The trailing finger often continues the flick briefly. A
       // deliberate one-finger pan still takes over without a glide.
-      const grace=e.timeStamp-gesture.pinch.release<90;
+      const grace=e.timeStamp-gesture.pinch.release<150;
       if(distance(gesture.point,point)<(grace?32:8)) return;
       gesture.pinch=null;
     }

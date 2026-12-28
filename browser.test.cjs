@@ -2007,3 +2007,33 @@ test('shells share molecular centres and neighbours survive a pan and a nuclear 
   });
   assert.deepEqual(issues,[]);
 });
+
+test('a broad pinch with a gentle release coasts across molecular and shell views',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:780},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const touch=await page.context().newCDPSession(page);
+  await page.goto(atlasURL+'#leaf/magnesium');
+  await page.waitForSelector('#stage span:text-is("Chlorophyll a")');
+  const start=await readZoom(page);
+  // Same total change as a fast flick, with almost no speed in the
+  // final frames. Keep the midpoint on magnesium throughout.
+  const time=Date.now()-350;
+  for(let i=0;i<=12;i++) {
+    const r=50+70*(1-(1-i/12)**2);
+    await touch.send('Input.dispatchTouchEvent',{
+      type:i?'touchMove':'touchStart',timestamp:(time+25*i)/1000,
+      touchPoints:[{x:195-r,y:390,id:1},{x:195+r,y:390,id:2}]
+    });
+  }
+  await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',timestamp:(time+328)/1000,touchPoints:[]});
+  await page.waitForSelector('#stage span:text-is("Electron density")');
+  const total=10**(await readZoom(page)-start);
+  assert.ok(total>7 && total<16,total);
+  assert.match(await page.textContent('#atom-key strong'),/Magnesium/);
+  assert.deepEqual(errors,[]);
+});
