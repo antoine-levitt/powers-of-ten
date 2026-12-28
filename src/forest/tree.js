@@ -114,7 +114,6 @@ function youngTree(site,relative,leaf,mode='tree') {
     if(!p.site?.habitat) return visit(tree,p);
     if(p.site.plantings) {
       for(const [x,y] of p.site.plantings) {
-        if(y>4 && x<4 && p.site.plan.end>4) continue;
         const q={x:p.x-(x-6),y:p.y-(y+2)};
         if(Math.abs(q.x)<a+1.27 && Math.abs(q.y-.15)<b+1.27) visit(tree,q);
       }

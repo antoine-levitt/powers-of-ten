@@ -10,11 +10,21 @@ The [Earth data notes](../assets/earth/SOURCES.md) give the image credits, cloud
 
 ## Heart, lung and blood additions after the catalogue review
 
-- [Heart anatomy](https://www.nhlbi.nih.gov/health/heart/anatomy) and [blood flow](https://www.nhlbi.nih.gov/health/heart/blood-flow), NHLBI. The surface arteries supply the heart muscle. The illustration omits internal chambers.
+- [Heart anatomy](https://www.nhlbi.nih.gov/health/heart/anatomy) and [blood flow](https://www.nhlbi.nih.gov/health/heart/blood-flow), NHLBI. The cutaway follows the four chambers, four valves and major vessels. The arrows combine phases of the cardiac cycle. One surface artery remains visible over the cutaway.
+- [Heart anatomy, OpenStax](https://openstax.org/books/anatomy-and-physiology/pages/19-1-heart-anatomy). Valve attachments, ventricular wall thickness and circulation. Chamber shapes, valve profiles and vessel lengths are schematic.
+- [Cardiac muscle tissue, OpenStax](https://openstax.org/books/anatomy-and-physiology-2e/pages/10-7-cardiac-muscle-tissue) and [cardiac myocytes](https://pmc.ncbi.nlm.nih.gov/articles/PMC2829623/). Cell size and intercellular junctions. The longitudinal sample straightens the cells and omits branching.
+- [Cardiac sarcomere mechanics](https://pmc.ncbi.nlm.nih.gov/articles/PMC8553709/). The model uses a fixed 2.2 µm repeat and a flat array of thick and thin filaments. The atomic sample reuses rabbit actin from [PDB 3J8A](https://www.rcsb.org/structure/3J8A).
 - [The respiratory system](https://www.nhlbi.nih.gov/health/lungs/respiratory-system), NHLBI, and [gas exchange](https://openstax.org/books/anatomy-and-physiology-2e/pages/22-4-gas-exchange), OpenStax. The alveolar gas sample uses approximate proportions at body temperature.
 - [Bioengineering the Blood-gas Barrier](https://pmc.ncbi.nlm.nih.gov/articles/PMC7366783/). Representative air sac size and capillary network. The flat mesh is invented.
 - [Blood composition](https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood) and [erythrocytes](https://openstax.org/books/anatomy-and-physiology-2e/pages/18-3-erythrocytes), OpenStax. Red cell size, shape and haemoglobin content.
 - [Human oxyhaemoglobin, PDB 2DN1](https://www.rcsb.org/structure/2DN1). The [extraction script](../tools/extract_haemoglobin.py) applies both transformations from biological assembly 1, retains the haem groups and bound O₂, and projects the tetramer onto the xy plane. The four haem sites are given drawing priority. The shell model is a separate neutral-atom example.
+
+## Street layouts
+
+The street network is synthetic. Two photographs informed the placement of trees, buildings and junctions. No photographs or street map tiles are embedded in the city model.
+
+- [Avenues radiating from the Arc de Triomphe, Paris](https://commons.wikimedia.org/wiki/File:Radiating_avenues_off_the_Arc_de_Triomphe_and_Eiffel_Tower,_Paris_8_December_2014.jpg), Jorge Láscar. Street trees and dense frontages.
+- [Selwyn Court from above](https://commons.wikimedia.org/wiki/File:Selwyn_Court_cul-de-sac_aerial_view_-_DPLA_-_7762f54d722420a0dfe958dcca9c13f8.jpg). Curved residential streets, turning circles and lawns between houses.
 
 ## Additional evidence used in the checks
 

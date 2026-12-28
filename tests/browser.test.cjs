@@ -3464,3 +3464,84 @@ test('chest cutaways, moving hands and both sides of the air–blood boundary fo
   assert.equal(routes.alveolus.at(-1),'alveolus');
   assert.deepEqual(errors,[]);
 });
+
+test('street layouts, household anatomy and muscle samples agree across scales',
+  {skip:!chromium && 'requires playwright-core',timeout:18000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:766},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4800);
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(atlasURL+'#leaf/locate-chest');
+  await page.waitForSelector('#labels.visible text:text-is("Heart")');
+  assert.equal(await page.locator('#labels text:text-is("Woven fabric")').count(),0);
+  await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {city,block}=scene.globe.models;
+    const canvas=document.createElement('canvas');
+    canvas.width=390;canvas.height=766;c.resize(390,766);
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const homes=new Set(),sizes=new Set(),streets=new Set(),variants=new Set();
+    const figures=picnicFigures();
+    for(let i=-21;i<=21;i++) for(let j=-20;j<=20;j++) {
+      const lot=city.lot({x:city.origin.x+30*i,y:city.origin.y+26*j});
+      if(Math.abs(lot.diagonal)===2) {
+        streets.add('diagonal');
+        if(lot.occupied || city.landmark(lot,.21).topic!=='street') throw Error('Diagonal through house');
+      }
+      if(!lot.occupied || lot.plan.hall) continue;
+      if(Math.abs(lot.court)===3) streets.add(lot.court);
+      const site=block.frame(24,lot);
+      for(const [x,y] of [[15,0],[12.25,-7],[17,6.3],[6,0],[-7.2,2],[0,6]]) {
+        const far=city.landmark({x:lot.x+x,y:lot.y+y},.21).topic;
+        const near=block.surface({x,y,site});
+        if(far!==(near==='extension'?'roof':near)) throw Error('Street/lot disagreement '+[x,y,far,near]);
+      }
+      variants.add(lot.plan.plantings.length);
+      sizes.add((4-lot.plan.left)*(4+lot.plan.end));
+      if(homes.has(groupIndex(site))) continue;
+      homes.add(groupIndex(site));
+      for(const body of figures(site).people) {
+        const p=body.point(coronaryPoint);
+        const point={...p,site:block.frame(.18*body.scale,site)};
+        if(block.inspect(point,.0002).topic!=='coronary') throw Error('Off-centre coronary artery');
+        for(const [distance,name] of [[0,'redCell'],[3.8e-6,'redCell'],[4e-6,'plasma']]) {
+          const sample={x:p.x+distance,y:p.y,site:block.frame(22e-6,site)};
+          if(block.inspect(sample,22e-6/c.w).topic!==name) throw Error('Blood sample '+[body.scale,distance,block.inspect(sample,22e-6/c.w).topic]);
+        }
+        const finger={...body.point(fingertip),site:block.frame(.00039,site)};
+        if(block.inspect(finger,1e-6).topic!=='sweatPore') throw Error('Misplaced fingertip');
+      }
+    }
+    if(homes.size!==picnicGroups.length || streets.size<3 || variants.size<4 || sizes.size<5)
+      throw Error('Missing layout variety '+[homes.size,streets.size,variants.size,sizes.size]);
+    const start=key=>atlasIndex.find(e=>e.topic===key).view(scene,c).target;
+    const zoom=span=>Math.log10(c.base*c.w/span);
+    for(const key of [...chamberKeys,...vesselKeys,...valveKeys]) {
+      const point=start(key);
+      if(block.inspect(point,.0001).topic!==key) throw Error('Misplaced '+key);
+      if(valveKeys.includes(key)) {
+        if(block.minSpan(point)<.01) throw Error('Valve opens into blood');
+      } else {
+        const cell={...point,site:block.frame(.000022,point.site)};
+        if(block.inspect(cell,5e-8).topic!=='redCell') throw Error('No blood at '+key);
+      }
+    }
+    c.place(start('myocardium'),c.middle,zoom(2));
+    for(const [span,key] of [[.026,'myocardium'],[.00017,'cardiomyocyte'],[11e-6,'myofibril'],
+      [3.8e-6,'sarcomere'],[72e-9,'thinFilament'],[2e-9,'thinFilament'],[1e-14,'nucleus']]) {
+      c.move(c.centre,c.middle,zoom(span));
+      const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      const view=scene.context(c,hit);
+      if(key!=='nucleus' && view.topic!==key) throw Error('Expected '+key+', got '+view.title);
+      if(span===2e-9 && (hit.topic!=='atomC' || hit.hostTopic!=='thinFilament')) throw Error('Missed actin');
+      draw.drawTo(g,c.viewport,1);
+      const [r,green,b,a]=g.getImageData(195,383,1,1).data;
+      if(!a || r+green+b===0) throw Error('Blank '+key);
+    }
+    const restored=atlasLocation.restore(scene,1280,720,atlasLocation.parse(atlasLocation.link(c),scene));
+    if(restored.centre.site.atom?.name!=='Carbon-12') throw Error('Lost actin carbon');
+  });
+  assert.deepEqual(errors,[]);
+});

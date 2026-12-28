@@ -1,41 +1,60 @@
 // Anterior view. The person's left is on the reader's right.
-// The thorax stays in the garment's millimetre frame. At the two
+// The thorax stays in the garment's millimetre frame. At the
 // specimens we subtract the anchor in metres before changing units.
 function chestSample() {
   const shape=d=>new Path2D(d);
   const lungs=shape('M-54 -528 Q-44 -599 -79 -599 C-146 -597 -170 -482 -172 -396 Q-172 -361 -150 -374 Q-106 -397 -68 -390 C-48 -388 -74 -466 -54 -528Z M-15 -527 Q-24 -603 13 -600 C81 -591 104 -481 102 -396 Q103 -358 84 -374 Q49 -397 18 -390 Q-5 -385 17 -438 Q28 -492 -15 -527Z');
-  const heart=shape('M-38 -505 C-69 -510 -76 -477 -56 -453 C-43 -434 -21 -412 28 -395 Q60 -382 54 -413 C52 -451 30 -492 9 -503 Q-8 -514 -38 -505Z');
-  const artery=shape('M-7 -503 C-29 -480 1 -463 1 -449 C1 -426 27 -422 33 -402 M-10 -477 Q-43 -474 -55 -456 M1 -449 Q-22 -446 -26 -438 M5 -436 Q14 -444 31 -441 M-11 -497 Q8 -479 31 -477');
+  const heart=heartPlate();
+  const bloodKeys=new Set([...chamberKeys,...vesselKeys,'coronary']);
+  const valves=new Set(valveKeys);
   const airway=shape('M-33 -610 L-33 -534 Q-33 -524 -44 -519 L-89 -490 M-33 -530 Q-28 -522 -15 -517 L27 -500');
   const pen=document.createElement('canvas').getContext('2d');
   const scenes={};
   for(const [key,name] of chestViews) scenes[key]=terrain.scene(key,name,'Person','Chest');
-  scenes.coronary.trail=['Person','Heart'];
-  const blood=bloodSample();
+  for(const key of [...bloodKeys,...valves,'myocardium']) scenes[key].trail=['Person','Heart'];
+  scenes.chest.trail=['Garden','Person'];
+  const blood=bloodSample(),muscle=cardiacMuscle(scenes);
   let tissue;
   const lung=()=>tissue??=lungSample(blood);
-  const rel=(p,anchor)=>({x:p.x-anchor.x,y:p.y-anchor.y});
-  const mm=p=>({x:(p.x-picnic.x)*1000,y:(p.y-picnic.y)*1000});
-  function region(p) {
+  // Scale anatomy with its owner but keep cells and molecules in metres.
+  function rel(p,anchor) {
+    const centre=p.body.point(anchor);
+    return {x:p.x-centre.x,y:p.y-centre.y};
+  }
+  const mm=p=>({x:p.xMM,y:p.yMM});
+  function region(p,span=p.site.span/p.body.scale) {
     const {x,y}=mm(p);
-    if(x< -175 || x>105 || y< -615 || y> -360) return;
-    if(pen.isPointInPath(heart,x,y)) {
-      pen.lineCap=pen.lineJoin='round';pen.lineWidth=2.8;
-      return pen.isPointInStroke(artery,x,y)?'coronary':'heart';
-    }
-    pen.lineWidth=15;
+    if(x< -175 || x>105 || y< -621 || y> -360) return;
+    const key=heart.at(x,y,span);
+    if(key) return key;
+    pen.lineWidth=15;pen.lineCap='round';
     if(pen.isPointInStroke(airway,x,y)) return 'trachea';
     if(pen.isPointInPath(lungs,x,y)) return 'lung';
   }
+  // The camera chooses the entire plate, including its background.
+  // Panning back to the hands or face restores the clothed figure.
+  function reveal(p) {
+    const {x,y}=mm(p),span=p.site.span/p.body.scale;
+    const edge=Math.max(Math.abs(x+35)-141, Math.abs(y+490)-130);
+    return (1-refinement(span,.55,.85))*(1-refinement(edge,0,Math.min(38,span*160)));
+  }
   function inspect(p,px,context=false) {
-    const span=p.site.span;
-    if(span>1.18) return;
+    const span=p.site.span/p.body.scale;
+    if(p.site.span>3.7) return;
+    if(reveal(p)<.5) {
+      if(!context && span>.69 && Math.hypot(p.xMM+35,p.yMM+485)<115)
+        return scenes.chest;
+      return;
+    }
     const key=region(p);
-    if(!key) return;
-    if(key==='coronary') {
-      if(span>(context ? .056 : .34)) return scenes.heart;
+    if(!key || context && span>.38) return scenes.chest;
+    if(context && span>.105 && span<=.38 && (bloodKeys.has(key) || valves.has(key) || key==='myocardium'))
+      return scenes.heart;
+    if(key==='myocardium') return muscle.inspect(rel(p,cardiacPoint),p.site.span,px,context);
+    if(bloodKeys.has(key)) {
+      if(key==='coronary' && span>(context ? .056 : .36)) return scenes.heart;
       const q=rel(p,coronaryPoint);
-      return context ? blood.context(q,span,scenes.coronary) : blood.inspect(q,px,scenes.coronary);
+      return context ? blood.context(q,span,scenes[key]) : blood.inspect(q,px,scenes[key]);
     }
     if(key==='lung' && span<(context ? .0024 : .007)) {
       const q=rel(p,lungPoint);
@@ -44,10 +63,11 @@ function chestSample() {
     return scenes[key];
   }
   function minSpan(p) {
-    const key=region(p);
-    if(!key) return 0;
-    if(key==='trachea') return .046;
-    if(key==='heart') return .019;
+    const key=region(p,0);
+    if(!key) return reveal(p)>.5 ? .065 : 0;
+    if(key==='trachea') return .046*p.body.scale;
+    if(valves.has(key)) return .011*p.body.scale;
+    if(key==='myocardium') return muscle.minSpan(rel(p,cardiacPoint));
     const q=rel(p,key==='lung'?lungPoint:coronaryPoint);
     if(key==='lung') return !lung().capillary(q) || lung().inside(q)?0:6e-6;
     return blood.inside(q)?0:6e-6;
@@ -65,7 +85,19 @@ function chestSample() {
   }
   for(const [x,y,a] of [[-89,-490,2],[-89,-490,-2],[27,-500,1.1],[27,-500,-1.1]])
     branch(x,y,a,39,7,5);
-  function illustration(c,front=false) {
+  function outline(c) {
+    const line=(path,col,width)=>{c.lineWidth=width;c.strokeStyle=col;c.stroke(path);};
+    // A quiet outline of the shoulders keeps the organs in register
+    // with the figure as the viewer crosses into the anatomical view.
+    const torso=shape('M-100 -710 L-109 -657 Q-117 -639 -194 -614 Q-225 -598 -237 -542 L-268 -352 L-209 -338 L-195 -457 Q-193 -302 -214 -236 L147 -236 Q126 -302 127 -457 L143 -338 L203 -352 L169 -542 Q155 -598 126 -614 Q46 -639 40 -657 L31 -710');
+    const ink=c.createLinearGradient(0,-710,0,-236);
+    for(const [t,col] of [[0,'#acc4bd00'],[.24,'#acc4bd'],[.72,'#acc4bd'],[1,'#acc4bd00']])
+      ink.addColorStop(t,col);
+    line(torso,ink,2.4);
+    const collar=shape('M-53 -596 C-105 -598 -118 -637 -184 -604 M-15 -596 C36 -598 51 -637 115 -604');
+    line(collar,'#afc7c0',9);line(collar,'#f9f6e5',5);
+  }
+  function illustration(c,span,detail) {
     const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
     const line=(path,col,width)=>{c.lineWidth=width;c.strokeStyle=col;c.stroke(path);};
     const gradient=(x,y,r,a,b,d)=>{
@@ -73,75 +105,61 @@ function chestSample() {
       g.addColorStop(0,a);g.addColorStop(.75,b);g.addColorStop(1,d);return g;
     };
     c.lineJoin=c.lineCap='round';
-    if(!front) {
-      fill(lungs,'#f3bf97');line(lungs,'#633139',6);
-      c.save();c.clip(lungs);
-      for(const x of [-111,38]) {
-        c.fillStyle=gradient(x,-496,131,'#ffd7a3','#e38778','#a34754');
-        c.fillRect(x<0?-180:-33,-610,147,250);
-      }
-      line(shape('M-161 -490 Q-116 -475 -78 -480 M-85 -489 Q-131 -442 -164 -415 M31 -492 Q32 -457 101 -417'),'#994356',2.2);
-      for(const {path,r} of branches) {
-        line(path,'#983c5180',r+1.6);line(path,'#f8cb9f',r);
-      }
-      c.restore();
+    fill(lungs,'#f3bf97');line(lungs,'#633139',6);
+    c.save();c.clip(lungs);
+    for(const x of [-111,38]) {
+      c.fillStyle=gradient(x,-496,131,'#ffd7a3','#e38778','#a34754');
+      c.fillRect(x<0?-180:-33,-610,147,250);
     }
+    line(shape('M-161 -490 Q-116 -475 -78 -480 M-85 -489 Q-131 -442 -164 -415 M31 -492 Q32 -457 101 -417'),'#994356',2.2);
+    for(const {path,r} of branches) {
+      line(path,'#983c5180',r+1.6);line(path,'#f8cb9f',r);
+    }
+    if(detail) detail('lung');
+    c.restore();
     line(airway,'#6e3d3f',19);line(airway,'#e2af83',15);line(airway,'#f8d7b6',8);
     for(let i=0;i<11;i++) line(shape('M-40 '+(-606+i*7)+' q7 3 14 0'),'#926456',1.8);
-    // Vessels behind the heart. Blue distinguishes the returning blood.
-    const arch=shape('M-23 -487 C-30 -554 30 -556 13 -491 M-11 -526 L-15 -552 M0 -531 L3 -555 M10 -526 L19 -546');
-    line(arch,'#832936',17);line(arch,'#c44942',12);
-    const vein=shape('M-48 -539 L-49 -492 M-22 -491 Q-21 -524 29 -511');
-    line(vein,'#403652',18);line(vein,'#597397',13);
-    fill(heart,gradient(-20,-469,94,'#e66758','#a6233c','#5b1934'));
-    line(heart,'#642139',3.3);
-    line(shape('M-39 -494 Q-59 -492 -55 -470 M42 -423 Q37 -453 14 -469'),'#ffb78d88',4);
-    c.save();c.clip(heart);
-    for(let i=0;i<13;i++) {
-      const y=-480+5.9*i;
-      line(shape('M-56 '+y+'q42 -25 110 0'),'#6a153534',1.4);
-    }
-    line(artery,'#681b32',5.1);line(artery,'#f6ba83',4.2);line(artery,'#cd4740',2.8);
-    c.restore();
+    heart.paint(c,span,detail);
   }
-  // Fade a single composited illustration through the shirt. At close
-  // range preserve the lung and vessel masks as their contents resolve.
-  let stamp;
-  function paint(c,p,px,dpr) {
-    const span=p.site?.span;
-    if(!span || span>=1.72) return;
-    const {width:w,height:h}=c.canvas;
-    const k=.001*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
-    if(a.x+r< -180 || a.x-r>109 || a.y+r< -621 || a.y-r> -355) return;
+  function paint(c,p,px,dpr,opacity) {
+    const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
+    const k=.001*p.body.scale*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
     const key=region(p);
-    const q=rel(p,key==='lung'?lungPoint:coronaryPoint);
-    if(r<.5 && key==='coronary') return blood.paint(c,q,px,dpr);
-    if(r<.5 && key==='lung') return lung().paint(c,q,px,dpr);
-    c.save();c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
-    if(span>.77) {
-      if(!stamp) {
-        stamp=document.createElement('canvas');stamp.width=900;stamp.height=840;
-        const g=stamp.getContext('2d');g.scale(3,3);g.translate(185,630);illustration(g);
-      }
-      c.globalAlpha=1-refinement(span,.77,1.72);c.drawImage(stamp,-185,-630,300,280);
+    if(r<.5 && bloodKeys.has(key)) return blood.paint(c,rel(p,coronaryPoint),px,dpr);
+    if(r<.5 && key==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
+    if(r<.5 && key==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
+    c.save();c.resetTransform();
+    c.fillStyle='#e3ece5';c.globalAlpha=Math.min(1,opacity*2.5);c.fillRect(0,0,w,h);
+    c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
+    if(span>.14) outline(c);
+    if(opacity<=.4) {c.restore();return;}
+    if(opacity<1) {
+      // Composite once. Fading the layers separately exposes vessels
+      // and airways which should be hidden behind the heart.
+      const g=scratch(w,h);
+      g.clearRect(0,0,w,h);g.save();g.setTransform(c.getTransform());
+      illustration(g,span);g.restore();
+      c.resetTransform();c.globalAlpha=refinement(opacity,.4,1);c.drawImage(g.canvas,0,0);
     } else {
-      illustration(c);
-      if(px<50e-6) {
-        c.save();c.clip(lungs);
-        lung().paint(c,rel(p,lungPoint),px,dpr);
-        c.restore();
-        // The large vessels and airways also lie over the lung.
-        if(a.x+r> -105 || a.y-r< -480) illustration(c,true);
+      let sample;
+      // The cavities clip a single blood layer. Use it for the surface
+      // artery last, when its stroke can safely mask the scratch image.
+      function detail(name,path) {
+        if(name==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
+        if(px>=31e-6) return;
+        if(name==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
+        if(!sample) {
+          sample=scratch(w,h);
+          sample.clearRect(0,0,w,h);
+          blood.paint(sample,rel(p,coronaryPoint),px,dpr);
+        }
+        if(path) {
+          sample.save();sample.setTransform(c.getTransform());sample.globalCompositeOperation='destination-in';
+          sample.lineWidth=2.8;sample.lineCap=sample.lineJoin='round';sample.stroke(path);sample.restore();
+        }
+        c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
       }
-      if(px<31e-6) {
-        c.save();c.clip(heart);
-        // Composite the same stroked path as the artery in the overview.
-        const g=scratch(w,h);
-        g.clearRect(0,0,w,h);blood.paint(g,rel(p,coronaryPoint),px,dpr);
-        g.save();g.setTransform(c.getTransform());g.globalCompositeOperation='destination-in';
-        g.lineWidth=2.8;g.lineCap=g.lineJoin='round';g.stroke(artery);g.restore();
-        c.resetTransform();c.drawImage(g.canvas,0,0);c.restore();
-      }
+      illustration(c,span,px<50e-6 ? detail : null);
     }
     c.restore();
   }
@@ -151,7 +169,7 @@ function chestSample() {
     if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
     return layer.getContext('2d');
   }
-  return {inspect,paint,minSpan,region};
+  return {inspect,paint,minSpan,reveal};
 }
 
 function chestGuide(add) {
@@ -161,6 +179,13 @@ function chestGuide(add) {
   const exchange=['Gas exchange · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/22-4-gas-exchange'];
   const cells=['Red blood cells · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/18-3-erythrocytes'];
   const crystal=['Human oxyhaemoglobin · PDB 2DN1','https://www.rcsb.org/structure/2DN1'];
+  const colour='Blue marks blood carrying less oxygen. This blood is dark red in the body.';
+  const chambers='The heart is seen from the front, so the person’s left is on your right. '+colour;
+  const pipes='The large vessels are shortened and some branches are grouped together. '+colour;
+  const valveModel='Only the edges of two flaps are shown. Arrows trace a full heartbeat. The four valves do not all open at once.';
+  add('chest','The chest contains the heart and lungs. The heart lies between the lungs, with its tip pointing towards the left side of the body.',
+    'The rib cage protects these organs. A sheet of muscle called the diaphragm forms the floor of the chest and helps draw air into the lungs.',
+    'The drawing shows the chest from the front. We leave out the ribs and diaphragm and show the same arrangement of organs for each person.',anatomy,breathing);
   add('lung','The lungs bring air close to the blood. Oxygen moves into the blood and carbon dioxide moves out.',
     'When the diaphragm contracts, the space inside the chest expands. Pressure inside the lungs falls and air flows in. As the diaphragm relaxes, the lungs recoil and air flows out.',
     'The chest is seen from the front. We omit the ribs and most of the branches between the main airways and the air sacs. The close view shows an example of lung tissue.',breathing,exchange);
@@ -169,7 +194,52 @@ function chestGuide(add) {
     'The trachea and the two main branches are drawn together. Only a few generations of smaller airways are shown.',breathing);
   add('heart','The right side of the heart pumps blood to the lungs. The left side pumps oxygen-rich blood to the rest of the body.',
     'Each side has two chambers. An atrium receives blood and a ventricle pumps it out. Valves open and close as pressures change, keeping the blood moving in one direction.',
-    'The view shows the outside of the heart from the front. The person’s left is on your right. Some large vessels are shortened. Blue marks blood with less oxygen, which is actually dark red.',circulation,anatomy);
+    'The cutaway leaves one coronary artery on the surface. The arrows show the direction of flow over a complete heartbeat. '+chambers,circulation,anatomy);
+  add('rightAtrium','The right atrium receives blood returning from the body through two large veins, the venae cavae.',
+    'Most of this blood flows into the right ventricle as the ventricle relaxes. The atrium then contracts to finish filling it.',chambers,circulation);
+  add('rightVentricle','The right ventricle pumps blood through the pulmonary valve towards the lungs.',
+    'Blood passes through tiny vessels around the air sacs of the lungs. There it picks up oxygen and releases carbon dioxide before returning to the left side of the heart.',chambers,circulation,exchange);
+  add('leftAtrium','The left atrium receives oxygen-rich blood from the lungs through the pulmonary veins.',
+    'When pressure in the left ventricle falls below the pressure in the atrium, the mitral valve opens and blood flows into the ventricle.',chambers,circulation);
+  add('leftVentricle','The left ventricle pumps oxygen-rich blood into the aorta for distribution throughout the body.',
+    'The left ventricle has a thicker wall than the right. It must generate more pressure to drive blood through the body, even though the two ventricles pump the same volume on average.',chambers,anatomy,circulation);
+  add('venaCava','The two venae cavae are large veins that return blood from the body to the right atrium.',
+    'The superior vena cava drains the head, neck, arms and upper chest. The inferior vena cava brings back blood from below the chest.',pipes,circulation);
+  add('aorta','The aorta is the largest artery in the body. It carries blood from the left ventricle.',
+    'The coronary arteries branch off close to the aortic valve. Farther along, branches from the arch supply the head and arms. The aorta then curves down towards the abdomen.',pipes,anatomy,circulation);
+  add('pulmonaryArtery','The pulmonary trunk divides into two arteries that carry blood from the right ventricle to the lungs.',
+    'An artery carries blood away from the heart. Unlike most arteries in an adult, the pulmonary arteries carry blood that has already delivered much of its oxygen to tissues.',pipes,circulation);
+  add('pulmonaryVein','The pulmonary veins bring oxygen-rich blood from the lungs to the left atrium.',
+    'A vein carries blood towards the heart. The pulmonary veins usually carry more oxygen than the pulmonary arteries because their blood has just passed the air sacs.',pipes,circulation,exchange);
+  add('tricuspid','The tricuspid valve lets blood pass from the right atrium to the right ventricle.',
+    'It has three flaps. As the ventricle contracts, pressure pushes the flaps together and stops blood flowing back into the atrium.',valveModel,circulation);
+  add('mitral','The mitral valve lets blood pass from the left atrium to the left ventricle.',
+    'Two flaps meet as pressure in the ventricle rises. Fibrous cords keep them from turning inside out towards the atrium.',valveModel,circulation);
+  add('pulmonaryValve','The pulmonary valve opens as the right ventricle pumps blood towards the lungs.',
+    'When the ventricle relaxes, pressure in the pulmonary trunk is higher than in the ventricle. Blood fills the pocket-shaped flaps and closes the valve.',valveModel,circulation);
+  add('aorticValve','The aortic valve opens when pressure in the left ventricle exceeds pressure in the aorta.',
+    'As the ventricle relaxes, pressure in it drops. The valve closes and keeps blood in the aorta while the ventricle fills again.',valveModel,circulation);
+  const tissue=['Cardiac muscle · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/10-7-cardiac-muscle-tissue'];
+  const mechanics=['Cardiac sarcomere mechanics','https://pmc.ncbi.nlm.nih.gov/articles/PMC8553709/'];
+  add('myocardium','The myocardium is the layer of muscle that contracts to pump blood out of the heart.',
+    'An electrical signal spreads from one heart muscle cell to the next. This coordinates the contraction of the cells in each chamber.',
+    'The left ventricle has the thickest wall. The drawing simplifies the direction of the muscle fibres.',anatomy,tissue);
+  add('cardiomyocyte','A cardiac muscle cell shortens when it receives an electrical signal. Many cells shortening together squeeze blood out of a heart chamber.',
+    'These cells meet at junctions called intercalated discs. Some parts of the junction hold cells together as they pull. Others let electrical signals pass from cell to cell.',
+    'The sample shows cells about 100 micrometres long in parallel rows. Real cells branch. The close view concentrates on the machinery of contraction and leaves out the nucleus and mitochondria.',tissue);
+  add('myofibril','A myofibril is a bundle of protein filaments inside a muscle cell. It contains a chain of repeating units called sarcomeres.',
+    'Thick and thin filaments overlap in parts of each unit. This gives muscle a pattern of light and dark bands under a microscope.',
+    'We line up the bands in adjacent bundles and use the same spacing throughout the sample.',tissue,mechanics);
+  add('sarcomere','A sarcomere is the part of a myofibril between two boundaries called Z discs. When the muscle contracts, the discs move closer together.',
+    'Thin filaments anchored to the discs slide past thick filaments in the middle. Neither filament needs to get shorter. A small change in each sarcomere adds up along the length of the cell.',
+    'The discs are 2.2 micrometres apart in this resting example. We draw a few rows of the three-dimensional lattice and omit the elastic proteins that help restore its length.',mechanics);
+  add('myosin','A thick filament contains many molecules of myosin. Each has heads that can attach to actin and pull it towards the centre of the sarcomere.',
+    'When ATP binds to a myosin head, the head releases actin. Splitting ATP prepares it for another pull. The heads at opposite ends of a thick filament pull in opposite directions.',
+    'The projecting heads are enlarged and spaced regularly. We show a single arrangement and omit the steps of the cycle.',mechanics);
+  add('thinFilament','A thin filament consists mainly of a chain of actin molecules. It connects a Z disc to the region where myosin can pull on it.',
+    'When calcium levels rise inside the cell, calcium binds to a protein called troponin. Another protein, tropomyosin, changes position and exposes sites on actin where myosin can attach.',
+    'We leave out the regulatory proteins and repeat a small sample of atomic positions from rabbit muscle actin to illustrate the scale of the atoms.',mechanics,
+    ['Actin coordinates · PDB 3J8A','https://www.rcsb.org/structure/3J8A']);
   add('coronary','The heart muscle needs its own supply of oxygen. The coronary arteries carry blood to it from the aorta.',
     'Very little oxygen reaches the thick muscle wall directly from blood inside the chambers. The coronary arteries branch into smaller vessels that bring blood close to individual muscle cells.',
     'We follow an example artery on the surface of the heart. As the vessel fills the screen, its wall becomes transparent to expose a single layer of blood cells.',anatomy,circulation);
@@ -189,7 +259,7 @@ function chestGuide(add) {
     'The pale centre represents a thinner part of the cell. The close view passes through the membrane and shows a sample of the proteins inside. We omit cell motion and deformation.',cells);
   add('haemoglobin','Haemoglobin is the protein that carries oxygen inside red blood cells. Each molecule can bind up to four oxygen molecules.',
     'Binding one oxygen molecule changes the shape of the protein and makes it easier for the other sites to bind oxygen. This helps haemoglobin take up oxygen in the lungs and release it in tissues.',
-    'We project the four protein chains of oxygenated human haemoglobin onto a plane. The atomic positions come from a crystal structure. The spacing between neighbouring proteins is illustrative.',cells,crystal);
+    'We project the four protein chains of oxygenated human haemoglobin onto a plane. The atomic positions come from a crystal structure. We use this same example throughout the circulation. In the body, the number of occupied oxygen sites varies.',cells,crystal);
   add('haem','Each of the four chains of haemoglobin holds a haem group. An iron atom at its centre binds one oxygen molecule reversibly.',
     'Four nitrogen atoms in the ring hold the iron in place. A fifth nitrogen belongs to the protein. Oxygen can bind on the other side of the ring and later detach without breaking up the protein.',
     'The projection brings the haem groups and their oxygen molecules to the foreground. We omit hydrogen atoms and chemical bonds. The deeper shell diagram shows an isolated neutral atom for comparison.',crystal,cells);

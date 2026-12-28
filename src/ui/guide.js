@@ -9,7 +9,7 @@ const fieldGuide=(()=>{
   const ridges=['Fingerprint ridges and grip · PNAS','https://pmc.ncbi.nlm.nih.gov/articles/PMC7749313/'];
   add('person','A person 1.75 metres tall measures 1,750 millimetres from head to heel. An adult hand is about a tenth of that length.',
     'Melanin gives skin much of its colour and absorbs ultraviolet radiation. Over many generations, populations living under intense ultraviolet light, often near the equator, generally evolved darker skin. People move, and skin tones vary widely within a city.',
-    'The adults share a height and an example of chest anatomy. Their poses, builds, hair, clothes and skin tones vary independently of the location. The examples do not represent local populations.',
+    'The people on each blanket form an invented household. Adults and children share one diagram of the chest, scaled to fit. Their cells and molecules keep the same scale. The figures do not represent local populations.',
     ['Human skin color variation · Smithsonian','https://humanorigins.si.edu/evidence/genetics/human-skin-color-variation']);
   add('blanket','A blanket separates the body from damp grass and slows heat loss to the ground.',
     'Air trapped between fibres conducts heat slowly. Compressing a blanket squeezes out some of this air and reduces the insulation.',
@@ -532,6 +532,7 @@ const fieldGuide=(()=>{
 function fieldArticle(hit) {
   if(hit.article) return hit.article;
   const entry=fieldGuide.get(hit.topic);
+  if(hit.hostTopic==='thinFilament') return {...fieldGuide.get('thinFilament'),short:hit.title.split(' · ')[0]+' is one of the elements in the actin sample.'};
   if(hit.hostTopic==='haem' || hit.hostTopic==='haemoglobin') {
     const parent=fieldGuide.get(hit.hostTopic);
     const short=hit.topic==='atomFe' ? 'This iron atom sits in a haem group. It can bind one molecule of oxygen.' :

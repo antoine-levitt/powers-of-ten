@@ -12,7 +12,7 @@ function figureId(site) {
   const code=site?.code??0;
   return ((code>>>5)^(code>>>15)^15)&15;
 }
-function restingFigure(id=0) {
+function restingFigure(id=0,child=false) {
   const woman=!!(id&1),pose=(id>>1)%4,longHair=woman?pose!==3:pose===2;
   const sleeves=[['#d98927','#ad551f','#f0ac40'],['#357c80','#1c505c','#67b4a1'],
     ['#b74647','#7b293e','#e77955'],['#705279','#483657','#9f80a0']];
@@ -52,6 +52,7 @@ function restingFigure(id=0) {
   }
   for(let i=-5;i<6;i++) for(const s of [-1,1])
     pen('M'+(90*i-22)+' '+s*920+'l22 '+(-18*s)+'l22 '+(18*s),'#cc744a',9);
+  const bedding=layers.length;
   // A folded jacket under the head.
   shape('M-263 -816 Q-243 -917 -190 -911 L210 -846 Q240 -837 219 -778 L194 -619 L-259 -649Z','#b98559');
   shape('M-273 -713 L-250 -875 Q-246 -909 -196 -918 L190 -873 Q233 -873 224 -819 L200 -659 Q187 -625 102 -639 L-251 -684Z','#8a4441','#753531',5);
@@ -139,14 +140,14 @@ function restingFigure(id=0) {
   pen('M-47 -713 Q-38 -709 -29 -713 M-58 -690 Q-35 -682 -15 -694',shade,4);
   pen('M-46 -681 Q-34 -678 -25 -683','#e69b78',4);
   if(woman) pen('M-58 -692 Q-36 -686 -15 -694','#993e42',6);
-  if(id&8) {
+  if(id&8 && !child) {
     for(const x of [-74,1]) {
       const rim=new Path2D();rim.ellipse(x,-745,30,21,0,0,Math.PI*2);
       shape(rim,null,'#2c3039',3);
     }
     pen('M-44 -746 Q-38 -755 -29 -746','#2c3039',3);
   }
-  const turn=new DOMMatrix().translate(-34,-746).rotate([-9,12,-16,4][pose]).translate(34,746);
+  const turn=new DOMMatrix().translate(-34,-753).rotate([-9,12,-16,4][pose]).scale(child?1.31:1.095,child?1.22:1.065).translate(34,746);
   for(const layer of layers.slice(head)) {
     const path=new Path2D();path.addPath(layer.path,turn);layer.path=path;
   }
@@ -203,5 +204,57 @@ function restingFigure(id=0) {
       pen('M'+(u-5)+' '+v+'q5 1.8 10 -0.5 M'+(u-3)+' '+(v-1.6)+'l6 -.35',shade,.64);
     }
   }
-  return {layers,palm,elbow,turn,woman};
+  return {layers,bedding,palm,elbow,turn,woman};
+}
+
+// Offsets are in mm from the first adult. The same transform places
+// the silhouette, the fingerprint pads and the centres of the organs.
+const picnicGroups=[
+  [], [[930,55,.94]], [[871,-114,.69]], [[948,53,.96],[1790,-93,.69]],
+  [], [[850,87,.66],[1500,-103,.61]], [[970,-8,1],[1830,93,.73],[2510,-156,.59]],
+  [[906,-86,.89],[1710,127,.64],[2330,-117,.57]]
+];
+const groupIndex=site=>(site?.code??0)%picnicGroups.length;
+const picnicWidth=site=>picnicGroups[groupIndex(site)].at(-1)?.[0]??0;
+function picnicFigures() {
+  const sources=new Map(),groups=new Map();
+  function person(id,x,y,scale,tone) {
+    const child=scale<.8,key=id+(child?16:0);
+    if(!sources.has(key)) sources.set(key,restingFigure(id,child));
+    const art=sources.get(key);
+    const transform=new DOMMatrix().translate(x,y).scale(scale);
+    const point=p=>onPicnic(x+(p.x-picnic.x)*1000*scale,y+(p.y-picnic.y)*1000*scale);
+    const tips=fingerTips.map(f=>({...f,point:point(f.point)}));
+    return {art,x,y,scale,child,tone,transform,point,tips};
+  }
+  function transformed(layer,m,body) {
+    const path=new Path2D();path.addPath(layer.path,m);
+    return {...layer,path,body,width:layer.width*(body?.scale??1)};
+  }
+  return site=>{
+    const id=figureId(site),index=groupIndex(site),tone=(site?.code??0)>>>30;
+    const key=(id*8+index)*4+tone;
+    if(groups.has(key)) return groups.get(key);
+    const people=[person(id,0,0,1,tone)];
+    picnicGroups[index].forEach(([x,y,s],i)=>{
+      const next=(id+[7,10,5][i])%16;
+      const shade=i===0 && s>.8 && (id&2) ? (tone+1)%4 : tone;
+      people.push(person(next,x,y,s,shade));
+    });
+    const main=people[0].art,extra=picnicWidth(site);
+    const layers=main.layers.slice(0,main.bedding).map(layer=>{
+      if(!extra) return layer;
+      const width=layer.topic==='grass'?2100:1300;
+      return transformed(layer,new DOMMatrix().translate(extra/2,0).scale(1+extra/width,1));
+    });
+    for(const body of people) {
+      const {art,transform}=body;
+      for(const layer of art.layers.slice(art.bedding))
+        layers.push(body.x?transformed(layer,transform,body):{...layer,body});
+    }
+    const group={layers,people};
+    if(groups.size>=10) groups.delete(groups.keys().next().value);
+    groups.set(key,group);
+    return group;
+  };
 }

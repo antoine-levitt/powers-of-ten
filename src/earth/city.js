@@ -1,7 +1,57 @@
-// The broad crowns and the individual saplings share their planting
-// positions. On an extended plan the back bed belongs to the building.
-const gardenTrees=[[7.35,-4.83,1.28],[-4.5,6.3,1.1],[8,5.25,1.17],
-  [-6.3,-6.2,1.12],[1,-6.6,.99],[6,-2,1.08],[2.5,6.35,1.15]];
+// Garden positions in metres. Leave a strip behind the house for
+// the blanket. The central tree is also the garden search landmark.
+const gardenLayouts=[
+  [[6,-2,1.08],[7.35,-4.83,1.28],[-4.5,6.3,1.1],[8,5.25,1.17],[-6.3,-6.2,1.12],[2.5,6.35,1.15],[4,-6.35,1.18],[-1.3,5.8,1.25]],
+  [[6,-2,1.15],[6.9,5.5,.92],[-6.4,-5.7,1.31],[8.6,-6.1,1.37]],
+  [[6,-2,1.04],[3.3,-6,1.14],[6.7,-6,1.02],[-6.3,-6,1.25],[6.7,5.8,1.1],[-5.7,5.8,1.06],[-2.2,5.8,1.13],[1.3,5.8,1.02],[8.75,-1.7,1.1],[8.52,3.8,1.34]],
+  [[6,-2,1.18],[-6.2,-6.45,.95],[4.3,-6,1.23],[-.5,6.3,.97],[8.3,4.1,1.3],[7.7,6.58,1.2],[5.3,5.62,1.24],[8,-5.7,1.34],[8.74,-3,1.06]]
+];
+// Park crowns are shared by the land-cover raster and the vector plan.
+const parkGroves=Array.from({length:8},(_,seed)=>{
+  let i=0;
+  const random=()=>terrain.hash(i++,seed+142)/4294967296;
+  return Array.from({length:21},()=>[-8+random()*15,-11+random()*22,1.3+random()*1.8]);
+});
+function avenueTree(site,i) {
+  if(i<0 || i>=4) return;
+  const y=-8+i*5.25;
+  if(site.court && Math.abs(site.court)===3 && Math.abs(y)<6) return;
+  if(!site.walk && !site.court && ((site.code>>>i)&1)) return;
+  const wide=site.walk || Math.abs(site.court)===4;
+  const x=wide?12+(i%2)*5:site.court && courtX(site.court,y)<15?18.8:11.2;
+  return [x,y,wide?2.15:1.26];
+}
+// A residential street can enter a group of four lots from either end.
+// Its centre bends through the first two lots and ends in a turning circle.
+function courtX(step,y) {
+  const d=(Math.abs(step)-1)*26+13+Math.sign(step)*y;
+  return 15+1.9*Math.sin(Math.min(d,65)*Math.PI*2/65);
+}
+function onCourt(step,x,y) {
+  if(Math.abs(step)===4 || x<10 || x>=20) return false;
+  const end=Math.abs(step)===3;
+  return (!end || step*y<=0) && Math.abs(x-courtX(step,y))<2.5 ||
+    end && (x-15)**2+y*y<4.85**2;
+}
+// Each section starts and ends at an arterial junction. Reserve the
+// crossed parcels as green space. The adjacent corners also meet the road.
+function diagonal(col,row) {
+  const band=Math.floor(row/32),run=Math.floor((col-1)/16);
+  const x=col-16*run-1;
+  const seed=terrain.hash(run,band+903);
+  if(seed%5===0) return 0;
+  const dir=seed&1?1:-1;
+  const slope=x<8?dir:-dir;
+  const y=band*32+12+dir*(x<8?x:16-x)+(slope<0?-1:0);
+  const delta=y-row;
+  // Signed code encodes slope and row offset without an allocation in
+  // the pixel sampler. Abs(code) === 2 runs through the parcel centre.
+  return Math.abs(delta)<=1?slope*(delta+2):0;
+}
+function diagonalY(code,u) {
+  return (Math.abs(code)-2)*26+Math.sign(code)*u*26/30;
+}
+const diagonalRoad=(code,x,y)=>code && Math.abs(y-diagonalY(code,x))<5.3;
 // Point inspection and the surrounding scene use the lot drawn by
 // landscape.js. Green spaces enter the shared tree model at ground level.
 // One generated neighbourhood, with offsets in metres from the garden.
@@ -47,6 +97,16 @@ function cityScene(globe,absolute,detail) {
     {left:-6.6,end:4,roof:[212,190,154],flat:true,use:'Low-rise block',storeys:2,
       wings:[[-7.5,4,6,4.5],[4,-6,5.5,7],[1,4,5,4]]}
   ];
+  // The furnished core fits the smallest home. Extra floor area
+  // extends away from it, keeping the landmarks in local coordinates.
+  const variants=plans.map((p,style)=>gardenLayouts.map((trees,i)=>{
+    const variable=style<8;
+    const left=variable?[p.left,-5.6,-7.95,-6.5][i]:p.left;
+    const end=variable?[p.end,4,7.95,6][i]:p.end;
+    const plantings=trees.filter(([x,y])=>!(y>4 && x<4 && end>4) &&
+      !p.wings?.some(([u,v,w,h])=>x>=u && x<=u+w && y>=v && y<=v+h));
+    return {...p,left,end,plantings,variant:i};
+  }));
   // Main routes stay continuous. Infill streets appear more often
   // in dense districts. Only the broad regional palette uses geography.
   const equator=globe.position(0,0),north=globe.position(0,1);
@@ -56,12 +116,15 @@ function cityScene(globe,absolute,detail) {
   const crosses=(col,boundary)=>{
     if(boundary%4===0) return true;
     const form=layout(col,boundary);
+    if(hash(Math.floor(col/4),Math.floor(boundary/4))%11===1) return false;
+    if(form===6 || form===1) return false;
     if(form===0 || form===5) return boundary%2===0;
     if(form===4) return false;
     return hash(Math.floor(col/4),boundary)%5 <= (hash(Math.floor(col/32),Math.floor(boundary/36))%2);
   };
   function architecture(district,h,code,row,form) {
     // Change the mix at neighbourhood scale, with a little infill.
+    if(form===1 || form===6) return [0,1,3,6,7][(code>>>10)%5];
     if(code%8 && h%9) {
       if(form===0) return h%4 ? 8 : 9;
       if(form===2) return code%3 ? 9 : 13;
@@ -93,6 +156,45 @@ function cityScene(globe,absolute,detail) {
     if(u>=-8 && u<10 && v>=-8 && v<8 && !(u>=4 && v>=1 && v<2.2)) return 'garden';
     return 'paving';
   }
+  function parcel(site,x,y) {
+    if(diagonalRoad(site.diagonal,x,y)) return 'street';
+    if(x>=10) {
+      if(site.court) return onCourt(site.court,x,y)?'street':'garden';
+      if(!site.walk && street(site.lane,x)) return 'street';
+    }
+    if(site.park) return 'garden';
+    if(!site.occupied) return 'paving';
+    const type=ground(site.plan,x,y);
+    if(type==='paving' && site.suburb && (x<4 || y<1 || y>=2.2)) return 'garden';
+    return type;
+  }
+  // Raster rows visit the same parcel many times. Compute its layout
+  // once per run and reuse it for both the street and footprint tests.
+  function configure(q,col,row,district,h) {
+    const code=hash(col,row+60);
+    const form=layout(col,row);
+    const cut=diagonal(col,row);
+    const green=h%11===1;
+    q.diagonal=cut;
+    const park=green || Math.abs(cut)===2 || code%9===0 || (district%3===0 && code%5===0) ||
+      (form===6 && code%3===0);
+    const occupied=!park && code%13!==0;
+    q.suburb=form===1 || form===6;
+    const suburban=q.suburb && col%4!==0 && !green;
+    const i=row&3;
+    q.court=suburban ? (col&1 ? h&16 ? i-4 : i+1 : 4) : 0;
+    q.park=park;
+    q.north=crosses(col,row);
+    q.crossing=crosses(col,row+1);
+    const lane=col%4!==0 && (form===0 || form===2 || hash(col,Math.floor(row/4))%4!==0);
+    const walk=col%4!==0 && (green || form===6 && (col&1)===0 || (col&1)===1 && (form===0 || form===3 || form===4 || form===5));
+    q.lane=lane || suburban;q.walk=walk;
+    q.avenue=q.lane || walk;
+    const style=architecture(district,h,code,row,form);
+    q.plan=variants[style][(code>>>8)&3];
+    q.style=style;q.code=code;
+    q.col=col;q.row=row;q.occupied=occupied;
+  }
   function block(x,y,q,distant=false) {
     const east=x-origin.x,south=y-origin.y;
     const col=Math.floor((east+10)/width),row=Math.floor((south+13)/height);
@@ -102,38 +204,25 @@ function cityScene(globe,absolute,detail) {
     q.X=east-15;q.Y=south+13;q.district=district;q.h=h;
     // District shading has no dependence on the individual house.
     if(distant) return;
-    const code=hash(col,row+60);
-    const form=layout(col,row);
-    const green=h%11===1;
-    const park=green || code%9===0 || (district%3===0 && code%5===0) ||
-      (form===6 && code%3===0);
-    const occupied=!park && code%13!==0;
-    const across=u>=15?u-width:u;
+    if(q.col!==col || q.row!==row || !q.plan) configure(q,col,row,district,h);
+    const {lane,walk}=q;
     q.u=east;q.v=south;
-    q.U=u;q.V=v;q.park=park;
-    const boundary=row+(v>=0?1:0);
-    const cross=crosses(col,boundary);
-    const lane=col%4!==0 && (form===0 || form===2 || hash(col,Math.floor(row/4))%4!==0);
-    const walk=col%4!==0 && (green || (col&1)===1 && (form===0 || form===3 || form===4 || form===5));
-    q.lane=lane;q.walk=walk;
+    q.U=u;q.V=v;
+    const across=u>=15?u-width:u;
+    const cross=v>=0?q.crossing:q.north;
     const along=walk?99:(15-Math.abs(across))*(lane?2.16:1.08);
     const acrossRoad=cross?(13-Math.abs(v))*1.8:99;
     q.edge=Math.min(along,acrossRoad);
     q.horizontal=acrossRoad<along;
     q.cross=cross;
-    const style=architecture(district,h,code,row,form);
-    const plan=plans[style];
-    q.style=style;
-    q.code=code;q.px=u+6.6;q.py=v*1.75+9;q.length=10.6;
-    q.col=col;q.row=row;q.occupied=occupied;
-    q.surface=(!walk && street(lane,u)) || (cross && (v< -10 || v>=10))?'street':
-      park?'garden':occupied?ground(plan,u,v):'paving';
+    q.px=u+6.6;q.py=v*1.75+9;q.length=10.6;
+    q.surface=cross && (v< -10 || v>=10)?'street':parcel(q,u,v);
   }
   function lot(p) {
     const q={};
     block(p.x,p.y,q);
     return {x:origin.x+q.col*width,y:origin.y+q.row*height,occupied:q.occupied,
-      style:q.style,park:q.park,lane:q.lane,walk:q.walk,north:crosses(q.col,q.row),crossing:crosses(q.col,q.row+1),plan:plans[q.style],code:q.code};
+      style:q.style,park:q.park,suburb:q.suburb,lane:q.lane,walk:q.walk,north:q.north,crossing:q.crossing,court:q.court,plan:q.plan,code:q.code,diagonal:q.diagonal};
   }
   function urban(p) {
     const q={};
@@ -166,33 +255,26 @@ function cityScene(globe,absolute,detail) {
         q.r=r;q.g=g;q.b=b;q.light=l;
         return;
       }
+      const oblique=q.diagonal && Math.abs(V-diagonalY(q.diagonal,U));
       if(surface==='street') {
         r-=blocks*86;g-=blocks*68;b-=blocks*46;
         l+=blocks*(arterial<5?-6:9)*(1-detail);
         // The two halves of a junction are unmarked asphalt.
         const junction=q.cross && Math.abs(V)>=10 && !q.walk && street(q.lane,U);
-        if(!junction && edge<.4 && (q.horizontal || !q.lane)) l+=detail*48;
-      } else if(h%11===1) {
+        if(!(q.diagonal && oblique<5.3) && !junction && edge<.4 && (q.horizontal || !q.lane)) l+=detail*48;
+      } else if(q.park) {
         r-=blocks*80;g-=blocks*24;b-=blocks*67;
-        l+=houses*53*noise(u/6,v/6);
+        l+=houses*43*noise(u/6,v/6);
       } else if(houses) {
         if(surface==='garden') {
           r-=houses*65;g-=houses*17;b-=houses*69;
           l+=houses*45*noise(u/4,v/5);
-          // Keep the large crowns visible before the vector garden
-          // takes over. They occupy the same positions as the saplings.
-          if(detail && q.occupied) for(let j=0;j<gardenTrees.length;j++) {
-            const tree=gardenTrees[j];
-            if(tree[1]>4 && tree[0]<4 && plans[q.style].end>4) continue;
-            const dx=U-tree[0],dy=V-tree[1],radius=tree[2];
-            if(dx*dx+dy*dy<radius*radius) l-=detail*(35+10*(dx+dy));
-          }
         } else if(surface==='roof' || surface==='extension') {
-          const {roof,end}=plans[q.style];
+          const {roof,end}=q.plan;
           r=mix(r,roof[0],houses);g=mix(g,roof[1],houses);b=mix(b,roof[2],houses);
-          if(plans[q.style].hall) l+=houses*(fraction((U+8.5)/3.4)<.22?-53:16);
+          if(q.plan.hall) l+=houses*(fraction((U+8.5)/3.4)<.22?-53:16);
           else if(surface==='extension') l+=houses*(fraction((V+8)/4)<.5?12:-14);
-          else if(!plans[q.style].flat) {
+          else if(!q.plan.flat) {
             const ridge=9+(end-4)*.875;
             l+=houses*(py<ridge?22:-18);
             if(Math.abs(py-ridge)<.38) l+=detail*38;
@@ -201,10 +283,31 @@ function cityScene(globe,absolute,detail) {
         } else if(q.occupied && px>4 && px<length+4 && py>5 && py<20) l-=houses*66;
         else l+=houses*20;
       }
+      if(houses && surface!=='street') {
+        let crown;
+        if(U>=10 && q.avenue) crown=avenueTree(q,Math.round((V+8)/5.25));
+        else if(surface==='garden') {
+          const trees=q.park?parkGroves[q.code%8]:q.plan.plantings;
+          for(let j=0;j<trees.length;j++) {
+            const t=trees[j];
+            if((U-t[0])**2+(V-t[1])**2<t[2]*t[2]) {crown=t;break;}
+          }
+        }
+        if(crown) {
+          const dx=(U-crown[0])/crown[2],dy=(V-crown[1])/crown[2];
+          if(dx*dx+dy*dy<1) {
+            r=mix(r,82,houses);g=mix(g,118,houses);b=mix(b,60,houses);
+            l-=houses*(9+19*(dx+dy));
+          }
+        }
+      }
       if(q.occupied && q.style>=10 && q.style<=11 && surface!=='roof' && surface!=='extension')
         l-=houses*(q.style===10?52:24)*clip((U+8)/2)*clip((V+4)/3);
       if(markings) {
-        if(surface==='street') {
+        if(q.court && U>=10 && !q.cross) l+=markings*15;
+        else if(q.diagonal && oblique<5.3) {
+          if(oblique>4.99 || oblique<.095 && fraction(u/4)<.52) l+=markings*95;
+        } else if(surface==='street') {
           const cross=q.cross && Math.abs(V)>=10;
           const stripe=!q.walk && !q.lane && q.cross && V>=6.65 && V<9.45 &&
             U>=10.7 && U<19.6 && fraction((U-10.7)/.89)<.57;
@@ -276,7 +379,7 @@ function cityScene(globe,absolute,detail) {
     detail.paint('concrete',c,v,dpr);
   }
   return {context,inspect,prepare,paint,lot,origin,width,height,
-    parcel:({plan,lane,walk},x,y)=>!walk && street(lane,x)?'street':ground(plan,x,y),
+    parcel,
     surfacePixel,closePixel:.00021,maxLabelPixel:aggregatePixel,
     garden:surfaces.garden,
     habitat:p=>urban(p)==='garden'?'garden':'city',
@@ -292,7 +395,7 @@ function cityGuide(add,example,modis) {
     'The green spaces are invented. The close view uses the same small trees and ground cover as the woodland.');
   add('street','A street carries people and vehicles and also channels rainwater.',
     'Water runs off a paved surface towards drains. A slight slope helps keep puddles from forming.',
-    'The streets are generated. We use concrete as an example of a paving material and omit paint and the layers below the surface.');
+    'The road network is invented. We use a mix of grids, diagonal avenues and cul-de-sacs inspired by European and North American neighbourhoods. We use concrete as an example of a paving material and omit paint and the layers below the surface.');
   add('roof','A roof keeps rain out of a building and carries water towards its edges or drains.',
     'Overlapping tiles let water run downhill from one tile to the next. Tiles can be made from clay, concrete or stone.',
     'The main roof of each home fades to show a room. Side wings and industrial roofs stay closed.');

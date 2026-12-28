@@ -42,19 +42,28 @@ At any [house](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-house
 zoom in to see the living room. The roof fades as the house fills the
 screen. The
 [potted plant](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pot)
-on the table has leaves you can follow down to atoms. Neighbourhoods range from detached houses to courtyard blocks, residential towers and industrial halls. Homes share a furnished room and garden. Side wings and industrial halls keep their roofs. The buildings and people are invented.
+on the table has leaves you can follow down to atoms. The streets, buildings
+and people are invented. Detached homes on cul-de-sacs, courtyard blocks,
+residential towers and industrial halls share the same street network.
+Homes have gardens and a common furnished room. Side wings and industrial
+halls keep their roofs.
 
-A [person in the garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
-is lying on a [woven blanket](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fabric).
-Adults vary in appearance and pose. Zooming into the chest reveals the
-[heart](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-heart)
+In each garden, [one to four people](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
+are asleep on a [woven blanket](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fabric).
+Zoom into anyone’s [chest](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chest)
+to see the [heart](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-heart)
 and [lungs](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-lung).
+The same diagram fits each figure. Arrows trace blood flow over a complete
+heartbeat. The drawing omits the ribs and most airway branches.
+
 A coronary artery and a capillary beside an
 [air sac](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-alveolus)
 both lead to [red blood cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-redCell).
 The [haemoglobin](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-haemoglobin)
 projection uses the oxygenated human protein from [PDB 2DN1](https://www.rcsb.org/structure/2DN1).
-The drawing omits the ribs, most airway branches and the internal chambers of the heart.
+The [ventricular wall](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-myocardium)
+leads to cardiac muscle cells, [sarcomeres](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sarcomere)
+and a representative sample of actin.
 
 Zoom through a [cotton fibre](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cotton)
 to see a cellulose chain and the carbon atoms in it. Compare the weave with [denim](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-denim),

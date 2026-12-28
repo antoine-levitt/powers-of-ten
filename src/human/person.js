@@ -10,11 +10,34 @@ const onPicnic=(x,y)=>({x:picnic.x+x/1000,y:picnic.y+y/1000});
 // its sub-nanometre offset so a straight zoom reaches the nucleus.
 const lawnPoint={x:-2.94500000019764,y:-5.91500000028036};
 const coronaryPoint=onPicnic(1,-449),lungPoint=onPicnic(-123,-476);
+const cardiacPoint=onPicnic(46,-429);
+const chamberKeys=['rightAtrium','leftAtrium','rightVentricle','leftVentricle'];
+const vesselKeys=['venaCava','pulmonaryArtery','pulmonaryVein','aorta'];
+const valveKeys=['tricuspid','mitral','pulmonaryValve','aorticValve'];
 const chestViews=[
+  ['chest','Chest',onPicnic(-35,-485),.44,'thorax lungs heart anatomy'],
   ['lung','Lung',lungPoint,.32,'lungs respiratory system chest breathing'],
   ['trachea','Trachea',onPicnic(-33,-568),.14,'windpipe airway bronchus'],
   ['heart','Heart',coronaryPoint,.21,'cardiac circulation chest'],
   ['coronary','Coronary artery',coronaryPoint,.021,'heart blood vessel'],
+  ['rightAtrium','Right atrium',onPicnic(-49,-485),.058,'heart chamber body'],
+  ['rightVentricle','Right ventricle',onPicnic(-23,-447),.064,'heart chamber lungs'],
+  ['leftAtrium','Left atrium',onPicnic(15,-481),.055,'heart chamber lungs'],
+  ['leftVentricle','Left ventricle',onPicnic(25,-437),.066,'heart chamber body'],
+  ['aorta','Aorta',onPicnic(9,-539),.078,'heart artery body'],
+  ['venaCava','Vena cava',onPicnic(-51,-525),.083,'venae cavae heart vein body'],
+  ['pulmonaryArtery','Pulmonary artery',onPicnic(-67,-513),.089,'lung blood vessel heart'],
+  ['pulmonaryVein','Pulmonary vein',onPicnic(45,-475),.076,'lung blood vessel heart'],
+  ['tricuspid','Tricuspid valve',onPicnic(-31.8,-465.7),.033,'heart right atrioventricular'],
+  ['mitral','Mitral valve',onPicnic(24,-463),.031,'heart left atrioventricular bicuspid'],
+  ['pulmonaryValve','Pulmonary valve',onPicnic(-25.5,-495.5),.029,'heart pulmonic semilunar'],
+  ['aorticValve','Aortic valve',onPicnic(-6,-501),.031,'heart semilunar'],
+  ['myocardium','Heart muscle',cardiacPoint,.026,'myocardium cardiac muscle wall'],
+  ['cardiomyocyte','Cardiac muscle cell',cardiacPoint,.00017,'cardiomyocyte heart muscle fibre'],
+  ['myofibril','Myofibril',cardiacPoint,11e-6,'contractile bundle striated muscle'],
+  ['sarcomere','Sarcomere',cardiacPoint,3.8e-6,'heart muscle contraction z disc'],
+  ['thinFilament','Thin filament',cardiacPoint,72e-9,'actin muscle filament'],
+  ['myosin','Thick filament',onPicnic(46,-428.999978),112e-9,'myosin motor protein contraction'],
   ['alveolus','Alveolus',onPicnic(-122.9,-476),.00062,'alveoli air sac gas exchange'],
   ['capillary','Capillary',lungPoint,.00015,'lung blood vessel gas exchange'],
   ['redCell','Red blood cell',coronaryPoint,.000022,'erythrocyte blood cells'],
@@ -25,7 +48,7 @@ const chestViews=[
 
 const humanViews=[
   ...chestViews,
-  ['person','Person',picnic,1.58,'human adult body picnic garden'],
+  ['person','Person',picnic,1.58,'human adult child children family body picnic garden'],
   ['blanket','Picnic blanket',{x:picnic.x-.49,y:picnic.y+.2},.44,'garden fabric'],
   ['grass','Grass',lawnPoint,.09,'lawn turf blades garden'],
   ['grassCell','Grass leaf cell',lawnPoint,.000136,'blade chloroplast mesophyll'],
@@ -50,7 +73,6 @@ function picnicScene(leaf) {
   const scenes={};
   let organs;
   const chest=()=>organs??=chestSample();
-  const nearChest=(p,r=0)=>Math.abs(p.x-picnic.x+.035)<.15+r && Math.abs(p.y-picnic.y+.49)<.14+r;
   const material=picnicMaterials(),cotton=cottonSample(),protein=keratinSample();
   const trail={person:['City','Garden'],blanket:['City','Garden'],hand:['Garden','Person'],
       cotton:['Woven fabric','Yarn'],grass:['City','Garden'],grassCell:['Garden','Grass'],fabric:['Garden','Picnic blanket'],denim:['Garden','Person'],hair:['Garden','Person'],
@@ -62,38 +84,57 @@ function picnicScene(leaf) {
     if(trail[key]) scenes[key]=terrain.scene(key,title,...trail[key]);
   }
   const liquid=terrain.scene('water','Water · H₂O','Fingerprint','Sweat pore');
-  const box={x:picnic.x-1.05,y:picnic.y-1.41,w:2.1,h:2.82};
-  const inside=p=>Math.abs(p.x-picnic.x)<1.05 && Math.abs(p.y-picnic.y)<1.41;
+  const box=site=>({x:picnic.x-1.05,y:picnic.y-1.41,w:2.1+picnicWidth(site)*.001,h:2.82});
+  const inside=p=>p.x>=picnic.x-1.05 && p.x<picnic.x+1.05+picnicWidth(p.site)*.001 && Math.abs(p.y-picnic.y)<1.41;
   const mm=(p,origin)=>({x:1000*(p.x-origin.x),y:1000*(p.y-origin.y)});
   let pen;
-  const figures=new Map();
-  function figure(site) {
-    const id=figureId(site);
-    if(!figures.has(id)) figures.set(id,restingFigure(id));
-    return figures.get(id);
+  const figure=picnicFigures();
+  function owner(p) {
+    const x=(p.x-picnic.x)*1000;
+    const people=figure(p.site).people;
+    return people.find(b=>x<b.x+499*b.scale)??people.at(-1);
   }
-  function landmark(site,key,point) {
-    if(!['handBack','skin','nailCell','fingernail'].includes(key)) return point;
-    const d=figure(site).elbow.transformPoint(mm(point,picnic));
-    return onPicnic(d.x,d.y);
+  function chestPoint(p) {
+    const body=owner(p);
+    const x=((p.x-picnic.x)*1000-body.x)/body.scale;
+    const y=((p.y-picnic.y)*1000-body.y)/body.scale;
+    if(Math.abs(x+35)<190 && Math.abs(y+490)<170) return {...p,body,xMM:x,yMM:y};
+  }
+  function* landmarks(centre,px) {
+    const site=centre.site,people=figure(site).people;
+    // At short range attach all anchors to the person under the camera.
+    // Wide views keep just one label for each kind of structure.
+    const body=site.span<1.6 && Number.isFinite(centre.x)?owner(centre):people[0];
+    for(const [key,,point] of humanViews) {
+      if(key==='blanket' && px>=.003) continue;
+      if(['blanket','grass','grassCell','fabric'].includes(key)) {
+        yield {...point,site};continue;
+      }
+      let at=point;
+      if(['handBack','skin','nailCell','fingernail'].includes(key)) {
+        const d=body.art.elbow.transformPoint(mm(point,picnic));
+        at=onPicnic(d.x,d.y);
+      }
+      yield {...body.point(at),site};
+    }
   }
   const pads=new Map();
   function pad(f) {
-    if(!pads.has(f)) pads.set(f,fingerPad(f.seed));
-    return pads.get(f);
+    if(!pads.has(f.seed)) pads.set(f.seed,fingerPad(f.seed));
+    return pads.get(f.seed);
   }
   function finger(p) {
-    for(const f of fingerTips) {
+    const body=owner(p),s=body.scale;
+    for(const f of body.tips) {
       const d=mm(p,f.point);
-      if(Math.abs(d.x)>17 || Math.abs(d.y)>17) continue;
+      if(Math.abs(d.x)>17*s || Math.abs(d.y)>17*s) continue;
       const cs=Math.cos(f.a),sn=Math.sin(f.a);
-      const x=d.x*cs-d.y*sn,y=d.x*sn+d.y*cs;
+      const x=(d.x*cs-d.y*sn)/s,y=(d.x*sn+d.y*cs)/s;
       if(!pad(f).within(x,y)) continue;
-      const art=figure(p.site);
       pen??=document.createElement('canvas').getContext('2d');
-      if(!pen.isPointInPath(art.palm,f.x+d.x,f.y+d.y)) continue;
+      if(!pen.isPointInPath(body.art.palm,f.x+d.x/s,f.y+d.y/s)) continue;
       const q=pad(f).pore(x,y);
-      const opening=q && {x:f.point.x+(q.x*cs+q.y*sn)*.001,y:f.point.y+(q.y*cs-q.x*sn)*.001,r:q.r*.001};
+      const opening=q && {x:f.point.x+(q.x*cs+q.y*sn)*.001*s,y:f.point.y+(q.y*cs-q.x*sn)*.001*s,r:q.r*.001*s};
       return {opening};
     }
   }
@@ -123,7 +164,8 @@ function picnicScene(leaf) {
     return key==='hair'?scenes.cortex:key==='fingernail'?scenes.nailCell:scenes.corneocyte;
   }
   function inspect(p,px) {
-    const organ=nearChest(p) && chest().inspect(p,px);
+    const chestTarget=chestPoint(p);
+    const organ=chestTarget && chest().inspect(chestTarget,px);
     if(organ) return organ;
     const key=part(p);
     if(key==='hair' && px<.22e-6 && betweenHairs(p))
@@ -140,13 +182,15 @@ function picnicScene(leaf) {
     if(key==='grass') return px<8e-6 ? detail.inspect('grass',p,leaf.stage(px),scenes.grass) : scenes.grass;
     if(textile(key) && px<2.8e-7) return cotton.inspect(p,key,px);
     if(key==='blanket' && px<.000084) return scenes.fabric;
-    if(key==='fabric' && px<=.0066) return {...scenes.fabric,trail:['Garden','Person']};
+    if(key==='fabric' && px<=.0105) return {...scenes.fabric,trail:['Garden','Person']};
     if(key==='person') {
-      const start=picnic.y-p.y-.88;
-      return {...scenes.person,observation:(figure(p.site).woman?'Woman':'Man')+' · about 1.75 m tall',
-        measure:{axis:{x:0,y:1},start,end:start+1.75,offset:p.x-picnic.x+.39}};
+      const body=owner(p),height=1.75*body.scale;
+      const start=picnic.y+body.y*.001-p.y-.88*body.scale;
+      const name=body.child?'Child':body.art.woman?'Woman':'Man';
+      return {...scenes.person,observation:name+' · about '+height.toFixed(2)+' m tall',
+        measure:{axis:{x:0,y:1},start,end:start+height,offset:p.x-picnic.x-body.x*.001+.39*body.scale}};
     }
-    if(px>.0066 && key!=='blanket') return scenes.person;
+    if(px>.0105 && key!=='blanket') return scenes.person;
     if(px>.00018 && (key==='sweatPore' || key==='fingerprint'))
       return {...scenes.fingerprint,title:'Fingertip'};
     if(key==='sweatPore') {
@@ -158,8 +202,9 @@ function picnicScene(leaf) {
     return scenes[key];
   }
   function context(p,span,px,hit) {
-    const organ=nearChest(p) && chest().inspect(p,px,true);
-    if(organ) return span>.48?{...scenes.person,note:'Chest anatomy'}:organ;
+    const chestTarget=chestPoint(p);
+    const organ=chestTarget && chest().inspect(chestTarget,px,true);
+    if(organ) return organ;
     const key=part(p);
     if(key==='grass' && hit?.ground) {
       const view=leaf.context({pixel:px,w:span/px,h:span/px,z:0},hit);
@@ -219,7 +264,9 @@ function picnicScene(leaf) {
   function paint(c,v,dpr,p,child) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
-    if(r<.5 && nearChest(p) && ['lung','coronary'].includes(chest().region(p))) return chest().paint(c,p,px,dpr);
+    const target=p.site?.span<.85 && chestPoint(p);
+    const plate=target && chest().reveal(target);
+    if(plate===1) return chest().paint(c,target,px,dpr,1);
     const cloth=px<65e-6 && part(p);
     const keratin=surface(cloth) || hard(cloth);
     if(cloth==='hair' && px<=1e-9/.024) return paintHair(c,v,dpr,p);
@@ -240,7 +287,6 @@ function picnicScene(leaf) {
     c.save();
     c.lineJoin=c.lineCap='round';
     c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
-    const tone=skinTones[(p.site?.code??0)>>>30];
     let shadow=true;
     for(const layer of art.layers) {
       // The shadow lies on the cloth and beneath the figure. These
@@ -253,16 +299,23 @@ function picnicScene(leaf) {
           c.restore();
         }
       }
+      if(layer.body && Math.abs(a.x-layer.body.x)>r+540*layer.body.scale) continue;
+      const tone=skinTones[layer.body?.tone??0];
       if(layer.fill) {c.fillStyle=tone[layer.fill]??layer.fill;c.fill(layer.path);}
       if(layer.stroke) {c.strokeStyle=tone[layer.stroke]??layer.stroke;c.lineWidth=layer.width;c.stroke(layer.path);}
       material(c,layer,k,a,r);
     }
     if(k>16 && keratin && cloth!=='fingerprint' && cloth!=='hair') surfaceRelief(c,k,cloth);
     if(k>3) {
-      c.clip(art.palm);
-      for(const f of fingerTips) {
-        const d=mm(p,f.point);
-        if(Math.hypot(d.x,d.y)<r+18) pad(f).paint(c,k,d.x,d.y,w,h,f.a,tone);
+      for(const member of art.people) {
+        const s=member.scale;
+        if(Math.abs(a.x-member.x-410*s)>r+100*s) continue;
+        c.save();c.transform(s,0,0,s,member.x,member.y);c.clip(member.art.palm);
+        for(const f of member.tips) {
+          const d=mm(p,f.point);
+          if(Math.hypot(d.x,d.y)<r+18) pad(f).paint(c,k*s,d.x/s,d.y/s,w,h,f.a,skinTones[member.tone]);
+        }
+        c.restore();
       }
     }
     c.restore();
@@ -272,17 +325,27 @@ function picnicScene(leaf) {
     if(cloth==='hair' && px<.25e-6) paintHair(c,v,dpr,p);
     else if(keratin && px<.25e-6) protein.paint(c,v,dpr);
     if(px<1.55e-6 && textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
-    if(p.site?.span<1.72 && nearChest(p,r*.001)) chest().paint(c,p,px,dpr);
+    if(plate) chest().paint(c,target,px,dpr,plate);
   }
   // Show the next recognisable feature without pointing through the
   // subject at distant vegetation or clothing.
   const organsOnly=['heart','lung','trachea','coronary','capillary','alveolus'];
   const allowed=new Map([
-    ['Heart',organsOnly],['Lung',organsOnly],['Trachea',organsOnly],
+    ['Chest',['heart','lung','trachea',...vesselKeys]],
+    ['Heart',[...chamberKeys,'coronary','myocardium']],
+    ['Lung',[...organsOnly,'pulmonaryArtery','pulmonaryVein']],['Trachea',organsOnly],
+    ...[...chamberKeys,...vesselKeys,...valveKeys,'myocardium'].map(key=>[
+      chestViews.find(row=>row[0]===key)[1],
+      [...chamberKeys,...vesselKeys,...valveKeys,'coronary','myocardium','cardiomyocyte','redCell','plasma']
+    ]),
+    ['Cardiac muscle cell',['myofibril']],
+    ['Myofibril',['sarcomere']],
+    ['Sarcomere',['myosin','thinFilament']],
+    ['Thick filament',['thinFilament']],
     ['Coronary artery',['redCell','plasma']],
     ['Alveolus',['capillary','gasO','gasN','gasH2O','gasCO2','gasAr']],
     ['Capillary',['alveolus','redCell','plasma']],
-    [scenes.person.title,['hand','handBack','hair','blanket','fabric','denim','grass','lung','trachea','heart']],
+    [scenes.person.title,['hand','handBack','hair','blanket','fabric','denim','grass','chest']],
     [scenes.handBack.title,['fingernail','fabric']],
     [scenes.hand.title,['fingerprint','blanket']],
     [scenes.fingerprint.title,['sweatPore','corneocyte']],
@@ -292,5 +355,5 @@ function picnicScene(leaf) {
   function labelVisible(context,hit) {
     return !allowed.has(context) || allowed.get(context).includes(hit.topic);
   }
-  return {box,inside,inspect,context,paint,labelVisible,landmark,minSpan:p=>nearChest(p)?chest().minSpan(p):0};
+  return {box,inside,inspect,context,paint,labelVisible,landmarks,minSpan(p) {const target=chestPoint(p);return target?chest().minSpan(target):0;}};
 }

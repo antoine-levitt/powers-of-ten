@@ -59,7 +59,11 @@ const atlasIndex=(()=>{
     id:'leaf',topic,name,terms,enclosing:topic!=='grassCell',planet:true,
     view(scene,camera) {
       const site=scene.globe.models.block.frame(span);
-      const pixel=topic==='person'?Math.max(1.58/camera.w,2.95/camera.h):span/Math.min(camera.w,camera.h);
+      if(topic==='person') {
+        const extra=picnicWidth(site)*.001;
+        return {target:{...point,x:point.x+extra/2,site},pixel:Math.max((1.58+extra)/camera.w,2.95/camera.h)};
+      }
+      const pixel=span/Math.min(camera.w,camera.h);
       return {target:{...point,site},pixel};
     }
   });
