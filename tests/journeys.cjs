@@ -61,6 +61,9 @@ const routes={
   shore:['shore',.083,.0003,5.2e-6,1e-7,1e-9,3.8e-12]
 };
 
+for(const name of only) if(!Object.hasOwn(routes,name))
+  throw Error('Unknown route '+name+'. Available routes: '+Object.keys(routes).join(', '));
+
 async function run(browser) {
   fs.mkdirSync(out,{recursive:true});
   const reference=base && base!=='-' && JSON.parse(fs.readFileSync(path.join(base,'frames.json')));
@@ -80,7 +83,7 @@ async function run(browser) {
       job.then(()=>pending.delete(job),()=>pending.delete(job));
       return job;
     };
-    const {scene,draw}=specimens.leaf;
+    const {scene,draw}=liveAtlas;
     const canvas=document.createElement('canvas');
     canvas.width=390;canvas.height=720;
     const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});

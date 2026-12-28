@@ -1,0 +1,77 @@
+# Powers of Ten · picking up the project
+
+[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/) · [Browse the topic tree](https://antoine-levitt.github.io/powers-of-ten/#map) · [Scientific references](docs/references.md)
+
+This is a teaching tool. Follow a point from the observable universe down
+to an atomic nucleus. The most useful question when reviewing a transition
+is “Would a student think the next thing really is inside the previous one?”
+
+## Where we left off · 28 December 2026
+
+The main scale range is in place. The latest work covered city layouts,
+people, anatomy and zoom performance. No feature is queued for immediate
+implementation. Ask what to work on next if the new chat has no goal.
+
+- [Garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person) → [anatomy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy) → [heart muscle](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-myocardium).
+  Everyone on the blanket changes representation together. Follow the
+  wall into muscle and actin, or a vessel into blood and haemoglobin.
+  Most other organs currently stop at the whole-body diagram.
+- [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) → [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast) → [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
+  The leaf also supplies microscopic structures to other plants. Check
+  a rotated example after changing it.
+- Large-scale geography uses real imagery and data. Local places,
+  buildings and people are illustrative. No individual house or tree
+  should be presented as a survey observation.
+
+If performance comes up again, start with [cellulose](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cellulose).
+It still has occasional slow frames. The last pass improved continuous
+zoom through heart muscle, fingerprints and keratin. Whole-body zoom
+changed little. Measure first entry and continuous motion separately.
+
+## Decisions worth keeping
+
+- Keep one overhead viewpoint. Reveal structure as scale changes, with
+  the surroundings still visible. Prefer legible procedural drawings.
+  Use measured structures or real imagery when they add information.
+- Pan and zoom like a map. A single tap on empty space opens nothing.
+  Labels identify examples. The lower-right button describes the enclosing
+  scene. Keep explanations in pop-ups, in plain high-school-level prose.
+  The longer text adds science and explains simplifications.
+- The model, drawing, labels and shared links must agree on positions.
+  Use metres and nearby coordinate origins. Device pixel ratio changes
+  sampling, never the identity of the object. Preserve named examples.
+- Prefer small fixes supported by a visible problem or measurement.
+  No general engine rewrite is planned.
+
+## Find the relevant code
+
+The scripts share a scope and load in the order in [index.html](index.html).
+Start with [makeAtlas](src/engine/atlas.js) for how the models fit together.
+The browser console exposes `liveAtlas.scene` and `liveAtlas.draw` after loading.
+
+| Task | Start here |
+| --- | --- |
+| Trace a pasted location | [viewer](src/ui/viewer.js) → [location](src/engine/location.js) → [camera](src/engine/camera.js). Keep `#view/1/…` and the historical `#leaf/locate-…` URLs working. |
+| Fix a scale transition | [renderer](src/engine/renderer.js), [gesture previews](src/engine/interactive.js), [Earth routing](src/earth/earth.js). Compare `inspect` for the point, `context` for the scene and `paint` for the image. |
+| Trace a person | [house](src/earth/house.js) → [person](src/human/person.js) → [chest](src/human/chest.js) → [heart](src/human/heart.js), [muscle](src/human/muscle.js) or [blood](src/human/blood.js). |
+| Add a topic | Check [search](src/ui/search.js), [guide](src/ui/guide.js), [tree](src/ui/map.js) and [labels](src/ui/labels.js). Enter a topic once in the tree and use `@` for cross-links. |
+
+## Run and verify
+
+Serve the checkout with `python3 -m http.server 8000 --bind 127.0.0.1`.
+After source edits, run `python3 bundle.py` and `python3 bundle.py --check`.
+Keep the updated cache keys in Git. Leave generated `atlas.html` and site
+output out of Git. Pushes to `main` trigger GitHub Pages.
+
+Run `node --test tests/atlas.test.cjs` for model checks. Browser tests
+need Chrome and [playwright-core](README.md#tests). Check the pass and
+skip counts. For a focused pass after bundling, try
+
+```sh
+node --test --test-name-pattern='each search result|atlas tree|location links|slow desktop zoom' tests/browser.test.cjs
+```
+
+For visual work, capture [the same journey before and after](ENGINE.md#comparing-two-builds).
+Pan off centre and zoom back out. Check phone and desktop proportions.
+Keep temporary captures outside the checkout. Update this note at the
+end of a substantial task, replacing stale status instead of keeping a diary.

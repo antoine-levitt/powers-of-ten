@@ -1,49 +1,8 @@
 const $ = selector => document.querySelector(selector);
 const view = $('#view');
-// A navigation owns its pending image decodes. A later selection can
-// supersede it even when both requests name the same specimen.
-const images=pixelCache(48*1024*1024);
-async function loadImage(src,signal) {
-  const cached=images.get(src);
-  if(cached) return cached;
-  let image;
-  if(typeof createImageBitmap==='function' && location.protocol!=='file:') {
-    // Decode directly into the drawable bitmap. Going through an <img>
-    // first can retain a second decoded copy in the browser's image cache.
-    const response=await fetch(src,{signal});
-    if(!response.ok) throw new Error('Image request failed ('+response.status+')');
-    image=await createImageBitmap(await response.blob());
-  } else {
-    image=new Image();
-    const stop=()=>image.removeAttribute('src');
-    signal?.addEventListener('abort',stop,{once:true});
-    try {
-      image.src=src;
-      await image.decode();
-    } finally {
-      signal?.removeEventListener('abort',stop);
-    }
-  }
-  if(signal?.aborted) {
-    image.close?.();
-    throw signal.reason;
-  }
-  images.put(src,image);
-  return image;
-}
-const specimens = {
-  leaf: {
-    label:'Powers of Ten, from the observable universe to atomic nuclei',
-    async make(signal) {
-      const [thumbnail,sheet]=await Promise.all([
-        loadImage('assets/leaf/thumbnail.webp?v=0f90ebcfad76',signal),
-        loadImage('assets/earth/overview.webp?v=c3cb50af6a22',signal)
-      ]);
-      return withAtoms(solarSystem(onEarth(forestFloor({...makeLeaf(),maps:{thumbnail,preview:'assets/leaf/epidermis-preview.webp?v=b17565454ea9',relief:'assets/leaf/relief.webp?v=37cc3e5d5d3b',tissue:'assets/leaf/tissue.webp?v=b06bb3aaaeab'}}),sheet)));
-    },
-    renderer:atlasRenderer
-  }
-};
+// The console, visual comparisons and browser tests use the same scene
+// and renderer as the viewer. Both become available after startup.
+const liveAtlas={scene:null,draw:null};
 
 // Crossing a thin boundary should not change the enclosing scene twice.
 // Keep the previous name while most of a small neighbourhood still lies
@@ -80,57 +39,55 @@ function start() {
     if(camera) redraw();
   };
   let loading,wideHome;
-  async function show(landmark,detail) {
-    labels.clear();
+  // Initial routes may race while the two preview images decode.
+  // Once ready, all navigation reuses the same model and renderer.
+  async function initialise() {
     loading?.abort();
-    const request = loading = new AbortController();
-    const entry = specimens.leaf;
-    previousTap=null;
-    const status=$('#loading');
+    const request=loading=new AbortController();
     const message=$('#loading span');
     $('#atlas').inert=true;
     $('#retry').hidden=true;
-    status.hidden=false;
+    $('#loading').hidden=false;
     message.textContent='Preparing the atlas…';
+    try {
+      const model=await makeAtlas(request.signal);
+      if(request.signal.aborted) return false;
+      const draw=atlasRenderer(view,model,()=>{
+        textureReady=true;
+        redraw();
+      });
+      scene=liveAtlas.scene=model;
+      render=liveAtlas.draw=draw;
+      return true;
+    } catch(error) {
+      if(request.signal.aborted) return false;
+      request.abort();
+      console.error(error);
+      message.textContent=location.protocol==='file:' ?
+        'Open atlas.html or use a local server to load the atlas.' : 'The atlas could not load.';
+      $('#retry').hidden=false;
+      return false;
+    }
+  }
+  async function show(landmark,detail) {
+    labels.clear();
+    previousTap=null;
     if(scene && !landmark) {
       wideHome='';
-      status.hidden=true;
-      $('#atlas').inert=false;
       return reset();
     }
-    if(!scene) {
-      let model,draw;
-      try {
-        model=await entry.make(request.signal,landmark);
-        if(request.signal.aborted) return;
-        draw=entry.renderer(view,model,()=>{
-          // A finer texture arrived. Refresh only its living scene.
-          if(render===draw) {textureReady=true;redraw();}
-        });
-      } catch(error) {
-        if(request.signal.aborted) return;
-        request.abort();
-        console.error(error);
-        message.textContent=location.protocol==='file:' ?
-          'Open atlas.html or use a local server to load the atlas.' : 'The atlas could not load.';
-        $('#retry').hidden=false;
-        return;
-      }
-      scene=entry.scene=model;
-      render=entry.draw=draw;
-    }
+    if(!scene && !await initialise()) return;
     context=null;
     animation = null;
     pointers.clear();
     gesture=tap=null;
-    view.setAttribute('aria-label',entry.label);
     if(!camera) {
       camera = new Camera(scene);
       resize();
     }
     const result=landmark?.startsWith('locate-') &&
       atlasIndex.find(item=>item.topic===landmark.slice(7));
-    wideHome=scene.globe && (landmark==='earth' || result?.planet) ? 'earth' :
+    wideHome=landmark==='earth' || result?.planet ? 'earth' :
       (landmark==='woodland' || result?.overview===true) ? 'woodland' : '';
     if(landmark==='view') {
       const saved=atlasLocation.parse(location.hash,scene);
@@ -144,7 +101,7 @@ function start() {
       }
       lastCentre=null;
       redraw();
-    } else if(scene.globe && ['earth','woodland'].includes(landmark)) {
+    } else if(landmark==='earth' || landmark==='woodland') {
       clearPoint();
       if(landmark==='earth') camera.place(scene.globe.start,camera.middle,camera.earthZoom);
       else camera.place(camera.home,camera.middle,camera.forestZoom);
@@ -803,7 +760,6 @@ function start() {
     interrupt();
     const {x,y,site}=selected && !$('#pin').hidden ? selected : camera.centre;
     const pixel=camera.pixel;
-    const id='leaf';
     const [left,right]=$('#compare').querySelectorAll('canvas');
     const side=left.width;
     $('#patch').textContent='Earth · '+lengthLabel(pixel*side)+' across';
@@ -811,7 +767,7 @@ function start() {
     $('.pair').hidden=true;
     openGuide('compare');
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    const [sample]=await checkContinuity({id,x,y,site,pixel,side,steps:0,keepImages:true});
+    const [sample]=await checkContinuity({x,y,site,pixel,side,steps:0,keepImages:true});
     left.getContext('2d').putImageData(sample.coarse,0,0);
     right.getContext('2d').putImageData(sample.fine,0,0);
     $('.pair').hidden=false;

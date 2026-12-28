@@ -165,7 +165,7 @@ function buildAtlasMap(panel) {
       }
       const link=node.link=make(line,'a',entry.name);
       link.dataset.topic=key;
-      link.href='#'+entry.id+'/locate-'+key;
+      link.href='#'+atlasLocation.topicPath(key);
       if(node.toggle) {
         node.list=branch(li,children[key],children,node);
         expand(node,!parent && (key==='solar' || key==='forest' || key==='atom'));

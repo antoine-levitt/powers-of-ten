@@ -45,13 +45,7 @@ function atlasRenderer(canvas,scene,invalidate) {
       // A cached crop can bypass planet.draw entirely. Release map
       // resources even on that path, and reblend late satellite tiles.
       if(plan.mix===1) planet.release();
-      // Blocks create a new site for each span. A crop is safe within
-      // one lot and one representation, away from the opening roof.
-      const sameSite=site?.kind==='block' && (site.opening===0 || site.opening===1) &&
-        (!site.anatomy || site.anatomy===1) ?
-        old=>old?.kind==='block' && old.x===site.x && old.y===site.y && old.opening===site.opening &&
-          old.anatomy===site.anatomy : null;
-      interactive({...v,plan,centre,ahead,sameSite,frame:v.frame ?? plan.frame},dpr,moving);
+      interactive({...v,plan,centre,ahead,sameSite:blockCrop(site),frame:v.frame ?? plan.frame},dpr,moving);
       if(!moving && plan.worker && revision!==planet.revision) planet.refine.refresh();
       revision=planet.revision;
       ahead?.(plan.model?.anticipate?.(pixel,centre));
@@ -69,4 +63,13 @@ function atlasRenderer(canvas,scene,invalidate) {
     leaf.cancel();
   };
   return render;
+}
+
+// Zooming creates a new block site at each span. A crop stays valid
+// within one lot while the roof and the people keep the same appearance.
+function blockCrop(site) {
+  if(site?.kind!=='block' || (site.opening!==0 && site.opening!==1) ||
+      (site.anatomy && site.anatomy!==1)) return null;
+  return old=>old?.kind==='block' && old.x===site.x && old.y===site.y &&
+    old.opening===site.opening && old.anatomy===site.anatomy;
 }

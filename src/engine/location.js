@@ -48,5 +48,7 @@ const atlasLocation=(()=>{
     const z=Math.log10(c.base*Math.min(w,h)/saved.span);
     if(saved.place(c,z)) return c;
   }
-  return {path,link,parse,restore};
+  // The original leaf prefix is part of every published topic URL.
+  const topicPath=topic=>'leaf/locate-'+topic;
+  return {path,link,parse,restore,topicPath};
 })();

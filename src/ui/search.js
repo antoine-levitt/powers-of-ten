@@ -1,45 +1,44 @@
-// A search result is a reproducible point in a specimen. Offsets and
-// pixel sizes are in nm. Use a nearby named view as the origin so edits
-// to the layout can move a whole group of examples together.
+// Every result provides a target and metres per CSS pixel. The group
+// helper takes offsets and pixel sizes in nm relative to a named view.
 const atlasIndex=(()=>{
   const entries=[];
-  function group(id,origin,rows) {
+  function group(origin,rows) {
     for(const [topic,name,pixel,x,y,terms=''] of rows) {
-      entries.push({id,topic,name,terms,view(scene){
+      entries.push({topic,name,terms,view(scene){
         const p=origin ? scene.views[origin]().target : {x:scene.width/2,y:scene.height/2};
         return {target:{x:p.x+x*1e-9,y:p.y+y*1e-9},pixel:pixel*1e-9};
       }});
     }
   }
   // Enclosing scenes frame an area without selecting a point.
-  for(const [id,topic,name,span,pixel] of [
-    ['leaf','forest','Forest floor'],['leaf','surface','Leaf surface',.0016],
-    ['leaf','stoma','Stoma',45e-6]
-  ]) entries.push({id,topic,name,terms:'',enclosing:true,overview:topic==='forest',
+  for(const [topic,name,span,pixel] of [
+    ['forest','Forest floor'],['surface','Leaf surface',.0016],
+    ['stoma','Stoma',45e-6]
+  ]) entries.push({topic,name,terms:'',enclosing:true,overview:topic==='forest',
     view(scene,camera) {
       const target=scene.centre ?? {x:scene.width/2,y:scene.height/2};
       const {w,h}=camera;
       return {target,pixel:pixel ?? (span ? span/Math.min(w,h) : scene.woodland(w,h))};
     }});
   for(const [topic,name,terms] of [...cosmos.topics,...solarTopics]) entries.push({
-      id:'leaf',topic,name,terms,enclosing:topic!=='iceStep',planet:true,
+      topic,name,terms,enclosing:topic!=='iceStep',planet:true,
       view:(scene,camera)=>scene.space.view(topic,camera)
     });
   for(const [topic,name,span] of earthViews) entries.push({
-    id:'leaf',topic,name,terms:topic==='earth'?'world globe planet':'',enclosing:true,planet:true,
+    topic,name,terms:topic==='earth'?'world globe planet':'',enclosing:true,planet:true,
     view(scene,camera) {
       const {w,h}=camera;
       return {target:scene.globe.start,pixel:span ? span/Math.min(w,h) : scene.overview(w,h)};
     }
   });
   for(const [topic,name,span,terms] of treeViews) entries.push({
-    id:'leaf',topic,name,terms,enclosing:true,planet:true,
+    topic,name,terms,enclosing:true,planet:true,
     view(scene,{w,h}) {
       return {target:scene.globe.models.tree.target(topic),pixel:span/Math.min(w,h)};
     }
   });
   for(const [topic,name,lon,lat,pixel,terms,east=0] of landscapeViews) entries.push({
-    id:'leaf',topic,name,terms,enclosing:true,planet:true,
+    topic,name,terms,enclosing:true,planet:true,
     view(scene,camera) {
       const target=scene.globe.position(lon,lat);
       target.x+=east;
@@ -50,13 +49,13 @@ const atlasIndex=(()=>{
   for(const [topic,name,point,span,terms] of [
     ['meadow','Grass and low plants',{x:0,y:0},1.42,'meadow wild grassland rosette'],
     ['ladybird','Ladybird',beetlePoint,.017,'ladybug beetle animal insect']
-  ]) entries.push({id:'leaf',topic,name,terms,enclosing:true,planet:true,
+  ]) entries.push({topic,name,terms,enclosing:true,planet:true,
     view(scene,{w,h}) {
       return {target:{...point,site:scene.globe.models.meadow.site()},pixel:span/Math.min(w,h)};
     }
   });
   for(const [topic,name,point,span,terms] of humanViews) entries.push({
-    id:'leaf',topic,name,terms,enclosing:topic!=='grassCell',planet:true,
+    topic,name,terms,enclosing:topic!=='grassCell',planet:true,
     view(scene,camera) {
       const site=scene.globe.models.block.frame(span);
       if(topic==='anatomy') {
@@ -80,7 +79,7 @@ const atlasIndex=(()=>{
     ['room','Living room',12,-.75,.65,'house interior cutaway doorway'],
     ['table','Wooden table',3,-.38,0,'furniture dining room wood'],
     ['pot','Potted plant',.46,0,0,'houseplant flowerpot potting soil']
-  ]) entries.push({id:'leaf',topic,name,terms,enclosing:topic!=='roof',planet:true,
+  ]) entries.push({topic,name,terms,enclosing:topic!=='roof',planet:true,
     view(scene,camera) {
       const site=scene.globe.models.block.frame(span);
       return {target:{x,y,site},pixel:span/Math.min(camera.w,camera.h)};
@@ -90,12 +89,12 @@ const atlasIndex=(()=>{
     acorn:'oak seed',lichen:'fungus',soil:'earth humus dirt',moss:'bryophyte'};
   for(const [topic,name] of woodlandObjects) {
     if(topic==='cone') {
-      entries.push({id:'leaf',topic,name,terms:terms[topic],enclosing:true,planet:true,view(scene,{w,h}){
+      entries.push({topic,name,terms:terms[topic],enclosing:true,planet:true,view(scene,{w,h}){
         return {target:scene.globe.models.tree.target(topic),pixel:.104/Math.min(w,h)};
       }});
       continue;
     }
-    entries.push({id:'leaf',topic,name,terms:terms[topic],overview:true,view(scene){
+    entries.push({topic,name,terms:terms[topic],overview:true,view(scene){
       return {target:scene.floor.anchors.get(topic),pixel:topic==='lichen'?53e-6:115e-6};
     }});
   }
@@ -154,14 +153,14 @@ const atlasIndex=(()=>{
     ['soil','nucleoid',0.00136,-730.73343544,777.32567576,'bacterial DNA'],
   ];
   for(const [root,topic,pixel,x,y,terms=''] of woodlandSpots) {
-    entries.push({id:'leaf',topic,name:forestNames[topic],terms,overview:true,view(scene){
+    entries.push({topic,name:forestNames[topic],terms,overview:true,view(scene){
       const p=scene.floor.anchors.get(root);
       return {target:{x:p.x+x*1e-6,y:p.y+y*1e-6},pixel:pixel*1e-6};
     }});
   }
-  entries.push({id:'leaf',topic:'vein',name:'Vein',terms:'veins',
+  entries.push({topic:'vein',name:'Vein',terms:'veins',
     view:scene=>({target:scene.blade.veinPoints[16],pixel:18e-6})});
-  group('leaf','stoma',[
+  group('stoma',[
     ['glucose','Glucose',.008,-8315.7524,-9294.1004,'sugar'],
     ['potassium','Potassium ion · K⁺',.007,-8306.2705,-9307.0555],
     ['chloride','Chloride ion · Cl⁻',.007,-8319.3444,-9303.5324],
@@ -187,7 +186,7 @@ const atlasIndex=(()=>{
     ['gasO','Oxygen · O₂',.007,10.63,7.272,'oxygen gas air'],
     ['betweenGas','Air between molecules',.007,0,0]
   ]);
-  group('leaf','wall',[
+  group('wall',[
     ['cellulose','Cellulose microfibril',.31,-82.74,0,'cellulose fibre fiber'],
     ['glucan','Cellulose chain',.023,-82.74,0,'glucose glucan'],
     ['celluloseC','Carbon in cellulose',.0023,-82.74,0],
@@ -198,7 +197,7 @@ const atlasIndex=(()=>{
     ['tonoplast','Vacuole membrane',.56,545.27,-1410.5,'tonoplast'],
     ['middle','Middle lamella',1.6,0,0]
   ]);
-  group('leaf','cytoplasm',[
+  group('cytoplasm',[
     ['er','Endoplasmic reticulum',1.65,279.74,-203.31,'ER rough smooth'],
     ['golgi','Golgi apparatus',1.85,-137.27,315.6,'golgi body stack'],
     ['vesicle','Transport vesicle',1.4,-82.854,133.56],
@@ -208,7 +207,7 @@ const atlasIndex=(()=>{
     ['largeSubunit','Large subunit · 60S',.45,-5.508,-6.883,'ribosomal subunit'],
     ['smallSubunit','Small subunit · 40S',.45,1.495,5.47,'ribosomal subunit']
   ]);
-  group('leaf','mitochondrion',[
+  group('mitochondrion',[
     ['synthase','ATP synthase',.29,106.63,-44.709,'enzyme'],
     ['atp','ATP',.012,-43.347,194.4695,'adenosine triphosphate'],
     ['matrix','Mitochondrial matrix',.45,-33.44,188.2],
@@ -217,14 +216,14 @@ const atlasIndex=(()=>{
     ['mitochondrion','Mitochondrion',3.7,0,0,'mitochondria respiration']
   ]);
   for(const [topic,name,pixel] of [['precursor','Ribosome precursor',.37],['rRNA','Ribosomal RNA',.27]])
-    entries.push({id:'leaf',topic,name,terms:topic,view(scene){
+    entries.push({topic,name,terms:topic,view(scene){
       const p=scene.views.nucleus().target;
       const centre={x:p.x+716.1e-9,y:p.y+135.2e-9};
       return {target:scene.fluids.nucleolus.target(topic,centre),pixel:pixel*1e-9};
     }});
-  group('leaf','nuclearPore',[['nuclearPore','Nuclear pore',.58,0,0,'pore complex']]);
-  group('leaf','nuclearEnvelope',[['nuclearEnvelope','Nuclear envelope',.58,0,0]]);
-  group('leaf','nucleus',[
+  group('nuclearPore',[['nuclearPore','Nuclear pore',.58,0,0,'pore complex']]);
+  group('nuclearEnvelope',[['nuclearEnvelope','Nuclear envelope',.58,0,0]]);
+  group('nucleus',[
     ['atomC','Carbon in a nucleosome',.0025,1.1095,-.80639],
     ['atomN','Nitrogen in a nucleosome',.0025,3.3286,-2.4192],
     ['atomO','Oxygen in a nucleosome',.0025,2.017745,-.189603],
@@ -240,7 +239,7 @@ const atlasIndex=(()=>{
     ['linker','Linker DNA',.29,-4.131,-5.162,'double helix'],
     ['pair','Base pair',.012,2.835,2.953,'base pairs']
   ]);
-  group('leaf','chloroplast',[
+  group('chloroplast',[
     ['rubisco','Rubisco',.28,-213.752,-547.1,'enzyme'],
     ['chloroplast','Chloroplast',12,0,0,'chloroplasts photosynthesis'],
     ['plastidEnvelope','Chloroplast envelope',3.7,1235,-1350],
@@ -248,12 +247,12 @@ const atlasIndex=(()=>{
     ['stroma','Stroma',3.7,-169.1,-497.6],
     ['bridge','Stroma lamella',3.7,-450,28,'thylakoid']
   ]);
-  group('leaf','granum',[
+  group('granum',[
     ['thylakoid','Thylakoid membrane',.29,-31.67,39.41],
     ['lumen','Thylakoid lumen',.29,0,0],
     ['stromalGap','Stromal gap',.29,53.31,-22.35]
   ]);
-  group('leaf','magnesium',[
+  group('magnesium',[
     ['antenna','Light-harvesting protein',.012,1.456,2.22,'lhcii photosynthesis antenna'],
     ['chlorophylla','Chlorophyll a',.012,-0.1672,0.9411,'pigment 612'],
     ['chlorophyllb','Chlorophyll b',.012,1.704,0.7905,'pigment 607'],
@@ -262,13 +261,13 @@ const atlasIndex=(()=>{
     ['pigmentC','Carbon in chlorophyll',.0025,-0.6293,1.014],
     ['pigmentO','Oxygen in chlorophyll',.0025,-0.137,0.1314]
   ]);
-  group('leaf','water',[
+  group('water',[
     ['water','Water · H₂O',.007,0,0],
     ['waterH','Hydrogen in water',.0025,0.2198,-0.608],
     ['waterO','Oxygen in water',.0025,-0.5704,0.05384]
   ]);
   for(const [topic,name,terms,span] of atomViews) entries.push({
-    id:'leaf',topic,name,terms,enclosing:['atom','atomicNucleus'].includes(topic),
+    topic,name,terms,enclosing:['atom','atomicNucleus'].includes(topic),
     view:(scene,camera)=>scene.atomic.view(topic,span,camera)
   });
   // Some bookmarks were sampled on the flank of a sphere. Place
@@ -325,7 +324,7 @@ function setupSearch(open,go,parseLink) {
       const button=document.createElement('button');
       button.textContent=item.name;
       if(item.enclosing) button.className='scene';
-      button.onclick=()=>go(item.id+'/locate-'+item.topic);
+      button.onclick=()=>go(atlasLocation.topicPath(item.topic));
       return button;
     }));
     list.scrollTop=0;

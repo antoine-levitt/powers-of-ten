@@ -287,7 +287,7 @@ function paintAtom(g,v,dpr,moving,draw) {
     // Keep every molecular centre aligned throughout the fade.
     const left=q.x+min.x,top=q.y+min.y;
     const parentView={site:q.site,pixel:px,min:{x:left,y:top},max:{x:left+w*px,y:top+h*px}};
-    withSymbolOpacity(1-backdrop,()=>draw(g,parentView,dpr,null,moving));
+    withSymbolOpacity(1-backdrop,()=>draw(g,parentView,dpr,moving));
   }
   g.save();
   g.setTransform(dpr,0,0,dpr,0,0);

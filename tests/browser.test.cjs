@@ -19,7 +19,7 @@ const readZoom=page=>page.evaluate(()=>{
   const [length,unit]=document.querySelector('#ruler span').textContent.split(' ');
   const metres=length*{au:149597870700,km:1000,m:1,cm:.01,mm:.001,'µm':1e-6,nm:1e-9,'Å':1e-10,pm:1e-12,fm:1e-15}[unit];
   const pixels=parseFloat(document.querySelector('#ruler div').style.width);
-  const scene=specimens.leaf.scene;
+  const scene=liveAtlas.scene;
   const camera=new Camera(scene);
   camera.resize(innerWidth,innerHeight);
   const base=camera.base;
@@ -53,7 +53,7 @@ test('leaf paths, anchored navigation and air in a pore',
   await page.waitForFunction(()=>document.querySelector('#point').title==='Stomatal pore');
   await page.keyboard.press('Escape');
   const labels=await page.evaluate(()=>{
-    const s=specimens.leaf.scene;
+    const s=liveAtlas.scene;
     const {world,patch}=s.neighbourhood(s.centre);
     const at=(x,y,n=0)=>s.inspect(world(x,y),n).title;
     const central=list=>list.filter(o=>o.side && Math.hypot(o.x,o.y)<11);
@@ -99,7 +99,7 @@ test('leaf paths, anchored navigation and air in a pore',
     await ready();
   }
   await closer(1);
-  assert.equal(await readZoom(page),await page.evaluate(()=>specimens.leaf.scene.maxZoom));
+  assert.equal(await readZoom(page),await page.evaluate(()=>liveAtlas.scene.maxZoom));
   await page.waitForTimeout(140);  // Let the high-resolution redraw replace the motion preview.
   const mg=await page.evaluate(()=>view.toDataURL());
   for(const key of ['-','-','=','=']) await page.keyboard.press(key);
@@ -108,7 +108,7 @@ test('leaf paths, anchored navigation and air in a pore',
   assert.equal(await pick(),'Magnesium · Mg');
   assert.ok(await page.evaluate(()=>view.toDataURL())===mg);
   const hits=await page.evaluate(()=>{
-    const s=specimens.leaf.scene;
+    const s=liveAtlas.scene;
     return [[0,0],[1,2],[-7,6]].flatMap(([i,j])=>{
       const {world,patch}=s.neighbourhood({x:s.centre.x+i*s.pavement.width*1e-6,y:s.centre.y+j*s.pavement.height*1e-6});
       return patch.plastids.filter(p=>Math.hypot(p.x,p.y)<20).map(p=>{
@@ -158,10 +158,10 @@ test('the forest floor zooms continuously into the leaf and the acorn shell',
   for(const name of ['Leaf','Acorn','Pine cone','Pebble'])
     await page.waitForSelector('#labels.visible text:text-is("'+name+'")');
   assert.ok(await page.isHidden('#coverage-key'));
-  const scene=await page.evaluateHandle(()=>specimens.leaf.scene);
+  const scene=await page.evaluateHandle(()=>liveAtlas.scene);
   for(let i=0;i<9;i++) await page.keyboard.press('+');
   await title('Lower epidermis');
-  assert.ok(await scene.evaluate(s=>s===specimens.leaf.scene));
+  assert.ok(await scene.evaluate(s=>s===liveAtlas.scene));
   for(let i=0;i<9;i++) await page.keyboard.press('-');
   await overview();
   await page.evaluate(()=>location.hash='leaf/locate-acorn');
@@ -184,7 +184,7 @@ test('the forest floor zooms continuously into the leaf and the acorn shell',
   await page.evaluate(()=>location.hash='leaf/magnesium');
   await page.waitForFunction(()=>document.querySelector('#material').textContent==='Magnesium · Mg');
   assert.ok(await page.isHidden('#coverage-key'));
-  assert.ok(await scene.evaluate(s=>s===specimens.leaf.scene));
+  assert.ok(await scene.evaluate(s=>s===liveAtlas.scene));
   assert.deepEqual(errors,[]);
 });
 
@@ -277,7 +277,7 @@ test('phone gestures keep the anchor fixed and a single map tap never opens deta
   await page.waitForFunction(()=>document.querySelector('#point').title==='Stomatal pore');
   assert.equal(await page.textContent('#stage span'),'Stoma');
   const [x,y]=await page.evaluate(()=>{
-    const s=specimens.leaf.scene, p=s.views.chloroplast().target;
+    const s=liveAtlas.scene, p=s.views.chloroplast().target;
     return [innerWidth/2+(p.x-s.centre.x)*innerWidth/45e-6,innerHeight/2+(p.y-s.centre.y)*innerWidth/45e-6];
   });
   // Pan the selected chloroplast to the centre without opening details.
@@ -448,7 +448,7 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
     await page.tap('#closer');
   }
   await page.waitForTimeout(140);
-  assert.equal(await readZoom(page),await page.evaluate(()=>specimens.leaf.scene.maxZoom));
+  assert.equal(await readZoom(page),await page.evaluate(()=>liveAtlas.scene.maxZoom));
   const atom=await page.getAttribute('#point','title');
   assert.match(await page.getAttribute('#point','title'),/Water|Oxygen|Hydrogen|ATP|Carbon|Phosphorus|Potassium|Chloride|Nitrogen/);
   await inspectPoint(page);
@@ -460,7 +460,7 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
   // Count submitted geometry instead of timing a particular machine.
   // At maximum zoom even one guard-cell stroke spans millions of pixels.
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,camera=new Camera(scene);
+    const {scene,draw}=liveAtlas,camera=new Camera(scene);
     camera.resize(innerWidth,innerHeight);
     const {patch,world}=scene.neighbourhood(camera.home);
     const c=document.createElement('canvas');
@@ -547,9 +547,9 @@ test('local wall queries agree with full paths and deep views skip huge strokes'
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(atlasURL+'#leaf');
-  await page.waitForFunction(()=>specimens.leaf.scene);
+  await page.waitForFunction(()=>liveAtlas.scene);
   const stats=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf;
+    const {scene,draw}=liveAtlas;
     const {patch}=scene.neighbourhood(scene.centre);
     const matches=[];
     for(const width of [.034,.334,.35,2.9,2.912]) for(let i=0;i<36;i++) {
@@ -585,9 +585,15 @@ test('a gesture settling at the same physical scale preserves the leaf represent
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
   await page.goto(atlasURL+'#leaf');
-  await page.waitForFunction(()=>specimens.leaf.scene);
+  await page.waitForFunction(()=>liveAtlas.scene);
   const samples=await page.evaluate(async()=>{
-    const scene=specimens.leaf.scene, snapshots=[];
+    const {scene,draw}=liveAtlas,snapshots=[];
+    // The comparison must exercise both renderer paths at the same scale.
+    const drawTo=draw.drawTo,modes=[];
+    draw.drawTo=(ctx,v,dpr,moving)=>{
+      modes.push([dpr,moving]);
+      return drawTo(ctx,v,dpr,moving);
+    };
     for(const [name,scales] of [
       ['stoma',[.2,1,6,9,13]],['chloroplast',[30,50,80,120]],
       ['granum',[750,1250,2200,4000]],
@@ -595,7 +601,7 @@ test('a gesture settling at the same physical scale preserves the leaf represent
       ['cytoplasm',[290,850,1020,1500,2800,5000,15000,60000]],
       ['magnesium',[620,1400,2400,4000,6000,10000,22000,50000,205000,300000]]
     ]) for(const res of scales) {
-      const [row]=await checkContinuity({id:'leaf',...scene.views[name]().target,
+      const [row]=await checkContinuity({...scene.views[name]().target,
         steps:0,pixel:1e-6/res,side:192,sameField:true});
       snapshots.push({name,res,...row});
     }
@@ -603,15 +609,17 @@ test('a gesture settling at the same physical scale preserves the leaf represent
     // at DPR 1 while the geometric coverage test retained it at DPR 2.
     const {world}=scene.neighbourhood(scene.centre);
     for(const res of [5000,10000,15000]) {
-      const [row]=await checkContinuity({id:'leaf',...world(312,264),
+      const [row]=await checkContinuity({...world(312,264),
         steps:0,pixel:1e-6/res,side:96,sameField:true});
       snapshots.push({name:'repeat corner',res,...row});
     }
-    return snapshots;
+    draw.drawTo=drawTo;
+    return {snapshots,modes};
   });
+  assert.deepEqual(samples.modes,samples.snapshots.flatMap(()=>[[1,true],[2,false]]));
   // Some difference is expected from antialiasing thin paths and text.
   // A wholesale switch of membrane colour or detail used to reach 14.
-  for(const row of samples) {
+  for(const row of samples.snapshots) {
     assert.ok(row.error<6,JSON.stringify(row));
     assert.ok(row.drift<4,JSON.stringify(row));
   }
@@ -657,7 +665,7 @@ test('phone labels point to distinct structures, avoid each other and ignore old
   await page.evaluate(()=>location.hash='leaf/stoma');
   await settled('Guard cell','Chloroplast','Stomatal pore');
   const mismatches=await page.evaluate(()=>{
-    const scene=specimens.leaf.scene, camera=new Camera(scene);
+    const scene=liveAtlas.scene, camera=new Camera(scene);
     camera.resize(innerWidth,innerHeight);
     const {target,span}=scene.views.stoma();
     camera.place(target,camera.middle,Math.log10(camera.base*Math.min(camera.w,camera.h)/span));
@@ -676,7 +684,7 @@ test('phone labels point to distinct structures, avoid each other and ignore old
   await page.evaluate(()=>location.hash='leaf/cytoplasm');
   await settled('Cytosol','Ribosome');
   const targets=await page.evaluate(()=>{
-    const s=specimens.leaf.scene,{target}=s.views.cytoplasm();
+    const s=liveAtlas.scene,{target}=s.views.cytoplasm();
     return [2,3,4].map(level=>{
       const hit=s.inspect(target,level);
       return [hit.title,!!hit.todo];
@@ -778,9 +786,9 @@ test('dense woodland and leaf views bound the number of submitted paths and patt
   t.after(()=>browser.close());
   const page=await browser.newPage();
   await page.goto(atlasURL+'#leaf/woodland');
-  await page.waitForFunction(()=>specimens.leaf.draw);
+  await page.waitForFunction(()=>liveAtlas.draw);
   const costs=await page.evaluate(()=>{
-    const {draw,scene}=specimens.leaf,camera=new Camera(scene);
+    const {draw,scene}=liveAtlas,camera=new Camera(scene);
     const canvas=document.createElement('canvas'),costs=[];
     canvas.width=1280;canvas.height=800;
     camera.resize(canvas.width,canvas.height);
@@ -834,7 +842,7 @@ test('a shared field view shows the soil features named by the inspector',
   await page.goto(atlasURL+'#view/1/0.012599615784032007,0.2594725280342939,-0.3551344133448842/farm,-4596751.127508874,9678334.964450842');
   await page.waitForSelector('#labels.visible text:text-is("Sand grain")',{timeout:5000});
   const means=await page.evaluate(()=>{
-    const {scene}=specimens.leaf;
+    const {scene}=liveAtlas;
     const c=atlasLocation.restore(scene,innerWidth,innerHeight,atlasLocation.parse(location.hash,scene));
     const g=document.querySelector('#view').getContext('2d');
     const data=g.getImageData(0,0,c.w,c.h).data;
@@ -857,9 +865,9 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
   t.after(()=>browser.close());
   const page=await browser.newPage();
   await page.goto(atlasURL+'#leaf/woodland');
-  await page.waitForFunction(()=>specimens.leaf.scene);
+  await page.waitForFunction(()=>liveAtlas.scene);
   const result=await page.evaluate(()=>{
-    const s=specimens.leaf.scene,detail=s.floor.detail;
+    const s=liveAtlas.scene,detail=s.floor.detail;
     const paths={mossCell:'moss',chitinSugar:'lichen',starchUnit:'acorn',lumenWood:'cone',
       pit:'twig',sunken:'needle',atomSi:'pebble',atomFe:'pebble',nucleoid:'soil'};
     const errors=[];
@@ -879,7 +887,7 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
     const moss=atlasIndex.find(e=>e.topic==='mossCell').view(s);
     const stepMoss=1.1e-6;
     const corner={x:moss.target.x-stepMoss*195,y:moss.target.y-stepMoss*422};
-    specimens.leaf.draw.drawTo(g,{min:corner,pixel:stepMoss},1);
+    liveAtlas.draw.drawTo(g,{min:corner,pixel:stepMoss},1);
     const field=g.getImageData(0,0,390,844).data;
     let gaps=0,leaves=0;
     for(let i=8;i<390;i+=15) for(let j=8;j<844;j+=17) {
@@ -897,7 +905,7 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
     // Blue DNA strands must agree with picking in the rotated bacterium.
     const dna=atlasIndex.find(e=>e.topic==='nucleoid').view(s);
     const origin={x:dna.target.x-dna.pixel*195,y:dna.target.y-dna.pixel*422};
-    specimens.leaf.draw.drawTo(g,{min:origin,pixel:dna.pixel},1);
+    liveAtlas.draw.drawTo(g,{min:origin,pixel:dna.pixel},1);
     const image=g.getImageData(0,0,390,844).data;
     let sites=0,matches=0;
     for(let i=8;i<390;i+=13) for(let j=8;j<844;j+=17) {
@@ -912,7 +920,7 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
     // this bacterium for several frames while approaching its DNA.
     for(const span of [3.1e-6,2.7e-6,2.3e-6,1.9e-6]) {
       const px=span/390;
-      specimens.leaf.draw.drawTo(g,{min:{x:dna.target.x-px*195,y:dna.target.y-px*422},pixel:px},1);
+      liveAtlas.draw.drawTo(g,{min:{x:dna.target.x-px*195,y:dna.target.y-px*422},pixel:px},1);
       const region=g.getImageData(175,402,40,40).data;
       let blue=0;
       for(let k=0;k<region.length;k+=4) if(region[k+2]>region[k]) blue++;
@@ -924,7 +932,7 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
     let strokes=0;
     g.stroke=function(...args) {strokes++;return stroke.apply(this,args);};
     const step=6e-10;
-    specimens.leaf.draw.drawTo(g,{min:{x:dna.target.x-step*195,y:dna.target.y-step*422},pixel:step},1);
+    liveAtlas.draw.drawTo(g,{min:{x:dna.target.x-step*195,y:dna.target.y-step*422},pixel:step},1);
     g.stroke=stroke;
     if(strokes>100) errors.push({strokes});
     const pixel=.044e-6,host={title:'Soil',topic:'soil'};
@@ -964,14 +972,14 @@ test('leaf search anchors can reach atomic scale, including the two membrane ban
   t.after(()=>browser.close());
   const page=await browser.newPage();
   await page.goto(atlasURL+'#leaf/woodland');
-  await page.waitForFunction(()=>specimens.leaf.draw);
+  await page.waitForFunction(()=>liveAtlas.draw);
   const errors=await page.evaluate(()=>{
-    const {draw,scene}=specimens.leaf,camera=new Camera(scene);
+    const {draw,scene}=liveAtlas,camera=new Camera(scene);
     const canvas=document.createElement('canvas'),errors=[];
     canvas.width=180;canvas.height=240;
     camera.resize(canvas.width,canvas.height);
     const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
-    for(const a of atlasIndex.filter(a=>a.id==='leaf')) {
+    for(const a of atlasIndex) {
       const {target}=a.view(scene,camera);
       camera.place(target,camera.middle,camera.scene.maxZoom);
       const hit=scene.inspect(camera.centre,scene.stage(camera.pixel,camera.centre));
@@ -993,7 +1001,7 @@ test('leaf search anchors can reach atomic scale, including the two membrane ban
   assert.deepEqual(errors,[]);
 });
 
-test('the first specimen can be retried after a failed image decode',
+test('the atlas can be retried after a failed image decode',
   {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -1138,29 +1146,27 @@ test('the field guide covers all specimen landmarks and sampled points at every 
   t.after(()=>browser.close());
   const page=await browser.newPage();
   await page.goto(atlasURL+'#leaf');
-  await page.waitForFunction(()=>specimens.leaf.scene);
+  await page.waitForFunction(()=>liveAtlas.scene);
   const missing=await page.evaluate(async()=>{
     const missing=new Set();
     for(const [id,entry] of fieldGuide) {
       if(!entry.short || !entry.more || !entry.model || entry.short===entry.more) missing.add(id);
     }
-    for(const [id,entry] of Object.entries(specimens)) {
-      const scene=entry.scene ?? await entry.make();
-      const sites=[];
-      const patch=scene.neighbourhood?.(scene.centre);
-      for(let i=0;i<120;i++) {
-        const u=(i*.618034)%1,v=(i*.414214)%1;
-        sites.push({x:scene.width*u,y:scene.height*v});
-        if(patch) sites.push(patch.world(24*u-12,24*v-12));
-      }
-      if(patch) {
-        for(const view of Object.values(scene.views)) sites.push(view().target);
-        for(const p of patch.patch.plastids) sites.push(patch.world(p.x,p.y));
-      }
-      for(const p of sites) for(let level=patch?-3:0;level<=5;level++) {
-        const hit=scene.inspect(p,level);
-        if(!fieldGuide.has(hit.topic)) missing.add(id+' '+hit.title+' / '+hit.topic);
-      }
+    const {scene}=liveAtlas;
+    const sites=[];
+    const patch=scene.neighbourhood?.(scene.centre);
+    for(let i=0;i<120;i++) {
+      const u=(i*.618034)%1,v=(i*.414214)%1;
+      sites.push({x:scene.width*u,y:scene.height*v});
+      if(patch) sites.push(patch.world(24*u-12,24*v-12));
+    }
+    if(patch) {
+      for(const view of Object.values(scene.views)) sites.push(view().target);
+      for(const p of patch.patch.plastids) sites.push(patch.world(p.x,p.y));
+    }
+    for(const p of sites) for(let level=patch?-3:0;level<=5;level++) {
+      const hit=scene.inspect(p,level);
+      if(!fieldGuide.has(hit.topic)) missing.add(hit.title+' / '+hit.topic);
     }
     return [...missing];
   });
@@ -1179,21 +1185,19 @@ test('each search result selects its own guide topic on small and large screens'
   await page.waitForSelector('#loading',{state:'hidden'});
   const mismatches=await page.evaluate(async()=>{
     const missing=new Set(fieldGuide.keys()),errors=[];
-    for(const [id,entry] of Object.entries(specimens)) {
-      const scene=entry.scene ?? await entry.make();
-      for(const item of atlasIndex.filter(a=>a.id===id)) {
-        if(!missing.delete(item.topic)) errors.push(item.topic);
-        for(const [w,h] of [[320,680],[390,844],[1200,850],[2560,1440]]) {
-          const c=new Camera(scene);
-          c.resize(w,h);
-          const {target,pixel}=item.view(scene,c);
-          c.place(target,c.middle,Math.log10(c.base/pixel));
-          const hit=scene.inspect(c.centre,scene.stage?.(c.pixel,c.centre) ?? 0);
-          const context=scene.context(c,hit);
-          if(!fieldGuide.has(context.topic)) errors.push([item.topic,context.title,w]);
-          const topic=item.enclosing?context.topic:hit.topic;
-          if(topic!==item.topic) errors.push([item.topic,topic,w]);
-        }
+    const {scene}=liveAtlas;
+    for(const item of atlasIndex) {
+      if(!missing.delete(item.topic)) errors.push(item.topic);
+      for(const [w,h] of [[320,680],[390,844],[1200,850],[2560,1440]]) {
+        const c=new Camera(scene);
+        c.resize(w,h);
+        const {target,pixel}=item.view(scene,c);
+        c.place(target,c.middle,Math.log10(c.base/pixel));
+        const hit=scene.inspect(c.centre,scene.stage?.(c.pixel,c.centre) ?? 0);
+        const context=scene.context(c,hit);
+        if(!fieldGuide.has(context.topic)) errors.push([item.topic,context.title,w]);
+        const topic=item.enclosing?context.topic:hit.topic;
+        if(topic!==item.topic) errors.push([item.topic,topic,w]);
       }
     }
     return [...missing,...errors];
@@ -1257,9 +1261,9 @@ test('leaf plates load by scale, survive failures and cancel obsolete work',
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   await page.goto(atlasURL+'#leaf/woodland');
-  await page.waitForFunction(()=>specimens.leaf.draw);
+  await page.waitForFunction(()=>liveAtlas.draw);
   const check=await page.evaluate(async()=>{
-    const {maps}=specimens.leaf.scene;
+    const {maps}=liveAtlas.scene;
     const initial=images.bytes;
     const original=loadImage,calls=[];
     let aborted=false,refreshes=0;
@@ -1289,8 +1293,8 @@ test('leaf plates load by scale, survive failures and cancel obsolete work',
   assert.deepEqual(check.calls,['preview','relief','tissue']);
   assert.ok(check.aborted && !check.refreshes && check.width===156 && check.fallback===156);
   await page.evaluate(()=>location.hash='leaf/stoma');
-  await page.waitForFunction(()=>images.get(specimens.leaf.scene.maps.tissue),null,{timeout:5500});
-  assert.equal(await page.evaluate(()=>!!images.get(specimens.leaf.scene.maps.relief)),false);
+  await page.waitForFunction(()=>images.get(liveAtlas.scene.maps.tissue),null,{timeout:5500});
+  assert.equal(await page.evaluate(()=>!!images.get(liveAtlas.scene.maps.relief)),false);
 });
 
 test('WebGL field matches Canvas and returns to Canvas after release',
@@ -1303,14 +1307,14 @@ test('WebGL field matches Canvas and returns to Canvas after release',
   url.searchParams.set('renderer','webgl');
   url.hash='leaf/locate-film';
   await page.goto(url.href);
-  await page.waitForFunction(()=>['disabled','ready'].includes(specimens.leaf.scene?.floor.detail.composite.status),
+  await page.waitForFunction(()=>['disabled','ready'].includes(liveAtlas.scene?.floor.detail.composite.status),
     null,{timeout:6500});
-  if(await page.evaluate(()=>specimens.leaf.scene.floor.detail.composite.status==='disabled')) {
+  if(await page.evaluate(()=>liveAtlas.scene.floor.detail.composite.status==='disabled')) {
     if(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))) assert.fail('WebGL setup failed');
     return t.skip('WebGL 2 unavailable');
   }
   const stats=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf, {composite}=scene.floor.detail;
+    const {scene,draw}=liveAtlas, {composite}=scene.floor.detail;
     const {target}=atlasIndex.find(e=>e.topic==='film').view(scene);
     const canvas=document.createElement('canvas');
     canvas.width=760;canvas.height=452;
@@ -1396,7 +1400,7 @@ test('arbitrary world positions keep their material, atomic precision and return
   await page.goto(atlasURL+'#leaf/earth');
   await page.waitForSelector('#stage span:text-is("Earth")');
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene),g=scene.globe;
+    const {scene,draw}=liveAtlas,c=new Camera(scene),g=scene.globe;
     const canvas=document.createElement('canvas');
     canvas.width=240;canvas.height=320;
     c.resize(canvas.width,canvas.height);
@@ -1439,7 +1443,7 @@ test('arbitrary world positions keep their material, atomic precision and return
                                   ['desert','Desert','Silicon · Si'],['woodland','Forest','Magnesium · Mg']]) {
     await page.evaluate(key=>location.hash='leaf/locate-'+key,topic);
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,title);
-    const edge=await page.evaluate(()=>specimens.leaf.scene.maxZoom);
+    const edge=await page.evaluate(()=>liveAtlas.scene.maxZoom);
     const steps=Math.ceil((edge-await readZoom(page))/Math.log10(2));
     await page.evaluate(steps=>{
       for(let i=0;i<steps;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
@@ -1492,7 +1496,7 @@ test('procedural desert measurements survive zoom and the grain projection agree
     assert.equal(await page.getAttribute('#span-line','d'),null);
   }
   const status=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,camera=new Camera(scene);
+    const {scene,draw}=liveAtlas,camera=new Camera(scene);
     const canvas=document.createElement('canvas'),n=canvas.width=canvas.height=192;
     camera.resize(n,n);
     const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -1563,7 +1567,7 @@ test('a waterline keeps liquid and crystal on screen with measurements in both m
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,title);
   }
   const status=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     const canvas=document.createElement('canvas');
     canvas.width=320;canvas.height=390;c.resize(canvas.width,canvas.height);
     const v=atlasIndex.find(e=>e.topic==='contact').view(scene,c);
@@ -1622,7 +1626,7 @@ test('idle preparation stops on reversal and preserves the same forest, crops an
     await page.goto(atlasURL+'?warm='+warm+topic+'#leaf');
     await page.waitForSelector('#loading',{state:'hidden'});
     return page.evaluate(([warm,topic])=>{
-      const {scene,draw}=specimens.leaf,c=new Camera(scene);c.resize(390,712);
+      const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(390,712);
       const {target}=atlasIndex.find(e=>e.topic===topic).view(scene,c);
       const place=px=>c.place(target,c.middle,Math.log10(c.base/px));
       if(warm) {
@@ -1662,7 +1666,7 @@ test('forest composition and microscopic plant samples survive restoring a groun
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   const results=await page.evaluate(()=>{
-    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(390,712);
+    const {scene}=liveAtlas,c=new Camera(scene);c.resize(390,712);
     const sample=(p,px)=>{
       c.place(p,c.middle,Math.log10(c.base/px));
       const saved=atlasLocation.parse(atlasLocation.link(c),scene);
@@ -1701,7 +1705,7 @@ test('rotated tree leaves retain their length and cellular coordinates down to m
   await page.waitForSelector('#span-line[d]');
   assert.equal(await page.textContent('#position'),'Leaf length · 6.1 cm');
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     const canvas=document.createElement('canvas');
     canvas.width=320;canvas.height=390;c.resize(canvas.width,canvas.height);
     const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -1746,7 +1750,7 @@ test('rotated tree leaves retain their length and cellular coordinates down to m
   await page.waitForFunction(()=>document.querySelector('#stage span').textContent==='Leaf litter');
   assert.equal(await page.getAttribute('#point','title'),'Acorn');
   const topics=await page.evaluate(()=>{
-    const s=specimens.leaf.scene,site=s.globe.tree;
+    const s=liveAtlas.scene,site=s.globe.tree;
     const p=s.globe.relative(s.globe.models.tree.target('litter'),site);
     const {o}=s.globe.models.tree.pick(p);
     const cup=o.pose.world(0,-6);
@@ -1769,7 +1773,7 @@ test('one landscape contains fields, forest and town with fixed positions throug
   await page.waitForSelector('#stage span:text-is("Farmland")');
   for(const name of ['Forest','City']) await page.waitForSelector('#labels.visible text:text-is("'+name+'")');
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene),globe=scene.globe;
+    const {scene,draw}=liveAtlas,c=new Camera(scene),globe=scene.globe;
     const canvas=document.createElement('canvas');
     canvas.width=390;canvas.height=420;c.resize(canvas.width,canvas.height);
     const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -1843,7 +1847,7 @@ test('table grain resolves into the picked wood cells on either side of the old 
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);c.resize(390,720);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(390,720);
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
     const origin={x:-149764.54867244232,y:172284.86441530043};
     const site=scene.globe.models.block.frame(.00016,origin);
@@ -1879,7 +1883,7 @@ test('procedural cone retains its scales through zoom and opens into wood tissue
   await page.goto(atlasURL+'#leaf/locate-cone');
   await page.waitForSelector('#stage span:text-is("Pine cone")');
   const topics=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
     canvas.width=canvas.height=215;c.resize(215,215);
     const {target}=atlasIndex.find(e=>e.topic==='cone').view(scene,c);
@@ -1926,7 +1930,7 @@ test('neighbouring plants survive pans, an overview detour and zooms into leaf t
   await page.goto(atlasURL+'#leaf/locate-farm');
   await page.waitForSelector('#stage span:text-is("Farmland")');
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene),g=scene.globe;
+    const {scene,draw}=liveAtlas,c=new Camera(scene),g=scene.globe;
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
     canvas.width=canvas.height=215;c.resize(215,215);
     function at(p,px) {
@@ -1998,7 +2002,7 @@ test('ocean and city preserve the chosen surface through the molecular view',
   await page.goto(atlasURL+'#leaf/locate-bubble');
   await page.waitForSelector('#stage span:text-is("Air bubble")',{timeout:5000});
   const result=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
     canvas.width=580;canvas.height=420;c.resize(580,420);
     const target=topic=>atlasIndex.find(e=>e.topic===topic).view(scene,c).target;
@@ -2040,9 +2044,9 @@ test('chromatin returns to the same wide view after individual cores resolve',
   t.after(()=>browser.close());
   const page=await browser.newPage();
   await page.goto(atlasURL+'#leaf/nucleus');
-  await page.waitForFunction(()=>specimens.leaf.scene);
+  await page.waitForFunction(()=>liveAtlas.scene);
   const result=await page.evaluate(()=>{
-    const draw=chromatinRenderer(specimens.leaf.scene.chromatin);
+    const draw=chromatinRenderer(liveAtlas.scene.chromatin);
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=192;
     const c=canvas.getContext('2d',{willReadFrequently:true});
@@ -2071,7 +2075,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   await page.goto(atlasURL+'#leaf/locate-atom');
   await page.waitForSelector('#stage span:text-is("Magnesium-24 ion")');
   const issues=await page.evaluate(()=>{
-    const {scene}=specimens.leaf,issues=[];
+    const {scene}=liveAtlas,issues=[];
     for(const [topic,symbol] of Object.entries({pigmentMg:'Mg',celluloseC:'C',celluloseO:'O',waterH:'H',
       waterO:'O',atomFe:'Fe',atomSi:'Si',atomS:'S',atomP:'P',atomN:'N',gasAr:'Ar',chloride:'Cl',potassium:'K'})) {
       const c=new Camera(scene); c.resize(390,844);
@@ -2214,7 +2218,7 @@ test('shells share molecular centres and neighbours survive a pan and a nuclear 
   await page.evaluate(()=>location.hash='leaf/locate-atomSi/shells');
   await page.waitForSelector('#stage span:text-is("Silicon-28 atom")');
   const issues=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,errors=[];
+    const {scene,draw}=liveAtlas,errors=[];
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
     canvas.width=390;canvas.height=600;
     for(const topic of ['waterO','atomSi','pigmentMg','desert','woodland']) {
@@ -2346,7 +2350,7 @@ test('terrain sharpens during a continuous zoom and releases the canvas on a sce
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   const result=await page.evaluate(async()=>{
-    const {draw,scene}=specimens.leaf;
+    const {draw,scene}=liveAtlas;
     const c=new Camera(scene); c.resize(innerWidth,innerHeight);
     const {target,pixel}=atlasIndex.find(e=>e.topic==='farm').view(scene,c);
     const ctx=view.getContext('2d'),original=ctx.drawImage,passes=[];
@@ -2457,7 +2461,7 @@ test('nuclear pores span the envelope and keep distinct gaps around the full per
   await page.goto(atlasURL+'#leaf/locate-nuclearPore');
   await page.waitForSelector('#loading',{state:'hidden'});
   const {topics,gaps}=await page.evaluate(()=>{
-    const scene=specimens.leaf.scene;
+    const scene=liveAtlas.scene;
     const {patch,world}=scene.neighbourhood(scene.centre);
     const o=patch.nuclei.find(n=>n.side && Math.hypot(n.x,n.y)<11);
     const {pores}=scene.nuclearRim(o);
@@ -2485,7 +2489,7 @@ test('guard cell vesicles show molecular detail beside the walls and in rotated 
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf;
+    const {scene,draw}=liveAtlas;
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
     const pixel=5.75e-12,results=[];
     // The vesicle repeats in an 800 nm tile. These copies sit at different
@@ -2529,7 +2533,7 @@ test('Earth streams only the local satellite window and keeps shallow banks blue
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
   const result=await page.evaluate(async()=>{
-    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(720,540);
+    const {scene}=liveAtlas,c=new Camera(scene);c.resize(720,540);
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{alpha:false});
     canvas.width=c.w;canvas.height=c.h;
     const render=atlasRenderer(canvas,scene,()=>{});
@@ -2573,7 +2577,7 @@ test('a cold satellite view reveals adjacent tiles together',
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
   const result=await page.evaluate(async()=>{
-    const {scene}=specimens.leaf,render=planetRenderer(scene,()=>{});
+    const {scene}=liveAtlas,render=planetRenderer(scene,()=>{});
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
     canvas.width=480;canvas.height=300;
     const load=loadImage,tiles=[];
@@ -2607,7 +2611,7 @@ test('late imagery updates a settled terrain blend without another gesture',
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden',timeout:6000});
   const result=await page.evaluate(async()=>{
-    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(390,540);
+    const {scene}=liveAtlas,c=new Camera(scene);c.resize(390,540);
     c.place(scene.globe.position(15,41),c.middle,Math.log10(c.base/200));
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{alpha:false});
     canvas.width=c.w;canvas.height=c.h;
@@ -2645,12 +2649,12 @@ test('regional terrain refines across the satellite blend without changing the m
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   const results=await page.evaluate(async()=>{
-    const {scene}=specimens.leaf,camera=new Camera(scene);
+    const {scene}=liveAtlas,camera=new Camera(scene);
     camera.resize(innerWidth,innerHeight);
     const output=document.createElement('canvas'),reference=document.createElement('canvas');
     output.width=reference.width=innerWidth*2;
     output.height=reference.height=innerHeight*2;
-    const render=specimens.leaf.renderer(output,scene);
+    const render=liveAtlas.renderer(output,scene);
     const ctx=output.getContext('2d'),blit=ctx.drawImage;
     let samples;
     ctx.drawImage=function(src,...args){
@@ -2698,7 +2702,7 @@ test('location links round-trip named and panned views through local and atomic 
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
   const issues=await page.evaluate(()=>{
-    const {scene}=specimens.leaf,errors=[];
+    const {scene}=liveAtlas,errors=[];
     const pick=c=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic;
     function check(c,name) {
       const link=atlasLocation.link(c),saved=atlasLocation.parse(link,scene);
@@ -2768,8 +2772,8 @@ test('copy a location, open it in search and on another screen, or copy manually
   await page.reload();
   await page.waitForSelector('#stage span:text-is("Atomic nucleus")');
   await page.tap('#copy-location');
-  const saved=await page.evaluate(()=>atlasLocation.parse(window.copied,specimens.leaf.scene));
-  const original=await page.evaluate(link=>atlasLocation.parse(link,specimens.leaf.scene),link);
+  const saved=await page.evaluate(()=>atlasLocation.parse(window.copied,liveAtlas.scene));
+  const original=await page.evaluate(link=>atlasLocation.parse(link,liveAtlas.scene),link);
   assert.ok(Math.abs(saved.span/original.span-1)<1e-8);
   assert.deepEqual(saved.frames,original.frames);
   const oldURL=page.url();
@@ -2796,7 +2800,7 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
   await page.keyboard.press('-');
   await page.waitForSelector('#stage span:text-is("House")');
   const results=await page.evaluate(()=>{
-    const {scene}=specimens.leaf;
+    const {scene}=liveAtlas;
     const c=new Camera(scene);c.resize(432,768);
     const get=topic=>atlasIndex.find(e=>e.topic===topic).view(scene,c);
     const at=(target,pixel)=>{
@@ -2812,7 +2816,7 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
     const image=document.createElement('canvas');
     image.width=c.w;image.height=c.h;
     const g=image.getContext('2d',{willReadFrequently:true});
-    specimens.leaf.draw.drawTo(g,c.viewport,1);
+    liveAtlas.draw.drawTo(g,c.viewport,1);
     const sample=x=>Array.from(g.getImageData(c.middle.x+x/c.pixel,c.middle.y,1,1).data);
     const [grass,asphalt]=[sample(0),sample(2)];
     if(!(grass[1]>grass[0]+5 && Math.abs(asphalt[1]-asphalt[0])<12 && asphalt[3]===255))
@@ -2824,13 +2828,13 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
     const junction=atlasLocation.parse('#view/1/17.04887081950538,14.41432322972844,12.860051842960175/block,389425.4513275577,240872.86441530043',scene);
     const savedCrossing=atlasLocation.restore(scene,c.w,c.h,junction);
     at(savedCrossing.centre,savedCrossing.pixel);
-    specimens.leaf.draw.drawTo(g,c.viewport,1);
+    liveAtlas.draw.drawTo(g,c.viewport,1);
     const middle=g.getImageData(c.w/2-36,c.h/2-37,72,74).data;
     for(let i=0;i<middle.length;i+=4)
       if(middle[i]>135 || middle[i]<70) throw Error('Junction has stray road markings');
     const roofViews=[24,17,12,17,24].map(span=>{
       const view=at(get('house').target,span/c.w);
-      specimens.leaf.draw.drawTo(g,c.viewport,1);
+      liveAtlas.draw.drawTo(g,c.viewport,1);
       const colour=sample(-2);
       const restored=atlasLocation.restore(scene,1280,720,atlasLocation.parse(atlasLocation.link(c),scene));
       if(Math.abs((restored.centre.site.opening??0)-(c.centre.site.opening??0))>1e-8)
@@ -2939,7 +2943,7 @@ test('Earth and Moon share one scale and preserve the facing hemisphere across a
   await page.goto(atlasURL+'#leaf/locate-earthMoon');
   await page.waitForSelector('#labels.visible text:text-is("Moon")');
   const results=await page.evaluate(()=>{
-    const {scene}=specimens.leaf,c=new Camera(scene);c.resize(390,780);
+    const {scene}=liveAtlas,c=new Camera(scene);c.resize(390,780);
     const target=scene.globe.position(137,-32);
     c.place(target,c.middle,c.earthZoom);
     const facing=scene.space.view('moon',c).target.site.facing;
@@ -2995,7 +2999,7 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
   await page.waitForSelector('#labels.visible text:text-is("Saturn")');
   assert.match(await page.textContent('#ruler span'),/ au$/);
   const issues=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf;
+    const {scene,draw}=liveAtlas;
     const c=new Camera(scene);c.resize(390,780);
     const results=[];
     const canvas=document.createElement('canvas');
@@ -3121,7 +3125,7 @@ test('all five fingertips retain their sweat pore, water molecule and nucleus af
   await page.goto(atlasURL+'#leaf/locate-fingerprint');
   await page.waitForSelector('#labels.visible text:text-is("Sweat pore")');
   const results=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf;
+    const {scene,draw}=liveAtlas;
     const c=new Camera(scene);c.resize(390,780);
     const canvas=document.createElement('canvas');
     canvas.width=c.w;canvas.height=c.h;
@@ -3218,7 +3222,7 @@ test('dragging across a local detail limit preserves scale, pinch direction and 
   await page.goto(atlasURL+'#leaf/locate-jovian');
   await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
   const result=await page.evaluate(()=>{
-    const {scene}=specimens.leaf;
+    const {scene}=liveAtlas;
     const cases=['solar','earthMoon','jovian','rings','europa','hand','fingerprint'];
     for(const topic of cases) for(const [w,h] of [[390,780],[1280,720]]) {
       const c=new Camera(scene);c.resize(w,h);
@@ -3262,7 +3266,7 @@ test('an ice fragment keeps molecular offsets across astronomical and atomic fra
   await page.goto(atlasURL+'#leaf/locate-ringIce');
   await page.waitForSelector('#stage span:text-is("Ice fragment")');
   const results=await page.evaluate(()=>{
-    const {scene}=specimens.leaf;
+    const {scene}=liveAtlas;
     const c=new Camera(scene);c.resize(390,780);
     const {target,pixel}=scene.space.view('ringIce',c);
     const at=(p,span)=>c.move(p,c.middle,Math.log10(c.base*c.w/span));
@@ -3276,7 +3280,7 @@ test('an ice fragment keeps molecular offsets across astronomical and atomic fra
     canvas.width=c.w;canvas.height=c.h;
     const g=canvas.getContext('2d',{willReadFrequently:true});
     const sample=offset=>{
-      specimens.leaf.draw.drawTo(g,c.viewport,1);
+      liveAtlas.draw.drawTo(g,c.viewport,1);
       return g.getImageData(c.middle.x-60-offset,c.middle.y-60,120,120).data;
     };
     for(const span of [.3,.105,.046]) {
@@ -3344,7 +3348,7 @@ test('the universe zoom preserves Earth and opens distant landmarks at the right
   await page.tap('#space-nav [data-target="solar"]');
   await page.waitForSelector('#stage span:text-is("Solar System")');
   const issues=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     c.resize(350,680);
     const canvas=document.createElement('canvas');
     canvas.width=c.w;canvas.height=c.h;
@@ -3407,7 +3411,7 @@ test('chest cutaways, hands and both sides of the air–blood boundary follow th
   await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
   await page.waitForFunction(()=>document.querySelector('#material').textContent==='Coronary artery');
   const routes=await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     const {city,block}=scene.globe.models;
     const canvas=document.createElement('canvas');
     canvas.width=390;canvas.height=766;c.resize(390,766);
@@ -3478,7 +3482,7 @@ test('street layouts, household anatomy and muscle samples agree across scales',
   await page.waitForSelector('#labels.visible text:text-is("Heart")');
   assert.equal(await page.locator('#labels text:text-is("Woven fabric")').count(),0);
   await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     const {city,block}=scene.globe.models;
     const canvas=document.createElement('canvas');
     canvas.width=390;canvas.height=766;c.resize(390,766);
@@ -3571,7 +3575,7 @@ test('front view follows one sleeper and separates heart capillaries from muscle
   await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
   await page.waitForFunction(()=>document.querySelector('#material').textContent==='Brain');
   await page.evaluate(()=>{
-    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    const {scene,draw}=liveAtlas,c=new Camera(scene);
     const canvas=document.createElement('canvas');
     canvas.width=390;canvas.height=766;c.resize(390,766);
     const g=canvas.getContext('2d',{willReadFrequently:true});
@@ -3652,7 +3656,7 @@ test('slow desktop zoom keeps fine detail in motion and fast zoom uses a draft',
   await page.goto(atlasURL+'#leaf/locate-heart');
   await page.waitForSelector('#stage span:text-is("Heart")',{timeout:5000});
   const result=await page.evaluate(()=>{
-    const {draw,scene}=specimens.leaf,c=new Camera(scene);c.resize(innerWidth,innerHeight);
+    const {draw,scene}=liveAtlas,c=new Camera(scene);c.resize(innerWidth,innerHeight);
     const {target,pixel}=atlasIndex.find(e=>e.topic==='heart').view(scene,c);
     const ctx=view.getContext('2d'),original=ctx.drawImage,widths=[];
     const z=Math.log10(c.base/pixel);

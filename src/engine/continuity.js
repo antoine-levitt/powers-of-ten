@@ -1,9 +1,9 @@
 // Dev check. Compare one field with a mosaic of four subfields at twice
 // the sampling rate. Coordinates and pixel size are in metres.
-async function checkContinuity({id='leaf',x,y,site,side=192,
+async function checkContinuity({x,y,site,side=192,
     pixel,steps=32,keepImages=false,sameField=false}={}) {
-  const entry=specimens[id];
-  const scene=entry.scene ? {...entry.scene} : await entry.make();
+  const {scene,draw}=liveAtlas;
+  if(!scene) throw Error('Wait for the atlas to load before comparing views.');
   x ??= scene.width/2;
   y ??= scene.height/2;
   pixel ??= scene.width/1366;
@@ -13,13 +13,11 @@ async function checkContinuity({id='leaf',x,y,site,side=192,
     return canvas.getContext('2d',{alpha:false,willReadFrequently:true});
   };
   const ctx=surface(side), mosaic=surface(2*side), half=surface(side);
-  const fallback=entry.draw ? null : entry.renderer(ctx.canvas,scene);
-  const draw=(fallback ?? entry.draw).drawTo;
   function render(context,left,top,pixel,dpr=1,moving=false) {
     const min={x:left,y:top}, max={x:left+side*pixel,y:top+side*pixel};
     // A screen-space key has no physical scale. Exclude it from the
     // mosaic comparison, but keep it in motion vs settled field checks.
-    draw(context,{min,max,pixel,site,hideCoverage:!sameField},dpr,null,moving);
+    draw.drawTo(context,{min,max,pixel,site,hideCoverage:!sameField},dpr,moving);
   }
   const samples=[];
   for(let n=0;n<=steps;n++){
@@ -51,6 +49,5 @@ async function checkContinuity({id='leaf',x,y,site,side=192,
     samples.push(row);
     if(n%4===0) await new Promise(requestAnimationFrame);
   }
-  fallback?.cancel();
   return samples;
 }

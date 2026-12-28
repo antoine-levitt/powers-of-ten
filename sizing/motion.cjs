@@ -24,11 +24,11 @@ const path=require('node:path');
     let first=true;
     for(const topic of topics.length?topics:['pore','primaryWall','cellulose','nucleus','ribosome','granum','chlorophylla','atomN']) {
       if(topic==='film' && process.env.RENDERER==='webgl') {
-        await page.evaluate(()=>specimens.leaf.scene.floor.detail.composite.warm());
-        await page.waitForFunction(()=>specimens.leaf.scene.floor.detail.composite.status==='ready',null,{timeout:5000});
+        await page.evaluate(()=>liveAtlas.scene.floor.detail.composite.warm());
+        await page.waitForFunction(()=>liveAtlas.scene.floor.detail.composite.status==='ready',null,{timeout:5000});
       }
       const row=await page.evaluate(async ({topic,first,budget})=>{
-        const {draw,scene}=specimens.leaf,camera=new Camera(scene);
+        const {draw,scene}=liveAtlas,camera=new Camera(scene);
         const canvas=document.querySelector('#view');
         camera.resize(innerWidth,innerHeight);
         const {target,pixel}=atlasIndex.find(e=>e.topic===topic).view(scene,camera);
@@ -42,7 +42,8 @@ const path=require('node:path');
             if(j>=0) times.push(now);
             camera.place(target,{x:innerWidth/2+j*3,y:innerHeight/2+j*1.6},
               Math.log10(camera.base/pixel)+.014*(j-15));
-            render(camera.viewport,1,true,null);
+            const v=camera.viewport;
+            render({...v,sameSite:blockCrop(v.site)},1,true);
           }
           render.cancel();
           await frame();

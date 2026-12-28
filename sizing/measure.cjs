@@ -10,7 +10,7 @@ const server = http.createServer((request,response)=>{
     response.setHeader('content-type','text/html');
     return response.end('<meta name="viewport" content="width=device-width">');
   }
-  const publicFile=file==='index.html' || /^(?:src|assets)\/[a-z]+\/[a-z0-9-]+\.(js|css|webp)$/.test(file);
+  const publicFile=file==='index.html' || /^(?:src|assets)\/(?:[a-z]+\/)+[a-z0-9-]+\.(js|css|webp)$/.test(file);
   if(!publicFile || !fs.existsSync(file)) {
     response.writeHead(404);
     return response.end();
@@ -105,7 +105,7 @@ function survey() {
     } finally { water.inspect = original; }
     return counts;
   }
-  const a = specimens.leaf.scene;
+  const a = liveAtlas.scene;
   return {skin:sample(a,a.centre.x,a.centre.y,a.pavement.width*1e-6,a.pavement.height*1e-6)};
 }
 
@@ -116,6 +116,7 @@ async function motion(browser,url) {
   await page.waitForSelector('#loading',{state:'hidden'});
   for(let i=0;i<6;i++) {
     await page.tap('#stage');
+    await page.tap('#point');
     await page.evaluate(()=>{
       window.times=[];
       window.handle=requestAnimationFrame(function tick(t){

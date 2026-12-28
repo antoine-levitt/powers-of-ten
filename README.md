@@ -156,6 +156,9 @@ may be omitted.
 
 ## Running locally
 
+For a short introduction to maintaining the project, see the
+[handoff](HANDOFF.md) and [tests](#tests).
+
 Run `python3 -m http.server 8000 --bind 127.0.0.1` here and open
 [localhost](http://127.0.0.1:8000/). For a single offline file, run
 `python3 bundle.py` and open the resulting `atlas.html` in a browser.
@@ -530,33 +533,9 @@ and [O₂](https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0).
 
 ## Archived prototypes
 
-The original cloth and print renderers remain in the repository for
-reference. Neither is loaded by the viewer.
-
-### Cloth model
-
-I chose highly drawn ultra-high-molecular-weight polyethylene (UHMWPE).
-The swatch is invented. In particular its colours do not identify a real
-fabric. The cutaway is a model of an ordered region of the polymer.
-
-- [Ivan’kova et al. (2022), §3.3](https://doi.org/10.3390/polym14214771)
-  describe 10–20 nm microfibrils, bundles and the alternation of ordered
-  and disordered regions.
-- Here a microfibril is 30b ≈ 14.8 nm wide. A bundle spans 24 of them.
-  Those counts, the colours and the longitudinal shading are drawing choices.
-  We show one row of chains across the width, with no attempt to predict
-  the local disorder, voids, chain ends or dye molecules.
-- [Kurita et al. (2018), table 2](https://doi.org/10.1021/acsomega.8b00506)
-  give the 300 K lattice parameters a = 7.417 Å and b = 4.939 Å and the
-  fractional coordinates we use, measured on deuterated polyethylene. We
-  represent D by H. The 300 K row omits c, so the model uses the room
-  temperature value c = 2.534 Å in the same table.
-- In crystal coordinates the chain runs along c. From one CH₂ group to
-  the next, (x, y, z) becomes (−x, −y, z + c/2). The drawing projects
-  (x, y, z) to (y + 0.55x, z + 0.49x) to separate the two hydrogens.
-  The gold rectangle spans b × c in this projection. The other chain of
-  the orthorhombic unit cell lies outside the row. The inspector computes
-  bond lengths in 3D. Sphere radii are symbolic.
+The [original cloth and print models](archive/README.md) include a
+polyethylene weave and a halftone print. The viewer now uses
+[cotton](src/human/cotton.js) for the blanket and clothes.
 
 ## Checking continuity
 
@@ -590,9 +569,9 @@ reduced to the same size. This catches structures that appear or disappear
 when the user lifts a finger. For instance, with the leaf open, try
 
 ```js
-const {target} = specimens.leaf.scene.views.magnesium()
+const {target} = liveAtlas.scene.views.magnesium()
 console.table(await checkContinuity({
-  id:'leaf', ...target, pixel:2.5e-10, steps:0, sameField:true
+  ...target, pixel:2.5e-10, steps:0, sameField:true
 }))
 ```
 
@@ -604,14 +583,15 @@ explain the change. The comparison measures consistency, not accuracy.
 
 ## How it works
 
-- `camera.js` maps metres to CSS pixels. The leaf fits the window at 1×.
-  A 10× increase divides the visible width by ten. The globe fits at
-  `earthZoom`, the initial view. The enclosing scene sets `minZoom` so
-  the camera can pull back far enough to include Neptune’s orbit.
-  During motion the leaf normally draws a padded preview of up to
-  420,000 pixels. A small pan or zoom samples this original image while the field
-  fits and the scale ratio stays within 0.81–1.23. A settled view gets a
-  fresh full-resolution redraw after 75 ms.
+- [makeAtlas](src/engine/atlas.js) constructs one model. It places the leaf
+  on the forest floor, adds Earth and space, then makes atomic detail
+  available wherever a material supplies an atom centre.
+- [Camera](src/engine/camera.js) maps metres to CSS pixels. The leaf fits
+  at zoom zero. Each unit of zoom divides the visible width by ten.
+  The initial view is Earth. Negative zoom extends to the observable universe.
+- [atlasRenderer](src/engine/renderer.js) dispatches to the space, atomic
+  or planetary renderer. The latter uses the plan from `earth.js` to
+  blend the globe, terrain and local illustrations.
 - `fields.js` draws a repeating sample at each scale. A path within the
   sample selects the next level for both rendering and inspection.
   Keep the 12 most recently used generated tiles. Each repeat clips the next level to its
@@ -641,10 +621,9 @@ explain the change. The comparison measures consistency, not accuracy.
   centre. When the proposed scene changes, four nearby probes can retain
   the previous name across a narrow boundary. A scene has its own guide
   topic and title independent of the point being inspected.
-- `viewer.js` handles gestures, inspection and the ruler. One scene is
-  active. A new route cancels unfinished image requests. After the new scene
-  is ready the viewer drops the previous model, renderer and inspection
-  callbacks. A 48 MiB least-recently-used cache shares decoded source images
+- `viewer.js` handles gestures, inspection and the ruler. Navigation reuses
+  one scene and renderer. The `#leaf/` prefix in links is historical.
+  A 48 MiB least-recently-used cache shares decoded source images
   across visits. This budget counts RGBA pixels. It excludes the active
   model, frame buffers, temporary images and browser caches.
   The forest loads a small preview sheet at startup. The full relief and
@@ -657,49 +636,16 @@ explain the change. The comparison measures consistency, not accuracy.
   `filteredImage` for the raster resolution, passing the actual number of
   device pixels across a stamp or texture period. The renderer generates
   smaller images by successive 2× reductions and keeps the model's original
-  origin and period. Water, air, chlorophyll and the polymer cutaway all
+  origin and period. Water, air and chlorophyll all
   use this filter.
 - `interactive.js` provides `interactiveRenderer`. Supply a drawing function
   that accepts a target context, viewport, pixel ratio and motion flag.
   Any coarser preview must preserve the camera and model.
-  The viewer caps motion previews at 420,000 pixels by default. It draws
-  at full resolution after 75 ms of inactivity or at the end of an
-  animation. Over regional terrain a worker can sharpen the image while
-  the camera is still moving. See [Drawing budget](ENGINE.md#drawing-budget).
-- `print.js` constructs four screens and a repeating 3.2 mm square of fibres
-  from fixed seeds. An inspection queries the full geometry, even at 1×.
-  Dimensions and colours are illustrative. The image supplies colours,
-  and tells us nothing about the actual paper or ink.
-- `renderer.js` blends the illustration into a raster of circular dots.
-  Closer in, stamps and then vector paths use the irregular contours from
-  the model. The same fibre ribbons are drawn into a repeating texture
-  and redrawn as paths at high magnification. At low magnification, a
-  point near a dot boundary may look different from its inspection result.
-  Paper uses a 320,000 pixel motion budget. Packed bins hold the four
-  halftone screens. Only the visible dots become JavaScript objects.
-
-- `cloth.js` defines a plain weave, a repeating colour sequence and
-  48 idealised surface fibres per cylindrical thread. The thread and fibre
-  numbers follow the yarn under each crossing.
-- `weave.js` renders the two crossing orientations with the same angular
-  coordinates used for picking. At low magnification it repeats one swatch.
-  At higher magnification it caches crossings by colour pair and orientation.
-  The coarser views average the fine crossing textures in 2× steps.
-  Only 16 of the 384 px tiles and six of the 1024 px tiles are retained.
-  Reductions have their own keys so evicting a parent leaves them intact.
-- `polymer.js` defines the crystal geometry, local frames and picking.
-  The cutaway uses a fixed direction per yarn approximating the fibre tangent
-  at its crown. It does not bend the crystal to match every projected helix.
-- `cutaway.js` clips the local pattern to the exposed parts of each yarn.
-  Bundles and microfibrils contribute translucent highlights and shadows.
-  Dye colour fades independently. A sum of soft bumps at projected atomic
-  sites gives the chain surface its shading. Its longitudinal average gives
-  the ridge seen before individual repeats resolve. This surface is a
-  visual convention and carries no electronic structure information.
-  It reduces coordinates modulo each texture period before drawing. The
-  camera and picking keep double precision throughout. This avoids passing
-  offsets of tens of billions of screen pixels to Canvas.
-
+  A gentle zoom can crop the sharp image already on screen. Faster motion
+  uses a padded draft, typically up to 420,000 pixels. Reuse always
+  samples the original image, so small changes do not compound blur.
+  On settling, the viewer renders a fresh image. A worker can refine
+  regional terrain during motion. See [Drawing budget](ENGINE.md#drawing-budget).
 - `air.js` shares a seeded particle sample between rendering, picking and
   explicit navigation in the two gas regions. Each specimen clips it to
   the exposed area.
@@ -739,6 +685,8 @@ explain the change. The comparison measures consistency, not accuracy.
 Earth and its local examples share one camera. New landscapes can be
 registered in `earth.js`. See [Adding a landscape](ENGINE.md).
 
+## Performance checks
+
 Run `node sizing/motion.cjs` on a desktop after building the bundle to
 compare moving previews with and without reuse. This uses a headed Chrome
 window and prints the GPU and Canvas 2D status. Set `HEADLESS=1` for a
@@ -752,6 +700,14 @@ To compare both renderers at the same resolution, run
 and repeat with `RENDERER=canvas`. These settings deliberately raise
 the preview pixel budget for the benchmark. In the viewer, append
 `?renderer=canvas` before the hash to disable the WebGL pass.
+
+On Linux, `node sizing/measure.cjs` serves the viewer on loopback and
+samples Chrome process memory above a blank page, the JS heap, frame
+intervals and model coverage. Set `STRESS=1` to measure memory over
+five more tours of the tree, globe and leaf. Both modes use desktop
+Chrome with a phone viewport.
+
+## Tests
 
 Run `node --test tests/atlas.test.cjs` to check the live models and camera
 without a browser. The weave tests run separately with
@@ -774,10 +730,3 @@ Set `ATLAS_URL` to a running copy of the atlas to test the hosted files instead.
 
 For visual comparisons across scales, see the
 [frame capture instructions](ENGINE.md#comparing-two-builds).
-
-On Linux, `node sizing/measure.cjs` serves the viewer on loopback and
-samples Chrome process memory above a blank page, the JS heap, frame
-intervals and model coverage. Run `STRESS=1 node sizing/measure.cjs` for
-20 extra scene switches and an assertion that only the active scene is
-retained. Both runs use desktop Chrome with a phone viewport. Measure
-on the target device before drawing conclusions about phone performance.
