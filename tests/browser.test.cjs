@@ -1550,6 +1550,46 @@ test('a waterline keeps liquid and crystal on screen with measurements in both m
   assert.ok(Object.values(status.counts).every(n=>n>20),JSON.stringify(status.counts));
 });
 
+test('idle preparation stops on reversal and draws the same forest as a direct zoom',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:712}});
+  async function visit(warm) {
+    await page.goto(atlasURL+'?warm='+warm+'#leaf');
+    await page.waitForSelector('#loading',{state:'hidden'});
+    return page.evaluate(warm=>{
+      const {scene,draw}=specimens.leaf,c=new Camera(scene);c.resize(390,712);
+      const {target}=atlasIndex.find(e=>e.topic==='needleleaf').view(scene,c);
+      const place=px=>c.place(target,c.middle,Math.log10(c.base/px));
+      if(warm) {
+        let task,steps=0;
+        window.requestIdleCallback=fn=>{task=fn;return 1;};
+        window.cancelIdleCallback=()=>{task=null;};
+        place(.3);draw(c.viewport,1,true);
+        place(.09);draw(c.viewport,1,true);
+        if(!task) throw Error('Missing preparation');
+        place(.12);draw(c.viewport,1,true);
+        if(task) throw Error('Still preparing after reversing');
+        place(.08);draw(c.viewport,1,true);
+        while(task && steps++<20) {
+          const fn=task;task=null;
+          fn({timeRemaining:()=>25});
+        }
+        if(task || steps<2) throw Error('Unexpected idle work '+steps);
+      } else window.requestIdleCallback=undefined;
+      const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+      canvas.width=c.w;canvas.height=c.h;
+      return [.012,.003,.001,.0004].map(px=>{
+        place(px);draw.drawTo(g,c.viewport,1);
+        const data=g.getImageData(0,0,c.w,c.h).data;
+        return Array.from(data.filter((_,i)=>i%1009===0));
+      });
+    },warm);
+  }
+  assert.deepEqual(await visit(true),await visit(false));
+});
+
 test('forest composition and microscopic plant samples survive restoring a ground address',
   {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});

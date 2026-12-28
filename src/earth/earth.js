@@ -363,11 +363,14 @@ function onEarth(leaf,sheet) {
   const city=cityScene(globe,absolute,detail);
   const land=landscapes(globe,terrainAt,globe.position(...fieldSite),crop.stalk,city);
   const models={
-    wood:{mapOnly:true,context:(px,p)=>{
-      if(px>=.32) return wood;
-      const type=p && land.forestType(absolute(p));
-      return type==='conifer'?needleleaf:type==='evergreen'?evergreen:canopy;
-    }},
+    wood:{mapOnly:true,
+      anticipate:(px,p)=>px<.21 && px>=earthScale.stand && models[land.forestType(p)].warm,
+      context:(px,p)=>{
+        if(px>=.32) return wood;
+        const type=p && land.forestType(absolute(p));
+        return type==='conifer'?needleleaf:type==='evergreen'?evergreen:canopy;
+      }
+    },
     wild:{mapOnly:true,context:()=>wild},
     meadow:stand(youngTree(null,relative,leaf,'meadow'),land,absolute,{wild}),
     farm:{mapOnly:true,context:()=>farm},

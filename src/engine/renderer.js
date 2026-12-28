@@ -14,15 +14,32 @@ function atlasRenderer(canvas,scene,invalidate) {
   }
   const preview=v=>!v.site?.atom && !v.site?.space && (v.pixel<9e-6 || v.plan.raster);
   const interactive=interactiveRenderer(canvas,draw,preview,{reuse:true,budget,refine:planet.refine});
+  // Only the next nearby scene can use idle time. Changing direction
+  // or leaving the scene drops the remaining work.
+  let pending,lastPixel=Infinity;
+  function cancelWarm() {
+    if(pending!=null) window.cancelIdleCallback(pending);
+    pending=null;
+  }
   function render(v,dpr,moving) {
+    cancelWarm();
+    const approaching=v.pixel<lastPixel;
+    lastPixel=v.pixel;
     if(v.site?.atom || v.site?.space) return interactive(v,dpr,moving);
     const {min,max,site,pixel}=v;
     const centre={x:(min.x+max.x)/2,y:(min.y+max.y)/2,site};
     const plan=scene.globe.plan(centre,pixel);
     interactive({...v,plan,centre,frame:v.frame ?? plan.frame},dpr,moving);
+    if(!approaching || !window.requestIdleCallback) return;
+    const next=plan.model?.anticipate?.(pixel,centre);
+    if(next) pending=window.requestIdleCallback(function step(deadline) {
+      pending=null;
+      if(deadline.timeRemaining()>=9 && next()) pending=window.requestIdleCallback(step);
+    });
   }
   render.drawTo=draw;
   render.cancel=()=>{
+    cancelWarm();
     interactive.cancel();
     planet.cancel();
     leaf.cancel();

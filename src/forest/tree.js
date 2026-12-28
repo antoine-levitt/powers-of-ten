@@ -98,6 +98,16 @@ function youngTree(site,relative,leaf,mode='tree') {
   // Move the viewport into each plant's frame. Inspection, tissue
   // clipping and both shadow passes visit the same plants in paint order.
   const varieties=[];
+  function variety(id) {
+    if(varieties[id]) return varieties[id];
+    const saved=seed;
+    seed=8731+id*173;
+    const list=[];
+    grow(list,id);
+    seed=saved;
+    indexCrown(list);
+    return varieties[id]=list;
+  }
   function grove(p,a,b,visit) {
     // Only the worldwide sample extends into a stand of saplings.
     // The named specimen has a clearing reserved for its litter.
@@ -113,16 +123,7 @@ function youngTree(site,relative,leaf,mode='tree') {
         const q={x:p.x-x,y:p.y-y};
         if(Math.abs(q.x)>a+1.27 || Math.abs(q.y-.15)>b+1.27) continue;
         const id=(code>>>16)%3;
-        if(!varieties[id]) {
-          const saved=seed;
-          seed=8731+id*173;
-          const list=[];
-          grow(list,id);
-          seed=saved;
-          indexCrown(list);
-          varieties[id]=list;
-        }
-        visit(varieties[id],q);
+        visit(variety(id),q);
       }
     }
     // The focal tree grows above its neighbours.
@@ -400,6 +401,22 @@ function youngTree(site,relative,leaf,mode='tree') {
     m.globalCompositeOperation='source-in';m.fillStyle='#372f26';m.fillRect(0,0,n/2,n/2);
     return entry.image={leaves:filteredImage(c),shadow:filteredImage(mask),centre,span};
   }
+  // One reusable drawing per idle slot. The ordinary draw path still
+  // works on a direct jump or when the browser has no spare time.
+  let warmedFloor=false;
+  function warm() {
+    if(!tree) {prepare();return true;}
+    for(let i=0;i<3;i++) {
+      if(!varieties[i]) {variety(i);return true;}
+      if(!crowns.get(varieties[i]).image) {
+        crownImage(varieties[i]).leaves(128);
+        return true;
+      }
+    }
+    if(!warmedFloor) {overview(128);warmedFloor=true;return true;}
+    groundPattern(300);
+    return false;
+  }
   function macro(c,p,step,pixel,w,h,{ground=1,foliage=1}={}) {
     const k=1/step;
     const far=refinement(pixel,.0006,.004);
@@ -414,9 +431,13 @@ function youngTree(site,relative,leaf,mode='tree') {
     // Refine from the actual texel pitch, including high-density displays.
     const pitch=crownSpan/crownSamples;
     const cached=refinement(step,pitch*.9,pitch*1.35);
+    // Between the whole crown and the close-up, resolve the shoots
+    // but keep the soft crown shadow until needles reach a pixel wide.
+    const distant=cached?'crown':'shoot',near=cached && !crop?'shoot':'leaf';
+    const blend=cached || (crop ? 0 : refinement(pixel,.00031,.00062));
     // Interpolate complete composites. Fading the blades individually
     // would expose the hidden branches and darken overlapping shadows.
-    if(cached>0 && cached<1) {
+    if(blend>0 && blend<1) {
       transitionLayer??=document.createElement('canvas');
       if(transitionLayer.width!==w || transitionLayer.height!==h) {
         transitionLayer.width=w;transitionLayer.height=h;
@@ -424,29 +445,29 @@ function youngTree(site,relative,leaf,mode='tree') {
       const g=transitionLayer.getContext('2d');
       g.globalAlpha=1;
       g.drawImage(c.canvas,0,0);
-      drawPlants(g,p,k,w,h,offset,real,foliage,true);
-      drawPlants(c,p,k,w,h,offset,real,foliage,false);
-      c.globalAlpha=cached;c.drawImage(transitionLayer,0,0);
+      drawPlants(g,p,k,w,h,offset,real,foliage,distant);
+      drawPlants(c,p,k,w,h,offset,real,foliage,near);
+      c.globalAlpha=blend;c.drawImage(transitionLayer,0,0);
     } else {
       transitionLayer=null;
-      drawPlants(c,p,k,w,h,offset,real,foliage,cached===1);
+      drawPlants(c,p,k,w,h,offset,real,foliage,blend?distant:near);
     }
     c.globalAlpha=1;
   }
-  function drawPlants(c,p,k,w,h,offset,real,foliage,cached) {
+  function drawPlants(c,p,k,w,h,offset,real,foliage,level) {
     const a=w/(2*k),b=h/(2*k);
     for(const shadow of [offset,0]) {
       c.globalAlpha=foliage*(shadow ? .17 : 1);
       const aw=a+shadow*1.4,bh=b+shadow*1.4;
       plants(p,aw,bh,(list,q)=>{
-        if(cached) {
+        if(level==='crown' || (shadow && level==='shoot')) {
           const image=crownImage(list),width=image.span*k;
           const x=w/2+(image.centre.x-q.x+shadow)*k-width/2;
           const y=h/2+(image.centre.y-q.y+shadow*1.35)*k-width/2;
           c.drawImage((shadow?image.shadow:image.leaves)(width),x,y,width,width);
           return;
         }
-        for(const o of list) if(visible(o,q,aw,bh)) drawItem(c,o,q,k,w,h,shadow,real);
+        for(const o of list) if(visible(o,q,aw,bh)) drawItem(c,o,q,k,w,h,shadow,real,level==='shoot');
       });
     }
     c.resetTransform();
@@ -609,7 +630,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     const {o}=pick(p);
     return o?.field==='ladybird'?.009:0;
   }
-  return {paint,context,inspect,labelAt,labels,pick,target,stalk,minSpan,maxLabelPixel:.012};
+  return {paint,context,inspect,labelAt,labels,pick,target,stalk,minSpan,warm,maxLabelPixel:.012};
 }
 
 // A stand adds the regional transition and address to an individual
@@ -642,6 +663,14 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
   }
   function paint(c,v,dpr,p,alpha,moving,child) {
     if(!p.site?.habitat) return plant.paint(c,v,dpr,p,alpha,moving,child);
+    if(p.site.habitat==='wood') {
+      const underlay=()=>plant.paint(c,v,dpr,p,1,moving,child);
+      if(v.pixel<=overview) return underlay();
+      // Each canopy patch eases out at its own height. Progress through
+      // the stand itself is linear in camera zoom.
+      const descent=Math.log(earthScale.stand/v.pixel)/Math.log(earthScale.stand/overview);
+      return land.canopy(c,v,dpr,absolute(p),moving,descent,underlay);
+    }
     // Fine stems, litter and the gaps between leaves are visible well
     // before individual grass blades. Resolve those groups together.
     const ground=detailOpacity(.009,v.pixel);
@@ -779,9 +808,9 @@ function forestArt(rand,blade,crop=false) {
         const phi=angle+s*.13,l=48+rand()*27,u=Math.cos(phi),v=Math.sin(phi);
         const tipX=x+l*u,tipY=l*v,bend=3*rand()-1;
         const mx=(x+tipX)*.5-v*bend,my=tipY*.5+u*bend;
-        // Below a pixel per needle, group adjacent pairs on each
-        // side of the branch into one stroke of equivalent width.
-        if(i%4<2 && s===1) {sprigs.moveTo(x,0);sprigs.lineTo(tipX,tipY);}
+        // Keep every needle in the distant drawing. A stroke along
+        // the centreline approximates its width before the taper resolves.
+        sprigs.moveTo(x,0);sprigs.quadraticCurveTo(mx,my,tipX,tipY);
         path.moveTo(x+.58*v,-.58*u);
         path.quadraticCurveTo(mx+v,my-u,tipX,tipY);
         path.quadraticCurveTo(mx-v,my+u,x-.58*v,.58*u);path.closePath();
@@ -813,11 +842,11 @@ function forestArt(rand,blade,crop=false) {
     side.lineTo(0,1540);side.lineTo(0,0);side.closePath();
     g.fillStyle=light;g.fill(side);
     g.lineCap='round';
-    if(n>24) {g.strokeStyle='#ffe39788';g.lineWidth=9;g.stroke(blade.veins);}
+    if(n>48) {g.strokeStyle='#ffe39788';g.lineWidth=9;g.stroke(blade.veins);}
     g.strokeStyle='#f8e6a2';g.lineWidth=20;g.stroke(rib);
     g.strokeStyle='#1f392b80';g.lineWidth=24;g.stroke(blade.boundary);
-  },24,1.5));
-  function drawItem(c,o,p,k,w,h,shadow,real,overview=false) {
+  },48,1.5));
+  function drawItem(c,o,p,k,w,h,shadow,real,simple=false) {
     const {x,y,cs,sn,unit}=o.pose,s=k*unit;
     c.setTransform(s*cs,s*sn,-s*sn,s*cs,w/2+k*(x-p.x+shadow),h/2+k*(y-p.y+shadow*1.35));
     if(o.field==='blade') {
@@ -850,9 +879,9 @@ function forestArt(rand,blade,crop=false) {
         c.fillStyle='#71391f';c.fill(s.point);
       }
     } else if(o.field==='needle') {
-      if(overview && o.sprigs) {
+      if(simple && o.sprigs) {
         c.strokeStyle=['#355b3a','#398054','#65a050'][o.tier];
-        c.lineWidth=3.4;c.stroke(o.sprigs);
+        c.lineWidth=1.04;c.stroke(o.sprigs);
         return;
       }
       c.fillStyle=['#154134','#166252','#347455'][o.tier]??'#565424';c.fill(o.path);

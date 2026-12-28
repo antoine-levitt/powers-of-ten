@@ -186,7 +186,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     };
   }
   let foliage;
-  function prepare(bounds,centre,quick=false) {
+  function prepare(bounds,centre,quick=false,descent=0) {
     const {w,x0,dx,pixel}=bounds;
     const roadRow=roads.prepare(bounds);
     const grid=quick && mapQuality.grid(pixel) ? previewGrid(bounds) : null;
@@ -241,8 +241,11 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
           q.relief=uniform ? reliefAt(x,y) : 0;
           type=refineCover(uniform,x,y,q);
         }
-        if(roadRow && roadRow.covered(i,type)) {data[k+3]=255;continue;}
-        let r,g,b,l=q.relief*(31-18*regional);
+        if(roadRow && roadRow.covered(i,type)) {
+          data[k+3]=descent ? 255*(1-ease(descent)) : 255;
+          continue;
+        }
+        let r,g,b,l=q.relief*(31-18*regional),height=.5;
         if(type===0) {
           // Open water has no terrain shading. Only add the waves
           // large enough to resolve at the current scale.
@@ -406,6 +409,9 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
             // Smaller tufts give the large crowns a broken edge. Keep
             // their lighting as finer scales of foliage come into view.
             const cover=clip(.5+9*best+leaves*(tuft+.75*branch)+spray*.65);
+            // The same branches that shape a crown break up its edge
+            // as we pass through it. Low, sparse patches clear first.
+            if(descent) height=clip(.2+.32*cover+.006*shade+.65*tuft+.75*spray+.75*tip);
             if(type===6) {
               r-=crowns*cover*101;g-=crowns*cover*44;b-=crowns*cover*33;
             }
@@ -434,7 +440,8 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
             l+=crowns*30*noise(x/7,y/7);
           }
         }
-        data[k]=r+l;data[k+1]=g+l;data[k+2]=b+l*.76;data[k+3]=255;
+        data[k]=r+l;data[k+1]=g+l;data[k+2]=b+l*.76;
+        data[k+3]=descent ? 255*(1-ease(clip(1.8*descent-.8*height))) : 255;
       }
       roadRow?.paint(data,j,rowY);
     };
@@ -446,9 +453,12 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const draw=overlay || (alpha<1 && v.pixel<earthScale.reference[1]) ? backdrop : render;
     draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p,moving),overlay);
   }
+  function canopy(c,v,dpr,p,moving,descent,underlay) {
+    backdrop(c,v,dpr,p,1,moving,bounds=>prepare(bounds,p,moving,descent),null,underlay);
+  }
   function forestType(p) {
     const cover=sample(p.x,p.y,probe);
     return cover===7?'conifer':cover===9?'evergreen':'tree';
   }
-  return {kind,paint,planting,prepare,stalk,forestType};
+  return {kind,paint,planting,prepare,stalk,forestType,canopy};
 }

@@ -602,6 +602,25 @@ function sampleLeaf() {
     views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail}};
 }
 
+test('the forest opens through gaps in the crowns at fixed ground positions',()=>{
+  const {globe}=makeEarth.onEarth(sampleLeaf());
+  const p=globe.position(-122,47),w=128,h=64,pixel=.025;
+  function mask(depth,shift=0) {
+    const bounds={w,h,pixel,x0:p.x+(shift-w/2)*pixel,y0:p.y-h*pixel/2,dx:pixel,dy:pixel};
+    const row=globe.land.prepare(bounds,p,false,depth),data=new Uint8ClampedArray(w*h*4);
+    for(let j=0;j<h;j++) row(data,j,bounds.y0+(j+.5)*pixel);
+    return data.filter((_,i)=>i%4===3);
+  }
+  const opaque=mask(0),part=mask(.5),pan=mask(.5,1),closer=mask(.7),clear=mask(1);
+  assert.ok(Math.max(...part)-Math.min(...part)>100);
+  for(let i=0;i<part.length;i++) {
+    assert.equal(opaque[i],255);
+    assert.ok(part[i]>=closer[i]);
+    assert.equal(clear[i],0);
+    if(i%w) assert.equal(part[i],pan[i-1]);
+  }
+});
+
 test('each landscape has a drawing at every scale and only complete maps go to the worker',()=>{
   const {onEarth,landscapeViews}=makeEarth;
   const scene=onEarth(sampleLeaf());
