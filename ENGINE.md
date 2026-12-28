@@ -41,6 +41,15 @@ the plant is visible. Keep that origin for subsequent frames of the gesture.
 The terrain raster draws the plant after each blit, including the deferred
 high-resolution pass. Otherwise that pass would erase the plant.
 
+The distant field and the close-up share a planting grid. The raster
+samples the distance to the nearest stalk. At closer scales `tree.js`
+enumerates the visible grid positions and draws a rosette at each one.
+The row and column select its shape and small displacement. For forest
+the local stand uses a staggered grid with three cached crown shapes.
+Drawing and picking both translate the viewport into each plant's frame.
+A camera retains its nearby stand through a short excursion above the
+canopy. A return from farther away can generate a different stand.
+
 The large map chooses a setting. Within a setting the visible materials
 can vary from point to point. Usually the hard part is deciding which
 physical features have to survive a transition. A photograph can supply

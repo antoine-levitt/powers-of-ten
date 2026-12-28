@@ -59,7 +59,14 @@ class Camera {
       const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
       const t=globe.curvature(this.pixel);
       if(t) this.centre=globe.offset(globe.absolute(anchor),dx,dy,true,t);
-      else this.centre=globe.place(anchor,dx,dy,this.pixel,this.centre.site);
+      else this.centre=globe.place(anchor,dx,dy,this.pixel,this.centre.site ?? this.lastPlot);
+      // Keep one nearby stand through a zoom reversal. A different
+      // camera (including a search preview) has its own independent plot.
+      if(this.centre.site?.habitat) this.lastPlot=this.centre.site;
+      else if(this.lastPlot) {
+        const p=globe.absolute(this.centre);
+        if(t || Math.hypot(p.x-this.lastPlot.x,p.y-this.lastPlot.y)>100) this.lastPlot=null;
+      }
       return;
     }
     const min=extent?.min ?? {x:0,y:0},max=extent?.max ?? {x:width,y:height};

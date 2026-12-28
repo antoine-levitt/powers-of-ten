@@ -7,7 +7,7 @@ function youngTree(site,relative,leaf,crop=false) {
   const crown=scene('tree','Young tree','Forest');
   const shoot=scene('shoot','Leafy shoot','Forest','Young tree');
   const litter=scene('litter','Leaf litter','Forest','Forest floor');
-  const soil=scene('soil','Soil','Forest','Leaf litter');
+  const soil=crop?scene('soil','Soil','Earth','Farmland'):scene('soil','Soil','Forest','Leaf litter');
   const tau=Math.PI*2;
   const period=1.28;
   let seed=8731;
@@ -53,10 +53,15 @@ function youngTree(site,relative,leaf,crop=false) {
     }
     list.push(bladeAt(along(1),a+Math.PI/2,tone+1));
   }
-  function grow(list) {
+  const tipAngle=.47;
+  const tipPose=at({x:0,y:0},tipAngle,leaf.views.magnesium().target);
+  const stalk=tipPose.world(base.x,base.y);
+  function grow(list,variant=0) {
     const root={x:-.11,y:.15};
-    if(!crop) for(let i=0;i<7;i++) {
-      const a=(i-.5)*tau/7+.24*(rand()-.5),length=.51+.19*rand();
+    const limbs=7-variant;
+    if(!crop) for(let i=0;i<limbs;i++) {
+      const a=(i-.5)*tau/limbs+variant*.83+.24*(rand()-.5);
+      const length=.51+.19*rand()-variant*.082;
       const limb=segment(list,root,polar(root,a,length),42,11,125*(rand()-.5));
       for(let j=0;j<5;j++) {
         const angle=a+(j===4?0:(j%2?1:-1)*(.78+rand()*.39));
@@ -64,30 +69,71 @@ function youngTree(site,relative,leaf,crop=false) {
         const fork=segment(list,start,polar(start,angle,.21+rand()*.068),13,4,50*(rand()-.5));
         const tone=(rand()*4)|0;
         for(const [t,b] of [[.28,-1],[.5,1],[.78,-.72],[1,.29]]) {
-          spray(list,fork(t),angle+b+rand()*.38-.19,.112+.065*rand(),tone);
+          if(!variant || rand()>.12*variant)
+            spray(list,fork(t),angle+b+rand()*.38-.19,.112+.065*rand(),tone);
         }
       }
     }
     // A shoot above the central fork places an actual leaf over the
     // view centre. Zooming there reaches the same chlorophyll as the leaf view.
-    const tip=bladeAt({x:0,y:0},.47,4,false,leaf.views.magnesium().target);
-    const stalk=tip.pose.world(base.x,base.y);
+    const tip=bladeAt({x:0,y:0},tipAngle,4,false,leaf.views.magnesium().target);
     if(crop) {
-      // Rows of young plants, with the same leaf geometry at every scale.
-      for(let i=-4;i<=4;i++) for(let j=-10;j<=10;j++) {
-        if(!i && !j) continue;
-        const u=.4*i+.025*(rand()-.5),v=.152*j+.048*(rand()-.5);
-        const p={x:stalk.x+.946*v-.324*u,y:stalk.y+.324*v+.946*u};
-        const phase=rand()*tau;
-        for(let l=0;l<8;l++) list.push(bladeAt(p,phase+l*2.4,1+(rand()*5|0)));
-      }
-      for(let j=0;j<7;j++) list.push(bladeAt(stalk,.47+(j+1)*tau/8,1+j%5));
+      // A few reusable rosettes retain the same physical blade size.
+      for(let j=0;j<7;j++) list.push(bladeAt(stalk,tipAngle+(j+1)*tau/8,1+j%5));
       list.push(tip);
       return;
     }
     const along=segment(list,root,stalk,7,2.4,-12);
     for(let i=0;i<6;i++) list.push(bladeAt(along(.14+i*.145),.64+(i%2?.95:-.95),1+i%5));
     list.push(tip);
+  }
+  // Move the viewport into each plant's frame. Inspection, tissue
+  // clipping and both shadow passes visit the same plants in paint order.
+  const varieties=[];
+  function grove(p,a,b,visit) {
+    // Only the worldwide sample extends into a stand of saplings.
+    // The named specimen has a clearing reserved for its litter.
+    if(!p.site?.habitat) return visit(tree,p);
+    const pitch=1.84,w=a+1.6,h=b+1.65;
+    for(let j=Math.ceil((p.y-h)/pitch);j*pitch<=p.y+h;j++) {
+      const shift=(j&1)*.5;
+      for(let i=Math.ceil((p.x-w)/pitch-shift);(i+shift)*pitch<=p.x+w;i++) {
+        if(!i && !j) continue;
+        const code=terrain.hash(i,j);
+        const x=(i+shift)*pitch+((code&255)-128)*.003;
+        const y=j*pitch+((code>>>8&255)-128)*.003;
+        const q={x:p.x-x,y:p.y-y};
+        if(Math.abs(q.x)>a+1.27 || Math.abs(q.y-.15)>b+1.27) continue;
+        const id=(code>>>16)%3;
+        if(!varieties[id]) {
+          const saved=seed;
+          seed=8731+id*173;
+          const list=[];
+          grow(list,id);
+          seed=saved;
+          indexCrown(list);
+          varieties[id]=list;
+        }
+        visit(varieties[id],q);
+      }
+    }
+    // The focal tree grows above its neighbours.
+    if(Math.abs(p.x)<a+1.27 && Math.abs(p.y-.15)<b+1.27) visit(tree,p);
+  }
+  function plants(p,a,b,visit) {
+    if(!crop) return grove(p,a,b,visit);
+    const {cs,sn,pitch,spacing,i,j}=p.site.rows;
+    const u=p.x*cs+p.y*sn,v=p.y*cs-p.x*sn;
+    const w=a+.11,h=b+.11;
+    const du=Math.abs(cs)*w+Math.abs(sn)*h,dv=Math.abs(sn)*w+Math.abs(cs)*h;
+    for(let m=Math.ceil((v-dv)/spacing);m*spacing<=v+dv;m++) {
+      for(let n=Math.ceil((u-du)/pitch);n*pitch<=u+du;n++) {
+        const x=p.x-cs*n*pitch+sn*m*spacing,y=p.y-sn*n*pitch-cs*m*spacing;
+        if(Math.abs(x)>w || Math.abs(y)>h) continue;
+        const code=plantHash(n+i,m+j);
+        visit(varieties[code%varieties.length],{x:x-plantShift(code),y:y-plantShift(code>>>8)});
+      }
+    }
   }
   function object(list,field,x,y,r) {
     const pose=placement(x,y,rand()*tau,.001);
@@ -199,17 +245,31 @@ function youngTree(site,relative,leaf,crop=false) {
   let tree,ground,probe;
   // Label layout probes many points per frame. Bin the crown once,
   // preserving paint order within each bin for overlapping leaves.
-  const bins=new Map(),bin=x=>Math.floor(x*10);
+  const crowns=new Map(),bin=x=>Math.floor(x*10);
   const key=(i,j)=>i+64*j;
   function prepare() {
     if(tree) return;
     probe=document.createElement('canvas').getContext('2d');
     tree=[];ground=[];
     grow(tree);scatter(ground);
+    varieties.push(tree);
+    if(crop) {
+      for(let i=1;i<12;i++) {
+        const leaves=[];
+        for(let l=0;l<8;l++) leaves.push(bladeAt(stalk,i*.55+l*2.4+.22*rand(),1+(rand()*5|0)));
+        varieties.push(leaves);
+      }
+      for(const list of varieties) crowns.set(list,{});
+    } else indexCrown(tree);
+    for(const o of ground) o.fallen=true;
+  }
+  function indexCrown(list) {
+    const bins=new Map();
+    crowns.set(list,{bins,limbs:list.filter(o=>o.width>=10)});
     // Keep the forks behind the blades. A fork drawn over a neighbouring
     // leaf can look as if the stem grows out of the middle of that leaf.
-    tree.sort((a,b)=>(a.field==='blade')-(b.field==='blade'));
-    for(const o of tree) {
+    list.sort((a,b)=>(a.field==='blade')-(b.field==='blade'));
+    for(const o of list) {
       for(let i=bin(o.x-o.radius);i<=bin(o.x+o.radius);i++)
         for(let j=bin(o.y-o.radius);j<=bin(o.y+o.radius);j++) {
           const id=key(i,j);
@@ -217,7 +277,6 @@ function youngTree(site,relative,leaf,crop=false) {
           bins.get(id).push(o);
         }
     }
-    for(const o of ground) o.fallen=true;
   }
   const visible=(o,p,w,h)=>Math.abs(o.x-p.x)<=w+o.radius && Math.abs(o.y-p.y)<=h+o.radius;
   function tiles(p,w,h,visit) {
@@ -232,9 +291,13 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   function pick(p) {
     prepare();
-    const o=bins.get(key(bin(p.x),bin(p.y)))?.findLast(o=>visible(o,p,0,0) && contains(o,p));
-    if(o) return {o,p};
     let found;
+    plants(p,0,0,(list,q)=>{
+      const objects=crop?list:crowns.get(list).bins.get(key(bin(q.x),bin(q.y)));
+      const o=objects?.findLast(o=>visible(o,q,0,0) && contains(o,q));
+      if(o) found={o,p:q};
+    });
+    if(found) return found;
     tiles(p,0,0,q=>{
       const o=ground.findLast(o=>visible(o,q,0,0) && contains(o,q));
       if(o) found={o,p:q};
@@ -285,12 +348,12 @@ function youngTree(site,relative,leaf,crop=false) {
   }
   function context(px,point,span,sample) {
     const p=local(point);
-    if(crop && span>.14) return scene('farm','Farmland','Earth');
     if(span>.53 && Math.hypot(p.x,p.y)<1.17) return crown;
     const {o}=pick(p);
+    if(span>.53 && o && !o.fallen) return crown;
     if(o?.field==='cone' && span<.13 && span>=.006) return scene('cone','Pine cone','Forest','Leaf litter');
-    if(crop && (!o || o.fallen) && px>42e-6) return scene('farm','Farmland','Earth');
-    if(px>=.00011) return o && !o.fallen ? (crop?scene('farm','Farmland','Earth'):shoot) : litter;
+    if(crop && px>=.00011) return scene('cropRows','Crop rows','Earth','Farmland');
+    if(px>=.00011) return o && !o.fallen ? shoot : litter;
     if(!sample) sample=inspect(point,px,leaf.stage(px));
     if(o?.field==='blade') {
       const parent=leaf.context({pixel:px,w:span/px,h:span/px,z:0},sample);
@@ -340,8 +403,13 @@ function youngTree(site,relative,leaf,crop=false) {
       for(const o of ground) if((o.field==='acorn' || o.field==='cone' || o.field==='needle') && visible(o,q,c.w*c.pixel/2,c.h*c.pixel/2))
         yield {x:c.centre.x+(o.x-q.x),y:c.centre.y+(o.y-q.y),site:c.centre.site};
     }
-    for(const o of tree) if(o.width>=10 && visible(o,p,c.w*c.pixel/2,c.h*c.pixel/2))
-      yield {x:c.centre.x+(o.x-p.x),y:c.centre.y+(o.y-p.y),site:c.centre.site};
+    if(crop) return;
+    const anchors=[],w=c.w*c.pixel/2,h=c.h*c.pixel/2;
+    plants(p,w,h,(list,q)=>{
+      for(const o of crowns.get(list).limbs) if(visible(o,q,w,h))
+        anchors.push({x:c.centre.x+(o.x-q.x),y:c.centre.y+(o.y-q.y),site:c.centre.site});
+    });
+    yield* anchors;
   }
 
   // A small palette of botanical drawings shares the blade's traced
@@ -453,23 +521,24 @@ function youngTree(site,relative,leaf,crop=false) {
     }
     return earth=c;
   }
-  let overview,canopy;
+  let overview,transitionLayer;
   // At crown scale most leaves are only a few pixels wide. Composite
   // them once, then pan and zoom the whole crown as a single drawing.
-  function crownImage() {
-    if(canopy) return canopy;
+  function crownImage(list) {
+    const entry=crowns.get(list);
+    if(entry.image) return entry.image;
     const c=document.createElement('canvas'),g=c.getContext('2d');
-    const n=c.width=c.height=1280;
-    const centre={x:0,y:.15};
-    for(const o of tree) drawItem(g,o,centre,n/2.56,n,n,0,0);
+    const n=c.width=c.height=crop?128:896;
+    const centre=crop?stalk:{x:0,y:.15},span=crop ? .144 : 2.56;
+    for(const o of list) drawItem(g,o,centre,n/span,n,n,0,0);
     const mask=document.createElement('canvas'),m=mask.getContext('2d');
     mask.width=mask.height=n/2;
     m.drawImage(c,0,0,n/2,n/2);
     m.globalCompositeOperation='source-in';m.fillStyle='#372f26';m.fillRect(0,0,n/2,n/2);
-    return canopy={leaves:filteredImage(c),shadow:filteredImage(mask),centre};
+    return entry.image={leaves:filteredImage(c),shadow:filteredImage(mask),centre,span};
   }
   function macro(c,p,step,pixel,w,h,{ground=1,foliage=1}={}) {
-    const k=1/step,a=w*step/2,b=h*step/2;
+    const k=1/step;
     const far=refinement(pixel,.0006,.004);
     const real=refinement(1/pixel,4600,23000);
     if(ground) {
@@ -478,25 +547,42 @@ function youngTree(site,relative,leaf,crop=false) {
       groundLayer(c,p,k,pixel,w,h,real,far);
       c.restore();
     }
-    const offset=.014+far*.027;
-    if(!crop && step>=.002) {
-      const {leaves,shadow,centre}=crownImage(),width=2.56*k;
-      const x=w/2+(centre.x-p.x)*k-width/2,y=h/2+(centre.y-p.y)*k-width/2;
-      c.globalAlpha=.17*foliage;
-      c.drawImage(shadow(width),x+offset*k,y+offset*1.35*k,width,width);
-      c.globalAlpha=foliage;
-      c.drawImage(leaves(width),x,y,width,width);
-      return;
+    const offset=crop ? .005+far*.007 : .014+far*.027;
+    const cached=crop ? refinement(step,.001,.00155) : refinement(step,.0016,.00245);
+    // Interpolate complete composites. Fading the blades individually
+    // would expose the hidden branches and darken overlapping shadows.
+    if(cached>0 && cached<1) {
+      transitionLayer??=document.createElement('canvas');
+      if(transitionLayer.width!==w || transitionLayer.height!==h) {
+        transitionLayer.width=w;transitionLayer.height=h;
+      }
+      const g=transitionLayer.getContext('2d');
+      g.globalAlpha=1;
+      g.drawImage(c.canvas,0,0);
+      drawPlants(g,p,k,w,h,offset,real,foliage,true);
+      drawPlants(c,p,k,w,h,offset,real,foliage,false);
+      c.globalAlpha=cached;c.drawImage(transitionLayer,0,0);
+    } else {
+      transitionLayer=null;
+      drawPlants(c,p,k,w,h,offset,real,foliage,cached===1);
     }
+    c.globalAlpha=1;
+  }
+  function drawPlants(c,p,k,w,h,offset,real,foliage,cached) {
+    const a=w/(2*k),b=h/(2*k);
     for(const shadow of [offset,0]) {
       c.globalAlpha=foliage*(shadow ? .17 : 1);
-      for(const o of tree) if(visible(o,p,a+shadow*1.4,b+shadow*1.4)) {
-        if(crop && foliage<1) {
-          const fade=1-refinement(Math.hypot(o.x,o.y),.85,1.58);
-          c.globalAlpha=foliage*(shadow?.17:1)*(fade+(1-fade)*foliage);
+      const aw=a+shadow*1.4,bh=b+shadow*1.4;
+      plants(p,aw,bh,(list,q)=>{
+        if(cached) {
+          const image=crownImage(list),width=image.span*k;
+          const x=w/2+(image.centre.x-q.x+shadow)*k-width/2;
+          const y=h/2+(image.centre.y-q.y+shadow*1.35)*k-width/2;
+          c.drawImage((shadow?image.shadow:image.leaves)(width),x,y,width,width);
+          return;
         }
-        drawItem(c,o,p,k,w,h,shadow,real);
-      }
+        for(const o of list) if(visible(o,q,aw,bh)) drawItem(c,o,q,k,w,h,shadow,real);
+      });
     }
     c.resetTransform();
   }
@@ -585,7 +671,7 @@ function youngTree(site,relative,leaf,crop=false) {
       layers.push({o,q,full});
     }
     tiles(p,a,b,q=>{for(const o of ground) add(o,q);});
-    for(const o of tree) add(o,p);
+    plants(p,a,b,(list,q)=>{for(const o of list) add(o,q);});
     if(!layers[0]?.full) floor.detail.paint('soil',c,view,dpr,child.section);
     for(const {o,q,full} of layers) {
       c.save();
@@ -630,5 +716,5 @@ function youngTree(site,relative,leaf,crop=false) {
     }
     c.restore();
   }
-  return {paint,context,inspect,labelAt,labels,pick,target,maxLabelPixel:.012};
+  return {paint,context,inspect,labelAt,labels,pick,target,stalk,maxLabelPixel:.012};
 }

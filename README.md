@@ -78,8 +78,11 @@ image used on the globe. `landscape.js` combines these inputs with latitude
 and procedural variation. Field boundaries, tree crowns, snow, streets and
 buildings are invented. The colour rules can mistake grass for crops and
 bare ground for desert. Local scenes reuse representative materials.
-Rows of young plants in the fields and a branching tree in the forest
-both lead into the leaf model. Snow shows H₂O molecules without an
+The [crop rows](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cropRows)
+and [saplings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-saplings)
+both lead into the leaf model.
+At close range you can pan from one plant to another. The spacing
+between crop rows is 40 cm in the model. Snow shows H₂O molecules without an
 ice lattice. The Fontainebleau woodland and Namib shore have their own
 examples. Close-up textures can repeat, with a narrow overlap at the edges.
 

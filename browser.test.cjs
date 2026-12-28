@@ -1646,3 +1646,72 @@ test('procedural cone retains its scales through zoom and opens into wood tissue
   assert.deepEqual(topics.slice(3),['coneScale','cone']);
   assert.deepEqual(errors,[]);
 });
+
+test('neighbouring plants survive pans, an overview detour and zooms into leaf tissue',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-farm');
+  await page.waitForSelector('#stage span:text-is("Farmland")');
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene),g=scene.globe;
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+    canvas.width=canvas.height=215;c.resize(215,215);
+    function at(p,px) {
+      c.place(p,c.middle,Math.log10(c.base/px));
+      draw.drawTo(ctx,c.viewport,1);
+      return scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    }
+    const results=[];
+    for(const key of ['farm','woodland']) {
+      const {target}=atlasIndex.find(e=>e.topic===key).view(scene,c);
+      const overview=at(target,.009);
+      const {site}=c.centre;
+      if(key==='farm') {
+        const {axis,start,end}=overview.measure;
+        if(Math.abs(end-start-.4)>1e-8 || Math.abs(axis.x*site.rows.cs+axis.y*site.rows.sn)>1e-8)
+          throw Error('row measurement');
+      }
+      // A tiny zoom either side of the cached crown must not change
+      // lighting or expose the branches under overlapping blades.
+      const boundary=key==='farm'?.00125:.002;
+      at(target,boundary*1.00001);
+      const far=ctx.getImageData(0,0,215,215).data;
+      at(target,boundary*.99999);
+      const near=ctx.getImageData(0,0,215,215).data;
+      let jump=0;
+      for(let i=0;i<far.length;i++) jump+=Math.abs(far[i]-near[i]);
+      if(jump/far.length>1) throw Error('abrupt transition in '+key);
+      // Find a blade far outside the original plant, then zoom into
+      // its own chlorophyll. An offset detached from the plant fails here.
+      const model=g.models[g.kind(c.centre)],mg=scene.views.magnesium().target;
+      let point;
+      for(let x=3.4;x<5.6 && !point;x+=.02) for(let y=-1;y<1;y+=.02) {
+        const {o,p}=model.pick({x,y,site});
+        if(o?.field!=='blade' || o.fallen) continue;
+        const q=o.pose.world(mg.x,mg.y);
+        const probe={x:x+(q.x-p.x),y:y+(q.y-p.y),site};
+        if(model.pick(probe).o===o) {point=probe;break;}
+      }
+      if(!point) throw Error('no neighbouring leaf in '+key);
+      const hit=at(point,.00018);
+      const before=ctx.getImageData(0,0,215,215).data;
+      const atom=at(point,1e-12);
+      const world=g.absolute(point);
+      at(target,.06);
+      at(world,.00018);
+      const after=ctx.getImageData(0,0,215,215).data;
+      let delta=0;
+      for(let i=0;i<before.length;i++) delta+=Math.abs(before[i]-after[i]);
+      if(delta/before.length>1) throw Error('changed plant in '+key);
+      results.push([key,hit.topic,atom.topic]);
+    }
+    return results;
+  });
+  assert.deepEqual(results,[['farm','blade','pigmentMg'],['woodland','blade','pigmentMg']]);
+  assert.deepEqual(errors,[]);
+});

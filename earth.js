@@ -96,6 +96,7 @@ const treeViews=[
   ['shoot','Leafy shoot',.195,'leaf stem leaves branch'],
   ['litter','Leaf litter',.285,'procedural forest floor fallen leaves acorn moss']
 ];
+const fieldSite=[-93.5,42],forestSite=[-60,-2];
 const landscapeViews=[
   ['shore','Sandy shore',...namib,.083,'Namib coast Namibia beach waves surf sea foam'],
   ['pool','Tide pool',...namib,.015,'beach pool tidepool tides salt evaporation',8.5],
@@ -106,11 +107,13 @@ const landscapeViews=[
   ['dune','Sand dune',4,24,.36,'dunes slip face windward'],
   ['ripple','Wind ripples',4,24,.00095,'ripple crest trough'],
   ['duneGrain','Quartz sand',4,24,.0000037,'grain sand grains'],
-  ['farm','Farmland',-93.5,42,39,'agriculture agricultural fields crops Iowa'],
+  ['farm','Farmland',...fieldSite,39,'agriculture agricultural fields crops Iowa'],
+  ['cropRows','Crop rows',...fieldSite,.0062,'plants planting row spacing field agriculture'],
   ['snow','Snowfield',-43,72,8,'snow Greenland ice sheet frozen'],
   ['city','City',2.35,48.86,1.1,'Paris urban buildings'],
   ['concrete','Concrete',2.35,48.86,.00012,'roof aggregate cement'],
-  ['woodland','Forest',-60,-2,2,'woodland trees Amazon']
+  ['woodland','Forest',...forestSite,2,'woodland trees Amazon'],
+  ['saplings','Saplings',...forestSite,.0066,'grove forest young trees']
 ];
 
 function onEarth(leaf,sheet,procedural=true) {
@@ -121,7 +124,8 @@ function onEarth(leaf,sheet,procedural=true) {
   }));
   const regions=earthViews.map(([topic,title])=>({topic,title,layers:[]}));
   terrainAt??=decodeCover(coverRuns);
-  const land=landscapes(globe,terrainAt,landTones);
+  const crop=youngTree(null,relative,leaf,true);
+  const land=landscapes(globe,terrainAt,landTones,globe.position(...fieldSite),crop.stalk);
   const distance=p=>Math.hypot(p.x-origin.x,p.y-origin.y);
   const absolute=p=>p.site ? {x:p.site.x+(p.x-p.site.focus.x),y:p.site.y+(p.y-p.site.focus.y)} : p;
   function relative(p,site) {
@@ -148,7 +152,8 @@ function onEarth(leaf,sheet,procedural=true) {
     // then resolve in the same position throughout a zoom or a reversal.
     // A continuous pinch can still carry its original world-space
     // anchor after the camera has crossed into specimen coordinates.
-    if(px<.032 && current?.habitat && !anchor.site && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
+    if(px<.032 && current?.habitat && !anchor.site &&
+       Math.hypot(anchor.x-current.x,anchor.y-current.y)<100 && kind(anchor)===current.habitat)
       anchor=relative(anchor,current);
     if(px<.032 && anchor.site?.habitat)
       return {x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
@@ -156,14 +161,18 @@ function onEarth(leaf,sheet,procedural=true) {
       const habitat=kind(anchor);
       if(habitat==='wood' || habitat==='farm') {
         const site={x:anchor.x,y:anchor.y,kind:'wood',habitat,focus:{x:0,y:0}};
-        return {x:-dx,y:-dy,site};
+        if(habitat==='farm') {
+          site.rows=land.planting(anchor);
+          site.x=site.rows.x;site.y=site.rows.y;
+        }
+        return {x:anchor.x-site.x-dx,y:anchor.y-site.y-dy,site};
       }
     }
     if(px>=.003) {
       const q=absolute(anchor);
       return {x:q.x-dx,y:q.y-dy};
     }
-    if(!anchor.site && current && kind(anchor)===current.kind && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
+    if(!anchor.site && current && !current.habitat && kind(anchor)===current.kind && Math.hypot(anchor.x-current.x,anchor.y-current.y)<100)
       anchor=relative(anchor,current);
     const p={x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
     if(p.site || distance(p)<.18) return p;
@@ -201,11 +210,13 @@ function onEarth(leaf,sheet,procedural=true) {
     return refinement(px,low,low*7);
   }
   const dunes=sandSea(globe.position(4,24),absolute,leaf.floor?.detail);
-  const models={shore:sandyShore(shore,relative,leaf.floor?.detail),tree:youngTree(tree,relative,leaf),crop:youngTree(tree,relative,leaf,true)};
+  const models={shore:sandyShore(shore,relative,leaf.floor?.detail),tree:youngTree(tree,relative,leaf),crop};
   if(procedural) models.desert=dunes;
   const local=(p,px)=>px<.00076 && kind(p)==='wood';
   const illustration=terrain.scene;
   const farm=illustration('farm','Farmland','Earth');
+  const cropRows=illustration('cropRows','Crop rows','Earth','Farmland');
+  const saplings=illustration('saplings','Saplings','Earth','Forest');
   const snow=illustration('snow','Snowfield','Earth');
   const sea=illustration('sea','Open sea','Earth');
   const city=illustration('city','City','Earth');
@@ -215,7 +226,8 @@ function onEarth(leaf,sheet,procedural=true) {
     const type=kind(p);
     if(type==='farm') return farm;
     if(type==='snow') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Snowfield') : snow;
-    if(p.site?.habitat && px>.005) return p.site.habitat==='farm'?farm:illustration('canopy','Forest canopy','Earth','Forest');
+    if(type==='crop' && (px>.005 || span>.14)) return cropRows;
+    if(p.site?.habitat && px>.005) return px<.014?saplings:illustration('canopy','Forest canopy','Earth','Forest');
     if(models[type]) return models[type].context(px,p,span,sample);
     if(type==='sea') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Open sea') : sea;
     if(type==='wood') {
@@ -253,6 +265,14 @@ function onEarth(leaf,sheet,procedural=true) {
     const px=-level-5;
     if(blend(p,px)<.5) return regions[region(absolute(p),px*640)];
     const type=kind(p);
+    if(type==='crop' && px>.005) {
+      const {sn,cs,spacing}=p.site.rows;
+      const axis={x:-sn,y:cs};
+      const d=(p.x-crop.stalk.x)*axis.x+(p.y-crop.stalk.y)*axis.y;
+      const start=Math.floor(d/spacing)*spacing-d;
+      return {...cropRows,observation:'Row spacing · '+Math.round(spacing*100)+' cm',
+        measure:{axis,start,end:start+spacing}};
+    }
     if(p.site?.habitat && px>.005) return landscape(p,px);
     if(models[type]) return models[type].inspect(p,px,leaf.stage(px));
     const parent=landscape(p,px);
@@ -411,7 +431,13 @@ function earthGuide(add) {
     ['Grain sizes in dune sand · Smithsonian','https://repository.si.edu/bitstream/handle/10088/20559/NASM_197937.pdf?isAllowed=y&sequence=1#page=6']);
   add('farm','Farmers divide land into fields to grow crops. Neighbouring fields can differ in colour because of the crop, the season or the time of harvest.',
     'Long rows let a tractor make fewer turns. Strips of grass, hedges and trees along field boundaries can slow runoff and provide shelter for wildlife.',
-    'We use the brightness of satellite imagery and latitude to suggest where fields might occur. Grassland can look similar. The field boundaries, crop rows and colours are invented. The close view uses a sample leaf.');
+    'We use the brightness of satellite imagery and latitude to suggest where fields might occur. Grassland can look similar. The boundaries of individual fields and the crops within them are invented.');
+  add('cropRows','Row spacing affects how much light reaches each plant and how quickly leaves cover the soil.',
+    'Two distances determine how many plants fit in a field. In this example the rows are 40 cm apart and plants in each row are about 16 cm apart. That gives about 16 plants per square metre.',
+    'The measurement runs between the centre lines of adjacent rows. Each plant uses copies of the same leaf. The spacing illustrates one planting pattern and varies in real fields.');
+  add('saplings','Saplings are young trees. In a forest they often grow in the shade of taller trees.',
+    'A gap left by a fallen tree can give several saplings enough light to grow rapidly. As their crowns spread, some overtop their neighbours and shade them again.',
+    'The model shows the young trees from above and leaves out the taller trees. Three branching patterns repeat, with small variations in the distance between trunks. The plants are examples from a temperate woodland.');
   add('snow','A snowfield is a continuous expanse of snow. Wind moves loose snow across the surface and builds long ridges.',
     'Fresh snow contains many small ice crystals separated by air. Light scatters repeatedly at their surfaces, which makes the snow appear white. Under the weight of later snowfalls, the spaces between grains can shrink and the snow can turn to ice.',
     'Bright regions in the satellite image suggest snow or ice. The ridges, shadows and rounded grains are invented. The molecular view illustrates H₂O and omits the crystal structure of ice.');
@@ -423,7 +449,7 @@ function earthGuide(add) {
     'The microscopic view follows a quartz grain in the aggregate. Cement paste has a different composition and structure.');
   add('woodland','A forest is a community of trees and the organisms that live among them.',
     'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',
-    example+' The darker parts of the satellite image tend to become forest. The tree crowns are invented. One temperate woodland represents the close view even in other climates.');
+    example+' The darker parts of the satellite image tend to become forest. The tree crowns are invented. At close range we use the same temperate woodland plants in every climate.');
   add('earth','Earth is a rocky planet with oceans of liquid water and a thin atmosphere.',
     'Most of the light that reaches us from Earth is sunlight reflected by clouds, land and water. Clouds can hide large areas of the surface. Satellite images taken on different days can be combined to fill the gaps.',
     map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. Natural Earth maps approximate coasts, lakes and cities. Brightness and colour suggest areas of forest, farmland, snow and desert. Local details are invented.',marble,naturalEarth);

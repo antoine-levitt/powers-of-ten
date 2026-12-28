@@ -308,7 +308,7 @@ function planetRenderer(scene,invalidate,child) {
       // Draw the same landscape on both sides of the coordinate rebase.
       // Leaves resolve over it before the ground beneath them appears.
       const ground=1-refinement(v.pixel,.00065,.0035);
-      const foliage=1-refinement(v.pixel,.002,type==='crop'?.009:.025);
+      const foliage=1-refinement(v.pixel,.004,type==='crop' ? .009 : .025);
       const plants=()=>globe.models[type].paint(c,v,dpr,p,1,moving,child,{ground,foliage});
       if(ground<1) globe.land.paint(c,v,dpr,globe.absolute(p),1,moving,foliage?plants:null);
       else plants();

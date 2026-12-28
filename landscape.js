@@ -1,7 +1,13 @@
 // A coarse satellite signal, a land/water/urban mask and a local drawing
 // in metres. Only the first two come from a map. All smaller shapes are
 // invented. The same sampler drives the picture and the point inspector.
-function landscapes(globe,cover,tones) {
+function plantHash(i,j) {
+  return i===0 && j===0 ? 0 : terrain.hash(i,j);
+}
+function plantShift(h) {
+  return h ? ((h&255)-127.5)*.00008 : 0;
+}
+function landscapes(globe,cover,tones,fieldOrigin,stalk) {
   const {hash,noise,clip,ease,fraction}=terrain;
   const samples=new Uint8Array(1080*540);
   const bytes=atob(tones);
@@ -72,9 +78,39 @@ function landscapes(globe,cover,tones) {
   const crops=[[172,184,80],[214,185,103],[136,157,63],[191,159,92],[113,146,69],
     [219,199,124],[151,169,74],[174,137,80],[204,177,89],[131,164,89]];
   const roofs=[[209,146,102],[191,107,76],[219,208,184],[233,187,127],[151,167,173],[177,180,167]];
+  // Field boundaries meander. The planting lines inside each field
+  // are straight. Both the raster and the individual leaves use metres
+  // in the same frame so the gaps between plants stay put.
+  function plot(x,y,q) {
+    const u=.946*x+.324*y+165*noise(x/1230,y/1230)+680*noise(x/5300,y/5300);
+    const v=.946*y-.324*x+160*noise(x/1450+5,y/1450)+780*noise(x/4100,y/4100);
+    const a=Math.floor(u/1010),d=Math.floor(v/784),h=hash(a,d);
+    const m=1+(h&3),n=1+((h>>>2)&3);
+    const s=u*m/1010,t=v*n/784;
+    const code=hash(Math.floor(s)^h,Math.floor(t));
+    q.u=u;q.v=v;q.code=code;
+    q.border=Math.min((.5-Math.abs(fraction(s)-.5))*1010/m,(.5-Math.abs(fraction(t)-.5))*784/n);
+  }
+  const ca=Math.cos(.33),sa=Math.sin(.33),spacing=.4,pitch=.156;
+  function rows(x,y,q) {
+    const turn=q.code&32;
+    const cs=turn?-sa:ca,sn=turn?ca:sa;
+    const dx=x-fieldOrigin.x,dy=y-fieldOrigin.y;
+    q.cs=cs;q.sn=sn;
+    q.i=(cs*dx+sn*dy)/pitch;
+    q.j=(cs*dy-sn*dx)/spacing;
+  }
+  function planting(p) {
+    const q={};
+    plot(p.x,p.y,q);rows(p.x,p.y,q);
+    const i=Math.round(q.i),j=Math.round(q.j);
+    const a=(i-q.i)*pitch,b=(j-q.j)*spacing;
+    return {i,j,cs:q.cs,sn:q.sn,pitch,spacing,
+      x:p.x+q.cs*a-q.sn*b,y:p.y+q.sn*a+q.cs*b};
+  }
   function prepare({w,x0,dx,pixel},centre) {
     const fade=(a,b)=>1-refinement(pixel,a,b);
-    const plots=fade(65,400),hedges=fade(2,12),rows=fade(.11,.54),plants=fade(.018,.19);
+    const plots=fade(65,400),hedges=fade(2,12),furrows=fade(.055,.32),plants=fade(.012,.068);
     const blocks=fade(8,50),houses=fade(2.5,15),detail=fade(.35,4),districts=fade(95,530);
     const crowns=fade(1,6),leaves=fade(.14,1.9);
     const slopes=[5200,1100,240,54,11,2.4,.51,.11,.023,.005,.001,.0002]
@@ -83,6 +119,7 @@ function landscapes(globe,cover,tones) {
     const q={relief:0};
     const ice=fade(.000014,.00016);
     const curvature=globe.curvature(pixel);
+    const distantPlant=refinement(pixel,.004,.009);
     const shoots=fade(.06,.56),tips=fade(.008,.075);
     return (data,j,rowY)=>{
       for(let i=0,k=j*w*4;i<w;i++,k+=4) {
@@ -132,26 +169,26 @@ function landscapes(globe,cover,tones) {
         } else if(type===4) {
           // Different subdivisions, planting directions and crop colours
           // within each kilometre-scale group of fields.
-          const u=.946*x+.324*y+165*noise(x/1230,y/1230)+680*noise(x/5300,y/5300);
-          const v=.946*y-.324*x+160*noise(x/1450+5,y/1450)+780*noise(x/4100,y/4100);
-          const a=Math.floor(u/1010),d=Math.floor(v/784),h=hash(a,d);
-          const m=1+(h&3),n=1+((h>>>2)&3);
-          const s=u*m/1010,t=v*n/784;
-          const code=hash(Math.floor(s)^h,Math.floor(t));
+          plot(x,y,q);
+          const {u,v,code,border}=q;
           const crop=crops[code%10];
           r=mix(166,crop[0],plots);g=mix(158,crop[1],plots);b=mix(79,crop[2],plots);
-          const border=Math.min((.5-Math.abs(fraction(s)-.5))*1010/m,(.5-Math.abs(fraction(t)-.5))*784/n);
           const along=code&32?u:v,across=code&32?v:u;
           l+=plots*7*noise(u/23,v/34);
           l+=hedges*8*Math.sin(along*.42);
-          if(rows) {
-            const row=along*1.25,strip=2*Math.abs(fraction(row)-.5);
-            const canopy=clip(1.43-strip*1.6+plants*.57*noise(along*7,across*6));
-            r=mix(r,135-59*canopy,rows);
-            g=mix(g,92+51*canopy,rows);
-            b=mix(b,55-11*canopy,rows);
-            l+=rows*(17*noise(along*2,across*1.3)+plants*15*Math.sin(across*17));
-            if(plants) l+=plants*45*noise(along*11,across*11);
+          if(furrows) {
+            rows(x-stalk.x,y-stalk.y,q);
+            const i=Math.round(q.i),j=Math.round(q.j);
+            const h=plantHash(i,j),dx=plantShift(h),dy=plantShift(h>>>8);
+            const a=(q.i-i)*pitch-q.cs*dx-q.sn*dy;
+            const acrossRow=(q.j-j)*spacing+q.sn*dx-q.cs*dy;
+            const strip=2*Math.abs(q.j-j);
+            const tuft=clip(1.55-480*(a*a+acrossRow*acrossRow))*distantPlant;
+            const canopy=mix(clip(1.13-strip*1.35),tuft,plants);
+            r=mix(r,147-70*canopy,furrows);
+            g=mix(g,104+46*canopy,furrows);
+            b=mix(b,67-15*canopy,furrows);
+            l+=furrows*(13*noise(along*2,across*1.3)+plants*27*noise(x*11,y*11));
           }
           if(border<4+pixel && pixel<20) {
             const f=clip((4+pixel*.5-border)/Math.max(.5,pixel))*Math.min(1,4/pixel);
@@ -239,5 +276,5 @@ function landscapes(globe,cover,tones) {
     const draw=overlay ? backdrop : render;
     draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p),overlay);
   }
-  return {kind,paint};
+  return {kind,paint,planting};
 }
