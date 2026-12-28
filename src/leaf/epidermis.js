@@ -170,11 +170,19 @@ function leafRenderer(canvas,scene,invalidate) {
       if(level<2) return;
       field ??=cytoplasmField(ctx,viewport,dpr);
       const {pattern,matrix}=field;
-      pattern.setTransform(ctx.getTransform().inverse().multiply(matrix));
       ctx.save();
       ctx.globalAlpha=fade(110,290);
-      if(width) stroke(path,width,pattern);
-      else fill(path,pattern);
+      if(path) {
+        pattern.setTransform(ctx.getTransform().inverse().multiply(matrix));
+        stroke(path,width,pattern);
+      } else {
+        // The guard cell clip is already in device space. Keep the
+        // molecular image there too, even for reflected, rotated cells.
+        ctx.resetTransform();
+        pattern.setTransform(matrix);
+        ctx.fillStyle=pattern;
+        ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+      }
       ctx.restore();
     }
     // Resolve the wall only if this stroke reaches the viewport. In a
@@ -321,6 +329,19 @@ function leafRenderer(canvas,scene,invalidate) {
     const {inside,u,v,inPore}=locate(region.x,region.y);
     const diameter=Math.hypot(w,h);
     const inGuard=inside && diameter<9 && !touches(guard,Math.abs(u),v,diameter);
+    // At atomic scale a guard cell can span millions of pixels. When
+    // both walls are out of frame, draw the cytoplasm in screen space
+    // instead of clipping the molecular pattern to that huge path.
+    if(inGuard && level>=3 && !touches(guard,Math.abs(u),v,.63+diameter+.002)
+        && !touches(pore,u,v,.75+diameter+.002)) {
+      ctx.save();
+      paintCytoplasm();
+      ctx.lineJoin=ctx.lineCap='round';
+      ctx.setTransform(k,0,0,k,-x*k,-y*k);
+      contents(true);
+      ctx.restore();
+      return;
+    }
     const walls=new Path2D();
     for(const e of edges) if(visible(e.x,e.y,e.r)) walls.addPath(e.edge);
     const nearWall=!inGuard && (diameter>12 || touches(walls,region.x,region.y,diameter+5.1));
@@ -580,8 +601,8 @@ function leafRenderer(canvas,scene,invalidate) {
         stroke(guard,3.8,'#cef6454f');
         stroke(guard,2.4,'#529e3982');
         stroke(guard,1.4,'#246c37a8');
-        paintCytoplasm(guard);
-        stroke(guard,.81,'#093d32');
+        paintCytoplasm();
+        if(level<3) stroke(guard,.81,'#093d32');
         stroke(guard,.63,'#f3fa9a');
         stroke(guard,.37,'#89b44c');
         stroke(guard,.16,'#376f3b');
@@ -593,8 +614,10 @@ function leafRenderer(canvas,scene,invalidate) {
       ctx.clip(pore);
       drawAir(ctx,viewport,dpr);
       ctx.restore();
-      stroke(pore,1.18,'#154b3085');
-      stroke(pore,.87,'#0a4637');
+      if(level<3) {
+        stroke(pore,1.18,'#154b3085');
+        stroke(pore,.87,'#0a4637');
+      }
       stroke(pore,.75,'#879c44');
       stroke(pore,.54,'#e7f078');
       stroke(pore,.32,'#a5bf54');

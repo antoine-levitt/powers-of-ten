@@ -2224,3 +2224,47 @@ test('nuclear pores span the envelope and keep distinct gaps around the full per
   assert.ok(Math.min(...gaps)>.15);
   assert.ok(Math.max(...gaps)-Math.min(...gaps)>.07);
 });
+
+test('guard cell vesicles show molecular detail beside the walls and in rotated cells',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:712},deviceScaleFactor:2,isMobile:true});
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf;
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const pixel=5.75e-12,results=[];
+    // The vesicle repeats in an 800 nm tile. These copies sit at different
+    // distances from the pore and the outer edge of the guard cell.
+    for(const dpr of [1,2]) {
+      canvas.width=390*dpr;canvas.height=712*dpr;
+      for(const [dx,dy] of [[-7822,-3543],[978,-5143],[1778,2057],[3378,-1943],[8978,-2743],[-191822,154057],[178,-5143]]) {
+        const x=scene.centre.x+dx*1e-9,y=scene.centre.y+dy*1e-9;
+        const hit=scene.inspect({x,y},3);
+        const min={x:x-195*pixel,y:y-356*pixel},max={x:x+195*pixel,y:y+356*pixel};
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.save();
+        draw.drawTo(ctx,{min,max,pixel},dpr);
+        ctx.restore();
+        const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        // A visible water layer alone also gives a nonuniform image.
+        // Sample the orange and red atoms at their picked centres.
+        for(const [atom,u,v] of [['atomP',0,.24],['atomO',-.16,.28]]) {
+          const point={x:x+u*1e-9,y:y+v*1e-9};
+          const picked=scene.inspect(point,5);
+          const i=Math.round((point.x-min.x+(picked.offsetAtom?.x ?? 0))*dpr/pixel);
+          const j=Math.round((point.y-min.y+(picked.offsetAtom?.y ?? 0))*dpr/pixel);
+          const k=4*(i+j*canvas.width);
+          const [r,g,b]=data.subarray(k,k+3);
+          const visible=r>180 && r>b+85 && (atom==='atomP'?g-b>50:g-b<50);
+          if(hit.topic!=='vesicle' || hit.layers[0]?.name!=='Guard cell' || picked.topic!==atom || !visible)
+            results.push({dx,dy,dpr,atom,topic:picked.topic,r,g,b});
+        }
+      }
+    }
+    return results;
+  });
+  assert.deepEqual(results,[]);
+});

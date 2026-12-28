@@ -7,6 +7,39 @@ function plantHash(i,j) {
 function plantShift(h) {
   return h ? ((h&255)-127.5)*.00008 : 0;
 }
+// A seamless eight-metre patch of foliage at 64 samples per metre.
+// Cache just the light falling on the leaves. Each crown supplies its
+// own colour, broad shading and offset into the patch.
+function canopyLight() {
+  const tile=new Int8Array(512*512).fill(-23);
+  let seed=384;
+  const random=()=>terrain.hash(seed++,173)/4294967296;
+  function leaf(x,y,angle,length,light) {
+    const cs=Math.cos(angle),sn=Math.sin(angle);
+    const r=length*.5,w=r*(.36+.24*random());
+    x+=r*cs;y+=r*sn;
+    for(let j=Math.floor(y-r);j<=y+r;j++) for(let i=Math.floor(x-r);i<=x+r;i++) {
+      const along=((i-x)*cs+(j-y)*sn)/r;
+      const across=((j-y)*cs-(i-x)*sn)/w;
+      if(Math.abs(across)+along*along>1) continue;
+      const side=across*(sn-cs)>0 ? 8 : -6;
+      tile[((j&511)<<9)+(i&511)]=light+side+along*6;
+    }
+  }
+  for(let i=0;i<320;i++) {
+    const x=random()*512,y=random()*512,start=random()*6.28,light=random()*27-19;
+    const count=4+Math.floor(random()*5);
+    for(let j=0;j<count;j++) {
+      const a=start+6.28*(j+random()*.6)/count,cs=Math.cos(a),sn=Math.sin(a);
+      const reach=11+random()*17;
+      for(let n=0;n<6;n++) {
+        const d=n*reach/5,angle=n===5 ? a : a+(n%2?1:-1)*(.5+random()*.65);
+        leaf(x+d*cs,y+d*sn,angle,9+random()*8,light+random()*22-9+n*2);
+      }
+    }
+  }
+  return tile;
+}
 function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
   const {hash,noise,clip,ease,fraction}=terrain;
   const samples=new Uint8Array(1080*540);
@@ -137,6 +170,7 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
       return kind;
     };
   }
+  let foliage;
   function prepare(bounds,centre,quick=false) {
     const {w,x0,dx,pixel}=bounds;
     const grid=quick && pixel<24 && pixel>.04 ? previewGrid(bounds) : null;
@@ -161,6 +195,11 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     })).filter(a=>a.weight);
     const swell=waves.reduce((n,a)=>n+a.weight,0);
     const shoots=fade(.06,.56),tips=fade(.008,.075);
+    // Resolve groups before single leaves. Fade both according to the
+    // actual raster spacing so a coarse moving preview cannot sparkle.
+    const spacing=Math.max(dx,pixel*.55);
+    const detail=(1-refinement(spacing,.035,.115))*refinement(pixel,.005,.015);
+    const groups=.76*(1-refinement(spacing,.116,.34))*refinement(pixel,.04,.13);
     return (data,j,rowY)=>{
       for(let i=0,k=j*w*4;i<w;i++,k+=4) {
         let x=x0+(i+.5)*dx,y=rowY;
@@ -272,26 +311,43 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
           if(resolveCrowns) {
             // Stagger the crowns and vary their heights and spread.
             const tuft=leaves?noise(x/1.1,y/1.1):0,branch=leaves?noise(x/2.5,y/2.5):0;
-            const v=y/7.4+noise(x/16,y/16)+leaves*.12*tuft;
-            const u=x/8.1+noise(x/19+41,y/19)+leaves*.12*branch+.5*(Math.floor(v)&1);
-            let best=-1,shade=0;
+            const spray=shoots?noise((x+.38*y)/.34,(y-.38*x)/.34)*shoots:0;
+            const tip=tips?noise((x-.61*y)/.095,(y+.61*x)/.095)*tips:0;
+            const v=y/7.4+noise(x/16,y/16)+leaves*.12*tuft+.09*spray+.07*tip;
+            const u=x/8.1+noise(x/19+41,y/19)+leaves*.12*branch+.08*tip-.05*spray+.5*(Math.floor(v)&1);
+            let best=-1,shade=0,crown=0;
             for(let yy=Math.floor(v)-1;yy<=Math.floor(v)+1;yy++) {
               const shift=.5*((Math.floor(v)&1)-(yy&1));
               for(let xx=Math.floor(u)-1;xx<=Math.floor(u)+1;xx++) {
                 const h=hash(xx,yy),a=u-shift-xx-.28-(h&255)*.0017;
                 const d=v-yy-.28-((h>>8)&255)*.0017;
                 const z=.19+(h>>>24)*.00154-a*a-d*d;
-                if(z>best) {best=z;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
+                if(z>best) {best=z;crown=h;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
               }
             }
             // Smaller tufts give the large crowns a broken edge. Keep
             // their lighting as finer scales of foliage come into view.
-            const spray=shoots?noise(x/.34,y/.34)*shoots:0;
-            const tip=tips?noise(x/.085,y/.085)*tips:0;
             const cover=clip(.5+9*best+leaves*(tuft+.75*branch)+spray*.65);
             l+=crowns*mix(-39,shade,cover)+leaves*(tuft*42+branch*29);
             l+=(spray*27+tip*21)*(.52+cover*.48);
             r+=crowns*13+spray*15;g+=crowns*12+tip*8;
+            if(detail || groups) {
+              foliage ??=canopyLight();
+              let light=0;
+              if(groups) {
+                const ix=(Math.floor(17*x-9*y)+(crown>>>9))&511;
+                const iy=(Math.floor(17*y+9*x)+crown)&511;
+                light=foliage[(iy<<9)+ix]*groups;
+              }
+              if(detail) {
+                const ix=(Math.floor(59*x+25*y)+crown)&511;
+                const iy=(Math.floor(59*y-25*x)+(crown>>>9))&511;
+                light+=foliage[(iy<<9)+ix]*detail;
+              }
+              light*=.48+.52*cover;
+              l+=light;
+              r+=light*.22;b-=light*.48;
+            }
           } else if(crowns) {
             r+=crowns*13;g+=crowns*12;
             l+=crowns*30*noise(x/7,y/7);
@@ -334,7 +390,7 @@ function landscapeRefinement(globe) {
   }
   function start(v,width,height,show) {
     if(!worker) {
-      const url='src/earth/land-worker.js?v=47';
+      const url='src/earth/land-worker.js?v=48';
       try {
         worker=new Worker(url);
         worker.onerror=fail;

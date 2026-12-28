@@ -72,7 +72,10 @@ function cytoplasmLayer() {
       43,'#984751',i<2?'#fda665':'#ffce87');
   }
   for(const [x,y] of [[151,457],[186,590],[293,704],[592,695],[645,533],[633,402],[548,313]]) {
-    add('vesicle','Transport vesicle','M'+x+' '+y+'h.01',57,'#923d61','#eda994');
+    // A round cap on a near-zero segment can lose its pattern at high
+    // magnification. Use the same filled discs for painting and picking.
+    network.push({topic:'vesicle',title:'Transport vesicle',centre:{x,y},width:57,
+      color:'#923d61',light:'#eda994'});
   }
   function inspect(point,level,layers) {
     let hit;
@@ -83,13 +86,16 @@ function cytoplasmLayer() {
     if(!hit) {
       const x=point.x*1e9%size,y=point.y*1e9%size;
       for(let i=network.length-1;i>=0;i--) {
-        const {topic,title,path,width}=network[i];
-        pen.lineWidth=width;
-        if(!pen.isPointInStroke(path,x,y)) continue;
+        const {topic,title,path,width,centre}=network[i];
+        const contains=d=>{
+          if(centre) return (x-centre.x)**2+(y-centre.y)**2<=(d/2)**2;
+          pen.lineWidth=d;
+          return pen.isPointInStroke(path,x,y);
+        };
+        if(!contains(width)) continue;
         const host={topic,title,cytoplasm:true,layers};
         if(level<4) return host;
-        pen.lineWidth=width-9;
-        return pen.isPointInStroke(path,x,y) ? water.inspect(point,level,host) :
+        return contains(width-9) ? water.inspect(point,level,host) :
           materials.inspect('lipid',point,level,host);
       }
       const fluid={title:'Cytosol',topic:'cytosol',layers,cytoplasm:true};
@@ -135,21 +141,26 @@ function cytoplasmRenderer() {
         c.save();
         c.setTransform(k,0,0,k,k*(i*size-x),k*(j*size-y));
         c.beginPath();c.rect(0,0,size,size);c.clip();
-        for(const {path,width,color,light} of network) {
-          const stroke=(color,lineWidth)=>{
-            c.strokeStyle=color;c.lineWidth=lineWidth;c.stroke(path);
+        for(const {path,width,color,light,centre} of network) {
+          const layer=(color,d)=>{
+            if(centre) {
+              c.beginPath();c.arc(centre.x,centre.y,d/2,0,Math.PI*2);
+              c.fillStyle=color;c.fill();
+            } else {
+              c.strokeStyle=color;c.lineWidth=d;c.stroke(path);
+            }
           };
           // Overlaps stay legible through the lumen at cell scale. As
           // individual lipids resolve the membrane replaces this shading.
-          stroke(color+'bb',width);
-          if(viewport) materials.field('lipid').paint(c,viewport,dpr,p=>stroke(p,width));
-          stroke(light+'c9',width-9);
-          stroke('#fff7cb39',width*.55);
-          stroke('#fffbcc27',width*.26);
+          layer(color+'bb',width);
+          if(viewport) materials.field('lipid').paint(c,viewport,dpr,p=>layer(p,width));
+          layer(light+'c9',width-9);
+          layer('#fff7cb39',width*.55);
+          layer('#fffbcc27',width*.26);
           if(waterPattern) {
             // Reuse the water already painted in the surrounding cytosol.
             waterPattern.setTransform(c.getTransform().inverse());
-            stroke(waterPattern,width-9);
+            layer(waterPattern,width-9);
           }
         }
         c.restore();
