@@ -29,6 +29,12 @@ the same view.
 | Where does fine detail come from? | `desert.js` gives each grain a rotation. Drawing and picking use opposite transforms. The shore reuses the same grains, quartz and water as other scenes. |
 | How does the reader check a claim? | A measurement gives an axis and two distances relative to the pin. The inspector explains the quantity. The longer article describes the assumptions and links to the data where possible. |
 
+At regional scales `landscape.js` samples the global map at each drawing
+point. The inspector uses the same function. The `regional` factor in
+`earth.js` controls the transition into a close-up of one material.
+Keep procedural features anchored in world coordinates during this blend.
+The town, woodland and fields in the farmland view test the boundaries.
+
 The large map chooses a setting. Within a setting the visible materials
 can vary from point to point. Usually the hard part is deciding which
 physical features have to survive a transition. A photograph can supply

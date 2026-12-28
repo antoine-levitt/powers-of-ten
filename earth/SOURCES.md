@@ -69,7 +69,7 @@ montage world.webp clouds.webp france.webp basin.webp region.webp bois.webp \
 
 `cover.js` stores a four-class map with 15 cells per degree. Each
 horizontal run stores its length and a category. The browser decodes
-the runs once and looks up the centre of the view.
+the runs into a two-bit grid and interpolates between neighbouring cells.
 
 The map uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
 public-domain data at 1:10 million scale. Download and unpack
@@ -82,7 +82,12 @@ The original shapefiles stay outside Git.
 
 Open water includes lakes. Urban areas override land and water at this
 resolution. A rough colour test on the Blue Marble land pixels selects
-desert. Remaining land uses the forest, including farmland and polar ice.
+desert. To regenerate `tones.js`, run `python3 earth/tones.py` with
+Pillow and NumPy. It reduces the local September Blue Marble image to
+1080 × 540 brightness samples and reserves a code for bright, nearly
+white ground. A run-length code skips dark blue water. The browser
+uses these values and latitude to suggest forests, farmland and snow.
+This is a drawing rule. It cannot identify land use or seasonal snow.
 Small islands, cities and coasts can easily land in the wrong category.
 
 The [sandy shore](../README.md#sandy-shore) takes its origin from
@@ -101,7 +106,7 @@ The older desert sheet is only requested with `?desert=photos`.
 
 The three texture sheets below were made with the built-in ImageGen tool
 and converted to WebP at quality 76. The four quadrants of each sheet
-repeat with reflected edges. The widths in the prompts are approximate.
+repeat with a blended strip at each edge. The widths in the prompts are approximate.
 The actual widths and transitions are set in `globe.js`. Surface bubbles
 and suspended particles are drawn procedurally. In the atomic view the sea
 uses the atlas water model and both solid paths use the quartz structure.

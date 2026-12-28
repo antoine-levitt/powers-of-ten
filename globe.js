@@ -223,8 +223,8 @@ function planetRenderer(scene,invalidate,child) {
     prepared.set(source,c);
     return c;
   }
-  // Each image has a fixed physical size. Mirror opposite edges so a
-  // sideways pan can continue beyond a photograph without a hard seam.
+  // Keep the orientation of close-up textures. Wrap a feathered strip
+  // across each boundary instead of reflecting a neighbouring copy.
   const textures=new Map();
   function texture(key,source,quadrant) {
     const cached=textures.get(key);
@@ -233,14 +233,30 @@ function planetRenderer(scene,invalidate,child) {
     const n=quadrant==null?1:2;
     const w=source.width/n,h=source.height/n,size=Math.min(620,Math.floor(w));
     const x=quadrant%2*w || 0,y=quadrant>=2?h:0;
-    c.width=c.height=size*2;
-    for(const a of [-1,1]) for(const b of [-1,1]) {
-      g.setTransform(a,0,0,b,size,size);
-      g.drawImage(source,x+4,y+4,w-8,h-8,0,0,size,size);
+    const tile=document.createElement('canvas'),pen=tile.getContext('2d');
+    tile.width=tile.height=size;
+    pen.drawImage(source,x+4,y+4,w-8,h-8,0,0,size,size);
+    const overlap=Math.round(size*.15),period=size-overlap;
+    c.width=period;c.height=size;
+    g.drawImage(tile,0,0);
+    function edge(ctx,vertical) {
+      const grad=ctx.createLinearGradient(0,0,vertical?0:overlap,vertical?overlap:0);
+      grad.addColorStop(0,'#000');grad.addColorStop(1,'#0000');
+      ctx.globalCompositeOperation='destination-in';
+      ctx.fillStyle=grad;ctx.fillRect(0,0,size,size);
+      ctx.globalCompositeOperation='source-over';
     }
+    pen.drawImage(tile,-period,0);
+    edge(pen,false);
+    g.drawImage(tile,0,0);
+    tile.width=tile.height=period;
+    pen.drawImage(c,0,0);
+    g.drawImage(c,0,-period);
+    edge(g,true);
+    pen.drawImage(c,0,0);
     if(textures.size>=3) textures.delete(textures.keys().next().value);
-    textures.set(key,{source,image:c});
-    return c;
+    textures.set(key,{source,image:tile});
+    return tile;
   }
   // Surface foam gives way to suspended specks as the water clears.
   // These are scale cues in front of the sample, never molecular sites.
@@ -287,15 +303,29 @@ function planetRenderer(scene,invalidate,child) {
   for(const [topic,,lon,lat] of landscapeViews) photos[topic]=globe.position(lon,lat);
   photos.wood=photos.woodland;
   function landscape(c,v,dpr,p,alpha,needed,moving) {
-    const type=globe.kind(p),model=globe.models[type];
+    const type=globe.kind(p),region=globe.regional(type,v.pixel);
+    if(type==='snow' && v.pixel<1e-9) {
+      c.globalAlpha=1;
+      if(v.pixel>1e-9/16) globe.land.paint(c,{...v,defer:null},dpr,globe.absolute(p),1,moving);
+      else {c.fillStyle='#cee3ef';c.fillRect(0,0,c.canvas.width,c.canvas.height);}
+      return drawWater(c,v,dpr);
+    }
+    if(region<1) {
+      const close=type==='farm'?'wood':type;
+      closeUp(c,region?{...v,defer:null}:v,dpr,p,alpha,needed,moving,close);
+    }
+    if(region) globe.land.paint(c,v,dpr,globe.absolute(p),alpha*region,moving);
+  }
+  function closeUp(c,v,dpr,p,alpha,needed,moving,type) {
+    const model=globe.models[type];
     if(model) return model.paint(c,v,dpr,p,alpha,moving,child);
     const {index,color,sizes}=styles[type];
     const {width:w,height:h}=c.canvas;
     const centre=globe.absolute(p),reference=photos[type];
     const factor=dpr/v.pixel;
     function repeat(tile,span,amount,x,y) {
-      const pattern=c.createPattern(tile,'repeat'),s=span*2*factor/tile.width;
-      const offset=(d,b)=>b/2-((d+span*.5)%(span*2))*factor;
+      const pattern=c.createPattern(tile,'repeat'),s=span*factor/tile.width;
+      const offset=(d,b)=>b/2-((d+span*.5)%span)*factor;
       pattern.setTransform(new DOMMatrix([s,0,0,s,offset(x,w),offset(y,h)]));
       c.globalAlpha=amount;
       c.fillStyle=pattern;c.fillRect(0,0,w,h);

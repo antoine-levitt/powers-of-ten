@@ -20,7 +20,7 @@ const terrain=(()=>{
 
   // Composite layers and exports draw synchronously. An opaque surface
   // can keep its preview while it computes the final image in short runs.
-  function raster() {
+  function raster({preview=38000,full=465000,blend=full}={}) {
     let canvas,scratch;
     return (c,view,dpr,centre,alpha,moving,prepare)=>{
       const {width,height}=c.canvas;
@@ -51,10 +51,12 @@ const terrain=(()=>{
         if(later) view.defer(step);
         else while(!step()) {}
       }
-      const preview=38000,full=465000;
+      // The background of a translucent pass may change before a
+      // deferred job finishes. Bound that pass separately in the viewer.
+      const limit=view.defer && alpha<1 ? blend : full;
       const later=!moving && view.defer && alpha===1 && view.pixel>=.13e-6 && width*height>preview;
       if(later && !view.hasPreview) paint(preview,false);
-      paint(moving ? preview : full,later);
+      paint(moving ? preview : limit,later);
     };
   }
   // A band is a horizontal interval at a given y, or absent. Join its

@@ -66,13 +66,21 @@ as the [forest canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/loca
 comes into focus. The trees and the clearing are invented. The [image
 credits and prompts](earth/SOURCES.md) give the bounds of each view.
 
-A coarse Natural Earth map normally chooses one sample for the whole
-screen. The Fontainebleau woodland and a stretch of the Namib coast
-have their own models. Water resolves into H₂O. Desert sand and the
-aggregate in a concrete roof resolve into the same quartz lattice. The
-map estimates deserts from colour. Other land, including ice and farmland,
-uses the existing forest. The city, ocean and forest use repeating
-illustrations. The desert is generated from world coordinates.
+The [farmland view](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-farm)
+shows a town, woods and fields together. Try following a field down to
+the rows of plants or moving into the town to see individual roofs.
+A [snowfield](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-snow)
+shows the transition from wind ridges to individual grains.
+
+Natural Earth supplies coarse outlines of water and urban areas.
+`earth/tones.py` extracts a brightness signal from the same Blue Marble
+image used on the globe. `landscape.js` combines these inputs with latitude
+and procedural variation. Field boundaries, tree crowns, snow, streets and
+buildings are invented. The colour rules can mistake grass for crops and
+bare ground for desert. Local scenes reuse representative materials.
+Farmland leads into the leaf model. Snow shows H₂O molecules without an
+ice lattice. The Fontainebleau woodland and Namib shore have their own
+examples. Close-up textures can repeat, with a narrow overlap at the edges.
 
 At ground level `earth.js` stores a geographic anchor and starts measuring
 distances in the local sample. The camera can keep a subnanometre offset

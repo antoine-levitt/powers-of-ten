@@ -225,7 +225,7 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
 });
 
 const drawing=['camera.js','detail.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
-const landscapes=['terrain.js','desert.js','shore.js','tree.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
+const landscapes=['terrain.js','landscape.js','earth/tones.js','desert.js','shore.js','tree.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
   coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/earth/cover.js','utf8')+'\n;coverRuns')});

@@ -61,32 +61,26 @@ const earthViews=[
   ['canopy','Forest canopy',54],['clearing','Woodland clearing',3.5]
 ];
 
-// Look up the map once per view, not once per pixel. Each run stores its
-// exclusive end and two bits for sea, vegetated land, bare land or city.
+// Expand the run lengths once. Four two-bit samples fit in each byte.
+// Local interpolation needs four neighbouring samples for every pixel.
 function decodeCover(encoded) {
-  const data=atob(encoded),ends=[];
-  let end=0,shift=0,n=0;
+  const data=atob(encoded),grid=new Uint8Array(5400*2700/4);
+  let index=0,shift=0,n=0;
   for(let i=0;i<data.length;i++) {
     const byte=data.charCodeAt(i);
     n|=(byte&127)<<shift;
     if(byte&128) {shift+=7;continue;}
-    end+=n>>>2;
-    ends.push(4*end+(n&3));
+    const end=index+(n>>>2),value=n&3;
+    while(index<end) {
+      grid[index>>2]|=value<<((index&3)*2);
+      index++;
+    }
     n=shift=0;
   }
-  if(end!==5400*2700) throw Error('Incomplete land cover map');
-  const runs=Uint32Array.from(ends),names=['sea','wood','desert','city'];
-  return ({lon,lat})=>{
-    const x=(Math.floor(2700+lon*2700/Math.PI)%5400+5400)%5400;
-    const y=Math.min(2699,Math.max(0,Math.floor(1350-lat*2700/Math.PI)));
-    const index=y*5400+x;
-    let a=0,b=runs.length;
-    while(a<b) {
-      const m=(a+b)>>>1;
-      if((runs[m]>>>2)<=index) a=m+1;
-      else b=m;
-    }
-    return names[runs[a]&3];
+  if(index!==5400*2700) throw Error('Incomplete land cover map');
+  return (x,y)=>{
+    const i=Math.min(2699,Math.max(0,y))*5400+((x%5400+5400)%5400);
+    return (grid[i>>2]>>((i&3)*2))&3;
   };
 }
 let terrainAt;
@@ -105,6 +99,8 @@ const landscapeViews=[
   ['dune','Sand dune',4,24,.36,'dunes slip face windward'],
   ['ripple','Wind ripples',4,24,.00095,'ripple crest trough'],
   ['duneGrain','Quartz sand',4,24,.0000037,'grain sand grains'],
+  ['farm','Farmland',-93.5,42,39,'agriculture agricultural fields crops Iowa'],
+  ['snow','Snowfield',-43,72,8,'snow Greenland ice sheet frozen'],
   ['city','City',2.35,48.86,1.1,'Paris urban buildings'],
   ['concrete','Concrete',2.35,48.86,.00012,'roof aggregate cement'],
   ['woodland','Forest',-60,-2,2,'woodland trees Amazon']
@@ -118,6 +114,7 @@ function onEarth(leaf,sheet,procedural=true) {
   }));
   const regions=earthViews.map(([topic,title])=>({topic,title,layers:[]}));
   terrainAt??=decodeCover(coverRuns);
+  const land=landscapes(globe,terrainAt,landTones);
   const distance=p=>Math.hypot(p.x-origin.x,p.y-origin.y);
   const absolute=p=>p.site ? {x:p.site.x+(p.x-p.site.focus.x),y:p.site.y+(p.y-p.site.focus.y)} : p;
   function relative(p,site) {
@@ -134,7 +131,7 @@ function onEarth(leaf,sheet,procedural=true) {
     if(Math.abs(p.x-tree.x)<11 && Math.abs(p.y-tree.y)<11) return tree.kind;
     const dy=p.y-shore.y;
     if(Math.abs(dy)<13500 && Math.abs(p.x-shore.x-.35*dy)<7200) return shore.kind;
-    return distance(p)<1000 ? 'wood' : terrainAt(globe.angles(p));
+    return distance(p)<1000 ? 'wood' : land.kind(p);
   }
   // Rebase once at ground level. Deep pans, the pin, and all geometry
   // then use centimetre-sized coordinates independent of longitude.
@@ -147,41 +144,54 @@ function onEarth(leaf,sheet,procedural=true) {
       anchor=relative(anchor,current);
     const p={x:anchor.x-dx,y:anchor.y-dy,site:anchor.site};
     if(p.site || distance(p)<.18) return p;
-    const type=kind(p);
+    const region=kind(p);
+    const type=region==='farm'?'wood':region;
     if(type===shore.kind || type===tree.kind) {
       const site=type===tree.kind ? tree : shore;
       const q=relative(anchor,site);
       return {x:q.x-dx,y:q.y-dy,site};
     }
     let focus=origin;
-    if(type==='sea') {
+    if(type==='sea' || type==='snow') {
       const oxygen=water.molecules[0];
       focus={x:oxygen.x*1e-9,y:oxygen.y*1e-9};
     } else if(type!=='wood') focus=leaf.floor.detail.silicon;
     return {...focus,site:{x:p.x,y:p.y,kind:type,focus}};
   }
-  // The original route retains its IGN plates. Everywhere else the
-  // transition starts earlier, at the resolution of the world map.
+  // The IGN route keeps its finer imagery. In other regions bring in
+  // the generated landscape while the globe still has visible detail.
   function blend(p,px) {
-    if(px>400) return 0;
-    if(kind(p)==='tree') return 1-refinement(px,.009,.052);
+    if(px>=1700) return 0;
     const r=distance(absolute(p));
-    if(r<680 && kind(p)==='wood') return 0;
-    const start=r<6100 ? 2 : r<24000 ? 12 : r<84000 ? 50 : r<630000 ? 190 : 400;
-    const opacity=1-refinement(px,start/18,start);
-    return kind(p)==='wood' ? opacity*refinement(r,680,950) : opacity;
+    if(r<100 && kind(p)==='tree') return 1-refinement(px,.009,.052);
+    if(r<680) return 0;
+    const start=2+10*refinement(r,5800,9000)+38*refinement(r,21000,31000)
+      +140*refinement(r,69000,104000)+1510*refinement(r,470000,850000);
+    return (1-refinement(px,start/12,start))*refinement(r,680,950);
+  }
+  // Fade down to a single close-up only once its features are large.
+  const closeScale={farm:.003,city:.024,wood:.085,sea:.55,shore:5,desert:1.6};
+  function regional(type,px) {
+    if(type==='tree') return 0;
+    if(type==='snow') return 1;
+    const low=closeScale[type];
+    return refinement(px,low,low*7);
   }
   const dunes=sandSea(globe.position(4,24),absolute,leaf.floor?.detail);
   const models={shore:sandyShore(shore,relative,leaf.floor?.detail),tree:youngTree(tree,relative,leaf)};
   if(procedural) models.desert=dunes;
   const local=(p,px)=>px<.00076 && kind(p)==='wood';
   const illustration=terrain.scene;
+  const farm=illustration('farm','Farmland','Earth');
+  const snow=illustration('snow','Snowfield','Earth');
   const sea=illustration('sea','Open sea','Earth');
   const city=illustration('city','City','Earth');
   const concrete=illustration('concrete','Concrete','Earth','City');
   const wood=illustration('woodland','Forest','Earth');
   function landscape(p,px,span=640*px,sample) {
     const type=kind(p);
+    if(type==='farm') return farm;
+    if(type==='snow') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Snowfield') : snow;
     if(models[type]) return models[type].context(px,p,span,sample);
     if(type==='sea') return px<.013e-9 ? illustration('water','Water · H₂O','Earth','Open sea') : sea;
     if(type==='wood') {
@@ -221,8 +231,8 @@ function onEarth(leaf,sheet,procedural=true) {
     const type=kind(p);
     if(models[type]) return models[type].inspect(p,px,leaf.stage(px));
     const parent=landscape(p,px);
-    if(type==='wood' || px>1e-7) return parent;
-    if(type==='sea') return {...water.inspect(p,px<.004e-9 ? 5 : px<.2e-9 ? 4 : 3,sea),illustration:true};
+    if(type==='wood' || type==='farm' || px>1e-7) return parent;
+    if(type==='sea' || type==='snow') return {...water.inspect(p,px<.004e-9 ? 5 : px<.2e-9 ? 4 : 3,type==='snow'?snow:sea),illustration:true};
     return {...leaf.floor.detail.inspect('silicaSteps',p,leaf.stage(px),parent),illustration:true};
   }
   function context(c,sample,p=c.centre) {
@@ -257,6 +267,11 @@ function onEarth(leaf,sheet,procedural=true) {
 
     if(blend(p,px)>=.5) {
       const type=kind(p);
+      if(px>.08 && regional(type,px)>.5 && type!=='shore') {
+        const hit=landscape(p,Math.max(px,1));
+        if(anchor) anchor.detail=hit;
+        return hit.title;
+      }
       if(type==='wood' || px>(models[type]?.maxLabelPixel ?? 1e-7)) return;
       if(models[type]?.labelAt) return models[type].labelAt(p,px,gaps,anchor);
       const hit=inspect(p,stage(px,p));
@@ -274,7 +289,7 @@ function onEarth(leaf,sheet,procedural=true) {
     return title;
   }
   const extent={min:globe.position(-177.4,90),max:globe.position(182.6,-90)};
-  return {...leaf,globe:{...globe,sheet,dunes,tree,models,kind,blend,place,absolute,relative,local,region,distance},extent,
+  return {...leaf,globe:{...globe,sheet,dunes,tree,models,land,regional,kind,blend,place,absolute,relative,local,region,distance},extent,
     woodland:leaf.overview,overview:globe.overview,inspect,stage,context,labelPoints,labelAt};
 }
 
@@ -325,7 +340,7 @@ function earthGuide(add) {
   const map='The globe uses a spherical projection. The ruler measures distances near the centre. The edges of the globe appear compressed.';
   const mosaic='The aerial images come from IGN (© IGN, BD ORTHO®, December 2026, Licence Ouverte 2.0). They were taken at different times. Colours and seasons can change between images.';
   const model='The same illustrated woodland represents forests worldwide. Its individual trees, rocks and leaves are invented.';
-  const example='The map groups the world into four broad settings. Each uses an invented example. Its small features and materials are illustrative.';
+  const example='The map guides the choice of landscape. Individual features and materials are invented.';
   add('tree','The crown of a tree consists of its branches and leaves. Each fork spreads the leaves over a wider area.',
     'Wood carries water from the roots towards the leaves. A separate tissue just beneath the outer bark carries sugars from the leaves to growing and storage tissues.',
     'This invented young tree has a deliberately open crown. Branches spread in a plane, with fewer overlapping leaves than on many trees. The silhouette and branching pattern are illustrative.');
@@ -368,18 +383,24 @@ function earthGuide(add) {
     'Quartz is common in dune sand. It resists chemical weathering and can survive long journeys. Impacts during transport gradually wear down sharp corners.',
     'The grains here are all quartz, with a typical width near 0.25 mm. We divide the surface into adjoining shapes and rotate the same quartz lattice within each one. The width is measured horizontally through the point used to generate each shape. The model omits gaps and buried grains.',
     ['Grain sizes in dune sand · Smithsonian','https://repository.si.edu/bitstream/handle/10088/20559/NASM_197937.pdf?isAllowed=y&sequence=1#page=6']);
+  add('farm','Farmers divide land into fields to grow crops. Neighbouring fields can differ in colour because of the crop, the season or the time of harvest.',
+    'Long rows let a tractor make fewer turns. Strips of grass, hedges and trees along field boundaries can slow runoff and provide shelter for wildlife.',
+    'We use the brightness of satellite imagery and latitude to suggest where fields might occur. Grassland can look similar. The field boundaries, crop rows and colours are invented. The close view uses a sample leaf.');
+  add('snow','A snowfield is a continuous expanse of snow. Wind moves loose snow across the surface and builds long ridges.',
+    'Fresh snow contains many small ice crystals separated by air. Light scatters repeatedly at their surfaces, which makes the snow appear white. Under the weight of later snowfalls, the spaces between grains can shrink and the snow can turn to ice.',
+    'Bright regions in the satellite image suggest snow or ice. The ridges, shadows and rounded grains are invented. The molecular view illustrates H₂O and omits the crystal structure of ice.');
   add('city','Buildings and paved surfaces cover much of the ground in a city.',
     'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
-    example+' The urban areas come from a coarse map that can miss small towns. Every city uses the same block and flat concrete roof.',naturalEarth);
+    example+' The urban areas come from a coarse map that can miss small towns. The blocks, streets and roofs are generated. A concrete roof represents the building material at close range.',naturalEarth);
   add('concrete','Concrete contains grains of sand and larger pieces of stone held together by hardened cement paste.',
     'When water reacts with cement, new minerals grow around the grains. These products bind the mixture into a solid. The sand and stone make up its aggregate.',
     'The microscopic view follows a quartz grain in the aggregate. Cement paste has a different composition and structure.');
   add('woodland','A forest is a community of trees and the organisms that live among them.',
     'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',
-    example+' All land outside the mapped cities and estimated deserts uses the same temperate forest, including farmland and polar regions.');
+    example+' The darker parts of the satellite image tend to become forest. The tree crowns are invented. One temperate woodland represents the close view even in other climates.');
   add('earth','Earth is a rocky planet with oceans of liquid water and a thin atmosphere.',
     'Most of the light that reaches us from Earth is sunlight reflected by clouds, land and water. Clouds can hide large areas of the surface. Satellite images taken on different days can be combined to fill the gaps.',
-    map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. Natural Earth maps approximate coasts, lakes and cities. At close range, the centre of the view usually determines which landscape fills the screen.',marble,naturalEarth);
+    map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. Natural Earth maps approximate coasts, lakes and cities. Brightness and colour suggest areas of forest, farmland, snow and desert. Local details are invented.',marble,naturalEarth);
   add('europe','Europe occupies the western part of the Eurasian landmass, between the Arctic Ocean and the Mediterranean.',
     'Ocean currents carry heat from the tropics into the North Atlantic. Winds from the Atlantic tend to make winters milder in western Europe than inland at similar latitudes.',map,marble);
   add('france','Metropolitan France extends from the English Channel to the Mediterranean, with the Atlantic to the west.',

@@ -722,7 +722,8 @@ function leafRenderer(canvas,scene,invalidate) {
     ctx.restore();
   }
   function usesRaster({min,max,site,pixel}) {
-    if(!scene.globe || pixel>400 || pixel<.034e-6) return false;
+    if(!scene.globe || pixel>1700 || pixel<.034e-6) return false;
+    if(pixel>=.003 && scene.globe.blend({x:(min.x+max.x)/2,y:(min.y+max.y)/2,site},pixel)>0) return true;
     return !!scene.globe.models[scene.globe.kind({x:(min.x+max.x)/2,y:(min.y+max.y)/2,site})];
   }
   function budget({min,max,pixel,site}) {

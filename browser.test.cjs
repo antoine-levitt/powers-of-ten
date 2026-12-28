@@ -1533,3 +1533,65 @@ test('rotated tree leaves retain their length and cellular coordinates down to m
   assert.deepEqual(topics,['acorn','cup','moss','pebble']);
   assert.deepEqual(errors,[]);
 });
+
+test('one landscape contains fields, forest and town with fixed positions through zoom',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-farm');
+  await page.waitForSelector('#stage span:text-is("Farmland")');
+  for(const name of ['Forest','City']) await page.waitForSelector('#labels.visible text:text-is("'+name+'")');
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene),globe=scene.globe;
+    const canvas=document.createElement('canvas');
+    canvas.width=390;canvas.height=420;c.resize(canvas.width,canvas.height);
+    const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const v=atlasIndex.find(e=>e.topic==='farm').view(scene,c);
+    const zoom=(target,px)=>c.place(target,c.middle,Math.log10(c.base/px));
+    zoom(v.target,v.pixel);
+    draw.drawTo(g,c.viewport,1);
+    const rgba=g.getImageData(0,0,c.w,c.h).data;
+    const examples={},counts={};
+    for(let i=10;i<c.w;i+=12) for(let j=10;j<c.h;j+=12) {
+      const p=c.world({x:i+.5,y:j+.5});
+      const topic=scene.inspect(p,scene.stage(c.pixel,p)).topic;
+      counts[topic]=(counts[topic]??0)+1;
+      examples[topic]??={p,i,j};
+    }
+    const checks=[];
+    for(const [topic,{p,i,j}] of Object.entries(examples)) {
+      // The centre of an odd-sized crop must have the same colour as
+      // the original sample, independently of camera position.
+      canvas.width=canvas.height=101;c.resize(101,101);
+      zoom(p,v.pixel);
+      draw.drawTo(g,c.viewport,1);
+      const colour=g.getImageData(50,50,1,1).data;
+      const change=colour.some((x,n)=>Math.abs(x-rgba[4*(j*390+i)+n])>1);
+      zoom(p,1);
+      const close=scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic;
+      checks.push({topic,close,change});
+    }
+    canvas.width=canvas.height=390;c.resize(390,390);
+    const atoms=[];
+    for(const key of ['farm','snow']) {
+      const {target,pixel}=atlasIndex.find(e=>e.topic===key).view(scene,c);
+      zoom(target,pixel);
+      for(const px of [.3,.01,.001,.00001,1e-10,1e-12]) {
+        zoom(c.centre,px);
+        draw.drawTo(g,c.viewport,1);
+      }
+      atoms.push(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic);
+      zoom(c.centre,pixel);
+      if(Math.hypot(target.x-c.centre.x,target.y-c.centre.y)>1e-6) atoms.push('drift');
+    }
+    return {checks,counts,atoms};
+  });
+  for(const type of ['farm','city','woodland']) assert.ok(results.counts[type]>5,JSON.stringify(results));
+  assert.ok(results.checks.every(r=>r.topic===r.close && !r.change),JSON.stringify(results));
+  assert.deepEqual(results.atoms,['pigmentMg','waterO']);
+  assert.deepEqual(errors,[]);
+});
