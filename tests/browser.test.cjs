@@ -1297,11 +1297,12 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
   const frames=await page.evaluate(async()=>{
     const names=[],points=[];
     for(const key of ['+','-']) {
-      for(let i=0;i<(key==='+'?75:100);i++) {
+      for(let i=0;i<(key==='+'?75:150);i++) {
         window.dispatchEvent(new KeyboardEvent('keydown',{key}));
         await new Promise(requestAnimationFrame);
         names.push(document.querySelector('#stage span').textContent);
         points.push(document.querySelector('#point').title);
+        if(names.at(-1)==='Observable universe') break;
       }
     }
     return {names,points};
@@ -1312,7 +1313,9 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
   assert.equal(frames.points[74],'Proton');
   assert.ok(frames.names.slice(75).includes('Earth'));
   assert.ok(frames.names.slice(75).includes('Earth and Moon'));
-  assert.equal(frames.names.at(-1),'Solar System');
+  for(const name of ['Solar System','Oort cloud','Nearby stars','Milky Way','Local Group','Cosmic web'])
+    assert.ok(frames.names.slice(75).includes(name),name+' missing on the way out');
+  assert.equal(frames.names.at(-1),'Observable universe');
   await page.tap('#home');
   await page.waitForSelector('#stage span:text-is("Earth")');
   assert.equal(await readZoom(page),start);
@@ -2507,6 +2510,18 @@ test('city boundaries, enclosure and a zoom-dependent roof agree across visits',
     // Choose lots from the actual regional sampler, well away from
     // the search landmark. Reopening must keep both room and address.
     const {globe}=scene,urban=globe.models.city;
+    const plans=new Set(),lanes=new Set();
+    for(let i=-8;i<=8;i++) for(let j=-5;j<=5;j++) {
+      const q=urban.lot({x:city.x+i*urban.width,y:city.y+j*urban.height});
+      if(!q.occupied) continue;
+      plans.add(q.style);lanes.add(q.lane);
+      const site=globe.models.block.frame(24,q);
+      for(const [x,y] of [[-6,0],[1,5],[0,6.5],[11,2],[13,1],[18,1]]) {
+        const map=urban.landmark({x:q.x+x,y:q.y+y},.21).topic;
+        if(map!==globe.models.block.surface({x,y,site})) throw Error('Parcel mismatch at '+[x,y,q.style]);
+      }
+    }
+    if(plans.size<4 || lanes.size!==2) throw Error('Missing house or street variation');
     for(const [lon,lat] of [[139.7,35.6],[2.35,48.86],[-74,40.71]]) {
       const p=globe.position(lon,lat);
       let count=0;

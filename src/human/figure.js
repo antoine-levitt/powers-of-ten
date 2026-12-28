@@ -1,5 +1,13 @@
 // Fixed overhead view, in millimetres. Body, clothing and hands are
 // layered paths. The topmost filled path also owns the point under it.
+// The same paths serve every illustration. Colour is chosen per
+// household, independently of the latitude and the building style.
+const skinTones=[
+  {skin:'#734331',shade:'#432625',light:'#955d44',palm:'#bc805f',ridge:'#d89972'},
+  {skin:'#e7ae89',shade:'#aa654b',light:'#fac7a3',palm:'#f8bc99',ridge:'#ffdbb3'},
+  {skin:'#96573a',shade:'#5e3229',light:'#bc7950',palm:'#cd8a61',ridge:'#eca77b'},
+  {skin:'#be744f',shade:'#854432',light:'#dd9568',palm:'#dd9568',ridge:'#f4b184'}
+];
 function restingFigure() {
   const layers=[];
   let topic='grass';
@@ -38,7 +46,7 @@ function restingFigure() {
   shape('M-273 -713 L-250 -875 Q-246 -909 -196 -918 L190 -873 Q233 -873 224 -819 L200 -659 Q187 -625 102 -639 L-251 -684Z','#8a4441','#753531',5);
   pen('M-245 -754 Q-214 -823 -134 -796 M126 -833 L202 -839 M99 -744 L200 -699','#b9664f',13);
   topic='person';
-  const skin='#be744f',shade='#854432',light='#dd9568',line='#573125';
+  const skin='skin',shade='shade',light='light',line='#573125';
   const jeans='#27516a',deep='#143547',seam='#6990a1';
   const ochre='#d98927',fold='#ad551f',sun='#f0ac40';
   const hair='#392a2e';
@@ -89,7 +97,7 @@ function restingFigure() {
   oval(-112,-738,17,28,skin,-.29);oval(45,-739,16,26,skin,.18);
   shape('M-112 -803 Q-56 -865 31 -803 Q57 -760 31 -703 L1 -666 Q-27 -636 -59 -657 L-100 -709Z',skin,line,3);
   shape('M-95 -744 Q-83 -776 -87 -794 L-36 -816 L14 -799 L18 -776 L-17 -751 L-41 -717 L-74 -699Z',light);
-  shape('M24 -785 Q30 -740 4 -694 L-38 -656 Q6 -648 31 -704 L43 -767Z','#a3593e');
+  shape('M24 -785 Q30 -740 4 -694 L-38 -656 Q6 -648 31 -704 L43 -767Z',shade);
   topic='hair';
   shape('M-112 -740 L-132 -804 L-86 -854 Q14 -888 52 -813 L42 -740 L13 -791 Q-38 -812 -80 -796 L-98 -761Z',hair);
   for(let i=0;i<14;i++){
@@ -100,7 +108,7 @@ function restingFigure() {
   topic='person';
   pen('M-92 -759 Q-76 -771 -53 -759 M-17 -758 Q3 -767 14 -758','#492b29',6);
   pen('M-90 -744 Q-72 -731 -57 -744 M-14 -743 Q0 -732 14 -744','#412627',4);
-  shape('M-37 -754 L-50 -716 L-27 -711 L-24 -722Z','#a45539');
+  shape('M-37 -754 L-50 -716 L-27 -711 L-24 -722Z',shade);
   pen('M-47 -713 Q-38 -709 -29 -713 M-58 -690 Q-35 -682 -15 -694',shade,4);
   pen('M-46 -681 Q-34 -678 -25 -683','#e69b78',4);
   const turn=new DOMMatrix().translate(-34,-746).rotate(-9).translate(34,746);
@@ -116,11 +124,11 @@ function restingFigure() {
   shape('M-149 -339 L-76 -338 L-22 -379 Q-12 -385 -8 -374 L-30 -341 L47 -358 Q67 -360 57 -343 L6 -328 L73 -338 Q94 -333 74 -319 L19 -309 L73 -311 Q84 -307 75 -297 L14 -288 L53 -287 Q69 -282 55 -271 L-68 -263 L-141 -277Z',skin,shade,4);
   pen('M-46 -327 L-12 -346 M-36 -308 L22 -320 M-32 -292 L8 -299',light,6);
   // The other hand rests palm down. Shape each nail in finger axes.
-  pen('M-34 -345 L-16 -350 M-32 -320 L31 -335 M-41 -300 L38 -304 M-45 -279 L30 -280','#914431',1.2);
+  pen('M-34 -345 L-16 -350 M-32 -320 L31 -335 M-41 -300 L38 -304 M-45 -279 L30 -280',shade,1.2);
   for(const [x,y,a,w] of [[-19,-366,-.86,5],[45,-348,-.28,5.9],[68,-327,-.21,6],[69,-304,-.06,5.5],[47,-279,.04,4.6]]) {
     const transform=new DOMMatrix().translate(x,y).rotate(a*180/Math.PI).scale(w/6);
     const start=layers.length;
-    pen('M-22 -6 q-2 5 0 11 M-25 -5 q-2 4 0 9','#914431',.76);
+    pen('M-22 -6 q-2 5 0 11 M-25 -5 q-2 4 0 9',shade,.76);
     topic='fingernail';
     shape('M-5 -5 Q-11 -.5 -5 5 Q3 6 9 4 Q10 0 9 -4 Q2 -6 -5 -5Z','#e7a287','#913f2b',.77);
     shape('M6 -4 Q8 0 6 4 L9 4 Q10 0 9 -4Z','#fff2ce');
@@ -135,16 +143,16 @@ function restingFigure() {
   pen('M-138 -341 L-121 -265 M349 -80 L417 -111','#ffd37b',5);
   topic='hand';
   // Palm facing the viewer. Keep one outline for painting and picking.
-  const palm=shape('M366 -64 L382 -24 Q381 -10 371 12 L355 67 C351 80 365 83 369 72 L386 33 L379 85 C377 100 393 101 395 88 L400 34 L401 97 C401 111 418 112 418 97 L420 34 L426 87 C428 102 445 101 443 86 L437 22 Q437 10 443 5 L469 29 C480 39 491 28 482 17 L456 -19 Q440 -44 424 -56 L408 -86Z',light,shade,1.3);
-  shape('M369 -64 L386 -26 Q388 -6 372 25 L394 4 Q412 -15 386 -49Z M405 -75 L425 -40 L436 -22 Q448 -10 436 4 L446 -1 L478 31 Q485 31 483 23 L457 -13 L422 -59 L408 -85Z','#b66a47');
-  pen('M387 -20 Q391 4 421 13 M380 16 Q397 4 422 19 M414 -39 Q429 -36 438 4 M387 -42 Q402 -39 417 -49 M382 -30 Q393 -25 404 -29','#a2573b',1.2);
-  pen('M400 -15 Q415 -12 420 -4 M408 -36 Q423 -26 425 -9','#edac79',2.4);
+  const palm=shape('M366 -64 L382 -24 Q381 -10 371 12 L355 67 C351 80 365 83 369 72 L386 33 L379 85 C377 100 393 101 395 88 L400 34 L401 97 C401 111 418 112 418 97 L420 34 L426 87 C428 102 445 101 443 86 L437 22 Q437 10 443 5 L469 29 C480 39 491 28 482 17 L456 -19 Q440 -44 424 -56 L408 -86Z','palm',shade,1.3);
+  shape('M369 -64 L386 -26 Q388 -6 372 25 L394 4 Q412 -15 386 -49Z M405 -75 L425 -40 L436 -22 Q448 -10 436 4 L446 -1 L478 31 Q485 31 483 23 L457 -13 L422 -59 L408 -85Z',skin);
+  pen('M387 -20 Q391 4 421 13 M380 16 Q397 4 422 19 M414 -39 Q429 -36 438 4 M387 -42 Q402 -39 417 -49 M382 -30 Q393 -25 404 -29',shade,1.2);
+  pen('M400 -15 Q415 -12 420 -4 M408 -36 Q423 -26 425 -9','ridge',2.4);
   for(const {x,y,a} of fingerTips) {
 
     if(x>460) continue;
     for(const dy of [-17,-37]) {
       const u=x+dy*Math.sin(a),v=y+dy*Math.cos(a);
-      pen('M'+(u-5)+' '+v+'q5 1.8 10 -0.5 M'+(u-3)+' '+(v-1.6)+'l6 -.35','#a85b40',.64);
+      pen('M'+(u-5)+' '+v+'q5 1.8 10 -0.5 M'+(u-3)+' '+(v-1.6)+'l6 -.35',shade,.64);
     }
   }
   return {layers,palm};

@@ -139,15 +139,16 @@ function youngTree(site,relative,leaf,mode='tree') {
       const along=segment(list,p,polar(p,a,.1+rand()*.15),7,3,rand()*34-17);
       segment(list,along(.65),polar(along(.65),a-.73,.064),3,1,6);
     }
-    for(let i=0;i<55;i++)
+    const conifer=mode==='conifer';
+    for(let i=0;i<(conifer?9:55);i++)
       list.push(bladeAt({x:period*(rand()-.5),y:period*(rand()-.5)},rand()*tau,6+(rand()*3|0),true));
-    for(let i=0;i<14;i++)
+    for(let i=0;i<(conifer?0:14);i++)
       object(list,'acorn',period*(rand()-.5),period*(rand()-.5),12);
     object(list,'moss',-.071,-.033,59);
     object(list,'pebble',.048,.053,21);
-    object(list,'acorn',0,0,12);
+    if(!conifer) object(list,'acorn',0,0,12);
     list.push(bladeAt({x:-.035,y:.04},-.74,7,true));
-    for(let i=0;i<28;i++) {
+    for(let i=0;i<(conifer?115:28);i++) {
       const p={x:period*(rand()-.5),y:period*(rand()-.5)};
       if(Math.hypot(p.x,p.y)>.21) pineNeedles(list,p,tau*rand());
     }

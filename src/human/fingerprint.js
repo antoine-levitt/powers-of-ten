@@ -39,7 +39,7 @@ function fingerPad(seed) {
   function pore(x,y) {
     return pores.find(p=>(p.x-x)**2+(p.y-y)**2<p.r*p.r);
   }
-  function paint(c,k,x,y,w,h,angle) {
+  function paint(c,k,x,y,w,h,angle,tone) {
     c.save();
     c.setTransform(k,0,0,k,w/2-x*k,h/2-y*k);
     c.rotate(-angle);
@@ -51,9 +51,9 @@ function fingerPad(seed) {
     }
     const alpha=refinement(k,3,12);
     c.globalAlpha=alpha;
-    c.fillStyle=tint('#cc7954');c.fillRect(-9,-15,18,29);
+    c.fillStyle=tint(tone.skin);c.fillRect(-9,-15,18,29);
     c.lineJoin=c.lineCap='round';
-    for(const [width,colour,dy] of [[.39,'#b46648',.053],[.361,'#e79b70',0],[.12,'#f4b184',-.067]]) {
+    for(const [width,colour,dy] of [[.39,tone.shade,.053],[.361,tone.palm,0],[.12,tone.ridge,-.067]]) {
       c.save();c.translate(0,dy);c.strokeStyle=tint(colour);c.lineWidth=width;c.stroke(lines);c.restore();
     }
     if(k>160) paintCorneocytes(c,k);

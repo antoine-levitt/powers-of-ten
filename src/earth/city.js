@@ -17,6 +17,23 @@ function cityScene(globe,absolute,detail) {
   const avenue=globe.position(...citySite);
   const origin={x:avenue.x+62,y:avenue.y};
   const width=30,height=26;
+  // House origins stay on the same grid at every scale. A block tends
+  // to share one building style, with some individual infill.
+  const plans=[
+    {left:-5.6,end:4,roof:[202,115,74]},
+    {left:-7.4,end:4,roof:[98,119,135]},
+    {left:-7.4,end:7,roof:[212,203,177]},
+    {left:-5.6,end:6,roof:[150,84,65]}
+  ];
+  const crosses=(col,boundary)=>boundary%4===0 || hash(Math.floor(col/4),boundary)%5===0;
+  // Shared by the map sampler and the open-house picker. Cross streets
+  // lie outside the detailed block, which ends at the kerb.
+  const street=(lane,u)=>lane?u>=12.5 && u<17.5:u>=10 && u<20;
+  function ground(plan,u,v) {
+    if(u>=plan.left && u<4 && v>=-4 && v<plan.end) return 'roof';
+    if(u>=-8 && u<10 && v>=-8 && v<8 && !(u>=4 && v>=1 && v<2.2)) return 'garden';
+    return 'paving';
+  }
   function block(x,y,q) {
     const east=x-origin.x,south=y-origin.y;
     const col=Math.floor((east+10)/width),row=Math.floor((south+13)/height);
@@ -28,24 +45,34 @@ function cityScene(globe,absolute,detail) {
     const across=u>=15?u-width:u;
     q.X=east+15;q.Y=south+13;q.district=district;q.h=h;q.u=east;q.v=south;
     q.U=(across+15)*132/width;q.V=(v+13)*97/height;
-    q.edge=Math.min((15-Math.abs(across))*1.08,(13-Math.abs(v))*1.8);
+    const boundary=row+(v>=0?1:0);
+    const cross=crosses(col,boundary);
+    const lane=col%4!==0 && hash(col,Math.floor(row/4))%4!==0;
+    q.lane=lane;
+    const along=(15-Math.abs(across))*(lane?2.16:1.08);
+    const acrossRoad=cross?(13-Math.abs(v))*1.8:99;
+    q.edge=Math.min(along,acrossRoad);
+    q.horizontal=acrossRoad<along;
+    q.cross=cross;
+    const style=(code%5===1 ? code>>>14 : h>>>6)&3;
+    const plan=plans[style];
+    q.style=style;
     q.code=code;q.px=u+6.6;q.py=v*1.75+9;q.length=10.6;
     q.col=col;q.row=row;q.occupied=occupied;
-    q.surface=q.edge<5.4?'street':park?'garden':!occupied?'paving':
-      u>=-5.6 && u<4 && v>=-4 && v<4?'roof':
-      u>=-8 && u<10 && Math.abs(v)<8 && !(u>=4 && v>=1 && v<2.2)?'garden':'paving';
+    q.surface=street(lane,u) || (cross && (v< -10 || v>=10))?'street':
+      park?'garden':occupied?ground(plan,u,v):'paving';
   }
   function lot(p) {
     const q={};
     block(p.x,p.y,q);
-    return {x:origin.x+q.col*width,y:origin.y+q.row*height,occupied:q.occupied};
+    return {x:origin.x+q.col*width,y:origin.y+q.row*height,occupied:q.occupied,
+      style:q.style,lane:q.lane,crossing:crosses(q.col,q.row+1),plan:plans[q.style],code:q.code};
   }
   function urban(p) {
     const q={};
     block(p.x,p.y,q);
     return q.surface;
   }
-  const roof=[202,115,74];
   const ax=Math.cos(.307),ay=-Math.sin(.307);
   function prepare(pixel,fade,mix,parcels) {
     const blocks=fade(8,50),houses=fade(2.5,15),detail=fade(.35,4),districts=fade(95,530);
@@ -54,7 +81,7 @@ function cityScene(globe,absolute,detail) {
       let r,g,b;
       // A district sets the density, block size and roof type.
       block(x,y,q);
-      const {X,Y,district,h,u,v,U,V,edge,code,px,py,length,surface}=q;
+      const {X,Y,district,h,u,v,U,V,edge,px,py,length,surface}=q;
       r=173;g=156;b=137;
       const distance=Math.min((.5-Math.abs(fraction(X/960)-.5))*960,
         (.5-Math.abs(fraction(Y/936)-.5))*936);
@@ -62,9 +89,10 @@ function cityScene(globe,absolute,detail) {
       l+=parcels*((district>>>27)-15)*.65;
       if(distance<24+pixel) l-=districts*(1-detail)*clip((24+pixel*.5-distance)/pixel)*Math.min(47,850/pixel);
       if(district%4===0) {r-=19*districts;b+=12*districts;}
-      if(edge<5.4) {
+      if(h%11===1) l-=districts*12;
+      if(surface==='street') {
         r-=blocks*86;g-=blocks*68;b-=blocks*46;
-        if(edge<.4) l+=detail*72;
+        if(edge<.4 && (q.horizontal || !q.lane)) l+=detail*72;
       } else if(h%11===1) {
         r-=blocks*80;g-=blocks*24;b-=blocks*67;
         l+=houses*53*noise(u/6,v/6);
@@ -73,20 +101,24 @@ function cityScene(globe,absolute,detail) {
           r-=houses*65;g-=houses*17;b-=houses*69;
           l+=houses*45*noise(u/4,v/5);
         } else if(surface==='roof') {
+          const {roof,end}=plans[q.style];
           r=mix(r,roof[0],houses);g=mix(g,roof[1],houses);b=mix(b,roof[2],houses);
-          l+=houses*(py<9?22:-18);
-          if(Math.abs(py-9)<.38) l+=detail*38;
-          if((code&4) && px<6 && py>5 && py<8) l-=detail*67;
-        } else if(px>4 && px<length+4 && py>5 && py<20) l-=houses*66;
+          if(q.style!==2) {
+            const ridge=9+(end-4)*.875;
+            l+=houses*(py<ridge?22:-18);
+            if(Math.abs(py-ridge)<.38) l+=detail*38;
+          }
+          if(q.style===1 && px<7 && py>10 && py<15) l-=detail*56;
+        } else if(q.occupied && px>4 && px<length+4 && py>5 && py<20) l-=houses*66;
         else l+=houses*20;
       }
       if(markings) {
         if(surface==='street') {
-          const horizontal=Math.min(V,97-V)<Math.min(U,132-U);
+          const horizontal=q.horizontal;
           const along=horizontal?U:V,end=horizontal?132:97;
           const junction=Math.min(along,end-along);
-          const stripe=junction>6.2 && junction<8.8 && edge<4.6 && fraction(edge*1.35)<.55;
-          if(stripe || (edge<.16 && junction>10 && fraction(along/5)<.51))
+          const stripe=(horizontal || q.cross) && junction>6.2 && junction<8.8 && edge<4.6 && fraction(edge*1.35)<.55;
+          if((horizontal || !q.lane) && (stripe || (edge<.16 && junction>10 && fraction(along/5)<.51)))
             l+=markings*113;
           if(edge>4.89) l+=markings*(edge<5.04?-25:51);
         }
@@ -152,7 +184,9 @@ function cityScene(globe,absolute,detail) {
     c.fillStyle='#bcad99';c.fillRect(0,0,c.canvas.width,c.canvas.height);
     detail.paint('concrete',c,v,dpr);
   }
-  return {context,inspect,prepare,paint,lot,origin,width,height,closePixel:.00021,maxLabelPixel:aggregatePixel,
+  return {context,inspect,prepare,paint,lot,origin,width,height,
+    parcel:({plan,lane},x,y)=>street(lane,x)?'street':ground(plan,x,y),
+    closePixel:.00021,maxLabelPixel:aggregatePixel,
     garden:surfaces.garden,
     habitat:p=>urban(p)==='garden'?'garden':'city',
     landmark:(p,px)=>px<.72 && px>surfacePixel ? citySurface(p) : null};
@@ -161,7 +195,7 @@ function cityScene(globe,absolute,detail) {
 function cityGuide(add,example,modis) {
   add('city','Buildings and paved surfaces cover much of the ground in a city.',
     'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
-    example+' The urban areas come from a coarse map that can miss small towns. The blocks, streets and roofs are generated. Built surfaces use a representative concrete sample. Green spaces lead to a stand of young trees.',modis);
+    example+' The urban areas come from a coarse map that can miss small towns. The blocks, streets and roofs are generated. Neighbours often have similar roofs. All houses open onto the same example room. Built surfaces use a representative concrete sample. Green spaces lead to a stand of young trees.',modis);
   add('garden','Plants cool a city by shading surfaces and releasing water vapour through their leaves.',
     'Rain can soak into garden soil. Some of that water enters roots and travels up the stems to the leaves.',
     'The green spaces are invented. The close view uses the same small trees and ground cover as the woodland.');

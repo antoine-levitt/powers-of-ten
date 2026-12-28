@@ -2,15 +2,17 @@
 // The frame stores an absolute address, while molecular offsets stay local.
 function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   function frame(span,origin=city.origin) {
-    return {x:origin.x,y:origin.y,kind:'block',focus:{x:0,y:0},opening:1-refinement(span,12,22)};
+    const {plan,style,lane,crossing,code}=origin.plan?origin:city.lot(origin);
+    return {x:origin.x,y:origin.y,plan,style,lane,crossing,code,kind:'block',focus:{x:0,y:0},opening:1-refinement(span,12,22)};
   }
   const closed=frame(24);
   const detail=leaf.floor?.detail;
   const visitor=picnicScene();
   const box=(x,y,w,h)=>({x,y,w,h});
-  const lot=box(-9,-10,29,20),house=box(-5.6,-4,9.6,8),room=box(-5.32,-3.72,9.04,7.44);
-  const door=box(3.7,1,.33,1.2),road=box(10,-10,10,20);
-  const beds=[box(4,-8,6,9),box(4,2.2,6,5.8),box(-8,-8,12,4),box(-8,4,12,4),box(-8,-4,2.4,8)];
+  const lot=box(-9,-10,29,20);
+  const door=box(3.7,1,.33,1.2);
+  const gardenBeds=({left,end})=>[box(4,-8,6,9),box(4,2.2,6,5.8),box(-8,-8,12,4),
+    box(-8,end,12,8-end),box(-8,-4,left+8,end+4)];
   const table=box(-1.32,-.5,2.24,1);
   const pot={...crop.stalk,r:.119};
   const within=(b,p)=>p.x>=b.x && p.x<b.x+b.w && p.y>=b.y && p.y<b.y+b.h;
@@ -46,14 +48,14 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   function surface(p) {
     if(!within(lot,p)) return;
     if(visitor.inside(p)) return 'picnic';
-    if(within(house,p)) {
+    const key=city.parcel(p.site,p.x,p.y);
+    if(key==='roof') {
       if(!(p.site.opening>=.5)) return 'roof';
       if(within(door,p)) return 'paving';
       if(within(table,p)) return Math.hypot(p.x-pot.x,p.y-pot.y)<pot.r?'pot':'table';
       return 'room';
     }
-    if(within(road,p)) return 'street';
-    return beds.some(b=>within(b,p))?'garden':'paving';
+    return key;
   }
   function inspect(p,px,level) {
     const key=surface(p);
@@ -99,17 +101,21 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     if(anchor) anchor.detail=hit;
     return hit.title;
   };
-  let stamp;
+  const stamps=new Map();
   function street(c,p,area,k,alpha) {
-    if(!stamp) {
-      stamp=document.createElement('canvas');
-      const s=24;
+    function tile(site) {
+      const key=site.style*3+(site.lane?2:Number(site.crossing));
+      if(stamps.has(key)) return stamps.get(key);
+      const stamp=document.createElement('canvas');
+      const s=14;
       stamp.width=lot.w*s;stamp.height=lot.h*s;
       const g=stamp.getContext('2d');
       g.setTransform(s,0,0,s,-lot.x*s,-lot.y*s);
-      drawBlock(g,false,1/s,lot);
+      drawBlock(g,false,1/s,lot,site);
       // Include the picnic on neighbouring lawns at street scale.
       visitor.paint(g,{pixel:1/s},1,{x:lot.x+lot.w/2,y:lot.y+lot.h/2});
+      stamps.set(key,stamp);
+      return stamp;
     }
     const {width:w,height:h}=city;
     c.save();
@@ -119,8 +125,9 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       for(let j=Math.floor((area.y-lot.y)/h);j*h+lot.y<area.y+area.h;j++) {
         const x=i*w,y=j*h;
         const origin={x:p.site.x+x,y:p.site.y+y};
-        if(!city.lot(origin).occupied || land.kind(origin)!=='city') continue;
-        c.drawImage(stamp,x+lot.x,y+lot.y,lot.w,lot.h);
+        const site=city.lot(origin);
+        if(!site.occupied || land.kind(origin)!=='city') continue;
+        c.drawImage(tile(site),x+lot.x,y+lot.y,lot.w,lot.h);
       }
     c.restore();
   }
@@ -148,6 +155,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     if(!covers(lot,area) || distant) street(c,p,area,k,vector);
     if(distant || !overlap(lot,area)) return;
     const on=p.site.opening ?? 0;
+    const beds=gardenBeds(p.site.plan);
     const inBed=beds.some(b=>covers(b,area));
     const r=Math.hypot(area.w,area.h)/2;
     const potDistance=Math.hypot(p.x-pot.x,p.y-pot.y);
@@ -160,14 +168,14 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
     if(close<1) {
       c.save();normal();
       c.globalAlpha=vector*(1-close);
-      drawBlock(c,on,px,area);
+      drawBlock(c,on,px,area,p.site);
       if(on>0 && on<1) {
         // Fade one opaque roof. Fading individual overlapping tiles would
         // make the roof seams opaque long after the room had appeared.
         const g=buffer(w,h);
         g.clearRect(0,0,w,h);
         g.save();g.setTransform(c.getTransform());
-        drawBlock(g,false,px,area,true);
+        drawBlock(g,false,px,area,p.site,true);
         g.restore();
         c.resetTransform();c.globalAlpha*=1-on;
         c.drawImage(g.canvas,0,0);
@@ -243,7 +251,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
 }
 
 // Building plan in the same metres as the footprints used for picking.
-function drawBlock(c,open,px,area,roofOnly=false) {
+function drawBlock(c,open,px,area,{style,lane,crossing,plan:{left,end}},roofOnly=false) {
   const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
   const disc=(x,y,r,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
   const line=(x,y,u,v,d,color)=>{
@@ -254,6 +262,27 @@ function drawBlock(c,open,px,area,roofOnly=false) {
   };
   const roof=(x,y,w,h)=>{
     box(x+.36,y+.52,w,h,'#503a3290');
+    if(style===2) {
+      rect(x+.1,y+.1,w-.2,h-.2,'#bdb59f','#f3e8cf',.2);
+      for(let i=1;i<w-1;i++) line(x+i,y+.3,x+i,y+h-.3,.026,'#918f84');
+      for(const a of [1,2.65]) {
+        box(x+a+.25,y+1.4,1.26,1.34,'#807565');
+        rect(x+a,y+1,1.26,1.34,'#adada6','#eae5d8',.09);
+        disc(x+a+.63,y+1.67,.52,'#56595d');
+        disc(x+a+.63,y+1.67,.17,'#b8bdba');
+      }
+      rect(x+w-4,y+h-3,2.7,1.7,'#7297a8','#f2ece4',.16);
+      return;
+    }
+    if(style===1) {
+      box(x,y,w,h,'#425365');box(x,y,w,h/2,'#7c93a2');
+      for(let i=.18;i<w;i+=.39) box(x+i,y,.05,h,'#b7c3ca');
+      box(x,y+h/2-.07,w,.16,'#b1b8c2');
+      box(x+1.3,y+h/2+.68,6.2,2.64,'#2d3747');
+      for(let i=0;i<6;i++) for(let j=0;j<2;j++)
+        rect(x+1.1+i,y+h/2+.48+j*1.27,.99,1.25,'#253c60','#99b9d1',.049);
+      return;
+    }
     box(x,y,w,h,'#693e33');
     c.save();c.beginPath();c.rect(x+.06,y+.06,w-.12,h-.12);c.clip();
     for(let i=0;i<Math.ceil(h/.25);i++) {
@@ -267,10 +296,14 @@ function drawBlock(c,open,px,area,roofOnly=false) {
     }
     c.restore();
     box(x,y+h/2-.095,w,.21,'#78382a');box(x,y+h/2-.1,w,.14,'#f1ac6d');
+    if(style===3) {
+      box(x,y,w,h,'#6e201e60');
+      for(const t of [2.4,5.2]) rect(x+t,y+1.7,1.35,1.86,'#72a2ae','#edc596',.14);
+    }
     box(x+.88,y+1.06,.87,.82,'#65332399');
     rect(x+.7,y+.82,.66,.62,'#422f29','#edc596',.109);
   };
-  if(roofOnly) return roof(-5.6,-4,9.6,8);
+  if(roofOnly) return roof(left,-4,4-left,end+4);
   c.save();
   c.beginPath();c.rect(-9,-10,29,20);c.clip();
   box(-9,-12,29,24,'#c7b9a2');
@@ -284,9 +317,14 @@ function drawBlock(c,open,px,area,roofOnly=false) {
       box(x+.01,y+.012,.575,.012,'#f5eddb');
     }
   }
-  box(10,-12,10,24,'#626568');box(10,-12,.2,24,'#d7cdb5');box(10.2,-12,.1,24,'#44444a');
-  for(let i=-12;i<12;i+=4) box(14.94,i,.12,2.1,'#eee5c3');
-  for(let i=0;i<10;i++) box(10.7+i*.89,6.65,.51,2.8,'#e7e4d9');
+  if(lane) {
+    box(12.5,-12,5,24,'#707271');
+    for(const x of [12.5,17.4]) box(x,-12,.1,24,'#aaa59a');
+  } else {
+    box(10,-12,10,24,'#626568');box(10,-12,.2,24,'#d7cdb5');box(10.2,-12,.1,24,'#44444a');
+    for(let i=-12;i<12;i+=4) box(14.94,i,.12,2.1,'#eee5c3');
+    if(crossing) for(let i=0;i<10;i++) box(10.7+i*.89,6.65,.51,2.8,'#e7e4d9');
+  }
   box(-8,-8,18,16,'#7f9957');
   for(let i=0;i<620;i++) {
     const h=terrain.hash(i,41);
@@ -298,6 +336,7 @@ function drawBlock(c,open,px,area,roofOnly=false) {
     for(let j=0;j<3;j++) box(4.015+i*.6,1.015+.4*j,.567,.369,'#e1cfad');
   }
   for(const [x,y,r] of [[7.35,-4.83,2.06],[-4.5,6.3,1.32],[8,5.25,1.42],[-6.3,-6.2,1.29],[1,-6.6,.91]]) {
+    if(y>4 && x<4 && end>4) continue;
     disc(x+.35,y+.42,r,'#33432a88');
     for(let j=0;j<42;j++){
       const a=j*2.39,b=Math.sqrt(j/42)*r*.79;
@@ -305,8 +344,15 @@ function drawBlock(c,open,px,area,roofOnly=false) {
         ['#355f41','#527840','#699045','#779846','#8ba651'][Math.max(0,Math.min(4,Math.floor(2-b*(Math.sin(a)+Math.cos(a))/r*1.6+j%2)))]);
     }
   }
-  if(!open) roof(-5.6,-4,9.6,8);
+  if(!open) roof(left,-4,4-left,end+4);
   else {
+    if(style) {
+      rect(left+.1,-3.9,3.8-left,end+3.8,'#d7b186','#6e523f',.2);
+      if(end>4) {
+        rect(-3,4.35,4.6,end-4.7,'#8eada3','#fbdda0',.09);
+        for(let i=-2.6;i<1.6;i+=.46) box(i,4.45,.04,end-4.9,'#49685d');
+      }
+    }
     box(-5.6,-4,9.6,8,'#534139');
     box(-5.54,-3.94,9.48,7.88,'#f7e9be');
     box(-5.35,-3.75,9.1,7.5,'#564237');

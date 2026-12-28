@@ -113,6 +113,7 @@ const landscapeViews=[
   ...cityViews,
   ['wild','Open vegetation',...meadowSite,110,'shrub dry grassland steppe scrub savanna'],
   ['woodland','Forest',...forestSite,2,'woodland trees Amazon'],
+  ['needleleaf','Needleleaf forest',-122,47,.105,'conifers pine fir spruce Washington'],
   ['saplings','Saplings',...forestSite,.0066,'grove forest young trees']
 ];
 
@@ -166,6 +167,7 @@ function onEarth(leaf,sheet) {
   const shore={...globe.position(...namib),kind:'shore',focus:{x:0,y:0}};
   const tree={x:origin.x+64,y:origin.y,kind:'tree',focus:{x:0,y:0}};
   function kind(p,px=0) {
+    if(p.site?.needleleaf) return 'conifer';
     if(p.site?.habitat==='wild') return 'meadow';
     if(p.site?.habitat) return p.site.habitat==='farm'?'crop':'tree';
     if(p.site) return p.site.kind;
@@ -181,7 +183,7 @@ function onEarth(leaf,sheet) {
     const rows=habitat==='farm' ? land.planting(p) : null;
     const {x,y}=rows ?? p;
     return {x,y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0},
-      rows,landing:{x:p.x,y:p.y}};
+      rows,needleleaf:habitat==='wood' && land.needleleaf(p),landing:{x:p.x,y:p.y}};
   }
   function materialSite(kind,p) {
     let focus=origin;
@@ -319,12 +321,13 @@ function onEarth(leaf,sheet) {
   const dunes=sandSea(duneField.reference(globe),absolute,detail);
   const wood=illustration('woodland','Forest','Earth');
   const canopy=illustration('canopy','Forest canopy','Earth','Forest');
+  const needleleaf=illustration('needleleaf','Needleleaf forest','Earth','Forest');
   const wild=illustration('wild','Open vegetation','Earth');
   const farm=illustration('farm','Farmland','Earth');
   const city=cityScene(globe,absolute,detail);
   const land=landscapes(globe,terrainAt,globe.position(...fieldSite),crop.stalk,city);
   const models={
-    wood:{mapOnly:true,context:px=>px<.32?canopy:wood},
+    wood:{mapOnly:true,context:(px,p)=>p && land.needleleaf(absolute(p))?needleleaf:px<.32?canopy:wood},
     wild:{mapOnly:true,context:()=>wild},
     meadow:stand(youngTree(null,relative,leaf,'meadow'),land,absolute,{wild}),
     farm:{mapOnly:true,context:()=>farm},
@@ -333,6 +336,7 @@ function onEarth(leaf,sheet) {
     sea:openWater(detail,leaf.stage),
     desert:dunes,
     shore:sandyShore(shore,relative,detail),
+    conifer:stand(youngTree(null,relative,leaf,'conifer'),land,absolute,{canopy:needleleaf}),
     tree:stand(youngTree(tree,relative,leaf),land,absolute,{canopy,garden:city.garden}),
     crop:stand(crop,land,absolute,{crop:true})
   };
@@ -542,9 +546,12 @@ function earthGuide(add) {
     'Many ladybirds eat aphids. Their larvae also hunt small insects, although they look very different from the round adults.',
     'The markings and size follow a seven-spot ladybird. The insect is about 7 mm long. Its placement illustrates a habitat and does not indicate the local range of this species.',
     ['Seven-spotted lady beetle · NC State Extension','https://entomology.ces.ncsu.edu/biological-control-information-center/beneficial-predators/c-7-ladybeetle/']);
+  add('needleleaf','Pines, firs and spruces have narrow leaves called needles. Their branches often form tiers around a single upright trunk.',
+    'Many conifers retain their needles through winter. Different generations of needles grow along a twig, so a tree can shed some each year and still stay green. Larches lose their needles each autumn.',
+    'The satellite survey identifies areas dominated by needleleaf trees. The crown shapes are illustrative. Underneath we show pine litter and a broadleaf sapling. The sapling is a separate plant.',modis);
   add('woodland','A forest is a community of trees and the organisms that live among them.',
     'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',
-    example+' The land-cover survey distinguishes needleleaf forests from other woodland. The tree crowns are invented. At close range we use the same temperate woodland plants in every climate.');
+    example+' The land-cover survey distinguishes needleleaf forests from other woodland. The tree crowns are invented. At close range we use the same broadleaf saplings in every climate. The litter varies with the canopy.');
   add('earth','Earth is a rocky planet with oceans of liquid water and a thin atmosphere.',
     'Most of the light that reaches us from Earth is sunlight reflected by clouds, land and water. Clouds can hide large areas of the surface. Satellite images taken on different days can be combined to fill the gaps.',
     map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. The 2024 MODIS land-cover survey places forests, fields, cities and other regions. Each sample represents several kilometres. Exposed ground uses the desert illustration. Local details are invented.',marble,modis);

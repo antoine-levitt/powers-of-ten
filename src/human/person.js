@@ -133,6 +133,7 @@ function picnicScene() {
     c.save();
     c.lineJoin=c.lineCap='round';
     c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
+    const tone=skinTones[(p.site?.code??0)>>>30];
     let shadow=true;
     for(const layer of art.layers) {
       // The shadow lies on the cloth and beneath the figure. These
@@ -145,15 +146,15 @@ function picnicScene() {
           c.restore();
         }
       }
-      if(layer.fill) {c.fillStyle=layer.fill;c.fill(layer.path);}
-      if(layer.stroke) {c.strokeStyle=layer.stroke;c.lineWidth=layer.width;c.stroke(layer.path);}
+      if(layer.fill) {c.fillStyle=tone[layer.fill]??layer.fill;c.fill(layer.path);}
+      if(layer.stroke) {c.strokeStyle=tone[layer.stroke]??layer.stroke;c.lineWidth=layer.width;c.stroke(layer.path);}
       material(c,layer,k,a,r);
     }
     if(k>3) {
       c.clip(art.palm);
       for(const f of fingerTips) {
         const d=mm(p,f.point);
-        if(Math.hypot(d.x,d.y)<r+18) pad(f).paint(c,k,d.x,d.y,w,h,f.a);
+        if(Math.hypot(d.x,d.y)<r+18) pad(f).paint(c,k,d.x,d.y,w,h,f.a,tone);
       }
     }
     c.restore();

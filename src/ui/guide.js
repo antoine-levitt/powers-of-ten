@@ -7,8 +7,9 @@ const fieldGuide=(()=>{
   atomGuide(add);
   const ridges=['Fingerprint ridges and grip · PNAS','https://pmc.ncbi.nlm.nih.gov/articles/PMC7749313/'];
   add('person','A person 1.75 metres tall measures 1,750 millimetres from head to heel. An adult hand is about a tenth of that length.',
-    'A fingertip is about as wide as thirty fingerprint ridges laid side by side. Each ridge, in turn, is several skin cells wide.',
-    'This adult is lying on a blanket, seen from above. The figure is about 1.75 metres long. One palm faces upwards. The hand resting on the chest shows the nails instead. Clothing and hair use representative samples.');
+    'Melanin gives skin much of its colour and absorbs ultraviolet radiation. Over many generations, populations living under intense ultraviolet light, often near the equator, generally evolved darker skin. People move, and skin tones vary widely within a city.',
+    'The figures share a pose and size. We vary skin tone between households. The examples do not describe the population of any particular place.',
+    ['Human skin color variation · Smithsonian','https://humanorigins.si.edu/evidence/genetics/human-skin-color-variation']);
   add('blanket','A blanket separates the body from damp grass and slows heat loss to the ground.',
     'Air trapped between fibres conducts heat slowly. Compressing a blanket squeezes out some of this air and reduces the insulation.',
     'The blanket is flat. At close range we show a plain weave, with a larger spacing between threads than in the shirt.');

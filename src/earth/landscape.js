@@ -173,6 +173,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const dunes=duneField.map(globe,pixel,dx);
     const sand=fade(12,180);
     const crowns=fade(1,6),leaves=fade(.14,1.9);
+    const whorls=fade(.091,.65);
     const stands=fade(26,140)*(1-crowns);
     const resolveCrowns=crowns && (!grid || dx<6);
     const slopes=[5200,1100,240,54,11,2.4,.51,.11,.023,.005,.001,.0002]
@@ -328,14 +329,27 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
             const tip=tips?noise((x-.61*y)/.095,(y+.61*x)/.095)*tips:0;
             const v=y/7.4+noise(x/16,y/16)+leaves*.12*tuft+.09*spray+.07*tip;
             const u=x/8.1+noise(x/19+41,y/19)+leaves*.12*branch+.08*tip-.05*spray+.5*(Math.floor(v)&1);
-            let best=-1,shade=0,crown=0;
+            let best=-1,shade=0,crown=0,east=0,south=0;
             for(let yy=Math.floor(v)-1;yy<=Math.floor(v)+1;yy++) {
               const shift=.5*((Math.floor(v)&1)-(yy&1));
               for(let xx=Math.floor(u)-1;xx<=Math.floor(u)+1;xx++) {
                 const h=hash(xx,yy),a=u-shift-xx-.28-(h&255)*.0017;
                 const d=v-yy-.28-((h>>8)&255)*.0017;
                 const z=(type===6 ? -.16 : type===7 ? .08 : .19)+(h>>>24)*.00154-a*a-d*d;
-                if(z>best) {best=z;crown=h;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
+                if(z>best) {best=z;crown=h;east=a;south=d;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
+              }
+            }
+            // A conifer crown slopes down from a bright central tip.
+            // Project tiers of branches around it, only for the nearest
+            // crown and only when a branch is wide enough to resolve.
+            if(type===7) {
+              const radius=Math.sqrt(east*east+south*south);
+              shade+=42-93*radius;
+              if(whorls) {
+                const a=Math.atan2(south,east),seed=crown&31;
+                const branches=Math.cos((8+seed%5)*a+seed+radius*3)+.54*Math.sin(17*a-seed-radius*9);
+                best+=whorls*branches*radius*.14;
+                shade+=whorls*branches*Math.min(20,radius*69);
               }
             }
             // Smaller tufts give the large crowns a broken edge. Keep
@@ -380,5 +394,5 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const draw=overlay || (alpha<1 && v.pixel<earthScale.reference[1]) ? backdrop : render;
     draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p,moving),overlay);
   }
-  return {kind,paint,planting,prepare,stalk};
+  return {kind,paint,planting,prepare,stalk,needleleaf:p=>sample(p.x,p.y,probe)===7};
 }
