@@ -218,7 +218,7 @@ const atlasIndex=(()=>{
     ['waterO','Oxygen in water',.0025,-0.5704,0.05384]
   ]);
   for(const [topic,name,terms,span] of atomViews) entries.push({
-    id:'leaf',topic,name,terms,enclosing:['atom','electronDensity','atomicNucleus'].includes(topic),
+    id:'leaf',topic,name,terms,enclosing:['atom','atomicNucleus'].includes(topic),
     view:(scene,camera)=>scene.atomic.view(topic,span,camera)
   });
   // Some bookmarks were sampled on the flank of a sphere. Place

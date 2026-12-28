@@ -523,7 +523,7 @@ test('the material mask skips empty and covering spans and closes disjoint outli
   for(const shape of shapes) assert.equal(shape.at(-1),shape[0]);
 });
 
-test('neutral atoms conserve charge, nucleon counts and integrated electron density',()=>{
+test('neutral atoms preserve shell populations, charge and nucleon counts',()=>{
   const models=fs.readFileSync(__dirname+'/atoms.js','utf8');
   const {referenceAtom,isotopes}=vm.runInNewContext(models+'\n;({referenceAtom,isotopes})');
   for(const [symbol,Z] of Object.entries({H:1,C:6,N:7,O:8,Mg:12,Si:14,P:15,S:16,Cl:17,Ar:18,K:19,Fe:26})) {
@@ -536,10 +536,11 @@ test('neutral atoms conserve charge, nucleon counts and integrated electron dens
       assert.ok(Math.hypot(n.x,n.y)+atom.size<=atom.radius*1.00001);
       assert.equal(atom.nucleons.findLast(q=>Math.hypot(q.x-n.x,q.y-n.y)<atom.size),n);
     }
-    let count=0;
-    for(let r=.125;r<3000;r+=.25) count+=Math.PI*r*r*atom.density(r);
-    assert.ok(Math.abs(count-Z)<.0001,symbol+' electron count '+count);
+    const rings=new Map();
+    for(const e of atom.electrons) {
+      assert.ok(Math.abs(Math.hypot(e.x,e.y)-e.r)<1e-22);
+      rings.set(e.r,(rings.get(e.r)??0)+1);
+    }
+    assert.deepEqual([...rings.values()],[...isotopes[symbol][2]]);
   }
-  const h=referenceAtom('H');
-  assert.ok(Math.abs(h.density(52.9177)/h.density(0)-Math.exp(-2))<1e-10);
 });

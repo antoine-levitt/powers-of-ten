@@ -275,13 +275,14 @@ function start() {
     const atom=centre.site?.atom,key=$('#atom-key');
     key.hidden=!atom;
     if(atom) {
-      const topic=atomicPhase(centre.site,camera.pixel),nuclear=topic==='atomicNucleus';
-      const phase=nuclear?'Nucleus':topic==='atom'?'Shell model':'Electron density';
+      const nuclear=atomicPhase(camera)==='atomicNucleus';
+      const phase=nuclear?'Nucleus':'Shell model';
       const counts=atom.Z+' p⁺ · '+(atom.A-atom.Z)+' n'+(nuclear?'':' · '+atom.Z+' e⁻');
-      const scale=atom.radius/camera.pixel;
-      const note=topic==='atom'?'Highlighted atom · nucleus enlarged':
-        nuclear?'Nuclear diameter ≈ '+lengthLabel(2*atom.radius):
-        'Nucleus ≈ '+lengthLabel(2*atom.radius)+(scale<5?' · marker enlarged '+(+(5/scale).toPrecision(2)).toLocaleString('en')+'×':' · to scale');
+      const radius=atom.radius/camera.pixel;
+      const factor=nucleusMarker(radius)/radius;
+      const note=factor>1.05 ?
+        'Nucleus ≈ '+lengthLabel(2*atom.radius)+' · marker enlarged '+factor.toLocaleString('en',{maximumSignificantDigits:2})+'×' :
+        'Nuclear diameter ≈ '+lengthLabel(2*atom.radius);
       key.querySelector('small').textContent=note;
       key.querySelector('strong').textContent=atom.name+' · '+phase;
       key.querySelector('span').textContent=counts;

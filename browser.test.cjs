@@ -1275,7 +1275,7 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
     }
     return {names,points};
   });
-  for(const name of ['Europe','France','Paris Basin','Forest of Fontainebleau','Forest canopy','Woodland clearing','Forest floor','Chlorophyll a','Magnesium-24 atom','Electron density','Atomic nucleus'])
+  for(const name of ['Europe','France','Paris Basin','Forest of Fontainebleau','Forest canopy','Woodland clearing','Forest floor','Chlorophyll a','Magnesium-24 atom','Atomic nucleus'])
     assert.ok(frames.names.indexOf(name)>=0 && frames.names.indexOf(name)<75 && frames.names.lastIndexOf(name)>75,name+' missing on round trip');
   assert.ok(frames.points.includes('Magnesium · Mg'));
   assert.equal(frames.points[74],'Proton');
@@ -1865,11 +1865,25 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   await page.keyboard.press('Escape');
   await page.evaluate(()=>location.hash='leaf/locate-electron');
   await page.waitForSelector('#atom-key button');
+  // Following an electron beyond the last visible ring must not
+  // switch to a nucleus that is no longer in the viewport.
+  for(let i=0;i<14;i++) await page.keyboard.press('+');
+  await page.evaluate(()=>new Promise(requestAnimationFrame));
+  assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
+  assert.equal(await page.getAttribute('#point','title'),'Electron');
+  for(let i=0;i<14;i++) await page.keyboard.press('-');
   await page.tap('#atom-key button');
   await page.waitForSelector('#atom-key button',{state:'hidden'});
-  await page.keyboard.press('+');
-  await page.keyboard.press('+');
-  await page.waitForSelector('#stage span:text-is("Electron density")');
+  const shell=await readZoom(page);
+  for(let i=0;i<8;i++) {
+    await page.keyboard.press('+');
+    await page.evaluate(()=>new Promise(requestAnimationFrame));
+    assert.equal(await page.textContent('#stage span'),'Magnesium-24 atom');
+  }
+  assert.ok(Math.abs(await readZoom(page)-shell-8*Math.log10(2))<.001);
+  assert.match(await page.textContent('#atom-key small'),/marker enlarged/);
+  for(let i=0;i<6;i++) await page.keyboard.press('+');
+  await page.waitForSelector('#stage span:text-is("Atomic nucleus")');
   assert.deepEqual(errors,[]);
 });
 
@@ -2037,7 +2051,8 @@ test('a broad pinch with a gentle release coasts across molecular and shell view
     });
   }
   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',timestamp:(time+328)/1000,touchPoints:[]});
-  await page.waitForSelector('#stage span:text-is("Electron density")');
+  await page.waitForSelector('#stage span:text-is("Magnesium-24 atom")');
+  await page.waitForTimeout(1550);
   const total=10**(await readZoom(page)-start);
   assert.ok(total>7 && total<16,total);
   assert.match(await page.textContent('#atom-key strong'),/Magnesium/);
@@ -2071,7 +2086,7 @@ test('one-handed zoom coasts both ways with an explicit glide preference',
       await touch.send('Input.dispatchTouchEvent',{type,timestamp:(start+ms)/1000,
         touchPoints:type==='touchEnd'?[]:[{x:195,y:390+direction*dy,id:1}]});
     }
-    await page.waitForTimeout(650);
+    await page.waitForTimeout(pause>170?350:1650);
   }
   const base=await readZoom(page);
   await slide(1,210);

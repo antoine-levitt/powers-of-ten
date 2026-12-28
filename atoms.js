@@ -13,24 +13,14 @@ function atomSymbol(hit) {
 function referenceAtom(symbol,space=Infinity) {
   const [name,A,shells]=isotopes[symbol],Z=shells.reduce((a,b)=>a+b);
   const radius=(A===1?.84:1.2*Math.cbrt(A))*1e-15;
-  const electrons=[],nucleons=[],terms=[];
-  let inner=0;
+  const electrons=[],nucleons=[];
   shells.forEach((count,i)=>{
     const n=i+1,r=n*Math.min(44e-12,106e-12/shells.length,.81*space/shells.length);
     for(let j=0;j<count;j++) {
       const t=.7+2.32*i+2*Math.PI*j/count;
       electrons.push({x:r*Math.cos(t),y:r*Math.sin(t),r,topic:'electron'});
     }
-    // Normalised spherical Slater-type density, distances in pm.
-    // One effective charge per principal shell, including for iron.
-    const charge=Z-inner+.15*(shells[i-1]??0)-(count-1)*(i?.35:.3);
-    const k=2*charge/(52.9177*n);
-    let factor=count*k**(2*n+1)/(4*Math.PI);
-    for(let j=2;j<=2*n;j++) factor/=j;
-    terms.push({factor,k,power:2*i});
-    inner+=count;
   });
-  const density=r=>terms.reduce((sum,t)=>sum+t.factor*r**t.power*Math.exp(-t.k*r),0);
   // Pack a flat counting diagram from the centre out. Keep the centre
   // of every marker pickable, including in the largest isotope.
   const cells=[];
@@ -44,17 +34,23 @@ function referenceAtom(symbol,space=Infinity) {
     const {x,y}=cells[i],proton=Math.round((i+1)*Z/A)>Math.round(i*Z/A);
     nucleons.push({x:x*spacing,y:y*spacing,topic:proton?'proton':'neutron'});
   }
-  return {symbol,name:name+'-'+A,Z,A,radius,size,electrons,nucleons,density};
+  return {symbol,name:name+'-'+A,Z,A,radius,size,electrons,nucleons};
 }
 const shellSpan=420e-12;
-function atomicPhase(site,px) {
-  if(site.atom.radius/px>22) return 'atomicNucleus';
-  return px*site.short>140e-12?'atom':'electronDensity';
+function atomicPhase(c) {
+  const {x,y,site}=c.centre,r=site.atom.radius,px=c.pixel;
+  // A deep zoom can follow an electron with the nucleus far offscreen.
+  const visible=Math.abs(x-site.focus.x)<c.w*px/2+r && Math.abs(y-site.focus.y)<c.h*px/2+r;
+  return visible && r/px>22?'atomicNucleus':'atom';
+}
+// The marker grows gently while the real nucleus is too small to see.
+// Once it reaches 10 pixels, draw the nucleus at its physical scale.
+function nucleusMarker(radius) {
+  return Math.max(5,10*(radius/10)**.1,radius);
 }
 const atomViews=[
   ['atom','Atom','magnesium mg rutherford bohr shells',shellSpan],
   ['electron','Electron','shell negative',shellSpan],
-  ['electronDensity','Electron density','cloud probability orbital',64e-12],
   ['atomicNucleus','Atomic nucleus','nuclei isotope',16e-15],
   ['proton','Proton','positive nucleon',16e-15],
   ['neutron','Neutron','neutral nucleon',16e-15]
@@ -203,11 +199,9 @@ function withAtoms(parent) {
     if(!p.site?.atom) return parent.inspect(p,level);
     const centre=nearestAtom(p),a=centre.atom,px=level;
     const x=p.x-centre.x,y=p.y-centre.y,d=Math.hypot(x,y);
-    const phase=atomicPhase(p.site,px);
     const near=(q,r)=>Math.hypot(q.x-x,q.y-y)<=r;
-    let topic='electronDensity';
-    if(phase==='atom') topic=a.electrons.some(q=>near(q,10*px))?'electron':'atom';
-    if(d<=Math.max(7*px,a.radius)) topic='atomicNucleus';
+    let topic=a.electrons.some(q=>near(q,10*px))?'electron':'atom';
+    if(d<=Math.max(7,nucleusMarker(a.radius/px))*px) topic='atomicNucleus';
     if(a.radius/px>22) topic=a.nucleons.findLast(q=>near(q,a.size))?.topic??topic;
     const title=atomViews.find(row=>row[0]===topic)[1];
     const pinRadius=topic==='proton' || topic==='neutron' ? a.size :
@@ -217,18 +211,18 @@ function withAtoms(parent) {
   function context(c,hit,p=c.centre) {
     if(!p.site?.atom) return parent.context(c,hit,p);
     const a=nearestAtom(p).atom;
-    const topic=atomicPhase(p.site,c.pixel);
-    return {atomic:true,topic,title:topic==='atom'?a.name+' atom':topic==='atomicNucleus'?'Atomic nucleus':'Electron density',
+    const topic=atomicPhase(c);
+    return {atomic:true,topic,title:topic==='atom'?a.name+' atom':'Atomic nucleus',
       trail:topic==='atom'?['Neutral atom']:[a.name],layers:[]};
   }
   function* labelPoints(c) {
     const site=c.centre.site;
     if(!site?.atom) return yield* parent.labelPoints(c);
-    const phase=atomicPhase(site,c.pixel);
+    const phase=atomicPhase(c);
     for(const centre of [site.focus,...site.points.filter(p=>p!==site.focus)]) {
       const {atom:a,x,y}=centre;
       yield {x,y,site};
-      const particles=phase==='atom'?a.electrons:phase==='atomicNucleus'?a.nucleons:[];
+      const particles=phase==='atom'?a.electrons:a.nucleons;
       for(const q of particles)
         yield {x:x+q.x,y:y+q.y,site};
     }
@@ -236,7 +230,7 @@ function withAtoms(parent) {
   function labelAt(p,px,gaps,anchor) {
     if(!p.site?.atom) return parent.labelAt(p,px,gaps,anchor);
     const hit=inspect(p,stage(px,p));
-    if(hit.topic==='atom' || hit.topic==='electronDensity') return;
+    if(hit.topic==='atom') return;
     anchor.detail=hit;
     return hit.title;
   }
@@ -263,14 +257,14 @@ function paintAtom(g,v,dpr,moving,draw) {
   g.setTransform(dpr,0,0,dpr,0,0);
   g.globalAlpha=backdrop;
   g.fillStyle='#061322'; g.fillRect(0,0,w,h);
-  const shells=blend(span,70e-12,180e-12);
+  const halfDiagonal=Math.hypot(w,h)/2;
   for(const node of points) {
     const x=(node.x-min.x)/px,y=(node.y-min.y)/px;
-    const pad=Math.max(node.r/px*shells,Math.min(w,h)*1.1*(1-shells),16);
+    const pad=Math.max(node.r/px,node.atom.radius/px)+24;
     if(x < -pad || y < -pad || x>w+pad || y>h+pad) continue;
     g.save();
     g.translate(x,y);
-    drawSite(node,node===v.site.focus);
+    drawSite(node,node===v.site.focus,Math.hypot(x-w/2,y-h/2));
     g.restore();
   }
   g.restore();
@@ -282,44 +276,31 @@ function paintAtom(g,v,dpr,moving,draw) {
     grad.addColorStop(0,light); grad.addColorStop(.64,base); grad.addColorStop(1,edge);
     disc(x,y,r,grad);
   }
-  function drawSite({atom:a,r:space},focus) {
-    const R=a.radius/px,core=blend(R,7,24);
-    if(shells<1) {
-      // Contrast follows the field of view. A logarithmic transfer function
-      // resolves outer shells. Close to the nucleus the density is nearly flat.
-      const extent=1.1*Math.min(w,h),edge=a.density(extent*px*1e12),peak=a.density(0);
-      const cloud=g.createRadialGradient(0,0,0,0,0,extent);
-      for(let i=0;i<=96;i++) {
-        const f=(i/96)**2,rho=a.density(f*extent*px*1e12);
-        const value=Math.max(0,(rho-edge)/(peak-edge));
-        const t=Math.log1p(32*value)/Math.log(33)*(1-blend(f,.38,1));
-        cloud.addColorStop(f,'rgb('+(6+13*t+90*t**8)+' '+(19+163*t)+' '+(34+165*t)+')');
+  function drawSite({atom:a,r:space},focus,distance) {
+    const R=a.radius/px,core=blend(R,10,24);
+    const ink=alpha*(focus?1:.76);
+    // Keep the rings at their original radii as they leave the screen.
+    // Avoid tracing enormous arcs when zoomed into the nucleus.
+    const reach=halfDiagonal+24;
+    let last;
+    for(const e of a.electrons) {
+      if(Math.abs(distance-e.r/px)>reach) continue;
+      if(last!==e.r) {
+        g.globalAlpha=ink*(focus?.75:.55);
+        g.beginPath(); g.arc(0,0,e.r/px,0,Math.PI*2);
+        g.strokeStyle=focus?'#c3fcff':'#91dfe4'; g.lineWidth=focus?1.5:1.1; g.stroke();
+        last=e.r;
       }
-      g.globalCompositeOperation='lighter';
-      g.globalAlpha=alpha*(1-shells)*(1-.92*core);
-      disc(0,0,extent,cloud);
-      g.globalCompositeOperation='source-over';
+      const u=e.x/px,b=e.y/px,r=Math.min(10,space*.105/px,Math.min(w,h)*.022);
+      g.globalAlpha=ink;
+      g.shadowColor='#36defb'; g.shadowBlur=(focus?10:4)*dpr;
+      orb(u,b,r,'#ffffff','#77edff','#2b9dbe');
+      g.shadowBlur=0;
+      g.fillStyle='#093551';
+      if(r>3) g.fillRect(u-r*.5,b-1,r,2);
     }
-    if(shells) {
-      const ink=alpha*shells*(focus?1:.76);
-      let last;
-      for(const e of a.electrons) {
-        if(last!==e.r) {
-          g.globalAlpha=ink*(focus?.75:.55);
-          g.beginPath(); g.arc(0,0,e.r/px,0,Math.PI*2);
-          g.strokeStyle=focus?'#c3fcff':'#91dfe4'; g.lineWidth=focus?1.5:1.1; g.stroke();
-          last=e.r;
-        }
-        const u=e.x/px,b=e.y/px,r=Math.min(10,space*.105/px,Math.min(w,h)*.022);
-        g.globalAlpha=ink;
-        g.shadowColor='#36defb'; g.shadowBlur=(focus?10:4)*dpr;
-        orb(u,b,r,'#ffffff','#77edff','#2b9dbe');
-        g.shadowBlur=0;
-        g.fillStyle='#093551';
-        if(r>3) g.fillRect(u-r*.5,b-1,r,2);
-      }
-    }
-    const marker=Math.max(5,R);
+    if(distance>reach+R) return;
+    const marker=nucleusMarker(R);
     g.globalAlpha=alpha*(1-core);
     g.shadowColor='#ffad50'; g.shadowBlur=16*dpr;
     orb(0,0,marker,'#fffada','#ffb957','#d45523');
@@ -353,9 +334,6 @@ function atomGuide(add) {
   add('electron','Electrons carry negative charge. A neutral atom contains one electron for each proton.',
     'Electrons occupy quantum states with particular energies. Those in the outermost occupied shell largely determine how atoms interact in chemical reactions.',
     'The dots count electrons. Their sizes and positions are illustrative. An electron in an atom has no definite track around the nucleus.',shells,hydrogen);
-  add('electronDensity','Electron density describes how electrons are distributed in space. A brighter region has a higher expected number of electrons per unit volume.',
-    'For a single electron, integrating its density over a region gives the probability of detecting it there. In hydrogen the ground-state density is greatest at the nucleus, yet most detections occur farther away because there is much more volume there.',
-    'This is a central plane through a spherical model. Hydrogen uses the ground-state profile. For other elements we approximate screening with one effective charge per shell. Brightness uses logarithmic contrast adjusted to the view, so small variations near the centre are exaggerated.',hydrogen,shells);
   add('atomicNucleus','The nucleus contains nearly all the mass of an atom. Protons and neutrons are bound together by the nuclear force.',
     'Isotopes of an element have the same number of protons and different numbers of neutrons. The number after the element name counts both kinds of particle. Ordinary hydrogen has a single proton and no neutron.',
     'One femtometre (fm) is one thousandth of a picometre (pm). We estimate nuclear radii in fm as 1.2 times the cube root of the particle count, using the charge radius of about 0.84 fm for a lone proton. The flat diagram keeps every particle visible. Positions and individual sizes are schematic.',nuclei,protonSize);

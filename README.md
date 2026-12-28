@@ -63,9 +63,8 @@ may be omitted.
 
 - The [shell diagram](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atom)
   counts electrons. Ring radii, electron positions and marker sizes are schematic.
-- The [electron density](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-electronDensity)
-  uses a spherical ground-state profile for hydrogen and approximate screened
-  shells for the other elements. Contrast adjusts as the view narrows.
+  As the rings move out of view, the marker shows where the nucleus is.
+  The caption gives its enlargement until it can be drawn to scale.
 - The [nucleus](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atomicNucleus)
   uses an estimated radius. Particles are packed into a flat diagram so each
   proton and neutron can be counted. One picometre equals 1,000 femtometres.
