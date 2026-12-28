@@ -20,6 +20,12 @@ screen. The
 on the table has leaves you can follow down to atoms. This is one
 invented block.
 
+A [person in the garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person)
+is lying on a blanket. Follow the [open hand](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-hand)
+to a [fingerprint](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-fingerprint).
+The ridges resolve into flat skin cells and the [sweat pores](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sweatPore)
+lead to the water model. We keep the overhead view throughout.
+
 Try a [sandy shore](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore), the
 [open sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sea),
 [desert](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert),
@@ -109,7 +115,7 @@ See [Adding a landscape](ENGINE.md) for the rendering and inspection conventions
 
 - `index.html` loads the scripts in dependency order. `bundle.py` uses that same list for offline builds.
 - `src/engine/` contains the camera, drawing and geometry helpers. `src/ui/` contains the viewer, labels, search and guide.
-- `src/space/`, `src/earth/`, `src/forest/`, `src/leaf/` and `src/molecular/` contain the models and their renderers.
+- `src/space/`, `src/earth/`, `src/human/`, `src/forest/`, `src/leaf/` and `src/molecular/` contain the models and their renderers.
 - `assets/` holds map data, satellite images, leaf previews and molecular coordinates. `tools/` contains their generators.
 - `tests/` contains unit tests, browser checks and visual comparisons. `sizing/` contains performance measurements.
 - `archive/` preserves code from the cloth and print prototypes. The site loads neither prototype.

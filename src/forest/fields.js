@@ -7,21 +7,12 @@ function forestFields(leaf) {
   const mod=(a,n)=>a-n*Math.floor(a/n);
   const title=forestNames;
   const host=(topic,layers)=>({topic,title:title[topic],layers});
-  function polygon(points) {
-    const p=new Path2D();
-    for(const [x,y] of points) p.lineTo(x,y);
-    p.closePath();
-    return p;
-  }
+  const polygon=samplePolygon,random=sampleRandom;
   function oval(x,y,a,b=a,t=0) {
     const path=new Path2D();
     path.ellipse(x,y,a,b,t,0,tau);
     return path;
   }
-  function random(seed) {
-    return ()=> (seed=(1664525*seed+1013904223)>>>0)/4294967296;
-  }
-
   // Register before building. The sample is a filtered image of a single
   // repeat. Its resolution never affects the inspector or the next level.
   const tiles=new Map();

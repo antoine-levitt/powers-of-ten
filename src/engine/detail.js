@@ -85,3 +85,42 @@ function pixelCache(limit) {
   }
   return {get,put,get bytes(){return bytes;}};
 }
+
+function samplePolygon(points) {
+  const p=new Path2D();
+  for(const [x,y] of points) p.lineTo(x,y);
+  p.closePath();
+  return p;
+}
+function sampleRandom(seed) {
+  return ()=> (seed=(1664525*seed+1013904223)>>>0)/4294967296;
+}
+
+// A periodic Voronoi tessellation with one jittered seed per grid box.
+// Clip each grain by the perpendicular bisectors to nearby seeds.
+function periodicCells(size,count,seed,fn) {
+  const rand=sampleRandom(seed);
+  const seeds=Array.from({length:count**2},()=>[rand()*.84+.08,rand()*.84+.08,rand()]);
+  const at=i=>(i%count+count)%count;
+  const site=(i,j)=>{
+    const [x,y,t]=seeds[at(i)+at(j)*count];
+    return [(x+i)*size/count,(y+j)*size/count,t];
+  };
+  for(let i=-1;i<=count;i++) for(let j=-1;j<=count;j++) {
+    const [x,y,t]=site(i,j),r=size/count*1.6;
+    let pts=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
+    for(let u=i-2;u<=i+2;u++) for(let v=j-2;v<=j+2;v++) {
+      if(i===u && j===v) continue;
+      const [a,b]=site(u,v);
+      const side=([p,q])=>(p-(x+a)/2)*(a-x)+(q-(y+b)/2)*(b-y);
+      const next=[];
+      for(let l=0;l<pts.length;l++) {
+        const A=pts[l],B=pts[(l+1)%pts.length],m=side(A),n=side(B);
+        if(m<=0) next.push(A);
+        if((m>0)!==(n>0)) next.push(A.map((p,k)=>p+(B[k]-p)*m/(m-n)));
+      }
+      pts=next;
+    }
+    fn({x,y,t,r,path:f=>samplePolygon(pts.map(([p,q])=>[x+f*(p-x),y+f*(q-y)]))});
+  }
+}

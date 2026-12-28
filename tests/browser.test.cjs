@@ -2651,3 +2651,57 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
   assert.equal(await page.textContent('#stage span'),'Earth');
   assert.deepEqual(errors,[]);
 });
+
+test('all five fingertips retain their sweat pore, water molecule and nucleus after zooming and sharing',
+  {skip:!chromium && 'requires playwright-core',timeout:20000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:780},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-person');
+  await page.waitForSelector('#labels.visible text:text-is("Hand")');
+  await page.goto(atlasURL+'#leaf/locate-hand');
+  await page.waitForSelector('#labels.visible text:text-is("Fingertip")');
+  await page.goto(atlasURL+'#leaf/locate-fingerprint');
+  await page.waitForSelector('#labels.visible text:text-is("Sweat pore")');
+  const results=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf;
+    const c=new Camera(scene);c.resize(390,780);
+    const canvas=document.createElement('canvas');
+    canvas.width=c.w;canvas.height=c.h;
+    const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const topic=q=>scene.context(q,scene.inspect(q.centre,scene.stage(q.pixel,q.centre))).topic;
+    const step=(p,span)=>{
+      c.place(p,c.middle,Math.log10(c.base*c.w/span));
+      return topic(c);
+    };
+    const centre=()=>{
+      draw.drawTo(g,c.viewport,1);
+      return Array.from(g.getImageData(c.middle.x,c.middle.y,1,1).data).slice(0,3);
+    };
+    const tests=[];
+    for(const {point} of fingerTips) {
+      const topics=[step({...point,site:scene.globe.models.block.frame(.19)},.19)];
+      for(const span of [.019,.0004]) topics.push(step(c.centre,span));
+      const [red,green,blue]=centre();
+      for(const span of [8e-6,9e-9,1e-12,3e-15]) topics.push(step(c.centre,span));
+      const link=atlasLocation.parse(atlasLocation.link(c),scene);
+      const other=atlasLocation.restore(scene,1280,720,link);
+      const name=other.centre.site.atom?.name;
+      const back=step(c.centre,.0004);
+      tests.push({topics,name,back,wet:blue>red && green>red,drift:Math.hypot(c.centre.x-point.x,c.centre.y-point.y)});
+    }
+    return tests;
+  });
+  assert.equal(results.length,5);
+  for(const test of results) {
+    assert.deepEqual(test.topics,['hand','fingerprint','sweatPore','water','water','atom','atomicNucleus']);
+    assert.ok(test.wet);
+    assert.equal(test.name,'Oxygen-16');
+    assert.equal(test.back,'sweatPore');
+    assert.ok(test.drift<1e-12);
+  }
+  assert.deepEqual(errors,[]);
+});

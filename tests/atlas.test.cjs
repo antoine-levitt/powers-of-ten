@@ -137,7 +137,7 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
 });
 
 const drawing=['src/engine/camera.js','src/engine/interactive.js','src/engine/detail.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
-const landscapes=['src/earth/terrain.js','src/earth/landscape.js','assets/earth/tones.js','src/earth/desert.js','src/earth/shore.js','src/forest/tree.js','src/earth/city.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const landscapes=['src/earth/terrain.js','src/earth/landscape.js','assets/earth/tones.js','src/earth/desert.js','src/earth/shore.js','src/forest/tree.js','src/earth/city.js','src/human/figure.js','src/human/fingerprint.js','src/human/person.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/../src/earth/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
   coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/../assets/earth/cover.js','utf8')+'\n;coverRuns')});

@@ -10,6 +10,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
     return {...closed,opening:1-refinement(span,12,22)};
   }
   const detail=leaf.floor?.detail;
+  const visitor=picnicScene();
   const box=(x,y,w,h)=>({x,y,w,h});
   const lot=box(-9,-10,29,20),house=box(-5.6,-4,9.6,8),room=box(-5.32,-3.72,9.04,7.44);
   const door=box(3.7,1,.33,1.2),road=box(10,-10,10,20);
@@ -44,6 +45,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   };
   function surface(p) {
     if(!within(lot,p)) return;
+    if(visitor.inside(p)) return 'picnic';
     if(within(house,p)) {
       if(!(p.site.opening>=.5)) return 'house';
       if(within(door,p)) return 'paving';
@@ -56,6 +58,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   function inspect(p,px,level) {
     const key=surface(p);
     if(!key) return city.inspect(p,px,level);
+    if(key==='picnic') return visitor.inspect(p,px);
     if(key==='pot' && px<.00052) return crop.inspect(plantPoint(p),px,level);
     if(key==='garden' && px<.005) return tree.inspect(gardenPoint(p),px,level);
     if(key==='table') return px>1.3e-6 ? objects.table :
@@ -66,6 +69,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   function context(px,p,span,hit) {
     const key=surface(p);
     if(!key || span>36) return city.context(px,p,span,hit);
+    if(key==='picnic') return span>5.8 ? objects.garden : visitor.context(p,span,px);
     if(key==='pot') {
       if(span>.55) return span>4?objects.room:objects.table;
       if(span>.09 || px>=.00011) return objects.pot;
@@ -81,11 +85,15 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   }
   function* labels(c) {
     const site=c.centre.site;
+    for(const [key,,point] of humanViews) {
+      if(key!=='blanket' || c.pixel<.003) yield {...point,site};
+    }
     for(const [x,y] of [[0,0],[-.83,.21],[-2.2,2],[6,-2],[6,1.6],[13,-1]])
       yield {x,y,site};
   }
   const labelAt=(p,px,gaps,anchor)=>{
     const hit=inspect(p,px,leaf.stage(px));
+    if(!visitor.labelVisible(anchor?.context,hit)) return;
     if(hit.title===anchor?.context) return;
     if(anchor) anchor.detail=hit;
     return hit.title;
@@ -93,6 +101,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
   function paint(c,v,dpr,p,alpha,moving,child) {
     const px=v.pixel,k=dpr/px,w=c.canvas.width,h=c.canvas.height;
     const area=box(p.x-w/(2*k),p.y-h/(2*k),w/k,h/k);
+    if(covers(visitor.box,area)) return visitor.paint(c,v,dpr,p);
     const outer=absolute(p);
     const normal=()=>c.setTransform(k,0,0,k,-area.x*k,-area.y*k);
     const clip=b=>{
@@ -157,6 +166,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
       } else tree.paint(c,{...v,defer:null},dpr,q,1,moving,child);
       c.restore();
     }
+    if(overlap(visitor.box,area)) visitor.paint(c,v,dpr,p);
     if(!tableVisible || px>.006) return;
     if(!inPot) {
       c.save();clip(table);
@@ -198,7 +208,7 @@ function neighbourhoodBlock(globe,land,city,tree,crop,leaf,absolute) {
       c.moveTo(-1.32,t);c.bezierCurveTo(-.5,t+.009*Math.sin(i*.08),.3,t+.004,.92,t);c.stroke();
     }
   }
-  return {frame,local,nearby,objects,context,inspect,paint,labels,labelAt,maxLabelPixel:.09,
+  return {frame,local,nearby,objects,context,inspect,paint,labels,labelAt,minSpan:visitor.minSpan,maxLabelPixel:.09,
     localLabels:true,raster:px=>px>.0001};
 }
 

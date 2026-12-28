@@ -1,0 +1,107 @@
+// Millimetres in the plane of the finger pad. Trace ridges once and
+// distribute pores by arc length. The central ridge passes through (0,0).
+function fingerPad(seed) {
+  const pitch=.47,core=5*pitch,lines=new Path2D(),pores=[];
+  const warp=(x,y)=>({
+    x:x+(.12+.065*seed)*y+.21*Math.sin(y*.48)+.062*Math.sin(x*1.2+y*.87)+.037*Math.sin(x*4+y*4.2),
+    y:y-.08*x+.095*Math.sin(x*1.3-y*.74)+.022*Math.sin(x*4+y*3)+.014*Math.sin(x*9-y*4)
+  });
+  const within=(x,y)=>Math.abs(x)<8.7 && y<13 && y>-13;
+  for(let n=1;n<36;n++) for(const side of [-1,1]) {
+    const radius=n*pitch;
+    const steps=4*n+3;
+    let last,travel=0,next=n===5?0:.31*(terrain.hash(n,side+seed)%100)/100;
+    for(let i=0;i<steps+95;i++) {
+      const t=Math.min(1,i/steps)*Math.PI/2;
+      const x=side*radius*Math.sin(t),y=radius*Math.cos(t)-core-.13*Math.max(0,i-steps);
+      // Two ridge endings open the otherwise continuous loop.
+      const gap=(n===10 && side===1 && i>34 && i<47) || (n===15 && side===-1 && i>79 && i<90);
+      if(gap) {last=null;continue;}
+      const q=warp(x,y);
+      if(!last) lines.moveTo(q.x,q.y);
+      else {
+        lines.lineTo(q.x,q.y);
+        travel+=Math.hypot(q.x-last.x,q.y-last.y);
+      }
+      if(travel>=next) {
+        const h=terrain.hash(n,side*i);
+        if((i || side>0) && within(q.x,q.y) && Math.abs(q.x)<7 && Math.abs(q.y)<11) pores.push({...q,r:.044+.022*(h%100)/100});
+        next=travel+.28+.29*((h>>>8)%100)/100;
+      }
+      last=q;
+    }
+  }
+  const openings=new Path2D();
+  for(const p of pores) {
+    openings.moveTo(p.x+p.r,p.y);
+    openings.arc(p.x,p.y,p.r,0,Math.PI*2);
+  }
+  function pore(x,y) {
+    return pores.find(p=>(p.x-x)**2+(p.y-y)**2<p.r*p.r);
+  }
+  function paint(c,k,x,y,w,h,angle) {
+    c.save();
+    c.setTransform(k,0,0,k,w/2-x*k,h/2-y*k);
+    c.rotate(-angle);
+    c.beginPath();c.rect(-8.8,-15,17.6,29);c.clip();
+    function tint(color) {
+      const t=c.createLinearGradient(0,-15,0,-8);
+      t.addColorStop(0,color+'00');t.addColorStop(1,color);
+      return t;
+    }
+    const alpha=refinement(k,3,12);
+    c.globalAlpha=alpha;
+    c.fillStyle=tint('#cc7954');c.fillRect(-9,-15,18,29);
+    c.lineJoin=c.lineCap='round';
+    for(const [width,colour,dy] of [[.39,'#b46648',.053],[.361,'#e79b70',0],[.12,'#f4b184',-.067]]) {
+      c.save();c.translate(0,dy);c.strokeStyle=tint(colour);c.lineWidth=width;c.stroke(lines);c.restore();
+    }
+    if(k>160) paintCorneocytes(c,k);
+    c.globalAlpha=refinement(k,12,35);
+    if(k>12) {
+      c.fillStyle='#754437';c.fill(openings);
+      c.lineWidth=.014;c.strokeStyle='#ffcb9c';c.stroke(openings);
+    }
+    if(k>54) {
+      const radius=Math.hypot(w,h)/k*.5+.12;
+      const u=x*Math.cos(angle)-y*Math.sin(angle),v=y*Math.cos(angle)+x*Math.sin(angle);
+      for(const q of pores) {
+        if(Math.abs(q.x-u)>radius || Math.abs(q.y-v)>radius) continue;
+        const {x:a,y:b,r}=q;
+        const light=c.createRadialGradient(a,b,0,a,b,r);
+        light.addColorStop(0,'#426977');light.addColorStop(.5,'#426977');
+        light.addColorStop(.85,'#72959a');light.addColorStop(1,'#774335');
+        c.globalAlpha=refinement(k,54,430);
+        c.beginPath();c.arc(a,b,r,0,Math.PI*2);c.fillStyle=light;c.fill();
+        c.beginPath();c.arc(a,b,.8*r,-2.8,-1.7);c.strokeStyle='#e2f0e6';c.lineWidth=.11*r;c.stroke();
+      }
+    }
+    c.restore();
+  }
+  return {within,pore,paint};
+}
+
+// A thin surface mosaic lets the relief of each ridge show through.
+let skinSample;
+function paintCorneocytes(c,k) {
+  const size=768,period=.56;
+  if(!skinSample) {
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=size;
+    const g=tile.getContext('2d');
+    periodicCells(size,16,912,({path,t})=>{
+      const cell=path(.97);
+      g.fillStyle=t>.4?'#ffe5bd48':'#9b462528';g.fill(cell);
+      g.lineWidth=2;g.strokeStyle='#863f3159';g.stroke(cell);
+      g.lineWidth=1.6;g.strokeStyle='#fff0c480';g.stroke(path(.89));
+    });
+    skinSample=filteredImage(tile);
+  }
+  c.save();
+  const tile=skinSample(k*period);
+  const pattern=c.createPattern(tile,'repeat');
+  pattern.setTransform(new DOMMatrix().rotate(18).scale(period/tile.width));
+  c.globalAlpha=refinement(k,160,970);
+  c.fillStyle=pattern;c.fillRect(-9,-16,18,31);
+  c.restore();
+}

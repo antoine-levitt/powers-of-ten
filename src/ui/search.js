@@ -47,6 +47,14 @@ const atlasIndex=(()=>{
       return {target,pixel:span && camera ? span/Math.min(camera.w,camera.h) : pixel};
     }
   });
+  for(const [topic,name,point,span,terms] of humanViews) entries.push({
+    id:'leaf',topic,name,terms,enclosing:true,planet:true,
+    view(scene,camera) {
+      const site=scene.globe.models.block.frame(span);
+      const pixel=topic==='person'?Math.max(1.58/camera.w,2.95/camera.h):span/Math.min(camera.w,camera.h);
+      return {target:{...point,site},pixel};
+    }
+  });
   for(const [topic,name,span,x,y,terms] of [
     ['house','House',24,0,0,'home city block building roof cutaway'],
     ['room','Living room',12,-.75,.65,'house interior cutaway doorway'],

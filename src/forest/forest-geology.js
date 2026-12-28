@@ -1,33 +1,5 @@
 function forestGeology({tile,polygon,oval,tau,random,threads}) {
-  // A periodic Voronoi tessellation with one jittered seed per grid box.
-  // Clip each grain by the perpendicular bisectors to nearby seeds.
-  function grains(size,count,fn) {
-    const rand=random(442);
-    const seeds=Array.from({length:count**2},()=>[rand()*.84+.08,rand()*.84+.08,rand()]);
-    const at=i=>(i%count+count)%count;
-    const site=(i,j)=>{
-      const [x,y,t]=seeds[at(i)+at(j)*count];
-      return [(x+i)*size/count,(y+j)*size/count,t];
-    };
-    for(let i=-1;i<=count;i++) for(let j=-1;j<=count;j++) {
-      const [x,y,t]=site(i,j),r=size/count*1.6;
-      let pts=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
-      for(let u=i-2;u<=i+2;u++) for(let v=j-2;v<=j+2;v++) {
-        if(i===u && j===v) continue;
-        const [a,b]=site(u,v);
-        const side=([p,q])=>(p-(x+a)/2)*(a-x)+(q-(y+b)/2)*(b-y);
-        const next=[];
-        for(let l=0;l<pts.length;l++) {
-          const A=pts[l],B=pts[(l+1)%pts.length],m=side(A),n=side(B);
-          if(m<=0) next.push(A);
-          if((m>0)!==(n>0)) next.push(A.map((p,k)=>p+(B[k]-p)*m/(m-n)));
-        }
-        pts=next;
-      }
-      fn({x,y,t,r,path:f=>polygon(pts.map(([p,q])=>[x+f*(p-x),y+f*(q-y)]))});
-    }
-  }
-
+  const grains=(size,count,fn)=>periodicCells(size,count,442,fn);
   tile('pebble',-3,16,3200,({c,size,zone,fill,stroke,radial})=>{
     c.fillStyle='#653a32';c.fillRect(0,0,size,size);
     zone('hematite','ferric');

@@ -5,6 +5,26 @@ const fieldGuide=(()=>{
   spaceGuide(add);
   earthGuide(add);
   atomGuide(add);
+  const ridges=['Fingerprint ridges and grip · PNAS','https://pmc.ncbi.nlm.nih.gov/articles/PMC7749313/'];
+  add('person','A person 1.75 metres tall measures 1,750 millimetres from head to heel. An adult hand is about a tenth of that length.',
+    'A fingertip is about as wide as thirty fingerprint ridges laid side by side. Each ridge, in turn, is several skin cells wide.',
+    'This adult is lying on a blanket, seen from above. The figure is about 1.75 metres long. The open hand has the most detail. The other hand, clothing and face are surface illustrations.');
+  add('blanket','A blanket separates the body from damp grass and slows heat loss to the ground.',
+    'Air trapped between fibres conducts heat slowly. Compressing a blanket squeezes out some of this air and reduces the insulation.',
+    'This is a pattern on a flat sheet. The weave and individual fibres are omitted.');
+  add('hand','The human thumb can turn to face the fingertips. This lets us hold small objects between two soft pads.',
+    'Touch receptors in the skin respond to pressure and movement. When an object starts to slip, signals from the fingers help adjust the force of the grip.',
+    'The open hand is shown palm upwards. Each fingertip uses a variation of the same ridge pattern.',ridges);
+  add('fingerprint','Raised ridges on the skin of a finger leave a fingerprint when they transfer moisture or oil to a surface.',
+    'Moisture changes how the ridges deform. A little sweat can soften the skin and increase the area in contact with a smooth object. The channels between ridges help excess moisture escape.',
+    'This drawn loop uses a ridge spacing of about 0.47 mm. Real patterns have many branches and endings. The sweat pores lie along the ridges.',ridges);
+  add('corneocyte','The outer surface of the skin consists of flat, dead cells called corneocytes. They help keep water inside the body.',
+    'A skin cell changes as it moves towards the surface. It loses its nucleus and fills with tough keratin filaments. Lipids between neighbouring cells help seal the gaps.',
+    'We draw one layer of flat cells about 35 micrometres wide. The skin has several overlapping layers, which are thicker on the fingertips than on much of the body.',
+    ['Skin hydration and structure · Scientific Reports','https://pmc.ncbi.nlm.nih.gov/articles/PMC5691061/']);
+  add('sweatPore','A sweat pore is the opening of a narrow duct that carries sweat from a gland to the skin surface.',
+    'Most sweat is water. Dissolved salts remain on the skin when the water evaporates. On the fingertips, moisture also affects grip.',
+    'The opening is about a tenth of a millimetre across. We show a wet pore and use a sample of pure water for the molecular view. The gland and duct are hidden beneath the surface.',ridges);
   add('house','The roof, walls and floor separate the inside of a house from the weather outside.',
     'The walls carry the weight of the roof down to the foundations. A beam above a doorway transfers the load to the wall on either side.',
     'As you zoom in, the roof fades to reveal the ground floor. The layout is invented.');

@@ -293,7 +293,13 @@ function onEarth(leaf,sheet) {
       }
       return next;
     }
-    return {world,offset,place:anchor};
+    function limit(p,z) {
+      if(p.site?.kind!=='block') return z;
+      const span=block.minSpan(p);
+      if(!span) return z;
+      return Math.min(z,Math.log10(camera.base*Math.min(camera.w,camera.h)/span));
+    }
+    return {world,offset,place:anchor,limit};
   }
   // The same land-cover transition applies at every longitude.
   const terrainOpacity=px=>1-refinement(px,...earthScale.satellite);
