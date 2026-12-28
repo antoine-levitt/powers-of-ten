@@ -65,26 +65,27 @@ const earthViews=[
   ['canopy','Forest canopy',54]
 ];
 
-// Expand the run lengths once. Four two-bit samples fit in each byte.
-// Local interpolation needs four neighbouring samples for every pixel.
+// One byte for each 0.1° cell. The low bits describe the surrounding
+// land. The four upper bits locate towns at twice that resolution.
 function decodeCover(encoded) {
-  const data=atob(encoded),grid=new Uint8Array(5400*2700/4);
+  const width=3600,height=1800;
+  const data=atob(encoded),grid=new Uint8Array(width*height);
   let index=0,shift=0,n=0;
   for(let i=0;i<data.length;i++) {
     const byte=data.charCodeAt(i);
     n|=(byte&127)<<shift;
     if(byte&128) {shift+=7;continue;}
-    const end=index+(n>>>2),value=n&3;
-    while(index<end) {
-      grid[index>>2]|=value<<((index&3)*2);
-      index++;
-    }
+    const end=index+(n>>>3),code=n&7;
+    grid.fill(code===3 ? data.charCodeAt(++i) : code,index,end);
+    index=end;
     n=shift=0;
   }
-  if(index!==5400*2700) throw Error('Incomplete land cover map');
+  if(index!==grid.length) throw Error('Incomplete land cover map');
   return (x,y)=>{
-    const i=Math.min(2699,Math.max(0,y))*5400+((x%5400+5400)%5400);
-    return (grid[i>>2]>>((i&3)*2))&3;
+    x=(x%(width*2)+width*2)%(width*2);
+    y=Math.min(height*2-1,Math.max(0,y));
+    const cell=grid[(y>>1)*width+(x>>1)];
+    return cell & (8<<((x&1)+2*(y&1))) ? 3 : cell&7;
   };
 }
 let terrainAt;
@@ -110,6 +111,7 @@ const landscapeViews=[
   ['cropRows','Crop rows',...fieldSite,.0062,'plants planting row spacing field agriculture'],
   ['snow','Snowfield',-43,72,8,'snow Greenland ice sheet frozen'],
   ...cityViews,
+  ['wild','Open vegetation',122,-26,110,'shrub dry grassland steppe scrub savanna'],
   ['woodland','Forest',...forestSite,2,'woodland trees Amazon'],
   ['saplings','Saplings',...forestSite,.0066,'grove forest young trees']
 ];
@@ -310,11 +312,13 @@ function onEarth(leaf,sheet) {
   const dunes=sandSea(duneField.reference(globe),absolute,detail);
   const wood=illustration('woodland','Forest','Earth');
   const canopy=illustration('canopy','Forest canopy','Earth','Forest');
+  const wild=illustration('wild','Open vegetation','Earth');
   const farm=illustration('farm','Farmland','Earth');
   const city=cityScene(globe,absolute,detail);
-  const land=landscapes(globe,terrainAt,landTones,globe.position(...fieldSite),crop.stalk,city);
+  const land=landscapes(globe,terrainAt,globe.position(...fieldSite),crop.stalk,city);
   const models={
     wood:{mapOnly:true,context:px=>px<.32?canopy:wood},
+    wild:{mapOnly:true,context:()=>wild,habitat:()=>'wood'},
     farm:{mapOnly:true,context:()=>farm},
     city,
     snow:snowfield(land,absolute),
@@ -453,7 +457,7 @@ const earthNotes={
 };
 
 function earthGuide(add) {
-  const naturalEarth=['Land, water and urban areas · Natural Earth','https://www.naturalearthdata.com/'];
+  const modis=['Land cover · NASA MODIS','https://doi.org/10.5067/MODIS/MCD12Q1.061'];
   const marble=['Blue Marble · NASA','https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/'];
   const map='The globe uses a spherical projection. The ruler measures distances near the centre. The edges of the globe appear compressed.';
   const model='The same rules generate forests worldwide. Its individual trees, rocks and leaves are invented.';
@@ -508,7 +512,7 @@ function earthGuide(add) {
     ['Grain sizes in dune sand · Smithsonian','https://repository.si.edu/bitstream/handle/10088/20559/NASM_197937.pdf?isAllowed=y&sequence=1#page=6']);
   add('farm','Farmers divide land into fields to grow crops. Neighbouring fields can differ in colour because of the crop, the season or the time of harvest.',
     'Long rows let a tractor make fewer turns. Strips of grass, hedges and trees along field boundaries can slow runoff and provide shelter for wildlife.',
-    'We use the brightness of satellite imagery and latitude to suggest where fields might occur. Grassland can look similar. The boundaries of individual fields and the crops within them are invented.');
+    'The satellite survey groups some cropland with nearby natural vegetation. The boundaries of individual fields and the crops within them are invented.');
   add('cropRows','Row spacing affects how much light reaches each plant and how quickly leaves cover the soil.',
     'Two distances determine how many plants fit in a field. In this example the rows are 40 cm apart and plants in each row are about 16 cm apart. That gives about 16 plants per square metre.',
     'The measurement runs between the centre lines of adjacent rows. Each plant uses copies of the same leaf. The spacing illustrates one planting pattern and varies in real fields.');
@@ -517,14 +521,17 @@ function earthGuide(add) {
     'The model shows the young trees from above and leaves out the taller trees. Three branching patterns repeat, with small variations in the distance between trunks. The plants are examples from a temperate woodland.');
   add('snow','A snowfield is a continuous expanse of snow. Wind moves loose snow across the surface and builds long ridges.',
     'Fresh snow contains many small ice crystals separated by air. Light scatters repeatedly at their surfaces, which makes the snow appear white. Under the weight of later snowfalls, the spaces between grains can shrink and the snow can turn to ice.',
-    'Bright regions in the satellite image suggest snow or ice. The ridges, shadows and rounded grains are invented. The molecular view shows a single layer of a hexagonal ice crystal.');
-  cityGuide(add,example,naturalEarth);
+    'The satellite survey identifies permanent snow and ice. The ridges, shadows and rounded grains are invented. The molecular view shows a single layer of a hexagonal ice crystal.');
+  cityGuide(add,example,modis);
+  add('wild','In grasslands and shrublands, sunlight reaches much of the ground between scattered woody plants.',
+    'Rainfall, grazing and fire all affect the balance between grasses and woody plants. In dry regions, many plants grow in short bursts after rain.',
+    'The map groups several types of open vegetation together. A close-up uses a representative patch of woody plants. The species and their exact locations are invented.',modis);
   add('woodland','A forest is a community of trees and the organisms that live among them.',
     'The canopy intercepts light and rain. Fallen leaves and wood supply nutrients to fungi and other organisms on the ground.',
-    example+' The darker parts of the satellite image tend to become forest. The tree crowns are invented. At close range we use the same temperate woodland plants in every climate.');
+    example+' The land-cover survey distinguishes needleleaf forests from other woodland. The tree crowns are invented. At close range we use the same temperate woodland plants in every climate.');
   add('earth','Earth is a rocky planet with oceans of liquid water and a thin atmosphere.',
     'Most of the light that reaches us from Earth is sunlight reflected by clouds, land and water. Clouds can hide large areas of the surface. Satellite images taken on different days can be combined to fill the gaps.',
-    map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. Natural Earth maps approximate coasts, lakes and cities. Brightness and colour suggest areas of forest, farmland, snow and desert. Local details are invented.',marble,naturalEarth);
+    map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. The 2024 MODIS land-cover survey places forests, fields, cities and other regions. Each sample represents several kilometres. Exposed ground uses the desert illustration. Local details are invented.',marble,modis);
   add('europe','Europe occupies the western part of the Eurasian landmass, between the Arctic Ocean and the Mediterranean.',
     'Ocean currents carry heat from the tropics into the North Atlantic. Winds from the Atlantic tend to make winters milder in western Europe than inland at similar latitudes.',map,marble);
   add('france','Metropolitan France extends from the English Channel to the Mediterranean, with the Atlantic to the west.',

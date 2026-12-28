@@ -1,6 +1,5 @@
-// A coarse satellite signal, a land/water/urban mask and a local drawing
-// in metres. Only the first two come from a map. All smaller shapes are
-// invented. The same sampler drives the picture and the point inspector.
+// One land-cover survey supplies the regional colours and inspection.
+// Finer contours, plants, fields and buildings are generated in metres.
 const mapQuality={
   preview:24500,blend:105000,full:1650000,
   grid:pixel=>pixel>.04 && pixel<24,
@@ -55,37 +54,17 @@ function canopyLight() {
   }
   return tile;
 }
-function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
+function landscapes(globe,cover,fieldOrigin,stalk,city) {
   const {hash,noise,clip,ease,fraction}=terrain;
-  const samples=new Uint8Array(1080*540);
-  const bytes=atob(tones);
-  let pos=0;
-  function nibble() {
-    const byte=bytes.charCodeAt(pos>>1);
-    return pos++%2 ? byte&15 : byte>>4;
-  }
-  for(let i=0;i<samples.length;) {
-    const t=nibble();
-    if(t) samples[i++]=t;
-    else i+=1+256*nibble()+16*nibble()+nibble();
-  }
   const origin=globe.position(-180,90),end=globe.position(180,-90);
-  const sx=5400/(end.x-origin.x),sy=2700/(end.y-origin.y);
-  const kinds=['sea','wood','desert','city','farm','snow'];
+  const sx=7200/(end.x-origin.x),sy=3600/(end.y-origin.y);
+  const kinds=['sea','wood','desert','city','farm','snow','wild','wood'];
   const mix=(a,b,t)=>a+(b-a)*t;
-  function light(u,v) {
-    u=u*.2-.5;v=v*.2-.5;
-    const i=Math.floor(u),j=Math.max(0,Math.min(538,Math.floor(v)));
-    const a=1080*j+(i+1080)%1080,b=1080*j+(i+1081)%1080;
-    const tx=u-i,ty=clip(v-j);
-    return mix(mix(samples[a],samples[b],tx),mix(samples[a+1080],samples[b+1080],tx),ty);
-  }
-  // Soften the steps in the map by interpolating the four neighbours.
-  // Distort contours in world space so the coastline survives a pan.
   function sample(x,y,out) {
-    let u=(x-origin.x)*sx,v=(y-origin.y)*sy;
-    u+=.42*noise(x/7300,y/7300)+.11*noise(x/1200,y/1200);
-    v+=.41*noise(x/6400+52,y/6400)+.09*noise(x/830,y/830);
+    // Deform the class boundaries in world space. Do not interpolate
+    // class numbers or infer land use from the colour of the photograph.
+    const u=(x-origin.x)*sx+.34*noise(x/7300,y/7300)+.13*noise(x/1200,y/1200);
+    const v=(y-origin.y)*sy+.33*noise(x/6400+52,y/6400)+.11*noise(x/830,y/830);
     const i=Math.floor(u-.5),j=Math.floor(v-.5);
     const a=cover(i,j),b=cover(i+1,j),c=cover(i,j+1),d=cover(i+1,j+1);
     if(!(a|b|c|d)) return out.kind=0;
@@ -93,23 +72,17 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     const relief=noise(x/1800,y/1800)+.45*noise(x/490,y/490)+.21*noise(x/110,y/110);
     out.relief=relief;
     if(a!==b || a!==c || a!==d) {
-      const fx=u-i-.5,fy=v-j-.5;
+      const fx=clip(u-i-.5+.19*relief+.03*noise(x/52,y/52));
+      const fy=clip(v-j-.5+.21*noise(y/1440,x/1440)+.05*noise(x/138,y/138));
       const weight=k=>mix(mix(+(a===k),+(b===k),fx),mix(+(c===k),+(d===k),fx),fy);
-      const wet=weight(0);
-      const boundary=.5+.18*relief+.026*noise(x/52,y/52);
-      kind=wet>boundary ? 0 : weight(3)>.47 ? 3 : weight(2)>boundary ? 2 : 1;
+      let best=weight(a);
+      if(a!==b && weight(b)>best) {kind=b;best=weight(b);}
+      if(a!==c && b!==c && weight(c)>best) {kind=c;best=weight(c);}
+      if(a!==d && b!==d && c!==d && weight(d)>best) kind=d;
     }
-    const tone=light(u,v);
-    out.tone=tone;
-    if(kind===1) {
-      const lat=Math.abs(90-v/15);
-      const snow=lat>68 ? 10.6 : 13.1;
-      if(tone+relief>snow || v>2400) kind=5;
-      else {
-        const open=(tone-6.45)*.38+relief*1.45+1.18*noise(x/7700,y/7700)+.16*noise(x/39,y/39);
-        if(open>0 && lat<63 && lat>12) kind=4;
-      }
-    }
+    // Small woods and shelterbelts break up cultivated areas. They
+    // cannot generate a different climate or a built-up region.
+    if(kind===4 && relief+.38*noise(x/3200,y/3200)<-.46) kind=1;
     if(kind===3) {
       // Break up a mapped urban footprint into denser districts and
       // broad green corridors. Keep the centre of dense districts built.
@@ -179,7 +152,6 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
         return sample(x,y,out);
       const u=i/stride-col,v=j/stride-row;
       out.relief=mix(mix(a.relief,b.relief,u),mix(c.relief,d.relief,u),v);
-      out.tone=mix(mix(a.tone,b.tone,u),mix(c.tone,d.tone,u),v);
       if(kind===3) out.density=mix(mix(a.density,b.density,u),mix(c.density,d.density,u),v);
       return kind;
     };
@@ -323,8 +295,14 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
           urban(x,y,q,l);
           r=q.r;g=q.g;b=q.b;l=q.light;
         } else {
-          const warmth=clip((q.tone-3)*.14+noise(x/2700,y/2700)*.62);
-          r=37+warmth*49;g=83+warmth*33;b=53-warmth*13;
+          const warmth=clip(.43+noise(x/2700,y/2700)*.72);
+          if(type===6) {
+            r=136+warmth*52;g=142+warmth*23;b=77+warmth*6;
+          } else if(type===7) {
+            r=28+warmth*20;g=70+warmth*22;b=61-warmth*8;
+          } else {
+            r=37+warmth*49;g=83+warmth*33;b=53-warmth*13;
+          }
           l+=noise(x/3500,y/3500)*32;
           if(parcels) l+=parcels*12*(clip(.5+q.relief*6)-.5);
           // Map-scale differences between stands. Break the boundaries
@@ -356,14 +334,17 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
               for(let xx=Math.floor(u)-1;xx<=Math.floor(u)+1;xx++) {
                 const h=hash(xx,yy),a=u-shift-xx-.28-(h&255)*.0017;
                 const d=v-yy-.28-((h>>8)&255)*.0017;
-                const z=.19+(h>>>24)*.00154-a*a-d*d;
+                const z=(type===6 ? -.16 : type===7 ? .08 : .19)+(h>>>24)*.00154-a*a-d*d;
                 if(z>best) {best=z;crown=h;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
               }
             }
             // Smaller tufts give the large crowns a broken edge. Keep
             // their lighting as finer scales of foliage come into view.
             const cover=clip(.5+9*best+leaves*(tuft+.75*branch)+spray*.65);
-            l+=crowns*mix(-39,shade,cover)+leaves*(tuft*42+branch*29);
+            if(type===6) {
+              r-=crowns*cover*101;g-=crowns*cover*44;b-=crowns*cover*33;
+            }
+            l+=crowns*mix(type===6 ? -9 : -39,shade,cover)+leaves*(tuft*42+branch*29);
             l+=(spray*27+tip*21)*(.52+cover*.48);
             r+=crowns*13+spray*15;g+=crowns*12+tip*8;
             if(detail || groups) {

@@ -171,6 +171,17 @@ function start() {
     return +(m/unit).toPrecision(3)+' '+label;
   }
   let dpr, selected, frame, animation, lastCentre, context;
+  let addressTimer;
+  function followSharedView() {
+    // Update an existing camera link once motion settles, without adding
+    // history entries or replacing named locations on arrival.
+    const hash=location.hash;
+    if(!hash.startsWith('#view/')) return;
+    clearTimeout(addressTimer);
+    addressTimer=setTimeout(()=>{
+      if(location.hash===hash) history.replaceState(null,'','#'+atlasLocation.path(camera));
+    },220);
+  }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const settings=new URLSearchParams(location.search);
   const report=settings.has('traceZoom') ? $('#glide-report') : null;
@@ -228,6 +239,7 @@ function start() {
     // Camera.place replaces the centre on every move. Opening the inspector
     // alone should leave an already sharp canvas untouched.
     if (camera.centre !== lastCentre) {
+      if(lastCentre) followSharedView();
       hover(null);
       const moving = !!lastCentre && (!animating || !!animation);
       const viewport=camera.viewport;

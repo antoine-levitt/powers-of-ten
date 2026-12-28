@@ -171,10 +171,10 @@ function cityScene(globe,absolute,detail) {
     landmark:(p,px)=>px<.72 && px>surfacePixel ? citySurface(p) : null};
 }
 
-function cityGuide(add,example,naturalEarth) {
+function cityGuide(add,example,modis) {
   add('city','Buildings and paved surfaces cover much of the ground in a city.',
     'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
-    example+' The urban areas come from a coarse map that can miss small towns. The blocks, streets and roofs are generated. Built surfaces use a representative concrete sample. Green spaces lead to a stand of young trees.',naturalEarth);
+    example+' The urban areas come from a coarse map that can miss small towns. The blocks, streets and roofs are generated. Built surfaces use a representative concrete sample. Green spaces lead to a stand of young trees.',modis);
   add('garden','Plants cool a city by shading surfaces and releasing water vapour through their leaves.',
     'Rain can soak into garden soil. Some of that water enters roots and travels up the stems to the leaves.',
     'The green spaces are invented. The close view uses the same small trees and ground cover as the woodland.');

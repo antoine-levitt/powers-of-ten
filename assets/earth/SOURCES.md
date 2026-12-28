@@ -25,28 +25,34 @@ montage world.webp clouds.webp france.webp -tile 3x1 -geometry '336x252!+0+0' -q
 
 ## Global samples
 
-`cover.js` stores a four-class map with 15 cells per degree. Each
-horizontal run stores its length and a category. The browser decodes
-the runs into a two-bit grid and interpolates between neighbouring cells.
+`cover.js` is a compact classification grid derived from the 2024
+[MODIS land cover survey](https://doi.org/10.5067/MODIS/MCD12Q1.061),
+Friedl and Sulla-Menashe, NASA LP DAAC. We use the IGBP classes from
+[NASA GIBS](https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/WMTSCapabilities.xml).
+The service samples the source for display. This is a coarse illustration,
+unsuitable for locating a particular building, beach or crop.
 
-The map uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
-public-domain data at 1:10 million scale. Download and unpack
-[land](https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_land.zip),
-[lakes](https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_lakes.zip)
-and [urban areas](https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_urban_areas.zip)
-to one directory. With NumPy, Pillow and pyshp installed, run
-`python3 tools/cover.py /path/to/directory` from the repository root.
-The original shapefiles stay outside Git.
+Rebuild from the repository root with NumPy and Pillow. Use the same
+map year for both halves. The input files stay outside Git.
 
-Open water includes lakes. Urban areas override land and water at this
-resolution. A rough colour test on the Blue Marble land pixels selects
-desert. To regenerate `tones.js`, run `python3 tools/tones.py` with
-Pillow and NumPy. It reduces the local September Blue Marble image to
-1080 × 540 brightness samples and reserves a code for bright, nearly
-white ground. A run-length code skips dark blue water. The browser
-uses these values and latitude to suggest forests, farmland and snow.
-This is a drawing rule. It cannot identify land use or seasonal snow.
-Small islands, cities and coasts can easily land in the wrong category.
+```sh
+dir=$(mktemp -d)
+base='https://gibs.earthdata.nasa.gov'
+curl -fLsS "$base/colormaps/v1.3/MODIS_IGBP_Land_Cover_Type.xml" -o "$dir/atlas-modis.xml"
+map="$base/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual&SRS=EPSG:4326&TIME=2024-01-01&FORMAT=image/png&STYLES=&WIDTH=3600&HEIGHT=3600&BBOX="
+curl -fLsS "${map}-180,-90,0,90" -o "$dir/atlas-modis-west.png"
+curl -fLsS "${map}0,-90,180,90" -o "$dir/atlas-modis-east.png"
+python3 tools/cover.py "$dir"
+python3 bundle.py
+```
+
+The dominant nonurban cover in each 0.1° cell is stored alongside
+four urban flags at 0.05°. We bridge narrow patches of water surrounded
+by development. The browser perturbs the boundaries and adds smaller
+wooded patches among fields. Barren areas share a sand model, including
+some regions that would have exposed rock. Open vegetation groups
+grassland, wetland, savanna and scrub. The same sampler drives the worker,
+main canvas and point inspection.
 
 The [sandy shore](../../README.md#sandy-shore) takes its origin from
 the intersection of the Natural Earth land polygon with latitude

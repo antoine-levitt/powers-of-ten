@@ -17,14 +17,14 @@ function landscapeRefinement(globe,satellite) {
   }
   function start(v,width,height,show) {
     if(!worker) {
-      const url='src/earth/land-worker.js?v=7e5dcaea7944';
+      const url='src/earth/land-worker.js?v=05cae8a469d9';
       try {
         worker=new Worker(url);
         worker.onerror=fail;
         worker.onmessage=({data:{id,w,h,data,final}})=>{
           if(receive && id===sequence) receive(new ImageData(data,w,h),final);
         };
-        worker.postMessage({origin:globe.origin,cover:coverRuns,tones:landTones,stalk:globe.land.stalk});
+        worker.postMessage({origin:globe.origin,cover:coverRuns,stalk:globe.land.stalk});
       } catch {
         fail();
         return;

@@ -526,7 +526,7 @@ test('legacy prototype links return to Earth and search only offers Earth subjec
   assert.match(await page.innerText('#guide'),/invented landscapes/);
   await page.keyboard.press('Escape');
   await page.click('#stage');
-  assert.match(await page.innerText('#simplification'),/Natural Earth/);
+  assert.match(await page.innerText('#simplification'),/MODIS/);
   assert.equal(await page.locator('#sources a').count(),2);
   await page.keyboard.press('Escape');
   await page.click('#search');
@@ -1338,7 +1338,7 @@ test('arbitrary world positions keep their material, atomic precision and return
     const failures=[];
     for(const [lon,lat,kind,atom] of [
       [0,0,'sea','waterO'],[-146,-9,'sea','waterO'],[76,-14,'sea','waterO'],
-      [122,-26,'desert','atomSi'],[12,23,'desert','atomSi'],
+      [122,-26,'wood','pigmentMg'],[12,23,'desert','atomSi'],
       [139.7,35.6,'city','atomSi'],[-74,40.71,'city','pigmentMg'], // garden inside the urban mask
       [-60,-2,'wood','pigmentMg'],[12,61,'wood','pigmentMg']
     ]) {
@@ -2440,6 +2440,11 @@ test('copy a location, open it in search and on another screen, or copy manually
   const original=await page.evaluate(link=>atlasLocation.parse(link,specimens.leaf.scene),link);
   assert.ok(Math.abs(saved.span/original.span-1)<1e-8);
   assert.deepEqual(saved.frames,original.frames);
+  const oldURL=page.url();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(url=>location.href!==url,oldURL);
+  await page.tap('#copy-location');
+  assert.equal(new URL(await page.evaluate(()=>window.copied)).hash,new URL(page.url()).hash);
   assert.deepEqual(errors,[]);
 });
 

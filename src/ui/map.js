@@ -9,8 +9,8 @@ const atlasBranches=[
     children:{
       solar:'sun inner jovian saturn uranus neptune',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
       saturn:'rings',rings:'ringIce',ringIce:'iceCrystal',iceCrystal:'iceStep @water',
-      earthMoon:'earth moon',earth:'europe woodland farm city desert shore sea snow',europe:'france',
-      woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',
+      earthMoon:'earth moon',earth:'europe woodland wild farm city desert shore sea snow',europe:'france',
+      woodland:'canopy',wild:'@saplings',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
       city:'street roof paving garden house',house:'room',room:'table',table:'pot @wood',pot:'@blade @soil',street:'@concrete',roof:'@concrete',paving:'@concrete',garden:'person blanket @saplings',
       person:'hand',hand:'fingerprint',fingerprint:'sweatPore corneocyte',sweatPore:'@water',

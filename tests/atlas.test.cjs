@@ -155,7 +155,7 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
 });
 
 const drawing=['src/engine/camera.js','src/engine/interactive.js','src/engine/detail.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
-const landscapes=['src/earth/terrain.js','src/earth/landscape.js','assets/earth/tones.js','src/earth/desert.js','src/earth/shore.js','src/forest/tree.js','src/earth/city.js','src/human/figure.js','src/human/fingerprint.js','src/human/person.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const landscapes=['src/earth/terrain.js','src/earth/landscape.js','src/earth/desert.js','src/earth/shore.js','src/forest/tree.js','src/earth/city.js','src/human/figure.js','src/human/fingerprint.js','src/human/person.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/../src/earth/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
   coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/../assets/earth/cover.js','utf8')+'\n;coverRuns')});
@@ -608,4 +608,21 @@ test('each landscape has a drawing at every scale and only complete maps go to t
   }
   for(const [type,model] of Object.entries(globe.models))
     assert.ok(visited.has(model),'Add an example for '+type);
+});
+
+test('survey separates built areas and fields from nearby forest and barren ground',()=>{
+  const {globe}=makeEarth.onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
+    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0}}}});
+  const kind=(lon,lat)=>globe.land.kind(globe.position(lon,lat));
+  for(const [lon,lat,k] of [[2.61,48.43,'wood'],[2.35,48.86,'city'],[12.48,41.9,'city'],
+       [9.19,45.46,'city'],[4,24,'desert'],[-59.702,-38.609,'farm'],[122,-26,'wild']])
+    assert.equal(kind(lon,lat),k,lon+', '+lat);
+  function fraction(west,south,width,height,match) {
+    let count=0;
+    for(let i=0;i<40;i++) for(let j=0;j<20;j++)
+      count+=kind(west+i*width/40,south+j*height/20)===match;
+    return count/800;
+  }
+  assert.ok(fraction(1.25,46.6,2.4,2,'desert')<.005);
+  assert.ok(fraction(9,44,3.8,2,'city')<.2);
 });

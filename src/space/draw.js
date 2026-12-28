@@ -117,7 +117,6 @@ function spaceRenderer(globe,planet,invalidate) {
     if(v.site.ring) return saturnRings.closeup(g,v,dpr);
     const {width:w,height:h}=g.canvas,step=v.pixel/dpr;
     const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};
-    const x=-v.min.x/step,y=-v.min.y/step,m=y-lunarDistance/step;
     g.save();g.resetTransform();
     g.fillStyle='#040a15';g.fillRect(0,0,w,h);
     const stars=Math.min(1800,w*h/(760*dpr*dpr));
@@ -167,21 +166,6 @@ function spaceRenderer(globe,planet,invalidate) {
       }
       if(saturn) saturnRings.draw(g,p,step);
       g.globalAlpha=1;
-    }
-    // A graduated baseline sits beside the discs. The end ticks align
-    // with the centres, even when the centres fall between pixels.
-    if(y-m>75*dpr && y-m<h*1.4 && x>w*.13 && x<w*.87) {
-      const a=x+(x>w*.56?-1:1)*Math.min(82*dpr,w*.19);
-      g.lineWidth=dpr;g.strokeStyle='#a2c6e182';g.beginPath();g.moveTo(a,m);g.lineTo(a,y);
-      const tick=(b,d)=>{g.moveTo(a-d*dpr,b);g.lineTo(a+d*dpr,b);};
-      for(let d=5e7;d<lunarDistance;d+=5e7) tick(y-d/step,d%1e8?2:4);
-      tick(y,9);tick(m,9);g.stroke();
-      const cy=(m+y)/2;
-      if(cy>130*dpr && cy<h-90*dpr) {
-        g.font='500 '+14*dpr+'px system-ui';g.textAlign='center';
-        g.fillStyle='#030812';g.fillRect(a-55*dpr,cy-14*dpr,110*dpr,28*dpr);
-        g.fillStyle='#c4e0ef';g.fillText('384,400 km',a,cy+5*dpr);
-      }
     }
     g.restore();
   };

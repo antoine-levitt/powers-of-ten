@@ -164,12 +164,12 @@ the rows of plants or moving into the town to see individual roofs.
 A [snowfield](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-snow)
 shows the transition from wind ridges to individual grains.
 
-Natural Earth supplies coarse outlines of water and urban areas.
-`tools/tones.py` extracts a brightness signal from the same Blue Marble
-image used on the globe. `landscape.js` combines these inputs with latitude
-and procedural variation. Field boundaries, tree crowns, snow, streets and
-buildings are invented. The colour rules can mistake grass for crops and
-bare ground for desert. Local scenes reuse representative materials.
+The [land-cover grid](assets/earth/SOURCES.md#global-samples) comes from
+the 2024 MODIS survey. The satellite photograph and the classification
+are independent. `landscape.js` varies the boundaries locally and adds
+small patches of woodland to fields. Streets, buildings and individual
+plants are invented. The geographic survey is too coarse to locate
+them. Local scenes reuse representative materials.
 The [crop rows](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cropRows)
 and [saplings](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-saplings)
 both lead into the leaf model.

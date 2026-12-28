@@ -164,13 +164,6 @@ function solarSystem(parent) {
     if(b===worlds.jupiter && bodyVisibility(worlds.io,pixel)<.5) return 'jovian';
     return b.topic;
   }
-  function detail(b,p) {
-    const scene=scenes.get(b);
-    if(!b.orbit) return scene;
-    const axis={x:(b.x-b.host.x)/b.orbit,y:(b.y-b.host.y)/b.orbit};
-    const x=b.x-p.x,y=b.y-p.y,end=x*axis.x+y*axis.y;
-    return {...scene,measure:{axis,start:end-b.orbit,end,offset:y*axis.x-x*axis.y}};
-  }
   function inspect(p,level) {
     if(!inSpace(p)) return parent.inspect(p,level);
     const px=level.pixel,b=closest(p,Infinity,px);
@@ -180,11 +173,8 @@ function solarSystem(parent) {
     }
     if(b===worlds.saturn && saturnRings.contains(p))
       return px<.06 && saturnRings.particle(p)?ice:rings;
-    if(distanceFrom(p,b)<=Math.max(b.r,px*7)) return detail(b,p);
-    const hit=region(p,px*500);
-    if(hit!==pair) return hit;
-    return {...pair,observation:'Centre to centre · 384,400 km',
-      measure:{axis:{x:0,y:1},start:-D-p.y,end:-p.y,offset:p.x}};
+    if(distanceFrom(p,b)<=Math.max(b.r,px*7)) return scenes.get(b);
+    return region(p,px*500);
   }
   function context(c,hit,p=c.centre) {
     if(!inSpace(p)) return parent.context(c,hit,p);
@@ -218,7 +208,7 @@ function solarSystem(parent) {
     if(anchor.context===hit.title || !ring && b.r/px>70) return;
     if(bodyVisibility(b,px)<.6 || ring && px<80) return;
     if(!ring) anchor.clearance=Math.max(7,b.r/px+5);
-    anchor.detail=ring?hit:detail(b,p);
+    anchor.detail=hit;
     return hit.title;
   }
   const absolute=p=>inSpace(p)?p.site.facing:globe.absolute(p);
