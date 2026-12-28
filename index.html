@@ -46,7 +46,7 @@
   <script defer src="src/earth/house.js?v=dd56b3c9fd54"></script>
   <script defer src="src/earth/earth.js?v=ec5322d83120"></script>
   <script defer src="src/earth/refinement.js?v=25361ebade0a"></script>
-  <script defer src="src/earth/globe.js?v=671340b924b5"></script>
+  <script defer src="src/earth/globe.js?v=aadf470c0afb"></script>
   <script defer src="src/forest/woodland.js?v=7442cffe5afc"></script>
   <script defer src="src/leaf/epidermis.js?v=35c2f9ddb77c"></script>
   <script defer src="src/ui/labels.js?v=0dca68b01652"></script>
@@ -55,14 +55,16 @@
   <script defer src="src/space/bodies.js?v=eb4249481b27"></script>
   <script defer src="src/space/rings.js?v=b09bdfa2a9a9"></script>
   <script defer src="src/space/interiors.js?v=9e7c3880a155"></script>
-  <script defer src="src/space/system.js?v=6ceced1eb31b"></script>
+  <script defer src="src/space/cosmos.js?v=1a451aba4f92"></script>
+  <script defer src="src/space/deep-sky.js?v=aae800d9d2cf"></script>
+  <script defer src="src/space/system.js?v=cb2f54b76459"></script>
   <script defer src="src/space/discs.js?v=1c4dd674da25"></script>
-  <script defer src="src/space/draw.js?v=ca0e8d8c97d3"></script>
+  <script defer src="src/space/draw.js?v=bfe8ecc90d6e"></script>
   <script defer src="src/ui/guide.js?v=8409a5a748cf"></script>
-  <script defer src="src/ui/search.js?v=9e79d7493a3b"></script>
-  <script defer src="src/ui/map.js?v=a939a7105425"></script>
+  <script defer src="src/ui/search.js?v=a02fd1af5468"></script>
+  <script defer src="src/ui/map.js?v=11e09977727a"></script>
   <script defer src="src/engine/renderer.js?v=09eb5f57b751"></script>
-  <script defer src="src/ui/viewer.js?v=d95a55b5f5a9"></script>
+  <script defer src="src/ui/viewer.js?v=1694c133f968"></script>
   <script defer src="src/engine/continuity.js?v=263c25607717"></script>
 </head>
 <body>
@@ -99,7 +101,7 @@
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
   </aside>
-  <nav class="surface" id="space-nav" aria-label="Solar System views" hidden>
+  <nav class="surface" id="space-nav" aria-label="Space views" hidden>
     <button data-areas="solar earthMoon" data-target="earth">Earth</button>
     <button data-areas="earthMoon" data-target="earthMoon">Both</button>
     <button data-areas="earthMoon" data-target="moon">Moon</button>
@@ -109,6 +111,8 @@
     <button data-areas="saturn" data-target="saturn">Saturn</button>
     <button data-areas="saturn" data-target="rings">Rings</button>
     <button data-target="solar">Solar System</button>
+    <button data-areas="cosmos" data-target="milkyWay">Milky Way</button>
+    <button data-areas="cosmos" data-target="universe">Universe</button>
   </nav>
   <div id="atom-key" hidden><strong></strong><span></span><small></small><button>Centre nucleus</button></div>
   <div id="pin" hidden></div>

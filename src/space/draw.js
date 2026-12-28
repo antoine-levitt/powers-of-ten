@@ -52,6 +52,7 @@ function* lunarDisc(size) {
 }
 
 function spaceRenderer(globe,planet,invalidate) {
+  const distant=deepSky(invalidate);
   let earth,face,earthSize=0,revision;
   function disc(facing,size) {
     const resolution=size<125?144:size<430?352:896;
@@ -119,13 +120,18 @@ function spaceRenderer(globe,planet,invalidate) {
     const p={x:(v.min.x+v.max.x)/2,y:(v.min.y+v.max.y)/2};
     g.save();g.resetTransform();
     g.fillStyle='#040a15';g.fillRect(0,0,w,h);
+    const span=v.site.span ?? Math.min(w,h)*step;
     const stars=Math.min(1800,w*h/(760*dpr*dpr));
-    for(let i=0;i<stars;i++) {
+    g.globalAlpha=1-refinement(span,7*lightYear,480*lightYear);
+    for(let i=0;g.globalAlpha && i<stars;i++) {
       const t=terrain.hash(i,80);
       g.fillStyle=['#a3baca72','#c3dbfc59','#d7dde539','#f8e6c94a'][i%4];
       const r=dpr*(.58+(i%17===0?.85:.38));
       g.fillRect(w*(t&65535)/65536,h*(t>>>16)/65536,r,r);
     }
+    g.globalAlpha=1;
+    if(span>28*astronomicalUnit) distant(g,v,dpr,step,span);
+    if(span>=cosmos.start) {g.restore();return;}
     // Draw the same orbits during a pan, with the smaller orbits
     // emerging as the distance between them becomes legible.
     g.lineWidth=dpr;

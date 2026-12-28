@@ -21,7 +21,7 @@ const atlasIndex=(()=>{
       const {w,h}=camera;
       return {target,pixel:pixel ?? (span ? span/Math.min(w,h) : scene.woodland(w,h))};
     }});
-  for(const [topic,name,terms] of solarTopics) entries.push({
+  for(const [topic,name,terms] of [...cosmos.topics,...solarTopics]) entries.push({
       id:'leaf',topic,name,terms,enclosing:topic!=='iceStep',planet:true,
       view:(scene,camera)=>scene.space.view(topic,camera)
     });

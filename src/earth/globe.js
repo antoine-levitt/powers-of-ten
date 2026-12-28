@@ -89,6 +89,7 @@ function globePass() {
     };
   });
   return {
+    maxTexture:gl.getParameter(gl.MAX_TEXTURE_SIZE),
     draw(c,images,angle,k,haze,alpha) {
       if(gl.isContextLost()) return false;
       const {width:w,height:h}=c.canvas;
@@ -204,6 +205,8 @@ function planetRenderer(scene,invalidate,child) {
     if(!started) {
       started=true;
       if(new URLSearchParams(location.search).get('renderer')!=='canvas') gpu=globePass();
+      if(gpu?.maxTexture>=5400 && (navigator.deviceMemory??8)>=4 && !navigator.connection?.saveData)
+        sources[0]='assets/earth/world-hd.webp?v=c1fb426f0383';
     }
     const haze=refinement(pixel,1100,12500);
     const detail=1-refinement(pixel,1000,6200);

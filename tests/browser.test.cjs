@@ -2877,3 +2877,52 @@ test('an ice fragment keeps molecular offsets across astronomical and atomic fra
   await page.waitForSelector('#stage span:text-is("Earth")');
   assert.deepEqual(errors,[]);
 });
+
+test('the universe zoom preserves Earth and opens distant landmarks at the right scale',
+  {skip:!chromium && 'requires playwright-core',timeout:24000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:780},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5800);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-universe');
+  await page.waitForSelector('#stage span:text-is("Observable universe")');
+  assert.match(await page.textContent('#ruler span'),/billion ly$/);
+  await page.tap('#space-nav [data-target="milkyWay"]');
+  await page.waitForSelector('#labels.visible text:text-is("Solar System")');
+  await page.tap('#space-nav [data-target="solar"]');
+  await page.waitForSelector('#stage span:text-is("Solar System")');
+  const issues=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,c=new Camera(scene);
+    c.resize(350,680);
+    const canvas=document.createElement('canvas');
+    canvas.width=c.w;canvas.height=c.h;
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const failures=[];
+    for(const [key] of cosmos.topics) {
+      const {target,pixel}=scene.space.view(key,c);
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      draw.drawTo(g,c.viewport,1);
+      const data=g.getImageData(0,0,c.w,c.h).data;
+      let lit=0;
+      for(let i=0;i<data.length;i+=4) if(data[i]+data[i+1]+data[i+2]>220) lit++;
+      if(lit<6) failures.push([key,lit]);
+      const link=atlasLocation.parse(atlasLocation.link(c),scene);
+      const q=atlasLocation.restore(scene,1050,615,link);
+      const context=scene.context(q,scene.inspect(q.centre,scene.stage(q.pixel,q.centre)));
+      if(context.topic!==key) failures.push([key,context.topic]);
+    }
+    const p=scene.globe.position(132,-22);
+    c.place(p,c.middle,c.earthZoom);
+    for(let z=c.earthZoom;z>c.minZoom;z-=.44) c.move(c.centre,c.middle,z);
+    c.move(c.centre,c.middle,c.minZoom);
+    if(Math.abs(c.pixel*c.w/9.4607304725808e15-114e9)>.1) failures.push('extent');
+    for(let z=c.minZoom;z<c.earthZoom;z+=.44) c.move(c.centre,c.middle,z);
+    c.move(c.centre,c.middle,c.earthZoom);
+    if(c.centre.site || Math.hypot(c.centre.x-p.x,c.centre.y-p.y)>1e-4) failures.push('camera drift');
+    return failures;
+  });
+  assert.deepEqual(issues,[]);
+  assert.deepEqual(errors,[]);
+});

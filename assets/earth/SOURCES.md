@@ -8,7 +8,10 @@ from this repository. It makes no requests to external map services.
 - `world.webp` comes from [Blue Marble Next Generation, September 2004](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/).
   Credit NASA Earth Observatory, Reto Stöckli, NASA Goddard Space Flight Center.
   [Original JPEG](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/september/world.topo.200409.3x5400x2700.jpg)
-  resized to 3584 × 1792, WebP quality 83.
+  resized to 3584 × 1792, WebP quality 83. The higher-resolution version
+  `world-hd.webp` keeps the original 5400 × 2700 pixels at WebP quality 78.
+  Only one map is fetched, depending on WebGL support, device memory
+  and data-saving preferences.
 - `clouds.webp` comes from NASA Earth Observatory’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/).
   [Cloud composite](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg),
   WebP quality 71. It represents no particular day.

@@ -209,10 +209,12 @@ function start() {
   }
   function ruler() {
     const target = camera.pixel * Math.min(innerWidth*.19,120);
-    const unit=target>astronomicalUnit*.07 ? astronomicalUnit : 1;
+    const [unit,suffix]=target>=1e9*lightYear?[1e9*lightYear,'billion ly']:
+      target>=1e6*lightYear?[1e6*lightYear,'million ly']:
+      target>=.09*lightYear?[lightYear,'ly']:target>astronomicalUnit*.07?[astronomicalUnit,'au']:[1,''];
     const step = unit*10**Math.floor(Math.log10(target/unit));
     const length = [10,5,2,1].map(n=>n*step).find(n=>n<=target*1.1);
-    $('#ruler span').textContent = unit===1 ? lengthLabel(length) : +(length/unit).toPrecision(2)+' au';
+    $('#ruler span').textContent = unit===1 ? lengthLabel(length) : +(length/unit).toPrecision(2)+' '+suffix;
     $('#ruler div').style.width = length/camera.pixel+'px';
   }
   // Positions relative to the pin are in metres, so a measurement
@@ -716,7 +718,9 @@ function start() {
         reportZoom('Double tap · no slide');
         const label=inSpace(camera.centre) && labels.hit(tap,camera);
         const body=inSpace(camera.centre) && scene.space.closest(label?.point ?? camera.world(tap),16*camera.pixel,camera.pixel);
-        if(label?.detail?.topic==='rings') travel('rings');
+        if(camera.centre.site?.span>=cosmos.start && (label?.detail || body))
+          travel((label?.detail ?? body).topic);
+        else if(label?.detail?.topic==='rings') travel('rings');
         else if(body && !label?.detail?.interior && (label || body.r<5*camera.pixel))
           travel(scene.space.approach(body,camera.pixel));
         else zoom(camera.z+Math.log10(3),zoomAnchor(tap),240);

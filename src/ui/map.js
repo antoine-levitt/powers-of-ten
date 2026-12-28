@@ -4,10 +4,12 @@
 const atlasBranches=[
   {
     title:'Solar System & Earth',colour:'#245d82',
-    roots:'solar',
+    roots:'solar universe',
     limits:'The map invents local detail. Streets lead to concrete. Houses share a floor plan and their roofs fade on approach. Ice shows one layer of the crystal.',
     children:{
-      solar:'sun inner jovian saturn uranus neptune',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
+      universe:'web',web:'localGroup virgo',localGroup:'milkyWay andromeda',
+      milkyWay:'nearby',nearby:'@solar proxima barnard',
+      solar:'sun inner jovian saturn uranus neptune kuiper oort',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
       saturn:'rings',rings:'ringIce',ringIce:'iceCrystal',iceCrystal:'iceStep @water',
       earthMoon:'earth moon',earth:'europe woodland wild farm city desert shore sea snow',europe:'france',
       woodland:'canopy',wild:'@saplings',canopy:'saplings @litter',saplings:'@tree',

@@ -1,7 +1,6 @@
 // One Earth-centred plane, in metres. The longitude and latitude facing
 // the viewer remain independent of the camera position in this plane.
 const inSpace=p=>p?.site?.space;
-const orbitSpan=70*astronomicalUnit;
 const distanceFrom=(p,b)=>Math.hypot(p.x-b.x,p.y-b.y);
 function solarSystem(parent) {
   const globe=parent.globe,R=globe.R,D=lunarDistance;
@@ -28,6 +27,8 @@ function solarSystem(parent) {
   function view(topic,c) {
     const from=c.centre?.site?.source ?? c.centre;
     const frame=site(inSpace(from)?from.site.facing:from?globe.absolute(from):globe.start);
+    const distant=cosmos.objects[topic];
+    if(distant) return {target:{x:distant.x,y:distant.y,site:frame},pixel:distant.span/short(c)};
     const b=worlds[topic];
     let point=b,pixel;
     if(topic==='earth') pixel=parent.overview(c.w,c.h);
@@ -65,6 +66,7 @@ function solarSystem(parent) {
   }
   function closest(p,range=Infinity,pixel=0) {
     if(p.site?.ring) return range===Infinity ? worlds.saturn : undefined;
+    if(p.site?.span>=cosmos.start && range!==Infinity) return cosmos.closest(p,range);
     let found;
     for(const b of solarBodies) {
       const d=distanceFrom(p,b);
@@ -78,6 +80,7 @@ function solarSystem(parent) {
     function minSpan(p) {
       if(!inSpace(p)) return nav.minSpan(p);
       if(p.site.ring) return saturnRings.particle(p)?0:1;
+      if(p.site.span>=cosmos.start && distanceFrom(p,worlds.sun)>35*astronomicalUnit) return cosmos.minSpan(p);
       const b=closest(p);
       if(b===worlds.earth && distanceFrom(p,b)<=R) return 0;
       if(b===worlds.saturn && saturnRings.contains(p)) return saturnRings.particle(p)?0:1;
@@ -95,7 +98,7 @@ function solarSystem(parent) {
         return nav.place(inSpace(centre)?target:centre,target,dx,dy,px);
       }
       if(!inSpace(p) && !dx && !dy)
-        return {x:0,y:0,site:site(globe.absolute(p))};
+        return {x:0,y:0,site:{...site(globe.absolute(p)),span:px*short(c)}};
       let frame=inSpace(p)?p.site:inSpace(centre)?centre.site:site(globe.absolute(centre));
       if(px*short(c)<1.25 && (frame.ring || inSpace(p) && saturnRings.contains(p))) {
         if(!frame.ring) frame={...frame,ring:saturnRings.origin(p)};
@@ -104,7 +107,7 @@ function solarSystem(parent) {
       }
       if(frame.ring) frame=site(frame.facing);
       const q=project(p,frame);
-      const edge=32*astronomicalUnit;
+      const edge=cosmos.edge;
       const clamp=(a,b)=>Math.max(b-edge,Math.min(b+edge,a));
       return {x:clamp(q.x-dx,worlds.sun.x),y:clamp(q.y-dy,worlds.sun.y),site:{...frame,span:px*short(c)}};
     }
@@ -116,7 +119,7 @@ function solarSystem(parent) {
       const pt=project(q,p.site);
       return {x:pt.x-p.x,y:pt.y-p.y};
     }
-    return {...nav,world,offset,limit,place,minSpan,minZoom:()=>zoomFor(c,2*orbitSpan)};
+    return {...nav,world,offset,limit,place,minSpan,minZoom:()=>zoomFor(c,cosmos.extent)};
   }
   const address={
     encode(p) {
@@ -132,9 +135,9 @@ function solarSystem(parent) {
       if(f?.type!=='space') return parent.address.decode(span,frames);
       if(ring && (span>100 || !saturnRings.contains({x:ring.x+p.x,y:ring.y+p.y}) ||
           Math.max(Math.abs(p.x),Math.abs(p.y))>1e4)) return;
-      if(frames.length!==(ring?3:2) || !ring && span<.999 || span>2.001*orbitSpan ||
+      if(frames.length!==(ring?3:2) || !ring && span<.999 || span>1.001*cosmos.extent ||
         Math.max(Math.abs(f.x),Math.abs(f.y))>5e7 ||
-        Math.max(Math.abs(p.x),Math.abs(p.y))>34*astronomicalUnit) return;
+        Math.max(Math.abs(p.x),Math.abs(p.y))>cosmos.edge*1.001) return;
       return (c,z)=>{
         const frame=site({x:f.x,y:f.y});
         if(ring) frame.ring={x:ring.x,y:ring.y};
@@ -153,6 +156,7 @@ function solarSystem(parent) {
   function neighbourhood(c) {
     const p=c.centre,span=c.pixel*short(c);
     if(p.site.ring) return 'saturn';
+    if(span>=cosmos.start) return 'cosmos';
     const area=region(p,span);
     if(area===pair || area===jovian) return area.topic;
     if(span<4e9 && distanceFrom(p,worlds.saturn)<saturnRings.outer+span) return 'saturn';
@@ -167,6 +171,7 @@ function solarSystem(parent) {
   function inspect(p,level) {
     if(!inSpace(p)) return parent.inspect(p,level);
     const px=level.pixel,b=closest(p,Infinity,px);
+    if(p.site.span>=cosmos.start) return cosmos.closest(p,px*10) ?? cosmos.context(p,p.site.span);
     if(p.site.ring) {
       if(!saturnRings.particle(p)) return rings;
       return px<.000012?iceSurface.inspect(p,px,crystal):ice;
@@ -179,6 +184,7 @@ function solarSystem(parent) {
   function context(c,hit,p=c.centre) {
     if(!inSpace(p)) return parent.context(c,hit,p);
     const span=c.pixel*short(c),b=closest(p);
+    if(span>=cosmos.start) return cosmos.context(p,span);
     if(p.site.ring) return hit===rings?rings:c.pixel<.000012?crystal:ice;
     if(b===worlds.saturn && span<140e6 && saturnRings.contains(p))
       return span<12 && hit.topic==='ringIce'?ice:rings;
@@ -191,6 +197,7 @@ function solarSystem(parent) {
     if(!inSpace(c.centre)) return yield* parent.labelPoints(c);
     const site=c.centre.site;
     if(site.ring) return;
+    if(site.span>=cosmos.start) return yield* cosmos.labels(site);
     yield* interiors.labels(closest(c.centre),site);
     for(const {x,y,title} of solarBodies) yield {x,y,site,title};
     if(c.pixel<3e6) yield {...saturnRings.focus,site,title:rings.title};
@@ -204,6 +211,7 @@ function solarSystem(parent) {
       return;
     }
     if(!anchor?.landmark) return;
+    if(p.site.span>=cosmos.start) return cosmos.labelAt(p,anchor);
     const b=closest(p),ring=anchor.landmark===rings.title;
     if(!ring && interiors.opacity(b,p.site.span)>=.5) {
       const layer=interiors.at(b,p);
@@ -224,6 +232,7 @@ function solarSystem(parent) {
     labelPoints,labelAt,space:{view,closest,neighbourhood,approach}};
 }
 function spaceGuide(add) {
+  cosmosGuide(add);
   solarGuide(add);
   const nasa=['Moon facts · NASA','https://science.nasa.gov/moon/facts/'];
   add('earthMoon','The Moon orbits Earth at an average distance of 384,400 km, measured between their centres.',

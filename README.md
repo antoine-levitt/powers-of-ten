@@ -9,6 +9,15 @@ Drag the globe to explore. Zoom out to see
 [Earth and the Moon](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-earthMoon)
 at their mean separation. Keep zooming out to see the
 [Solar System](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-solar).
+Zoom out past the Oort cloud and nearby stars to the
+[Milky Way](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-milkyWay),
+the Local Group and the [observable universe](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-universe).
+We illustrate the stellar disc and the cosmic web procedurally. Bearings
+are chosen for clarity. The outer circle represents a horizon at present-day
+distances. The [Andromeda](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-andromeda)
+close-up uses [NASA’s WISE infrared mosaic](https://science.nasa.gov/photojournal/our-neighbor-andromeda/)
+(PIA12832, NASA/JPL-Caltech/UCLA, 1280 × 1280, WebP quality 91).
+
 Double-tap a small planet marker to approach it. As the Sun or a planet
 other than Earth fills the screen, the surface fades to reveal a model
 of its interior. Layer boundaries are approximate. Try zooming in on
