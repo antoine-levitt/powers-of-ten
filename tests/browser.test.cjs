@@ -2944,6 +2944,21 @@ test('the universe zoom preserves Earth and opens distant landmarks at the right
       const context=scene.context(q,scene.inspect(q.centre,scene.stage(q.pixel,q.centre)));
       if(context.topic!==key) failures.push([key,context.topic]);
     }
+    // At interstellar distances the locator remains visible and pickable
+    // after the Sun has faded. Its centre must not emit a star-like glow.
+    const {target}=scene.space.view('solar',c);
+    c.place(target,c.middle,Math.log10(c.base*c.w/(500*lightYear)));
+    draw.drawTo(g,c.viewport,1);
+    const patch=g.getImageData(c.middle.x-10,c.middle.y-10,20,20).data;
+    let rim=0;
+    for(let i=0;i<patch.length;i+=4) {
+      const d=Math.hypot((i/4)%20-9.5,Math.floor(i/80)-9.5);
+      const [r,g,b]=patch.subarray(i,i+3);
+      if(d<3 && r>200 && g>160 && b<200) failures.push('false sunlight');
+      if(d>6 && d<10 && g>150 && b>150 && g>r+40) rim++;
+    }
+    if(rim<16 || scene.space.closest(c.centre,10*c.pixel)?.topic!=='solar')
+      failures.push('missing Solar System locator');
     const p=scene.globe.position(132,-22);
     c.place(p,c.middle,c.earthZoom);
     for(let z=c.earthZoom;z>c.minZoom;z-=.44) c.move(c.centre,c.middle,z);

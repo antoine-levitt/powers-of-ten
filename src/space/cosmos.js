@@ -120,7 +120,7 @@ function cosmosGuide(add) {
     ['Our Neighbor Andromeda · NASA WISE','https://science.nasa.gov/photojournal/our-neighbor-andromeda/']);
   add('milkyWay','Our Solar System lies in the disc of the Milky Way, about 26,000 light-years from its centre.',
     'The bright band across a dark night sky is our view along the disc, where many faint stars blend together. The central bar and spiral arms are easier to understand from above.',
-    'This overhead illustration spans a stellar disc roughly 100,000 light-years across. The Sun is off centre. The arms and clusters are generated.',galaxy);
+    'This overhead illustration spans a stellar disc roughly 100,000 light-years across. The dashed ring marks the Solar System’s location. The Sun is too small to see individually at this scale. The arms and clusters are generated.',galaxy);
   add('pleiades','The Pleiades are a cluster of young stars about 440 light-years from the Sun.',
     'These stars formed together. They now pass through a cloud of dust. The dust scatters blue starlight and also emits infrared light.',
     'The WISE infrared image covers about 23 light-years. Its colours represent different wavelengths. The position on the map preserves distance from the Sun but the direction is illustrative. Credit NASA/JPL-Caltech/UCLA.',
@@ -135,7 +135,7 @@ function cosmosGuide(add) {
     ['Voyager fact sheet · NASA','https://science.nasa.gov/mission/voyager/fact-sheet/']);
   add('nearby','Even the nearest stars are several light-years apart. A light-year is the distance light travels in a year, about 9.46 trillion kilometres.',
     'A spacecraft that could cross the distance from Earth to the Sun in a day would still need more than seven centuries to reach Proxima Centauri.',
-    model+' Only selected nearby stars are placed individually. The faint background is generated.',stars);
+    model+' The dashed ring marks the Solar System. Star brightness is illustrative. Only selected nearby stars are placed individually. The faint background is generated.',stars);
   add('proxima','Proxima Centauri is the closest star to the Sun, about 4.24 light-years away.',
     'It is a red dwarf, smaller and cooler than the Sun. It belongs to the Alpha Centauri system and has planets of its own.',model,stars);
   add('barnard','Barnard’s star is a faint red dwarf about six light-years away.',

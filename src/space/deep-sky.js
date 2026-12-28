@@ -35,6 +35,21 @@ function deepSky(invalidate) {
     p.addColorStop(.38,color+'26');p.addColorStop(1,color+'00');
     g.fillStyle=p;g.fillRect(x-r,y-r,2*r,2*r);
   }
+  // An ink mark on the map. A dark keyline keeps it legible against
+  // spiral arms without adding any light to the object at its centre.
+  function locator(g,x,y,dpr,alpha) {
+    if(!alpha) return;
+    g.save();
+    g.globalCompositeOperation='source-over';
+    g.globalAlpha=alpha;
+    const r=8*dpr;
+    g.beginPath();
+    g.arc(x,y,r,0,tau);
+    g.setLineDash([tau*r/12,tau*r/24]);
+    g.lineWidth=3.5*dpr;g.strokeStyle='#071426de';g.stroke();
+    g.lineWidth=1.6*dpr;g.strokeStyle='#77e8e4';g.stroke();
+    g.restore();
+  }
   const blueLight=()=>texture('blue',72,c=>glow(c,36,36,36,'#4d86c7'));
   const goldLight=()=>texture('gold',72,c=>glow(c,36,36,36,'#ffc5aa'));
   // Separate diffuse light from unresolved stars. The glow can be
@@ -278,6 +293,8 @@ function deepSky(invalidate) {
         glow.addColorStop(.89,'#629cb859');glow.addColorStop(1,'#17486800');
         g.fillStyle=glow;g.fillRect(x-1.1*r,y-1.1*r,r*2.2,r*2.2);
       }
+      const beltOpacity=refinement(a,28,108)*(1-refinement(a,380,3600))*.78;
+      const cloudOpacity=refinement(a,800,9800)*(1-fade(1,9))*.79;
       for(let i=0;i<2900;i++) {
         const k=terrain.hash(i,73),belt=i<660;
         const r=belt?31+19*(k&65535)/65536:2100+95000*((k&65535)/65536)**1.39;
@@ -286,27 +303,33 @@ function deepSky(invalidate) {
         const u=x+d*Math.cos(t),v=y+d*Math.sin(t);
         if(!visible(u,v,2)) continue;
         const size=dpr*(.58+(k%17)*.055);
-        g.globalAlpha=belt?refinement(a,28,108)*(1-refinement(a,380,3600))*.78:
-          refinement(a,800,9800)*(1-fade(3,12))*.79;
+        // Avoid piling hundreds of unresolved comets onto the Sun.
+        g.globalAlpha=belt?beltOpacity:cloudOpacity*Math.min(1,d/(8*dpr));
         g.fillStyle=belt?'#b4d7fc':'#acbddc';g.fillRect(u,v,size,size);
       }
     }
-    if(span<cosmos.start) {
-      g.globalAlpha=refinement(span,78*au,cosmos.start);
-      glow(g,x,y,dpr*21,'#ffbb65');
-      g.fillStyle='#ffe3a2';g.beginPath();g.arc(x,y,dpr*3.3,0,tau);g.fill();
-      g.restore();return;
+    // Let the Sun become an ordinary point of light and then disappear
+    // into the stellar background. The locator survives independently.
+    const local=1-fade(.008,5);
+    const sunlight=refinement(span,78*au,cosmos.start)*(1-fade(28,220));
+    if(sunlight && visible(x,y,21*dpr)) {
+      g.globalAlpha=sunlight;
+      glow(g,x,y,dpr*(5+16*local),'#ffbb65');
+      g.fillStyle='#ffe3a2';g.beginPath();g.arc(x,y,dpr*(1.1+2.2*local),0,tau);g.fill();
     }
+    if(span<cosmos.start) {g.restore();return;}
     for(const mark of cosmos.markers(span)) {
       if(mark===objects.milkyWay || mark===objects.andromeda || cosmos.clouds.includes(mark)) continue;
       const u=px(mark),t=py(mark);
       if(!visible(u,t,18*dpr)) continue;
-      g.globalAlpha=1;
-      const star=mark===objects.proxima || mark===objects.barnard;
-      if(star) g.globalAlpha=1-fade(29,68);
-      glow(g,u,t,21*dpr,star?'#ff6832':'#ffbb65');
-      g.beginPath();g.arc(u,t,(star?2.45:3.3)*dpr,0,tau);
-      g.fillStyle=star?'#ffb67e':'#ffe3a2';g.fill();
+      if(mark===objects.proxima || mark===objects.barnard) {
+        g.globalAlpha=1-fade(29,68);
+        glow(g,u,t,5*dpr,'#ff6832');
+        g.beginPath();g.arc(u,t,dpr,0,tau);
+        g.fillStyle='#ffb67e';g.fill();
+      } else {
+        locator(g,u,t,dpr,mark.topic==='solar'?fade(.25,3)*(1-fade(320000,500000)):1);
+      }
     }
     g.restore();
   };
