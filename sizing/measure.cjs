@@ -10,7 +10,7 @@ const server = http.createServer((request,response)=>{
     response.setHeader('content-type','text/html');
     return response.end('<meta name="viewport" content="width=device-width">');
   }
-  const publicFile=file==='index.html' || /^[a-z0-9-]+\.(js|css|webp|png)$/.test(file);
+  const publicFile=file==='index.html' || /^(?:earth\/)?[a-z0-9-]+\.(js|css|webp|png)$/.test(file);
   if(!publicFile || !fs.existsSync(file)) {
     response.writeHead(404);
     return response.end();
@@ -50,21 +50,20 @@ async function memoryTour(browser,url,stress) {
     .flatMap(type=>performance.getEntriesByType(type)).reduce((n,e)=>n+e.decodedBodySize,0)));
   for(const name of ['leaf/surface','leaf/epidermis','leaf/stoma','leaf/mitochondrion',
     'leaf/chloroplast','leaf/granum','leaf/water','leaf/chlorophyll','leaf/magnesium',
-    'cloth','print','leaf']) {
+    'leaf/locate-tree','leaf/earth','leaf']) {
     await page.evaluate(k=>{location.hash=k},name);
     await page.waitForTimeout(60);
     await page.waitForSelector('#loading',{state:'hidden'});
-    if(['leaf/magnesium','leaf','print','cloth'].includes(name)) await measure(name);
+    if(['leaf/magnesium','leaf','leaf/earth','leaf/locate-tree'].includes(name)) await measure(name);
   }
   // A repeated tour distinguishes allocator high water marks from live
   // models retained on every visit. Leave this off for the short run.
   if(stress) {
     for(let i=1;i<=5;i++) {
-      for(const id of ['cloth','print','leaf']) {
+      for(const id of ['leaf/locate-tree','leaf/earth','leaf']) {
         await page.evaluate(id=>{location.hash=id},id);
-        await page.waitForFunction(id=>specimens[id].scene && document.querySelector('#loading').hidden,id);
-        const live=await page.evaluate(()=>Object.keys(specimens).filter(k=>specimens[k].scene || specimens[k].draw));
-        if(live.length!==1 || live[0]!==id) throw new Error('Retained specimens '+live);
+        await page.waitForFunction(id=>location.hash==='#'+id && document.querySelector('#loading').hidden,id);
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       }
       await measure('tour '+i);
     }

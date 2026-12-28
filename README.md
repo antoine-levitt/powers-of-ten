@@ -1,8 +1,8 @@
-# Powers of Ten · Earth, cloth and paper
+# Powers of Ten
 
-**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) · [Cloth](https://antoine-levitt.github.io/powers-of-ten/#cloth) · [Paper](https://antoine-levitt.github.io/powers-of-ten/#print)
+**[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf)
 
-The atlas opens over Fontainebleau, south of Paris. Zoom on the crosshair
+The atlas opens over Fontainebleau, south of Paris. Zoom at the centre
 or press **+** repeatedly to follow a single point from Earth to the
 magnesium atom in a chlorophyll molecule. Drag the globe to explore.
 Try a [sandy shore](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore), the
@@ -28,7 +28,7 @@ explanation and a note on what the model simplifies. Close it to return to
 the same point. All explanations are available offline. Optional links open
 the relevant measurements or molecular structures in a new tab.
 
-The magnifying glass or **/** opens search across all three specimens.
+The magnifying glass or **/** searches the atlas.
 Select a result or press Enter to centre one example. The address identifies
 the example, so reloading or sharing it restores that location. A search
 for a whole scene, such as a stoma, frames it without placing a pin.
@@ -37,9 +37,9 @@ Labels point to one example of each visible structure. As you zoom or pan
 slightly, they follow the same examples while there’s still room.
 Over longer movements the captions fade as their anchors travel across
 the screen. New captions fade in over 320 ms. Reduced motion disables the fades.
-Small or crowded features may be omitted. Tap the tag button or press **L**
-to toggle labels. Select **Unfinished detail** above the ruler to toggle the
-checkerboard independently. The browser remembers both choices.
+Small or crowded features may be omitted. The **?** panel explains how to interpret the illustrations.
+Select **Unfinished detail** above the ruler to toggle the checkerboard.
+The browser remembers this choice.
 
 ## Running locally
 
@@ -129,7 +129,7 @@ a geographic coordinate.
 ## Procedural desert
 
 Start at the [sand sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert)
-and zoom on the crosshair. You can compare the [old image-based view](https://antoine-levitt.github.io/powers-of-ten/?desert=photos#leaf/locate-desert)
+and zoom at the centre. You can compare the [old image-based view](https://antoine-levitt.github.io/powers-of-ten/?desert=photos#leaf/locate-desert)
 at the same position. Click or long-press a feature in the procedural view.
 The line measures the local spacing between crests along the wind or the
 width of a grain along a horizontal line through its generating point.
@@ -217,7 +217,7 @@ pavement cells and pairs of guard cells around pores in the epidermis.
 Inspection leaves the camera in place. The short description identifies the
 structure and its role. **Read more** adds context that makes sense without
 the illustration, then gives the assumptions and sources for this model.
-**About** collects notes for the whole specimen. Named URLs such as
+Named URLs such as
 [`#leaf/stoma`](https://antoine-levitt.github.io/powers-of-ten/#leaf/stoma)
 still work as bookmarks.
 
@@ -338,7 +338,7 @@ current point. The project checklist stays outside the viewer.
 
 ## Air in the gaps
 
-Air fills the pore and the 44 µm openings in the weave. At atomic scales
+Air fills the pore and surrounds the fallen leaf. At atomic scales
 a point can fall between molecules.
 
 The frozen projection uses a 20 nm slice at 293.15 K and 1 atm, with
@@ -352,31 +352,12 @@ There is no flow through the pore. The internuclear distances come
 from NIST for [N₂](https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0)
 and [O₂](https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0).
 
-## Paper and cloth
+## Archived prototypes
 
-Pick the edge of the sun and choose **Zoom in 10×** twice. Move sideways
-to a gap in the ink. Pick it, zoom out, then zoom back in. The ring marks
-a fixed point on the paper. Scrolling and pinching zoom around the pointer
-or fingers. The + and − keys zoom around the ring, or the centre if nothing
-is selected. The reset arrow and Home return to the starting view.
+The original cloth and print renderers remain in the repository for
+reference. The viewer and search now cover Earth alone.
 
-Choose **Woven cloth** in the top left, or open the [cloth directly](https://antoine-levitt.github.io/powers-of-ten/#cloth).
-At 10×, inspect a crossing and trace the top thread. Dashes connect the visible
-sections where another thread passes over it. Drag along the thread to follow
-it beyond the original point. Stop tracing or press Escape to return.
-
-Keep zooming on the cloth. At 100M×, inspect a carbon, a hydrogen or a bond.
-**Show chain repeat** follows one chain and frames two successive CH₂ groups.
-Tap **About** for model notes.
-
-![One repeat of a polyethylene chain at 100M×](atomic-preview.jpg)
-
-Paper and cloth occupy the same 153.6 × 102.4 mm rectangle. A thread spacing
-and an ink screen pitch each measure 400 µm. Switching keeps the same view
-within the common range. The print stops at 1000×, so switching to it from
-a deeper view zooms out around the selected point or centre.
-
-## What is inside this cloth?
+### Cloth model
 
 I chose highly drawn ultra-high-molecular-weight polyethylene (UHMWPE).
 The swatch is invented. In particular its colours do not identify a real
@@ -403,25 +384,20 @@ fabric. The cutaway is a model of an ordered region of the polymer.
 
 ## Checking continuity
 
-Press **V** or choose **Compare this patch** in Help. The two images show
+Press **V**. The two images show
 the same square at the selected point (otherwise the centre). One is drawn
 directly. The other is built from four adjacent tiles at twice the resolution,
-then averaged back down. This works in both leaf views, on paper and on cloth.
-
-![Cloth at two sets of four magnifications before and after the change](transitions.jpg)
+then averaged back down.
 
 Use the browser console to sweep a range of scales. Coordinates and pixel
-sizes are in metres. The example uses 49 scales at each of two locations
-on the cloth. Each field is 192 pixels square.
+sizes are in metres. Each field is 192 pixels square.
 
 ```js
-for (const [x,y] of [[.0768,.0512],[.061283,.043329]]) {
-  const rows = await checkContinuity({id:'cloth', x, y, steps:48})
-  console.table(rows.sort((a,b)=>b.error-a.error).slice(0,5))
-}
+const rows = await checkContinuity({steps:48})
+console.table(rows.sort((a,b)=>b.error-a.error).slice(0,5))
 ```
 
-- `z` is log₁₀ magnification, relative to a 1366 px wide view of the swatch.
+- `z` is log₁₀ magnification relative to the starting field.
 - `error` is the mean absolute difference over pixels and RGB channels.
   `drift` is the largest absolute change in a channel mean. Both use
   8-bit display values. Set `keepImages:true` to retain the image pairs.
@@ -500,7 +476,7 @@ explain the change. The comparison measures consistency, not accuracy.
   The forest loads a small preview sheet at startup. The full relief and
   tissue images stream separately as the blade approaches the relevant
   magnifications. Deep links can skip both. Failed requests leave the
-  preview usable. Switching specimens cancels outstanding detail loads.
+  preview usable. Leaving a region cancels obsolete detail loads.
 - `detail.js` keeps two choices separate. Use `refinement` for the
   continuous change of representation with log magnification. Pass CSS
   pixels per physical unit, regardless of device pixel ratio. Use
@@ -582,11 +558,8 @@ explain the change. The comparison measures consistency, not accuracy.
   high zoom. This needs the browser test dependencies below. Run
   `python3 bundle.py` afterwards to refresh the standalone viewer.
 
-The viewer supports flat specimens or a globe and uses an inspector
-with colour swatches. To register another model, see `specimens` in
-`viewer.js`. Each renderer cancels its pending redraws when the user
-switches away. Switching between scenes of equal dimensions preserves the
-world point and clamps the zoom to the available range.
+Earth and its local examples share one camera. New landscapes can be
+registered in `earth.js`. See [Adding a landscape](ENGINE.md).
 
 Run `node sizing/motion.cjs` on a desktop after building the bundle to
 compare moving previews with and without reuse. This uses a headed Chrome

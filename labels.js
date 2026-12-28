@@ -93,7 +93,7 @@ function followLabel(old,a) {
   return {dx,dy,left:old.fixed ? old.left : old.left+dx,y:old.y+dy};
 }
 
-function labelOverlay(svg,button,key) {
+function labelOverlay(svg,key) {
   const measure=document.createElement('canvas').getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let timer, last;
@@ -113,12 +113,9 @@ function labelOverlay(svg,button,key) {
   }
   function update(scene,camera,inspector,pin,context,animating=false,selection) {
     clearTimeout(timer);
-    const enabled=button.getAttribute('aria-pressed')==='true';
-    if(!scene.labelAt || (!enabled && !scene.coverage?.todos.length)) return clear();
-    if(!enabled && svg.childElementCount) clear();
-    // A pin sits on the existing dot. Opening the article must not
-    // remove or move the very caption the user just selected.
-    if(enabled && selection && last?.centre===camera.centre && last.labels.includes(selection)
+    if(!scene.labelAt) return clear();
+    // Keep an inspected label attached to its original example.
+    if(selection && last?.centre===camera.centre && last.labels.includes(selection)
         && last.width===camera.w && last.height===camera.h) return;
     if(last && (last.centre.site!==camera.centre.site || last.width!==camera.w || last.height!==camera.h)) last=null;
     const scale=last ? last.pixel/camera.pixel : 1;
@@ -156,10 +153,6 @@ function labelOverlay(svg,button,key) {
         const {left,right,top,bottom}=el.getBoundingClientRect();
         return {left:left-7,right:right+7,top:top-7,bottom:bottom+7};
       });
-      if(pin.hidden) {
-        const {x,y}=camera.middle;
-        obstacles.push({left:x-13,right:x+13,top:y-13,bottom:y+13});
-      }
       const groups=new Map(), visibleGaps=new Set();
       function* probes() {
         for(const previous of last?.labels ?? []) if(!previous.landmark) yield {...camera.screen(previous.point),previous};
@@ -187,8 +180,7 @@ function labelOverlay(svg,button,key) {
           const point=a.previous?.point ?? camera.world(a);
           a.context=context;
           const name=scene.labelAt(point,camera.pixel,visibleGaps,a);
-          if(!enabled && visibleGaps.size) break;
-          if(enabled && name && name!==context && (!a.previous || a.previous.name===name)) {
+          if(name && name!==context && (!a.previous || a.previous.name===name)) {
             if(!groups.has(name)) groups.set(name,[]);
             const group=groups.get(name);
             if(group.length<14) group.push(a);

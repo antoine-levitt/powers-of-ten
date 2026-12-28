@@ -1,6 +1,6 @@
 // Dev check. Compare one field with a mosaic of four subfields at twice
 // the sampling rate. Coordinates and pixel size are in metres.
-async function checkContinuity({id='cloth',x,y,site,side=192,
+async function checkContinuity({id='leaf',x,y,site,side=192,
     pixel,steps=32,keepImages=false,sameField=false}={}) {
   const entry=specimens[id];
   const scene=entry.scene ? {...entry.scene} : await entry.make();

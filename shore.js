@@ -79,7 +79,7 @@ function sandyShore(site,relative,detail) {
     short:'Wet sand usually looks darker than dry sand. Water between the grains changes how much light escapes.',
     more:'Some of the light scattered by the grains reaches the surface of the water at a shallow angle. It can reflect back into the sand, giving the grains another chance to absorb it.',
     model:'The dark strip marks sand wetted by earlier waves. Its width and colour are invented. The drawing omits reflections of the sky on the surface.',
-    activity:['Why some things are darker when wet · Applied Optics','https://pubmed.ncbi.nlm.nih.gov/20531554/']
+    sources:[['Why some things are darker when wet · Applied Optics','https://pubmed.ncbi.nlm.nih.gov/20531554/']]
   };
   // Less wash around the sheltered pool than on the open beach.
   const moisture=(sea,pool,stripes)=>1-ease(clip((-Math.max(sea,5*pool)-.7-.65*stripes)/2.3));

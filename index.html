@@ -4,21 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Earth · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=31">
   <script defer src="camera.js?v=27"></script>
   <script defer src="detail.js?v=30"></script>
-  <script defer src="print.js?v=23"></script>
-  <script defer src="renderer.js?v=7"></script>
   <script defer src="air.js?v=30"></script>
   <script defer src="water.js?v=30"></script>
   <script defer src="sites.js?v=20"></script>
   <script defer src="chemistry.js?v=30"></script>
   <script defer src="materials.js?v=18"></script>
   <script defer src="cytoplasm.js?v=30"></script>
-  <script defer src="polymer.js?v=16"></script>
-  <script defer src="cutaway.js?v=12"></script>
-  <script defer src="cloth.js?v=23"></script>
-  <script defer src="weave.js?v=12"></script>
   <script defer src="regions.js?v=18"></script>
   <script defer src="lhcii-data.js"></script>
   <script defer src="antenna.js?v=30"></script>
@@ -37,22 +31,22 @@
   <script defer src="earth/cover.js?v=1"></script>
   <script defer src="terrain.js?v=2"></script>
   <script defer src="desert.js?v=2"></script>
-  <script defer src="shore.js?v=3"></script>
+  <script defer src="shore.js?v=4"></script>
   <script defer src="tree.js?v=1"></script>
-  <script defer src="earth.js?v=30"></script>
+  <script defer src="earth.js?v=31"></script>
   <script defer src="globe.js?v=30"></script>
   <script defer src="woodland.js?v=28"></script>
   <script defer src="epidermis.js?v=30"></script>
-  <script defer src="labels.js?v=25"></script>
+  <script defer src="labels.js?v=31"></script>
   <script defer src="forest-guide.js?v=27"></script>
-  <script defer src="guide.js?v=28"></script>
-  <script defer src="search.js?v=30"></script>
-  <script defer src="viewer.js?v=28"></script>
-  <script defer src="continuity.js?v=13"></script>
+  <script defer src="guide.js?v=31"></script>
+  <script defer src="search.js?v=31"></script>
+  <script defer src="viewer.js?v=31"></script>
+  <script defer src="continuity.js?v=31"></script>
 </head>
 <body>
   <main id="atlas" inert>
-  <canvas id="view" aria-label="Leaf underside, from the whole blade to atoms" tabindex="0"></canvas>
+  <canvas id="view" aria-label="Earth, from space to atoms" tabindex="0"></canvas>
   <div id="shade"></div>
   <svg id="measure" aria-hidden="true">
     <path id="span-line"/>
@@ -66,25 +60,13 @@
       <rect x="14" y="14" width="8" height="8" rx="1" stroke="none" fill="#ec531c"/>
     </svg>
     <h1>Powers of Ten</h1>
-    <label class="picker">
-      <select id="specimen" aria-label="Specimen">
-        <option value="leaf">Earth</option>
-        <option value="cloth">Woven cloth</option>
-        <option value="print">Ink on paper</option>
-      </select>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
-    </label>
-    <button id="about" title="About this model">About</button>
   </header>
   <aside>
     <button id="search" class="surface" aria-label="Search the atlas" aria-keyshortcuts="/" title="Search the atlas (/)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.5 15.5L21 21"/></svg>
     </button>
-    <button id="label-toggle" class="surface" aria-label="Labels" aria-pressed="true" aria-keyshortcuts="L" title="Labels (L)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="8" r="1"/></svg>
-    </button>
     <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
-    <button class="surface" id="help" aria-label="How to explore" title="How to explore">
+    <button class="surface" id="help" aria-label="What does the atlas show?" title="What does the atlas show?">
       <svg viewBox="0 0 24 24"><path d="M8.2 8a3.9 3.9 0 0 1 7.7.7c0 3-3.9 3-3.9 5.3M12 18v.1"/></svg>
     </button>
     <button class="surface" id="full" aria-label="Toggle fullscreen" title="Toggle fullscreen">
@@ -92,9 +74,6 @@
     </button>
   </aside>
   <div id="pin" hidden></div>
-  <svg id="aim" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>
-  </svg>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>
     <small id="position"></small>
@@ -134,61 +113,7 @@
         <p id="simplification"></p>
         <p id="observation"></p>
       </div>
-      <a id="activity" hidden target="_blank" rel="noopener"></a>
-    </section>
-    <section id="print-story">
-      <small>Powers of Ten</small>
-      <h2>Ink on paper</h2>
-      <p>The coastal scene is an AI-generated illustration. The simulated print measures 15.36 × 10.24 cm. Dots of each ink are spaced 400 µm apart, the same distance as the threads in the cloth.</p>
-      <p>The paper fibres form a single layer. The model approximates how the inks combine and how much light the paper reflects.</p>
-    </section>
-    <section id="cloth-story">
-      <small>Powers of Ten</small>
-      <h2>Woven polyethylene</h2>
-      <p>This swatch measures 15.36 × 10.24 cm. It has a plain weave, with each thread passing alternately over and under the threads it crosses.</p>
-      <p>The weave repeats every two threads. The colours, twist and arrangement of the 48 surface fibres on each thread are illustrative.</p>
-    </section>
-    <section id="leaf-story">
-      <small>Powers of Ten</small>
-      <h2>Earth to a leaf</h2>
-      <p>The globe opens over Fontainebleau, south of Paris. Open water leads to water molecules, desert sand to quartz, and cities to quartz in concrete. The rest of the land uses the same forest and leaf.</p>
-      <p>The globe uses NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener">Blue Marble</a> and a separate <a href="https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/" target="_blank" rel="noopener">cloud mosaic</a>. France uses NASA GIBS and <a href="https://www.data.gouv.fr/datasets/bd-ortho-r" target="_blank" rel="noopener">IGN aerial photography</a> (© IGN, BD ORTHO®, December 2026, Licence Ouverte 2.0).</p>
-      <p>A coarse map from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> distinguishes land, lakes and cities. A colour estimate identifies dry ground. In most places the centre of the screen determines the landscape for the whole view. Coastlines and small towns are approximate. Close views repeat invented landscapes, including a temperate woodland in places such as farmland and polar regions.</p>
-      <h2>Sandy shore</h2>
-      <p>On a stretch of the Namibian coast, water and sand share the same view. The location comes from the map. The beach, tide pool, waves and grains are invented. The close view puts a layer of water molecules beside a quartz crystal at the same scale. The model omits the chemistry of the boundary.</p>
-      <p>Click or press and hold a feature to inspect it. Some features have a measurement line. The spacing between waves comes from the drawing. The O–H bond length and the spacing of the crystal pattern come from experimental data.</p>
-      <h2>Sand sea</h2>
-      <p>The dunes, ripples and individual sand grains are generated as you zoom. Their sizes draw on field measurements from different deserts. The shapes and positions are invented. The same quartz model represents the interior of each grain.</p>
-      <h2>Young tree</h2>
-      <p>The computer draws a branching crown and a patch of leaf litter. All the leaves share one model, with the underside facing up so the pores are visible. The autumn colours distinguish fallen leaves. Their cells still use the living leaf model.</p>
-      <h2>Forest floor</h2>
-      <p>The leaf lies underside up among moss, fallen seeds and a pine cone. The ground is an AI-generated image about 25 cm wide. The outlines are approximate. At higher magnification the surfaces give way to illustrative models, with repeated tissue and mineral patterns. The shapes, positions and species are examples.</p>
-      <p>The pebble is modelled as quartz sandstone with hematite. The twig has exposed wood, the needle is dry, and the lichen contains green algae. These are choices for the illustration. The air immediately around the leaf is modelled separately.</p>
-      <h2>Leaf</h2>
-      <p>The outline and vein positions come from an AI-generated image. The microscopic model represents the lower epidermis, the layer of cells on the underside of a leaf. It repeats every 624 × 528 µm, with longer cells along the midrib and stalk.</p>
-      <p>The viewpoint stays above the surface. The outer layers become transparent at higher magnification. Deeper tissues, including the vessels inside the veins, are omitted.</p>
-    </section>
-    <section id="cell-story">
-      <h3>Where the measurements come from</h3>
-      <p>The model combines data from several plants. Guard cell dimensions, chloroplast counts and wall thickness are based on an <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/" target="_blank" rel="noopener">atlas of Arabidopsis leaves</a>. Individual cell shapes and positions are invented.</p>
-      <p>The spacing of the membranes that absorb light comes from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2879734/" target="_blank" rel="noopener">measurements in spinach</a>. The positions of atoms in chlorophyll come from a <a href="https://www.rcsb.org/structure/1RWT" target="_blank" rel="noopener">spinach protein structure</a>.</p>
-      <p>The cellulose chains use <a href="https://doi.org/10.1021/ja0257319.s001" target="_blank" rel="noopener">crystal measurements from tunicates</a>. Their arrangement in the cell wall and the paths of the pectin molecules are illustrative.</p>
-      <p>For larger structures, the atomic detail repeats small samples from <a href="https://www.rcsb.org/structure/3J8A" target="_blank" rel="noopener">actin</a>, <a href="https://www.rcsb.org/structure/9H3G" target="_blank" rel="noopener">ribosomal RNA</a>, <a href="https://www.rcsb.org/structure/8RUC" target="_blank" rel="noopener">Rubisco</a> and <a href="https://www.rcsb.org/structure/1BMF" target="_blank" rel="noopener">ATP synthase</a>. These examples illustrate the material. The arrangement of atoms across each whole structure is unknown in this model.</p>
-      <p>The histones and the DNA wrapped around them come from an <a href="https://www.rcsb.org/structure/9K42" target="_blank" rel="noopener">Arabidopsis nucleosome</a>. Their arrangement within the nucleus is illustrative.</p>
-    </section>
-    <section id="air-story">
-      <h3>Air in the gaps</h3>
-      <p>The air model represents a layer 20 nm deep at 20 °C and normal atmospheric pressure. It contains nitrogen, oxygen, argon, about 1% water vapour and a small amount of carbon dioxide. The mixture is the same in a pore as outside the leaf. The model omits air movement.</p>
-    </section>
-    <section id="detail">
-      <h3>Inside a fibre</h3>
-      <p>The fibres are made of ultra-high-molecular-weight polyethylene (UHMWPE). Stretching the material during manufacture aligns the long molecules. The model assumes perfect alignment throughout and omits dyes and defects.</p>
-      <p>Each bundle contains 24 microfibrils, each 14.8 nm wide. The model includes a single row of 30 molecular chains per microfibril. These counts are illustrative.</p>
-      <h3>Crystal structure</h3>
-      <p>The arrangement of atoms repeats every 2.534 Å along a chain and every 4.939 Å across the row. The positions come from measurements at 300 K on a crystal containing deuterium, a heavier form of hydrogen. We used those positions for ordinary hydrogen.</p>
-      <h3>Sources</h3>
-      <p><a href="https://doi.org/10.3390/polym14214771" target="_blank" rel="noopener">Ivan’kova et al. (2022), §3.3</a> · microfibrils<br>
-      <a href="https://doi.org/10.1021/acsomega.8b00506" target="_blank" rel="noopener">Kurita et al. (2018), table 2</a> · crystal structure</p>
+      <div id="sources"></div>
     </section>
     <section id="compare" hidden>
       <small>Scale continuity</small>
@@ -201,16 +126,16 @@
       <p id="metrics" role="status"></p>
       <p>Both images cover the same area. On the right, four tiles at twice the magnification are stitched together and reduced to the original size. Watch for shifting edges or a change in colour.</p>
     </section>
-    <section id="guide">
+    <section id="guide" hidden>
       <small>Powers of Ten</small>
-      <h2>How to explore</h2>
-      <p>Scroll or pinch to zoom. Drag to move around. For one-handed zoom, double-tap, hold the second tap and slide down to zoom in or up to zoom out.</p>
-      <p>The trail at the bottom shows where you are. Tap it to read about the current scene or inspect the point at the crosshair. On a phone, press and hold an object or its label to inspect it. With a mouse, click a point, label or dot to inspect it. Choose Read more to see how it works and what the drawing leaves out. Choose a specimen at the top left. The magnifying glass or / opens search across all specimens. About lists the sources and limits of each model.</p>
-      <p>Use the tag button or press L to show or hide labels. Each label points to one visible example.</p>
-      <p>On Earth, drag the globe to put a place under the crosshair, then zoom at the centre. Try searching for Open sea, Desert, City or Forest. Inspect a dune, ripple or sand grain to measure it. The ruler measures distance near the centre. Use the reset arrow at the top right to return to the starting view.</p>
-      <p>Double-click or double-tap to zoom in. You can also use +, −, the arrow keys and Home. Press Escape to close an inspection.</p>
-      <p>Press V to compare the current patch with a finer rendering. The comparison follows the selected point or the centre.</p>
-      <button id="check">Compare this patch</button>
+      <h2 id="guide-title">From Earth to atoms</h2>
+      <p>Imagine enlarging a leaf until a single cell, 30 micrometres across, fills a 10 cm screen. At that scale a 6 cm leaf would be 200 metres long.</p>
+      <p>The atlas helps you build a sense of size by following one place across many scales. Each time you zoom in tenfold, you see a tenth of the width and a hundredth of the area.</p>
+      <h3>Where does the map end?</h3>
+      <p>Satellite images and maps give way to invented landscapes. A tree can stand for a whole forest. Its position, the shapes of its leaves and the cells inside them are examples. You can compare their sizes, but you can’t use the atlas to identify a tree at a particular address.</p>
+      <h3>What would a microscope see?</h3>
+      <p>Some views combine observations from different instruments and even different species. Colours distinguish materials, and outer layers turn transparent to reveal what lies underneath. Objects that appear to touch in a flat drawing may be separated in depth.</p>
+      <p>The notes under <em>In this model</em> explain which measurements the drawings use and what they leave out.</p>
     </section>
   </dialog>
   </main>

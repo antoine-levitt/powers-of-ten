@@ -3,9 +3,9 @@
 const fieldGuide=(()=>{
   const topics=new Map();
   earthGuide(add);
-  function add(id,short,more,model,activity) {
+  function add(id,short,more,model,...sources) {
     if(topics.has(id)) throw new Error('Duplicate guide topic '+id);
-    topics.set(id,{short,more,model,activity});
+    topics.set(id,{short,more,model,sources});
   }
   const leafAtlas=['Cell measurements in Arabidopsis leaves','https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/'];
   const stomata=['Microscope images of stomata','https://propg.ifas.ufl.edu/01-biology/02-cell-types/10-celltypes-stomate.html'];
@@ -18,7 +18,7 @@ const fieldGuide=(()=>{
   add('forest',
     'The forest floor is covered with leaves, seeds and fragments of wood in different stages of decay.',
     'Fungi and bacteria break down much of this material. Some of the nutrients they release dissolve in water in the soil and become available to roots again.',
-    'The patch is about 25 cm wide. The objects were arranged for this illustration. The microscopic samples repeat within their outlines.');
+    'The 25 cm patch around the fallen leaf comes from an AI-generated image. Its outlines are approximate. The enlarged views repeat small samples of tissue and mineral structure within each outline.');
   add('surface',
     'The underside of this leaf has a waxy surface interrupted by thousands of small pores.',
     'The wax slows the loss of water. The pores allow gases to move between the air and the spaces inside the leaf.',
@@ -27,19 +27,6 @@ const fieldGuide=(()=>{
     'A stoma consists of a pore and the two guard cells that regulate its opening.',
     'Opening the pore lets carbon dioxide enter the leaf for photosynthesis. It also lets water vapour escape. The guard cells adjust the opening as light and water availability change.',
     'The pore stays open. The drawing shows the surface of the leaf and omits the air spaces in the tissue below.',stomata);
-  add('cloth',
-    'Two sets of threads cross at right angles to form this fabric.',
-    'In a plain weave, each thread passes over one thread and under the next. Adjacent threads follow opposite paths, which holds the fabric together.',
-    'The same pattern repeats across the swatch. All the threads have the same thickness.');
-  add('yarn',
-    'A yarn is a thread made of many fibres. The fibres in this yarn twist around its axis.',
-    'Twisting presses neighbouring fibres together. Friction between them helps transfer a pulling force along the yarn.',
-    'The model shows 48 fibres at the surface and omits the interior.');
-  add('halftone',
-    'A halftone print uses dots of ink to reproduce a range of colours on paper.',
-    'The dots cover different fractions of the paper. From a distance the eye combines the light reflected from many dots and the gaps between them.',
-    'The model uses four regular dot patterns. It omits variations in how the ink spreads through the paper.');
-
   // Forest floor
   const ground='The outline follows an illustration of the forest floor. The size is approximate.';
   add('cone',
@@ -57,15 +44,15 @@ const fieldGuide=(()=>{
   add('lichen',
     'A lichen consists of a fungus living together with algae or photosynthetic bacteria.',
     'The fungus forms most of the body and helps retain water. Its photosynthetic partners use light to make sugars and supply some of the carbon the fungus needs.',
-    ground+' Several lobes share one outline. The species is unspecified.');
+    ground+' The photosynthetic partners here are green algae. Several lobes share one outline.');
   add('twig',
     'A twig is a small woody branch. Bark covers the wood and protects the living tissues of a growing twig.',
     'After a branch falls, fungi can break down the cellulose and lignin in its wood. The rate depends on moisture, temperature and the kinds of fungi present.',
-    ground+' The tree species is unspecified.');
+    'The model shows patches of exposed wood. The shape and size are illustrative, and the tree species is unspecified.');
   add('needle',
     'A pine needle is a narrow leaf. Its waxy outer coating helps reduce water loss.',
     'Many pines keep each set of needles for several years. As older needles fall, they build up a layer of litter that gradually decomposes.',
-    ground+' Only a few needles have individual outlines.');
+    ground+' The needle is dry. Only a few needles have individual outlines.');
   add('pebble',
     'A pebble is a small piece of rock. It may contain grains of several minerals.',
     'As rock fragments travel in moving water, they collide and scrape against each other. Sharp corners wear away relatively quickly, leaving a rounder shape.',
@@ -79,7 +66,7 @@ const fieldGuide=(()=>{
   add('blade',
     'The blade is the broad part of a leaf. Its large surface lets it absorb sunlight and exchange gases with the air.',
     'Most photosynthesis takes place in cells just below the surface. They use energy from sunlight to make sugars from carbon dioxide and water. The plant can store these sugars or transport them to growing tissues.',
-    'The outline comes from an AI-generated image. The length of about 6 cm is an estimate. The microscopic model covers the lower surface only.');
+    'The outline and vein positions come from an AI-generated image. We chose a length of about 6 cm. The underside faces up to expose the pores. The surface becomes transparent as you zoom in. Deeper layers of the leaf are omitted.');
   add('midrib',
     'The midrib is the main vein of a leaf. It supports the blade and connects the smaller veins to the stalk.',
     'A vein contains two transport systems. The xylem supplies water and minerals from the roots. The phloem carries sugars from mature leaves to parts of the plant that use or store them.',
@@ -95,7 +82,7 @@ const fieldGuide=(()=>{
   add('lower',
     'The lower epidermis is the outer layer of cells on the underside of a leaf. Pores in this layer regulate gas exchange.',
     'A waxy coating called the cuticle slows evaporation through the surface. Most water lost by a typical land plant escapes as vapour through open pores.',
-    'A patch of epidermis measuring 624 × 528 µm repeats across the leaf.',leafAtlas);
+    'A patch measuring 624 × 528 µm repeats across the leaf. Guard cell dimensions and wall thickness draw on measurements in Arabidopsis. Individual cell shapes and positions are invented.',leafAtlas);
   add('elongated',
     'Long, narrow cells cover the stalk and the main vein of the leaf. Like other epidermal cells they form a protective outer layer.',
     'These cells develop as the stalk and vein lengthen. The water and sugars that pass through the leaf travel in separate tissues beneath the epidermis.',
@@ -200,7 +187,9 @@ const fieldGuide=(()=>{
   add('actin',
     'Actin proteins assemble into filaments that form part of the cell’s internal framework. These filaments guide the movement of organelles.',
     'Motor proteins called myosins use energy from ATP to move along actin. As they transport material, they can set the surrounding fluid in motion. This circulation is called cytoplasmic streaming.',
-    'The filaments are about 7 nm wide. Their paths are illustrative. A small sample of actin repeats at atomic scale.',['Structure of actin filaments','https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/']);
+    'The filaments are about 7 nm wide. Their paths are illustrative. The atomic drawing repeats a small sample of actin. It cannot locate a particular atom along the filament.',
+    ['Structure of actin filaments','https://pmc.ncbi.nlm.nih.gov/articles/PMC4968159/'],
+    ['Actin coordinates · PDB 3J8A','https://www.rcsb.org/structure/3J8A']);
   add('ribosome',
     'A ribosome builds proteins by joining amino acids in the order specified by a molecule of messenger RNA.',
     'The messenger RNA carries a copy of the instructions in a gene. Several ribosomes can read the same molecule at once, each producing a separate copy of the protein.',
@@ -280,7 +269,7 @@ const fieldGuide=(()=>{
   add('chloroplast',
     'Chloroplasts carry out photosynthesis. They absorb light and use its energy to make sugars from carbon dioxide and water.',
     'Most photosynthesis in a leaf takes place below the epidermis. Guard cells are unusual among the surface cells because they also contain chloroplasts. These contribute to the energy supply for opening and closing pores.',
-    'The number of chloroplasts per guard cell is based on Arabidopsis. The internal membrane spacing comes from spinach.',leafAtlas);
+    'The number of chloroplasts per guard cell is based on Arabidopsis. The internal membrane spacing comes from spinach.',leafAtlas,spinach);
   add('plastidEnvelope',
     'Two membranes form the envelope of a chloroplast. They regulate the exchange of substances with the surrounding cell.',
     'Some of the carbon captured during photosynthesis leaves the chloroplast as small, three-carbon sugar phosphates. The cell uses them to make sucrose, a sugar that can travel through the veins to other parts of the plant.',
@@ -407,7 +396,7 @@ const fieldGuide=(()=>{
     'Oxygen attracts the shared electrons in both bonds of a water molecule. This gives the oxygen end a slight negative charge.',
     'When salt dissolves, the oxygen ends of nearby water molecules tend to face the positive ions. The hydrogen ends face the negative ions. These attractions help keep the ions separated in solution.',
     waterModel,waterData);
-  const airModel='The model projects a 20 nm layer of air onto a plane. It includes nitrogen, oxygen, argon, carbon dioxide and water vapour at 20 °C and normal atmospheric pressure. Particle sizes are symbolic.';
+  const airModel='The model projects a 20 nm layer of air onto a plane. It includes nitrogen, oxygen, argon, carbon dioxide and about 1% water vapour at 20 °C and normal atmospheric pressure. The gases have the same proportions inside a pore and outside the leaf. The drawing omits motion and uses symbolic particle sizes.';
   add('outside',
     'Air surrounding a leaf supplies carbon dioxide for photosynthesis and receives water vapour from the leaf.',
     'In still air, a humid layer can build up next to the leaf and slow evaporation. Wind removes some of this layer, which can increase the rate of water loss.',
@@ -437,98 +426,6 @@ const fieldGuide=(()=>{
     'The outer electron shell of an argon atom is full. As a result, argon rarely forms chemical bonds. Its low reactivity makes it useful for keeping hot metals away from oxygen during welding.',
     'The proportion of argon is rounded to 1%. Its size and colour are symbolic.');
 
-  // Cloth and polyethylene
-  const weave='The cloth has a plain weave with a spacing of 400 µm between parallel threads. The colours and twist are illustrative.';
-  const fibres=['Structure of drawn polyethylene fibres · Ivan’kova et al.','https://doi.org/10.3390/polym14214771'];
-  const crystal=['Polyethylene crystal structure · Kurita et al., table 2','https://doi.org/10.1021/acsomega.8b00506'];
-  const chainModel='The atomic positions come from a crystal of polyethylene containing deuterium, a heavier form of hydrogen. The model uses the same positions for ordinary hydrogen.';
-  add('clothEdge',
-    'This point lies beyond the edge of the woven sample. The threads end at the boundary of the cloth.',
-    'At a cut edge, the last few threads can slip out of the weave. At the side of a traditionally woven fabric, the weft turns back on itself, forming a more stable edge called a selvedge.',
-    'The rectangular boundary omits loose fibres and any edge treatment.');
-  add('warp',
-    'Warp threads run along the length of a woven fabric. The loom holds them under tension during weaving.',
-    'The loom raises some warp threads and lowers others to open a passage for the weft. In a plain weave, the two groups exchange positions after each pass.',
-    weave);
-  add('weft',
-    'Weft threads run across the width of the fabric. They pass over and under the lengthwise warp threads.',
-    'After each pass, the loom presses the new weft thread against the previous ones. The spacing between successive passes affects how tightly the fabric is woven and how easily air passes through.',
-    weave);
-  add('crossing',
-    'A crossing is where a warp thread passes over or under a weft thread. In a plain weave, the order reverses at every crossing.',
-    'Each thread bends slightly as it passes between its neighbours. When the fabric is stretched, some of the initial change in length comes from these bends straightening.',
-    weave);
-  add('weaveGap',
-    'The space between adjacent threads forms an opening through which air and water vapour can pass.',
-    'Airflow depends on how large the openings are and how many there are per unit area. Even at the same thread count, a fabric made with thicker threads generally lets less air through.',
-    'Each opening is about 44 µm wide. The model omits stray fibres and changes in thread width at crossings.');
-  add('polyFibre',
-    'Each fibre contains very long molecules of polyethylene. Stretching the fibre during manufacture aligns these molecules along its length.',
-    'A load applied along the fibre acts mainly along the strong chemical bonds in the aligned molecules. This gives highly stretched polyethylene fibres considerable strength for their weight.',
-    'The model includes 48 surface fibres per thread. The colours represent dyes, whose molecules are omitted.',fibres);
-  add('bundle',
-    'A fibril bundle is a group of finer strands within a fibre. Each strand contains many long molecular chains.',
-    'Drawing a fibre means stretching it during manufacture. As the material stretches, its internal structure changes. More chains line up along the fibre and form narrow, highly ordered regions.',
-    'Each bundle contains 24 microfibrils and is about 356 nm wide. The grouping is illustrative.',fibres);
-  add('microfibril',
-    'A microfibril is a narrow strand of polymer chains aligned along the fibre. In drawn polyethylene, these strands can be as little as 10 to 20 nm across.',
-    'Parts of a microfibril have a regular arrangement of molecules called a crystal. A long chain can pass through several ordered regions, helping transfer force from one to the next.',
-    'Each microfibril is 14.8 nm wide and contains one modelled row of 30 chains. Disordered regions are omitted.',fibres);
-  add('chain',
-    'Polyethylene is a polymer, a molecule built from repeating units. Each chain contains a backbone of carbon atoms with hydrogen atoms attached.',
-    'Polyethylene forms when ethylene molecules join together. Each contributes two carbon atoms and four hydrogen atoms to the chain. In a fully extended chain the arrangement repeats every 0.2534 nm.',
-    chainModel,crystal);
-  add('chainC',
-    'Carbon atoms form the backbone of polyethylene. Within a chain, each carbon bonds to two other carbon atoms and two hydrogen atoms.',
-    'The four bonds around each carbon point towards the corners of a tetrahedron. Because of these angles, even a fully extended polyethylene chain follows a zigzag path.',
-    chainModel,crystal);
-  add('chainH',
-    'Each hydrogen atom in polyethylene shares two electrons with one carbon atom. Two hydrogens attach to each carbon along the chain.',
-    'A carbon–hydrogen bond has only a small separation of electric charge. Polyethylene therefore interacts weakly with water, which helps explain why the material absorbs very little moisture.',
-    chainModel,crystal);
-  add('bondCC',
-    'A carbon–carbon bond holds two adjacent carbon atoms together through a shared pair of electrons.',
-    'Rotation around single carbon–carbon bonds allows a polymer chain to adopt many shapes without breaking. In a crystal, close packing with neighbouring chains restricts this rotation.',
-    'The length is calculated from three-dimensional atomic positions. Projecting the bond onto a plane can make it appear shorter.',crystal);
-  add('bondCH',
-    'A carbon–hydrogen bond joins a hydrogen atom to the carbon backbone of a polyethylene molecule.',
-    'The two atoms vibrate around an average separation. They can absorb infrared light at particular frequencies. These absorption frequencies help identify polymers in an unknown sample.',
-    'The length comes from three-dimensional positions measured with deuterium in place of hydrogen. Atomic vibrations are omitted.',crystal);
-  add('betweenAtoms',
-    'This point lies between the marked atomic positions in the polyethylene crystal. Atoms have no sharp outer boundary.',
-    'Electrons are distributed over a region of space around each nucleus. In a chemical bond, some of that distribution extends between neighbouring nuclei.',
-    'The model represents atoms and bonds with conventional symbols. It does not calculate electron density.',crystal);
-
-  // Printing
-  const printModel='The dot spacing is 400 µm for each ink. The model approximates ink absorption and paper reflectance without calibration to a particular press.';
-  add('overlap',
-    'Several inks overlap at this point. Each absorbs part of the light that would otherwise reflect from the paper.',
-    'For example, cyan absorbs much of the red light and yellow absorbs much of the blue. Where both inks overlap, most of the reflected light is green. This process is called subtractive colour mixing.',
-    printModel);
-  add('inkCyan',
-    'Cyan ink absorbs much of the red light that falls on it. The reflected light contains mainly blue and green.',
-    'Printing uses dots of different sizes to control how much paper each ink covers. When the eye cannot distinguish individual dots, it combines the light reflected from many neighbouring points.',
-    printModel);
-  add('inkMagenta',
-    'Magenta ink absorbs much of the green part of white light. The paper reflects a mixture of red and blue light through the ink.',
-    'Magenta has no single wavelength in the visible spectrum. We perceive it when light stimulates the receptors in the eye sensitive to long and short wavelengths more than those sensitive to intermediate wavelengths.',
-    printModel);
-  add('inkYellow',
-    'Yellow ink absorbs much of the blue light falling on the paper and reflects red and green light together.',
-    'A surface reflecting a mixture of red and green light can appear the same yellow as light of a single wavelength. The eye responds to both through a similar combination of signals from its colour receptors.',
-    printModel);
-  add('inkBlack',
-    'Black ink absorbs light across the visible spectrum. It gives a print deeper shadows and sharper dark details.',
-    'Combining cyan, magenta and yellow inks often produces a dark brown or grey. A separate black ink gives a more neutral result and reduces the amount of ink needed in dark areas.',
-    printModel);
-  add('paperFibre',
-    'Paper consists of overlapping plant fibres rich in cellulose. Bonds between the fibres give the sheet its strength.',
-    'During papermaking, water drains from a suspension of fibres. Pressing and drying bring their surfaces into close contact, allowing hydrogen bonds to form between cellulose molecules on adjacent fibres.',
-    'The model repeats one layer of fibres. Real paper contains many overlapping layers with irregular gaps.');
-  add('paper',
-    'Unprinted paper reflects light between the ink dots. Its colour and texture affect the brightness of the print.',
-    'Light changes direction many times as it passes between cellulose fibres and air. This scattering makes paper appear white. Water in the gaps reduces scattering, which is why wet paper often becomes more transparent.',
-    'The background represents the layers of the sheet beneath the individual surface fibres.');
   return topics;
 })();
 

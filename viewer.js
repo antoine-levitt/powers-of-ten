@@ -32,20 +32,8 @@ async function loadImage(src,signal) {
   return image;
 }
 const specimens = {
-  print: {
-    label:'Zoomable print of a lighthouse at sunset',
-    async make(signal) {
-      return makePrint(await loadImage('coast.png',signal));
-    },
-    renderer:printRenderer
-  },
-  cloth: {
-    label:'Zoomable swatch of striped woven cloth',
-    make:makeCloth,
-    renderer:clothRenderer
-  },
   leaf: {
-    label:'Earth, from space to atoms in a fallen leaf',
+    label:'Earth, from space to atoms',
     async make(signal,landmark) {
       // The blade still supplies the silhouette and vein mask. Forest
       // backgrounds have no bearing on the globe or other materials.
@@ -80,54 +68,40 @@ function enclosingScene(camera,sample,previous) {
 
 function start() {
   let scene, render, camera, trace, availableTrace;
-  const picker = $('#specimen');
-  const labelButton=$('#label-toggle');
   const coverageKey=$('#coverage-key');
-  const labels=labelOverlay($('#labels'),labelButton,coverageKey);
-  for(const [button,pref] of [[labelButton,'atlas.labels'],[coverageKey,'atlas.coverage']]) {
-    try {
-      if(localStorage.getItem(pref)==='off') button.setAttribute('aria-pressed','false');
-    } catch {} // Some browsers disallow storage on local files.
-    button.onclick=()=>{
-      const enabled=button.getAttribute('aria-pressed')!=='true';
-      button.setAttribute('aria-pressed',String(enabled));
-      try { localStorage.setItem(pref,enabled?'on':'off'); } catch {}
-      if(button===coverageKey) lastCentre=null;
-      if(camera) redraw();
-    };
-  }
-  let active, loading, wideHome;
-  async function switchTo(id,landmark) {
+  const labels=labelOverlay($('#labels'),coverageKey);
+  try {
+    if(localStorage.getItem('atlas.coverage')==='off') coverageKey.setAttribute('aria-pressed','false');
+  } catch {} // Some browsers disallow storage on local files.
+  coverageKey.onclick=()=>{
+    const enabled=coverageKey.getAttribute('aria-pressed')!=='true';
+    coverageKey.setAttribute('aria-pressed',String(enabled));
+    try { localStorage.setItem('atlas.coverage',enabled?'on':'off'); } catch {}
+    lastCentre=null;
+    if(camera) redraw();
+  };
+  let loading,wideHome;
+  async function show(landmark) {
     labels.clear();
     loading?.abort();
     const request = loading = new AbortController();
-    const entry = specimens[id];
+    const entry = specimens.leaf;
     previousTap=null;
-    picker.value = id;
     const status=$('#loading');
     const message=$('#loading span');
     $('#atlas').inert=true;
     $('#retry').hidden=true;
-    status.classList.remove('error');
-    message.textContent='Preparing '+picker.selectedOptions[0].text.toLowerCase()+'…';
     status.hidden=false;
-    if(active===entry && !landmark) {
+    message.textContent='Preparing the atlas…';
+    if(scene && !landmark) {
       wideHome='';
       status.hidden=true;
       $('#atlas').inert=false;
       return reset();
     }
-    if(active!==entry) {
-      // Keep the previous scene usable on failure. Only commit the new
-      // resources after decoding succeeds and the route is still current.
+    if(!scene) {
       let model,draw;
       try {
-        // The print and weave build their raster tables synchronously.
-        // Paint the loading status before starting that work.
-        if((id==='print' || id==='cloth') && !document.hidden) {
-          await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-          if(request.signal.aborted) return;
-        }
         model=await entry.make(request.signal,landmark);
         if(request.signal.aborted) return;
         draw=entry.renderer(view,model,()=>{
@@ -139,25 +113,10 @@ function start() {
         request.abort();
         console.error(error);
         message.textContent=location.protocol==='file:' ?
-          'Open atlas.html or use a local server to load this specimen.' : 'The specimen could not load.';
-        $('#retry').hidden=!!active;
-        $('#atlas').inert=!active;
-        if(active) {
-          status.classList.add('error');
-          labels.update(scene,camera,inspector,$('#pin'),context?.title);
-          message.textContent='Could not load this specimen. Please try again.';
-          setTimeout(()=>{if(loading===request) status.hidden=true;},3500);
-          picker.value=Object.keys(specimens).find(key=>specimens[key]===active);
-          history.replaceState(null,'','#'+picker.value+(wideHome?'/'+wideHome:''));
-        }
+          'Open atlas.html or use a local server to load the atlas.' : 'The atlas could not load.';
+        $('#retry').hidden=false;
         return;
       }
-      if(active) {
-        render.cancel();
-        delete active.draw;
-        delete active.scene;
-      }
-      active=entry;
       scene=entry.scene=model;
       render=entry.draw=draw;
     }
@@ -166,23 +125,12 @@ function start() {
     pointers.clear();
     gesture=tap=null;
     view.setAttribute('aria-label',entry.label);
-    document.title = picker.selectedOptions[0].text+' · Powers of Ten';
-    if (!camera || camera.scene.width!==scene.width || camera.scene.height!==scene.height) {
-      clearPoint();
+    if(!camera) {
       camera = new Camera(scene);
       resize();
-    } else {
-      camera.scene = scene;
-      if (camera.z>camera.maxZoom) {
-        const pointer=selected && !$('#pin').hidden ? camera.screen(selected) : camera.middle;
-        camera.place(camera.world(pointer),pointer,camera.maxZoom);
-      }
-      lastCentre = null;
-      if (selected) inspect(camera.screen(selected));
-      redraw();
     }
     const result=landmark?.startsWith('locate-') &&
-      atlasIndex.find(item=>item.id===id && item.topic===landmark.slice(7));
+      atlasIndex.find(item=>item.topic===landmark.slice(7));
     wideHome=scene.globe && (landmark==='earth' || result?.planet) ? 'earth' :
       (landmark==='woodland' || result?.overview===true) ? 'woodland' : '';
     if(scene.globe && ['earth','woodland'].includes(landmark)) {
@@ -191,7 +139,7 @@ function start() {
       else camera.place(camera.home,camera.middle,camera.forestZoom);
       redraw();
     } else if(landmark && !result && !Object.hasOwn(scene.views ?? {},landmark)) {
-      history.replaceState(null,'','#'+id);
+      history.replaceState(null,'','#leaf');
       reset();
     } else if(landmark) {
       const {target,span,pixel}=result ? result.view(scene,camera) : scene.views[landmark]();
@@ -358,10 +306,14 @@ function start() {
     $('#explanation').textContent=entry.more;
     $('#simplification').textContent=entry.model;
     $('#observation').textContent=result.observation ?? '';
-    const activity=$('#activity');
-    activity.hidden=!entry.activity;
-    if(entry.activity) [activity.textContent,activity.href]=entry.activity;
-    else activity.removeAttribute('href');
+    $('#sources').replaceChildren(...(entry.sources ?? []).map(([title,url])=>{
+      const link=document.createElement('a');
+      link.textContent=title;
+      link.href=url;
+      link.target='_blank';
+      link.rel='noopener';
+      return link;
+    }));
     openGuide('reading');
   }
   function describe(level,detail) {
@@ -422,7 +374,7 @@ function start() {
   }
   function reset() {
     // Resetting a named view should survive a reload.
-    const path='#'+picker.value+(wideHome?'/'+wideHome:'');
+    const path='#leaf'+(wideHome?'/'+wideHome:'');
     if(location.hash && location.hash!==path) history.pushState(null,'',path);
     previousTap=null;
     clearPoint();
@@ -439,7 +391,7 @@ function start() {
   };
   const pos = e => ({x:e.clientX,y:e.clientY});
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-  // Let a series of one-finger zooms stay on the crosshair. Pinches follow both fingers.
+  // Let a series of one-finger zooms stay centred. Pinches follow both fingers.
   function zoomAnchor(p) {
     if(!scene.globe) return p;
     const r=distance(p,camera.middle);
@@ -641,15 +593,10 @@ function start() {
   }, {passive:false});
   const dialog = $('dialog');
   function openGuide(mode) {
-    const about=mode==='about', id=picker.value;
-    for(const key of Object.keys(specimens))
-      $('#'+key+'-story').hidden = !about || key!==id;
-    $('#cell-story').hidden=!about || id!=='leaf';
-    $('#air-story').hidden=!about || id==='print';
-    $('#detail').hidden=!about || id!=='cloth';
     for(const name of ['guide','compare','reading','lookup']) $('#'+name).hidden=mode!==name;
     if(mode==='reading') dialog.setAttribute('aria-labelledby','reading-title');
     else if(mode==='lookup') dialog.setAttribute('aria-labelledby','lookup-title');
+    else if(mode==='guide') dialog.setAttribute('aria-labelledby','guide-title');
     else dialog.removeAttribute('aria-labelledby');
     if(!dialog.open) dialog.showModal();
     dialog.scrollTop=0;
@@ -658,10 +605,10 @@ function start() {
     interrupt();
     const {x,y,site}=selected && !$('#pin').hidden ? selected : camera.centre;
     const pixel=camera.pixel;
-    const id=picker.value;
+    const id='leaf';
     const [left,right]=$('#compare').querySelectorAll('canvas');
     const side=left.width;
-    $('#patch').textContent=picker.selectedOptions[0].text+' · '+lengthLabel(pixel*side)+' across';
+    $('#patch').textContent='Earth · '+lengthLabel(pixel*side)+' across';
     $('#metrics').textContent='Rendering…';
     $('.pair').hidden=true;
     openGuide('compare');
@@ -672,8 +619,6 @@ function start() {
     $('.pair').hidden=false;
     $('#metrics').textContent='Mean absolute RGB difference '+sample.error.toFixed(1)+' / 255';
   }
-  $('#check').onclick=comparePatch;
-  $('#about').onclick = () => openGuide('about');
   stage.onclick=()=>{
     interrupt();
     previousTap=null;
@@ -698,11 +643,10 @@ function start() {
   $('#full').hidden = !document.fullscreenEnabled;
   $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   window.addEventListener('keydown',e => {
-    if (!camera || $('#atlas').inert || dialog.open || e.target===picker || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!camera || $('#atlas').inert || dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
     const point = camera.middle;
     switch(e.key) {
       case '/': $('#search').click(); break;
-      case 'l': case 'L': labelButton.click(); break;
       case 'v': case 'V': comparePatch(); break;
       case 'Home': reset(); break;
       case 'Escape': clearPoint(); break;
@@ -721,17 +665,11 @@ function start() {
     }
     e.preventDefault();
   });
-  picker.onchange = () => {
-    location.hash = picker.value==='leaf' ? 'leaf/earth' : picker.value;
-    view.focus();
-  };
   function route() {
     const [id,landmark]=location.hash.slice(1).split('/');
-    if(!Object.hasOwn(specimens,id)) {
-      if(id) history.replaceState(null,'','#leaf');
-      return switchTo('leaf',id ? undefined : 'earth');
-    }
-    switchTo(id,landmark);
+    if(id==='leaf') return show(landmark);
+    if(id) history.replaceState(null,'','#leaf/earth');
+    return show('earth');
   }
   window.addEventListener('resize',() => { if (camera) resize(); });
   $('#retry').onclick=route;

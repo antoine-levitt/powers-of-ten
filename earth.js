@@ -318,10 +318,12 @@ const earthNotes={
 };
 
 function earthGuide(add) {
+  const naturalEarth=['Land, water and urban areas · Natural Earth','https://www.naturalearthdata.com/'];
+  const aerial=['Aerial photography · IGN','https://www.data.gouv.fr/datasets/bd-ortho-r'];
   const marble=['Blue Marble · NASA','https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/'];
   const woodland=['Fontainebleau and the Gâtinais · UNESCO','https://www.unesco.org/en/mab/fontainebleau-et-du-gatinais'];
   const map='The globe uses a spherical projection. The ruler measures distances near the centre. The edges of the globe appear compressed.';
-  const mosaic='The aerial images come from IGN. They were taken at different times. Colours and seasons can change between images.';
+  const mosaic='The aerial images come from IGN (© IGN, BD ORTHO®, December 2026, Licence Ouverte 2.0). They were taken at different times. Colours and seasons can change between images.';
   const model='The same illustrated woodland represents forests worldwide. Its individual trees, rocks and leaves are invented.';
   const example='The map groups the world into four broad settings. Each uses an invented example. Its small features and materials are illustrative.';
   add('tree','The crown of a tree consists of its branches and leaves. Each fork spreads the leaves over a wider area.',
@@ -346,7 +348,7 @@ function earthGuide(add) {
     'The model freezes one instant. The water extends farther between grains than over their centres. The bubbles fade to reveal the liquid underneath. All the grains here are quartz.');
   add('contact','Oxygen occurs on both sides of this boundary. In liquid water it belongs to separate H₂O molecules. In quartz it links silicon atoms into a crystal.',
     'Each silicon atom inside quartz has four oxygen neighbours. Each oxygen is shared by two silicon atoms, giving the formula SiO₂. The formula describes a ratio in the crystal. There are no separate SiO₂ molecules in it.',
-    'The two models use the same length scale. The quartz is projected onto a plane and the water is a single layer. We omit salt, the chemistry of the surface and the way nearby water molecules rearrange. The boundary only separates the two drawings.');
+    'The O–H bond length and the spacing of the quartz crystal come from experimental measurements. Both drawings use the same length scale. The quartz is projected onto a plane and the water is a single layer. We omit salt, the chemistry of the surface and the way nearby water molecules rearrange. The boundary only separates the two drawings.');
   add('sea','The ocean surface moves as winds transfer energy to the water.',
     'A wave can travel a long distance while individual water molecules move only a little with each passing crest. Salt dissolves in seawater as electrically charged particles called ions.',
     example+' The molecular view shows pure water. Bubbles and suspended specks give a sense of scale before the molecules appear. Their sizes and abundance are illustrative. Dissolved salt is omitted.');
@@ -368,7 +370,7 @@ function earthGuide(add) {
     ['Grain sizes in dune sand · Smithsonian','https://repository.si.edu/bitstream/handle/10088/20559/NASM_197937.pdf?isAllowed=y&sequence=1#page=6']);
   add('city','Buildings and paved surfaces cover much of the ground in a city.',
     'Rain flows quickly across roofs and pavement. Trees and open ground slow that flow and allow some water to soak into the soil.',
-    example+' The urban areas come from a coarse map. Every city uses the same block and flat concrete roof.');
+    example+' The urban areas come from a coarse map that can miss small towns. Every city uses the same block and flat concrete roof.',naturalEarth);
   add('concrete','Concrete contains grains of sand and larger pieces of stone held together by hardened cement paste.',
     'When water reacts with cement, new minerals grow around the grains. These products bind the mixture into a solid. The sand and stone make up its aggregate.',
     'The microscopic view follows a quartz grain in the aggregate. Cement paste has a different composition and structure.');
@@ -377,17 +379,17 @@ function earthGuide(add) {
     example+' All land outside the mapped cities and estimated deserts uses the same temperate forest, including farmland and polar regions.');
   add('earth','Earth is a rocky planet with oceans of liquid water and a thin atmosphere.',
     'Most of the light that reaches us from Earth is sunlight reflected by clouds, land and water. Clouds can hide large areas of the surface. Satellite images taken on different days can be combined to fill the gaps.',
-    map+' NASA’s land and cloud images are separate composites. The clouds fade on approach. The detailed woodland south of Paris is also used to represent other forests.',marble);
+    map+' NASA’s Blue Marble and cloud images are separate composites. The clouds fade on approach. Natural Earth maps approximate coasts, lakes and cities. At close range, the centre of the view usually determines which landscape fills the screen.',marble,naturalEarth);
   add('europe','Europe occupies the western part of the Eurasian landmass, between the Arctic Ocean and the Mediterranean.',
     'Ocean currents carry heat from the tropics into the North Atlantic. Winds from the Atlantic tend to make winters milder in western Europe than inland at similar latitudes.',map,marble);
   add('france','Metropolitan France extends from the English Channel to the Mediterranean, with the Atlantic to the west.',
     'The Alps and the Pyrenees form two high mountain belts. Farther north, the Seine crosses a low basin on its way from Burgundy to the English Channel.',
-    'Shading represents the relief of the land. No political boundaries are drawn.',marble);
+    'The regional view uses imagery from NASA GIBS. Shading represents the relief of the land. No political boundaries are drawn.',marble);
   add('basin','The Paris Basin is a broad region of layered sedimentary rock across northern France.',
-    'At different times, shallow seas covered this region. Sand, mud and shells accumulated in layers. Some of the sand later became the sandstone exposed in the forest of Fontainebleau.',mosaic);
+    'At different times, shallow seas covered this region. Sand, mud and shells accumulated in layers. Some of the sand later became the sandstone exposed in the forest of Fontainebleau.',mosaic,aerial);
   add('fontainebleau','The forest of Fontainebleau lies south of Paris, near the Seine. Oak, beech and Scots pine grow here.',
     'The forest includes areas of exposed sandstone, dry heath and sandy soils. Changes in soil depth and water availability support different plant communities.',
-    mosaic+' The view changes to an invented woodland as individual trees come into view.',woodland);
+    mosaic+' The view changes to an invented woodland as individual trees come into view.',woodland,aerial);
   add('canopy','The canopy is the layer formed by the crowns of neighbouring trees.',
     'Leaves near the top intercept much of the sunlight. When a tree falls, a small opening can change the light and temperature on the forest floor for years.',model);
   add('clearing','A gap in the canopy lets more sunlight reach the forest floor.',

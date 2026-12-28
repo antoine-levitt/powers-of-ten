@@ -17,12 +17,10 @@ body {margin:0; overflow:hidden; user-select:none}
   padding:22px; text-align:center; font:26px Georgia,serif}
 #retry {background:var(--ink); color:var(--paper); padding:11px 16px; border-radius:12px;
   font:550 14px/1.5 system-ui}
-#loading.error {inset:30% auto auto 50%; transform:translateX(-50%); width:max-content; max-width:90%;
-  height:auto; padding:12px 16px; border-radius:12px; pointer-events:none; font:15px system-ui}
 button {border:0; padding:0; background:none; cursor:pointer; color:inherit; font:inherit;
   display:flex; align-items:center; justify-content:center; touch-action:manipulation}
 button:hover {color:#c63d0a}
-button:focus-visible,select:focus-visible {outline:3px solid var(--orange); outline-offset:2px}
+button:focus-visible {outline:3px solid var(--orange); outline-offset:2px}
 button:disabled {opacity:.4; cursor:default}
 button svg {width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
 .surface {box-shadow:0 3px 14px #081e2f26,0 1px 3px #081e2f1f; border-radius:14px}
@@ -32,14 +30,6 @@ header,aside {top:var(--top); display:flex; align-items:center}
 header {left:var(--edge); padding:0 17px; height:60px; gap:12px}
 h1,h2 {font:normal 28px Georgia,'Times New Roman',serif; letter-spacing:-1px; margin:0}
 .logo {width:31px}
-.picker {display:flex; align-items:center; position:relative; gap:9px}
-.picker:before {content:''; height:23px; border-left:1px solid #142f3a40; margin-left:3px}
-.picker svg {position:absolute; right:3px; width:15px; fill:none; stroke:currentColor; stroke-width:1.75; pointer-events:none}
-select {appearance:none; font:500 14px Inter,system-ui,sans-serif; cursor:pointer; padding:10px 24px 10px 5px;
-  background:transparent; color:inherit; border:none; border-radius:6px}
-select:hover {background:#eddfc9}
-#about {height:100%; font-size:14px; font-weight:600; gap:10px}
-#about:before {content:''; height:23px; border-left:1px solid #142f3a40}
 aside {right:var(--edge); gap:10px}
 aside button {width:46px; height:46px; border-radius:50%!important}
 footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-events:none;
@@ -60,10 +50,6 @@ footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-event
 #view.over-label:not(:active) {cursor:pointer}
 #labels .hovered rect {fill:#fff; stroke:#173a39; stroke-width:1.5px}
 #labels .hovered circle {fill:#ff713d}
-#aim {display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
-  pointer-events:none; width:24px; height:24px; opacity:.85; fill:none;
-  stroke:white; stroke-width:1.75; stroke-linecap:round; filter:drop-shadow(0 0 1px #081c27) drop-shadow(0 0 1px #081c27)}
-#pin[hidden] + #aim {display:block}
 #pin {pointer-events:none; width:var(--diameter,26px); height:var(--diameter,26px); border-radius:50%; border:2px solid white; box-shadow:0 0 0 1px #0f202d, inset 0 0 0 1px #0f202d; transform:translate(-50%,-50%); display:grid; place-items:center}
 #pin.ring:before {display:none}
 #pin:before {content:''; background:white; border:1px solid var(--ink); width:4px; height:4px; border-radius:50%}
@@ -92,8 +78,8 @@ p {margin:12px 0 0}
 #reading h3 {margin:0; font-size:15px}
 #reading .model-note p {margin:6px 0 0}
 #observation:empty {display:none}
-#activity {display:inline-block; margin-top:16px; text-underline-offset:3px}
-#activity:after {content:' ↗'}
+#sources a {display:block; width:fit-content; margin-top:16px; text-underline-offset:3px}
+#sources a:after {content:' ↗'}
 dialog:has(#reading:not([hidden])) {width:min(475px,92vw)}
 #closer svg {width:17px}
 @media(max-width:620px),(max-height:520px) {
@@ -101,10 +87,6 @@ dialog:has(#reading:not([hidden])) {width:min(475px,92vw)}
   header {height:45px; gap:8px; padding:0 11px; border-radius:11px}
   .logo {width:22px}
   h1 {font-size:22px}
-  .picker:before {margin:0}
-  .picker {gap:3px}
-  select {font-size:13px; padding-right:19px}
-  #about {gap:6px; font-size:13px}
   aside {gap:7px}
   aside button {width:40px; height:40px}
   #ruler {font-size:12px}
@@ -115,12 +97,10 @@ dialog:has(#reading:not([hidden])) {width:min(475px,92vw)}
   article {max-height:calc(100% - 145px)}
 }
 #layers:empty {display:none}
-@media(max-width:820px) {
-  h1 {display:none}
-}
-@media(max-width:445px) {
-  .logo,.picker:before {display:none}
-  header {padding:0 6px}
+@media(max-width:370px) {
+  header {padding:0 9px}
+  h1 {font-size:19px}
+  .logo {display:none}
 }
 
 #trace {font-weight:550; margin-top:12px; padding:7px 12px; border:1px solid; border-radius:8px; width:100%}
@@ -129,10 +109,7 @@ dialog:has(#reading:not([hidden])) {width:min(475px,92vw)}
 dialog {max-height:85dvh; overscroll-behavior:contain}
 dialog h3 {margin-bottom:0}
 dialog a {color:#116881}
-#detail:not([hidden]) {margin-top:5px}
-#cloth-story:not([hidden]) + #detail {margin-top:22px; border-top:1px solid #142f3a33; padding-top:16px}
 #position {display:block; padding-right:19px; font-size:11px; letter-spacing:0; overflow-wrap:anywhere}
-#check {font-weight:600; text-decoration:underline; margin-top:10px}
 dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
 .pair {display:flex; gap:18px; margin:15px 0}
 .pair figure {flex:1; min-width:0; margin:0; text-align:center}
@@ -180,15 +157,8 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
 #labels circle {fill:var(--ink); stroke:var(--paper); stroke-width:1.5}
 #labels rect {fill:#fffbefed}
 #labels text {fill:var(--ink); font-family:Georgia,'Times New Roman',serif}
-#label-toggle[aria-pressed=true] {color:var(--paper); background:var(--ink); box-shadow:inset 0 0 0 1px #fffbef8a}
-@media(min-width:381px) and (max-width:409px) {
-  header {padding:0 6px; gap:4px}
-  .picker:before {display:none}
+@media(max-width:400px) {
   aside {gap:4px}
-}
-@media(max-width:380px) {
-  aside {gap:3px}
-  select {width:82px}
 }
 
 dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100px) auto auto}
@@ -200,13 +170,10 @@ dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100p
 #matches {overflow:auto; overscroll-behavior:contain; margin:12px -4px -6px; max-height:min(44dvh,340px)}
 #matches button {width:100%; min-height:46px; padding:10px 6px; justify-content:space-between;
   gap:12px; text-align:left; font-weight:550; border-bottom:1px solid #1026331a}
-#matches button span {font-size:12px; color:#486061; font-weight:400; flex-shrink:0}
 #matches button:is(:hover,:focus-visible) {background:#e6f0dc; color:inherit; outline-offset:-3px}
 @media(max-width:470px) {#full {display:none}}
 @media(max-width:370px) {
   aside button {width:35px; height:40px}
-  header {gap:3px}
-  select {width:70px}
 }
 
 #measure {position:fixed; inset:0; width:100%; height:100%; pointer-events:none;

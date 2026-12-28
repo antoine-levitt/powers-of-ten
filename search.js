@@ -11,12 +11,10 @@ const atlasIndex=(()=>{
       }});
     }
   }
-  // Enclosing scenes have a framing rather than a unique point. Leave
-  // the crosshair free so the user can explore within that frame.
+  // Enclosing scenes frame an area without selecting a point.
   for(const [id,topic,name,span,pixel] of [
     ['leaf','forest','Forest floor'],['leaf','surface','Leaf surface',.0016],
-    ['leaf','stoma','Stoma',45e-6],['cloth','cloth','Woven cloth',.06],
-    ['cloth','yarn','Yarn',null,60e-9],['print','halftone','Halftone print',.012]
+    ['leaf','stoma','Stoma',45e-6]
   ]) entries.push({id,topic,name,terms:'',enclosing:true,overview:topic==='forest',
     view(scene,camera) {
       const target=scene.centre ?? {x:scene.width/2,y:scene.height/2};
@@ -213,31 +211,6 @@ const atlasIndex=(()=>{
     ['waterH','Hydrogen in water',.0025,0.2198,-0.608],
     ['waterO','Oxygen in water',.0025,-0.5704,0.05384]
   ]);
-  group('cloth',null,[
-    ['clothEdge','Cloth edge',4800,76800000,0],
-    ['warp','Warp thread',3600,20890,732000],
-    ['weft','Weft thread',3600,-513400,48460],
-    ['crossing','Thread crossing',3600,799700,-335300],
-    ['weaveGap','Gap in the weave',850,-500900,726900],
-    ['polyFibre','Polyethylene fibre',45,0,0,'fiber filament'],
-    ['bundle','Fibril bundle',5,0,0],
-    ['microfibril','Microfibril',.33,0,0],
-    ['chain','Polyethylene chain',.021,0,0,'polymer'],
-    ['chainC','Carbon in polyethylene',.003,2.214,0.6856],
-    ['chainH','Hydrogen in polyethylene',.003,-4.242,-3.535],
-    ['bondCC','C–C bond',.003,-1.343,-3.507,'carbon carbon'],
-    ['bondCH','C–H bond',.003,-1.262,-1.324,'carbon hydrogen'],
-    ['betweenAtoms','Between atoms',.003,-0.8359,4.706]
-  ]);
-  group('print',null,[
-    ['overlap','Overlapping inks',1800,-25410000,-26590000],
-    ['inkCyan','Cyan ink',1800,-1728000,9725000],
-    ['inkYellow','Yellow ink',1800,26230000,-30240000],
-    ['inkMagenta','Magenta ink',1800,-27230000,3183000],
-    ['inkBlack','Black ink',1800,-5183000,29180000],
-    ['paperFibre','Paper fibre',650,-17680000,1669000,'fiber'],
-    ['paper','Paper',1800,2039000,-18090000]
-  ]);
   return entries.sort((a,b)=>a.name.localeCompare(b.name,'en'));
 })();
 
@@ -245,10 +218,9 @@ const atlasIndex=(()=>{
 // destinations. Normalise subscripts so a keyboard can enter H2O or O2.
 function setupSearch(open,go) {
   const box=$('#query'), list=$('#matches'), feedback=$('#search-status');
-  const labels={leaf:'Earth',cloth:'Woven cloth',print:'Ink on paper'};
   const normal=s=>s.toLowerCase().replace(/₂/g,'2').replace(/[^a-z0-9]+/g,' ').trim();
   const index=atlasIndex.map(item=>({...item,key:normal(item.name),
-    text:normal([item.name,item.terms,labels[item.id]].join(' '))}));
+    text:normal([item.name,item.terms].join(' '))}));
   function update() {
     const query=normal(box.value);
     const words=query.split(' ');
@@ -259,10 +231,8 @@ function setupSearch(open,go) {
       .sort((a,b)=>rank(a)-rank(b)) : [];
     feedback.textContent=!query?'':matches.length?'':'No matching structures in the atlas.';
     list.replaceChildren(...matches.map(item=>{
-      const button=document.createElement('button'), specimen=document.createElement('span');
+      const button=document.createElement('button');
       button.textContent=item.name;
-      specimen.textContent=labels[item.id];
-      button.append(specimen);
       button.onclick=()=>go(item.id+'/locate-'+item.topic);
       return button;
     }));
