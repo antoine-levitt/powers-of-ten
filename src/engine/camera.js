@@ -105,26 +105,37 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
   // During a gesture, translate and scale one overscanned image until
   // the viewport outgrows it. Always sample from the original render, so
   // a sequence of small adjustments never accumulates blur or drift.
-  let cached,detail,bounds;
+  let cached,detail,bounds,draftBounds;
   function discard() {
     cached?.cancel?.();
     cached=null;
   }
   // A sharper image can still cover a closer view while its replacement
   // is being computed. Use world coordinates to crop it without drift.
-  function crop() {
-    if(!bounds || !cached.progressive) return;
+  function crop(source,area,limit) {
+    if(!area || !cached.progressive) return;
     const {min,max,pixel}=cached.latest;
-    if(bounds.pixel>pixel*2 || min.x<bounds.min.x || min.y<bounds.min.y ||
-       max.x>bounds.max.x || max.y>bounds.max.y) return;
-    const sx=detail.width/(bounds.max.x-bounds.min.x),sy=detail.height/(bounds.max.y-bounds.min.y);
-    return [(min.x-bounds.min.x)*sx,(min.y-bounds.min.y)*sy,(max.x-min.x)*sx,(max.y-min.y)*sy];
+    if(area.frame!==cached.latest.frame || area.site!==cached.latest.site ||
+       area.pixel>pixel*limit || min.x<area.min.x || min.y<area.min.y ||
+       max.x>area.max.x || max.y>area.max.y) return;
+    const sx=source.width/(area.max.x-area.min.x),sy=source.height/(area.max.y-area.min.y);
+    return [(min.x-area.min.x)*sx,(min.y-area.min.y)*sy,(max.x-min.x)*sx,(max.y-min.y)*sy];
   }
   function present() {
     const {rect,width,height}=cached;
-    const sharp=crop();
+    const sharp=crop(detail,bounds,2);
+    // Start the next worker pass without first blocking on a preview
+    // we may never need. Recheck coverage on every frame of the gesture.
+    let sample=sharp;
+    if(!sample && cached.prepare) {
+      sample=crop(preview,draftBounds,1.55);
+      if(!sample) {
+        cached.prepare();
+        cached.prepare=null;
+      }
+    }
     output.resetTransform();
-    output.drawImage(sharp?detail:preview,...(sharp??rect),0,0,width,height);
+    output.drawImage(sharp?detail:preview,...(sample??rect),0,0,width,height);
   }
   function render(viewport,dpr,moving,trace) {
     clearTimeout(pending);
@@ -132,7 +143,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     const progressive=refine?.accepts(viewport);
     if(!progressive && (!moving || !previewWhen(viewport))) {
       discard();
-      bounds=null;
+      bounds=draftBounds=null;
       return draw(output,{...viewport,defer},dpr,trace);
     }
     const {min,pixel,hideCoverage}=viewport;
@@ -155,17 +166,22 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     if(!rect) {
       discard();
       if(!progressive) bounds=null;
-      if(preview.width!==w || preview.height!==h) {
-        preview.width=w;
-        preview.height=h;
-      }
       const dx=width*margin/dpr*pixel,dy=height*margin/dpr*pixel;
       const x=min.x-dx,y=min.y-dy;
       const padded=reuse ? {...viewport,min:{x,y},max:{x:viewport.max.x+dx,y:viewport.max.y+dy}} : viewport;
-      draw(draft,padded,dpr*factor,trace,true);
+      const prepare=()=>{
+        if(preview.width!==w || preview.height!==h) {
+          preview.width=w;
+          preview.height=h;
+        }
+        draw(draft,padded,dpr*factor,trace,true);
+        draftBounds=progressive?padded:null;
+      };
       cached={frame:viewport.frame,site:viewport.site,width,height,dpr,factor,hideCoverage,trace,x,y,pixel,progressive};
-      if(progressive) {
+      if(!progressive) prepare();
+      else {
         const job=cached;
+        job.prepare=prepare;
         job.cancel=refine.start(padded,width*(1+2*margin),height*(1+2*margin),image=>{
           if(job!==cached) return;
           if(!image) {
@@ -174,7 +190,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
             return render(job.latest,dpr,false,trace);
           }
           // Never replace a detailed crop with a coarser first pass.
-          if(crop() && detail.width/(bounds.max.x-bounds.min.x)>image.width/(padded.max.x-padded.min.x)) return;
+          if(crop(detail,bounds,2) && detail.width/(bounds.max.x-bounds.min.x)>image.width/(padded.max.x-padded.min.x)) return;
           detail??=document.createElement('canvas');
           detail.width=image.width;
           detail.height=image.height;
@@ -200,7 +216,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
   render.cancel=()=>{
     discard();
     refine?.stop();
-    bounds=detail=null;
+    bounds=detail=draftBounds=null;
     clearTimeout(pending);
     preview.width=preview.height=0;
   };

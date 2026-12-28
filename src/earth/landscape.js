@@ -108,11 +108,44 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
     return {i,j,cs:q.cs,sn:q.sn,pitch,spacing,
       x:p.x+q.cs*a-q.sn*b,y:p.y+q.sn*a+q.cs*b};
   }
-  function prepare({w,x0,dx,pixel},centre) {
+  // A motion preview needs the outlines of the land parcels, but
+  // adjacent pixels often belong to the same parcel. Interpolate the
+  // slow fields inside homogeneous blocks. Resample mixed blocks and
+  // coastlines exactly. Inspection and detailed frames always use sample.
+  function previewGrid({w,x0,y0,dx,dy}) {
+    const stride=4,cols=Math.ceil(w/stride)+1;
+    const line=()=>Array.from({length:cols},()=>({density:0}));
+    let top=line(),bottom=line(),last=-2;
+    function populate(row,j) {
+      for(let i=0;i<cols;i++) sample(x0+(i*stride+.5)*dx,y0+(j+.5)*dy,row[i]);
+    }
+    return (i,j,x,y,out)=>{
+      const row=Math.floor(j/stride),col=Math.floor(i/stride);
+      if(last!==row) {
+        if(last+1===row) [top,bottom]=[bottom,top];
+        else populate(top,row*stride);
+        populate(bottom,(row+1)*stride);
+        last=row;
+      }
+      const a=top[col],b=top[col+1],c=bottom[col],d=bottom[col+1],kind=a.kind;
+      if(!kind || kind!==b.kind || kind!==c.kind || kind!==d.kind)
+        return sample(x,y,out);
+      const u=i/stride-col,v=j/stride-row;
+      out.relief=mix(mix(a.relief,b.relief,u),mix(c.relief,d.relief,u),v);
+      out.tone=mix(mix(a.tone,b.tone,u),mix(c.tone,d.tone,u),v);
+      if(kind===3) out.density=mix(mix(a.density,b.density,u),mix(c.density,d.density,u),v);
+      return kind;
+    };
+  }
+  function prepare(bounds,centre,quick=false) {
+    const {w,x0,dx,pixel}=bounds;
+    const grid=quick && pixel<24 && pixel>.04 ? previewGrid(bounds) : null;
     const fade=(a,b)=>1-refinement(pixel,a,b);
     const urban=city.prepare(pixel,fade,mix);
     const plots=fade(65,400),hedges=fade(2,12),furrows=fade(.044,.19),plants=fade(.012,.053);
     const crowns=fade(1,6),leaves=fade(.14,1.9);
+    const stands=fade(26,140)*(1-crowns);
+    const resolveCrowns=crowns && (!grid || dx<6);
     const slopes=[5200,1100,240,54,11,2.4,.51,.11,.023,.005,.001,.0002]
       .filter(s=>s>pixel*2 && s<pixel*750);
     const snow=slopes.map(s=>[1/s,fade(s/12,s/2)*refinement(pixel,s/750,s/125)]);
@@ -135,7 +168,7 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
           const point=globe.offset(centre,x-centre.x,y-centre.y,false,curvature);
           x=point.x;y=point.y;
         }
-        const type=sample(x,y,q);
+        const type=grid?grid(i,j,x,y,q):sample(x,y,q);
         let r,g,b,l=q.relief*31;
         if(type===0) {
           const shore=q.coast;
@@ -219,32 +252,49 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
         } else {
           const warmth=clip((q.tone-3)*.14+noise(x/2700,y/2700)*.62);
           r=37+warmth*49;g=83+warmth*33;b=53-warmth*13;
-          l+=noise(x/3500,y/3500)*32+plots*noise(x/83,y/83)*35+hedges*noise(x/24,y/24)*31;
-          const ridge=Math.abs(noise(x/1900,y/1900)+.35*noise(x/460,y/460));
-          l+=clip(1-ridge*11)*14;
-          if(crowns) {
+          l+=noise(x/3500,y/3500)*32;
+          // Map-scale differences between stands. Break the boundaries
+          // into smaller clumps, then hand the shading to actual crowns.
+          if(plots) {
+            const u=.81*x+.59*y,v=.81*y-.59*x;
+            const group=noise(u/175,v/123);
+            const patch=noise((x-.3*y)/62,(y+.3*x)/54);
+            const tuft=noise(u/19,v/16);
+            const fleck=stands ? hash(Math.floor((x+.48*y)/9),Math.floor((y-.48*x)/9))/4294967296-.5 : 0;
+            const shape=group+.62*patch+.32*tuft+.18*stands*fleck;
+            const stand=clip(.5+shape*7)-.5;
+            const sun=clip(.5+(patch+.65*tuft+.44*fleck)*4)-.5;
+            r+=plots*(10+17*stand+8*group);
+            g+=plots*(6+8*stand);
+            b-=plots*(3+9*stand);
+            l+=plots*(group*14+patch*11+stand*10)+stands*(sun*14+tuft*16+fleck*23);
+          }
+          if(resolveCrowns) {
             // Stagger the crowns and vary their heights and spread.
-            const v=y/7.4+noise(x/16,y/16),u=x/8.1+noise(x/19+41,y/19)+.5*(Math.floor(v)&1);
+            const tuft=leaves?noise(x/1.1,y/1.1):0,branch=leaves?noise(x/2.5,y/2.5):0;
+            const v=y/7.4+noise(x/16,y/16)+leaves*.12*tuft;
+            const u=x/8.1+noise(x/19+41,y/19)+leaves*.12*branch+.5*(Math.floor(v)&1);
             let best=-1,shade=0;
             for(let yy=Math.floor(v)-1;yy<=Math.floor(v)+1;yy++) {
               const shift=.5*((Math.floor(v)&1)-(yy&1));
               for(let xx=Math.floor(u)-1;xx<=Math.floor(u)+1;xx++) {
                 const h=hash(xx,yy),a=u-shift-xx-.28-(h&255)*.0017;
                 const d=v-yy-.28-((h>>8)&255)*.0017;
-                const edge=leaves*.075*noise(x/1.3+xx,y/1.3+yy);
-                const z=.19+(h>>>24)*.00154-a*a-d*d+edge;
+                const z=.19+(h>>>24)*.00154-a*a-d*d;
                 if(z>best) {best=z;shade=53*z-27*a-32*d+((h>>16)&31)-21;}
               }
             }
             // Smaller tufts give the large crowns a broken edge. Keep
             // their lighting as finer scales of foliage come into view.
-            const tuft=noise(x/1.1,y/1.1),branch=noise(x/2.5,y/2.5);
             const spray=shoots?noise(x/.34,y/.34)*shoots:0;
             const tip=tips?noise(x/.085,y/.085)*tips:0;
             const cover=clip(.5+9*best+leaves*(tuft+.75*branch)+spray*.65);
             l+=crowns*mix(-39,shade,cover)+leaves*(tuft*42+branch*29);
             l+=(spray*27+tip*21)*(.52+cover*.48);
             r+=crowns*13+spray*15;g+=crowns*12+tip*8;
+          } else if(crowns) {
+            r+=crowns*13;g+=crowns*12;
+            l+=crowns*30*noise(x/7,y/7);
           }
         }
         data[k]=r+l;data[k+1]=g+l;data[k+2]=b+l*.76;data[k+3]=255;
@@ -256,7 +306,7 @@ function landscapes(globe,cover,tones,fieldOrigin,stalk,city) {
   const backdrop=terrain.raster({preview:12500,full:105000});
   function paint(c,v,dpr,p,alpha,moving,overlay) {
     const draw=overlay || (alpha<1 && v.pixel<.003) ? backdrop : render;
-    draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p),overlay);
+    draw(c,v,dpr,p,alpha,moving,bounds=>prepare(bounds,p,moving),overlay);
   }
   return {kind,paint,planting,prepare,stalk};
 }
@@ -284,7 +334,7 @@ function landscapeRefinement(globe) {
   }
   function start(v,width,height,show) {
     if(!worker) {
-      const url='src/earth/land-worker.js?v=46';
+      const url='src/earth/land-worker.js?v=47';
       try {
         worker=new Worker(url);
         worker.onerror=fail;

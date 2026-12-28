@@ -449,7 +449,8 @@ test('a zoom can accept a sharper crop while moving and rejects late landscapes'
     jobs.push(job);
     return ()=>{job.cancelled=true;};
   },stop(){}};
-  const render=interactiveRenderer(canvas(),()=>{},()=>false,{reuse:true,refine});
+  let draws=0;
+  const render=interactiveRenderer(canvas(),()=>draws++,()=>false,{reuse:true,refine});
   const view=(x,pixel)=>({min:{x,y:0},max:{x:x+400*pixel,y:300*pixel},pixel});
   render(view(0,1),1,true);
   render(view(20,.9),1,true);
@@ -458,9 +459,11 @@ test('a zoom can accept a sharper crop while moving and rejects late landscapes'
   assert.equal(frames.at(-1).id,1);
   assert.deepEqual(frames.at(-1).args,[144,78,720,540,0,0,400,300]);
   render(view(100,.65),1,true);
+  assert.equal(draws,1,'an existing sharp crop should skip the synchronous preview');
   assert.equal(frames.at(-1).id,1);
   assert.equal(jobs[0].cancelled,true);
   render(view(500,.65),1,true);
+  assert.equal(draws,2,'a pan beyond the old image needs a new preview');
   const count=frames.length;
   jobs[1].show({width:504,height:378,id:2});
   assert.equal(frames.length,count);

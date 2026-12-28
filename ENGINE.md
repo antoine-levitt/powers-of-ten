@@ -116,10 +116,17 @@ Use a repeated, filtered tile for a homogeneous material. Use a generated
 field for a feature with a meaningful position, such as a crest. Use a
 clip where two materials meet. Generate only what is visible.
 
-While the camera moves, `landscape.js` draws a preview of roughly
-24,500 samples. For opaque regional views `land-worker.js` uses the
-same sampler to refine the padded view in the background. Passes can
-reach 92,000, 420,000 and 1,650,000 pixels, including the margin.
+For opaque regional views the camera crops the last usable image
+while `land-worker.js` starts the next pass. It draws a synchronous
+preview of roughly 24,500 samples only when the old image no longer
+covers the viewport or would be stretched too far.
+
+At map scales the worker first sends a 36,000-pixel preview. Both
+previews approximate land cover within blocks whose corners agree.
+Mixed blocks get individual samples. Small features may appear only
+in the following passes, which evaluate each pixel independently.
+Those passes can reach 92,000, 420,000 and 1,650,000 pixels including
+the margin. Picking always samples the underlying terrain directly.
 Small canvases skip redundant passes. Only complete frames transfer
 back. The camera can crop a sharper frame while its bounds still cover
 the viewport. A new job can replace an older one between batches of rows.
