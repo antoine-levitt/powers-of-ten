@@ -8,8 +8,8 @@ const atlasBranches=[
     limits:'The map invents local detail. Streets lead to concrete. Houses share a floor plan and their roofs fade on approach. Ice shows one layer of the crystal.',
     children:{
       universe:'web',web:'localGroup virgo',localGroup:'milkyWay andromeda',
-      milkyWay:'nearby',nearby:'@solar proxima barnard',
-      solar:'sun inner jovian saturn uranus neptune kuiper oort',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
+      milkyWay:'nearby pleiades orion',nearby:'@solar proxima barnard',
+      solar:'sun inner jovian saturn uranus neptune kuiper heliosphere oort',jovian:'jupiter io europa ganymede callisto',inner:'mercury venus earthMoon mars',
       saturn:'rings',rings:'ringIce',ringIce:'iceCrystal',iceCrystal:'iceStep @water',
       earthMoon:'earth moon',earth:'europe woodland wild farm city desert shore sea snow',europe:'france',
       woodland:'canopy',wild:'meadow',meadow:'@grass ladybird @blade @soil',canopy:'saplings @litter',saplings:'@tree',

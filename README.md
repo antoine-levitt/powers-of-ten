@@ -17,6 +17,12 @@ are chosen for clarity. The outer circle represents a horizon at present-day
 distances. The [Andromeda](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-andromeda)
 close-up uses [NASA’s WISE infrared mosaic](https://science.nasa.gov/photojournal/our-neighbor-andromeda/)
 (PIA12832, NASA/JPL-Caltech/UCLA, 1280 × 1280, WebP quality 91).
+Two other WISE observations show the
+[Pleiades](https://science.nasa.gov/photojournal/seven-sisters-get-wise/)
+and the [Orion Nebula](https://science.nasa.gov/photojournal/the-cosmic-hearth/)
+(PIA13121 and PIA16684, NASA/JPL-Caltech/UCLA, 960 pixels wide, WebP quality 83).
+Images come from the NASA Image and Video Library medium JPEGs. They load
+only as their targets come into view.
 
 Double-tap a small planet marker to approach it. As the Sun or a planet
 other than Earth fills the screen, the surface fades to reveal a model

@@ -122,7 +122,7 @@ function spaceRenderer(globe,planet,invalidate) {
     g.fillStyle='#040a15';g.fillRect(0,0,w,h);
     const span=v.site.span ?? Math.min(w,h)*step;
     const stars=Math.min(1800,w*h/(760*dpr*dpr));
-    g.globalAlpha=1-refinement(span,7*lightYear,480*lightYear);
+    g.globalAlpha=1-refinement(span,16*lightYear,160*lightYear);
     for(let i=0;g.globalAlpha && i<stars;i++) {
       const t=terrain.hash(i,80);
       g.fillStyle=['#a3baca72','#c3dbfc59','#d7dde539','#f8e6c94a'][i%4];
@@ -132,6 +132,7 @@ function spaceRenderer(globe,planet,invalidate) {
     g.globalAlpha=1;
     if(span>28*astronomicalUnit) distant(g,v,dpr,step,span);
     if(span>=cosmos.start) {g.restore();return;}
+    const planetary=1-refinement(span,78*astronomicalUnit,cosmos.start);
     // Draw the same orbits during a pan, with the smaller orbits
     // emerging as the distance between them becomes legible.
     g.lineWidth=dpr;
@@ -141,7 +142,7 @@ function spaceRenderer(globe,planet,invalidate) {
       if(r<4*dpr || r>5e4*dpr) continue;
       const sx=(b.host.x-v.min.x)/step,sy=(b.host.y-v.min.y)/step;
       if(Math.abs(Math.hypot(sx-w/2,sy-h/2)-r)>Math.hypot(w,h)/2) continue;
-      g.globalAlpha=refinement(r/dpr,4,22)*(1-refinement(r/dpr,1300,50000));
+      g.globalAlpha=planetary*refinement(r/dpr,4,22)*(1-refinement(r/dpr,1300,50000));
       g.strokeStyle='#88afd473';
       g.beginPath();g.arc(sx,sy,r,0,Math.PI*2);g.stroke();
     }
@@ -152,9 +153,12 @@ function spaceRenderer(globe,planet,invalidate) {
       if(cx+reach<0 || cy+reach<0 || cx-reach>w || cy-reach>h) continue;
       const marker=bodyMarker(b,v.pixel),visibility=bodyVisibility(b,v.pixel);
       if(!visibility) continue;
-      if(b===worlds.sun) halo(g,cx,cy,Math.max(33*dpr,r*2.7),b.color);
+      if(b===worlds.sun) {
+        g.globalAlpha=planetary;
+        halo(g,cx,cy,Math.max(33*dpr,r*2.7),b.color);
+      }
       if(marker) {
-        g.globalAlpha=marker*visibility;
+        g.globalAlpha=marker*visibility*planetary;
         const size=dpr*(b===worlds.sun?5:3.1);
         halo(g,cx,cy,size*3.7,b.color);
         g.fillStyle=b.color;g.beginPath();g.arc(cx,cy,size,0,Math.PI*2);g.fill();

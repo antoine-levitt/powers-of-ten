@@ -20,12 +20,16 @@ const cosmos=(()=>{
   add('localGroup','Local Group','Cosmic web',[0,0],6.9e6,'galaxies group');
   add('andromeda','Andromeda','Local Group',polar(2.5e6,-1.08),265000,'M31 spiral galaxy WISE infrared');
   add('milkyWay','Milky Way','Local Group',[-22000,13856],143000,'galaxy spiral arms galactic disk');
+  add('orion','Orion Nebula','Milky Way',polar(1340,1.12),104,'M42 star formation gas dust');
+  add('pleiades','Pleiades','Milky Way',polar(436,-1.23),27,'M45 seven sisters open star cluster');
   add('nearby','Nearby stars','Milky Way',[0,0],21,'stellar neighbourhood neighboring stars');
   add('proxima','Proxima Centauri','Nearby stars',polar(4.24,-1.05),4,'red dwarf nearest alpha centauri');
   add('barnard','Barnard’s star','Nearby stars',polar(5.96,2.1),5,'red dwarf barnard');
   add('oort','Oort cloud','Solar System',[0,0],3.8,'comets outer solar system');
+  add('heliosphere','Heliosphere','Solar System',[0,0],410*astronomicalUnit/lightYear,'solar wind heliopause voyager');
   add('kuiper','Kuiper belt','Solar System',[0,0],137*astronomicalUnit/lightYear,'pluto neptune ice');
   const sun={...terrain.scene('solar','Solar System','Milky Way'),x:origin.x,y:origin.y,span:70*astronomicalUnit};
+  const clouds=[objects.orion,objects.pleiades];
   const nearby=[objects.proxima,objects.barnard];
   const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
   function context(p,span) {
@@ -35,10 +39,12 @@ const cosmos=(()=>{
     if(span>14e6*lightYear) return objects.web;
     if(span<640000*lightYear && distance(p,objects.andromeda)<Math.max(span*.39,105000*lightYear)) return objects.andromeda;
     if(span>510000*lightYear || distance(p,origin)>120000*lightYear) return objects.localGroup;
+    for(const q of clouds) if(span<3.6*q.span && distance(p,q)<span*.48) return q;
     if(span>480*lightYear || distance(p,origin)>180*lightYear) return objects.milkyWay;
     for(const star of nearby) if(span<9*lightYear && distance(p,star)<span*.31) return star;
     if(span>4.8*lightYear || distance(p,origin)>2*lightYear) return objects.nearby;
-    return span>1300*astronomicalUnit?objects.oort:objects.kuiper;
+    if(span>3000*astronomicalUnit) return objects.oort;
+    return span>235*astronomicalUnit?objects.heliosphere:objects.kuiper;
   }
   // Choose landmarks by their separation on the map. A distant group
   // occupies one marker until its members can be resolved.
@@ -48,9 +54,11 @@ const cosmos=(()=>{
     if(s>270e6) return [objects.localGroup];
     if(s>13e6) return [objects.localGroup,objects.virgo];
     if(s>500000) return [objects.milkyWay,objects.andromeda];
-    if(s>32) return [sun];
-    if(s>3) return [sun,...nearby];
-    return [sun];
+    const marks=[sun];
+    if(s<68) marks.push(...nearby);
+    if(s<4800) marks.push(objects.pleiades);
+    if(s<13500) marks.push(objects.orion);
+    return marks;
   }
   function closest(p,range) {
     let found;
@@ -64,7 +72,7 @@ const cosmos=(()=>{
     // Limit a flight into an unmodelled direction. At each scale the
     // next anchor remains in sight, even on a narrow phone.
     let stop=distance(p,origin)*1.45;
-    for(const q of [objects.andromeda,objects.virgo,...nearby])
+    for(const q of [objects.andromeda,objects.virgo,...nearby,...clouds])
       stop=Math.min(stop,Math.max(q.span*.55,distance(p,q)*1.45));
     return stop;
   }
@@ -84,7 +92,7 @@ const cosmos=(()=>{
     a.detail=q;a.clearance=9;
     return q.title;
   }
-  return {extent,edge,start,topics,objects,context,markers,closest,minSpan,labels,labelAt};
+  return {clouds,extent,edge,start,topics,objects,context,markers,closest,minSpan,labels,labelAt};
 })();
 
 function cosmosGuide(add) {
@@ -113,6 +121,18 @@ function cosmosGuide(add) {
   add('milkyWay','Our Solar System lies in the disc of the Milky Way, about 26,000 light-years from its centre.',
     'The bright band across a dark night sky is our view along the disc, where many faint stars blend together. The central bar and spiral arms are easier to understand from above.',
     'This overhead illustration spans a stellar disc roughly 100,000 light-years across. The Sun is off centre. The arms and clusters are generated.',galaxy);
+  add('pleiades','The Pleiades are a cluster of young stars about 440 light-years from the Sun.',
+    'These stars formed together. They now pass through a cloud of dust. The dust scatters blue starlight and also emits infrared light.',
+    'The WISE infrared image covers about 23 light-years. Its colours represent different wavelengths. The position on the map preserves distance from the Sun but the direction is illustrative. Credit NASA/JPL-Caltech/UCLA.',
+    ['Seven Sisters Get WISE · NASA','https://science.nasa.gov/photojournal/seven-sisters-get-wise/']);
+  add('orion','The Orion Nebula is a cloud of gas and dust about 1,340 light-years away. New stars are forming inside it.',
+    'Gravity pulls dense pockets of gas together. As a pocket contracts, its centre gets hotter. Radiation from the hottest young stars lights up the surrounding gas.',
+    'The WISE infrared image spans roughly 100 light-years. The colours represent different wavelengths. The image is viewed from Earth and placed at an illustrative bearing. Credit NASA/JPL-Caltech/UCLA.',
+    ['The Cosmic Hearth · NASA','https://science.nasa.gov/photojournal/the-cosmic-hearth/']);
+  add('heliosphere','The solar wind is a stream of charged particles flowing out from the Sun. It forms a bubble in the gas between stars.',
+    'The two Voyager spacecraft crossed its outer boundary, the heliopause, at roughly 120 times Earth’s distance from the Sun. Even beyond that boundary, many icy bodies orbit the Sun.',
+    'The blue glow marks the reach of the solar wind. We round off the boundary, which changes shape and is invisible to the eye.',
+    ['Voyager fact sheet · NASA','https://science.nasa.gov/mission/voyager/fact-sheet/']);
   add('nearby','Even the nearest stars are several light-years apart. A light-year is the distance light travels in a year, about 9.46 trillion kilometres.',
     'A spacecraft that could cross the distance from Earth to the Sun in a day would still need more than seven centuries to reach Proxima Centauri.',
     model+' Only selected nearby stars are placed individually. The faint background is generated.',stars);

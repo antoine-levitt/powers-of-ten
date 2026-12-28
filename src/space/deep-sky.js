@@ -4,17 +4,29 @@ function deepSky(invalidate) {
   const tau=Math.PI*2,ly=lightYear,au=astronomicalUnit;
   const {objects,edge}=cosmos;
   const cache=new Map();
-  function texture(name,size,paint) {
-    if(!cache.has(name)) {
+  const jobs=new Map();
+  function texture(name,size,paint,defer) {
+    if(cache.has(name)) return cache.get(name);
+    if(!jobs.has(name)) {
       let seed=8147;
       const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       const canvas=document.createElement('canvas');
       canvas.width=canvas.height=size;
       const g=canvas.getContext('2d');
       g.globalCompositeOperation='lighter';
-      paint(g,rand,size);
-      cache.set(name,canvas);
+      const steps=paint(g,rand,size);
+      if(!steps) {cache.set(name,canvas);return canvas;}
+      jobs.set(name,()=>{
+        if(cache.has(name)) return true;
+        if(!steps.next().done) return false;
+        jobs.delete(name);cache.set(name,canvas);
+        if(defer) invalidate?.();
+        return true;
+      });
     }
+    const step=jobs.get(name);
+    if(defer) {defer(step);return;}
+    while(!step()) { /* synchronous export */ }
     return cache.get(name);
   }
   function glow(g,x,y,r,color) {
@@ -23,39 +35,53 @@ function deepSky(invalidate) {
     p.addColorStop(.38,color+'26');p.addColorStop(1,color+'00');
     g.fillStyle=p;g.fillRect(x-r,y-r,2*r,2*r);
   }
-  function spiral(g,rand,n) {
+  // Separate diffuse light from unresolved stars. The glow can be
+  // magnified, while fine points only emerge near their native scale.
+  function* spiral(g,rand,n) {
+    const points=document.createElement('canvas');
+    points.width=points.height=n;
+    const dots=points.getContext('2d');
+    dots.translate(n/2,n/2);
+    const blue=texture('blue',72,c=>glow(c,36,36,36,'#4d86c7'));
+    const gold=texture('gold',72,c=>glow(c,36,36,36,'#ffc5aa'));
     g.translate(n/2,n/2);
     const scatter=()=>rand()+rand()+rand()-1.5;
     for(let i=0;i<2700;i++) {
+      if(i%18===0) yield;
       const t=rand(),arm=i%4;
       const a=arm*Math.PI/2+Math.log(.15+t)*4.3+.33+
         .21*Math.sin(t*7+arm*2)+scatter()*(i%6?.24:.92);
       const d=(.065+.36*t)*n;
       const x=d*Math.cos(a),y=d*Math.sin(a);
       g.globalAlpha=(1-t**4)*.095*(arm%2?.69:1.35);
-      glow(g,x,y,15+rand()*74,i%8 && t>.27?'#4d86c7':'#ffc5aa');
+      const width=15+rand()*74;
+      g.drawImage(i%8 && t>.27?blue:gold,x-width,y-width,2*width,2*width);
       for(let j=0;j<20;j++) {
         const w=.34+rand()**5*2.7;
-        g.globalAlpha=(1-t**5)*(.19+.76*rand());
-        g.fillStyle=j%11===0?'#ff8b89':j%4?'#a1c9fa':'#ffdfae';
-        g.fillRect(x+scatter()*36,y+scatter()*36,w,w);
+        dots.globalAlpha=(1-t**5)*(.19+.76*rand());
+        dots.fillStyle=j%11===0?'#ff8b89':j%4?'#a1c9fa':'#ffdfae';
+        dots.fillRect(x+scatter()*36,y+scatter()*36,w,w);
       }
     }
     g.globalAlpha=.6;glow(g,0,0,n*.34,'#f99355');
     g.rotate(.48);g.scale(1,.54);g.globalAlpha=1;
     glow(g,0,0,n*.19,'#ffb363');glow(g,0,0,n*.091,'#fff2c3');
+    dots.rotate(.48);dots.scale(1,.54);dots.globalAlpha=1;
     for(let i=0;i<9200;i++) {
+      if(i%400===0) yield;
       const d=rand()**2*.18*n,a=rand()*tau;
-      g.fillStyle=i%2?'#ffdfb884':'#ffe6b686';
-      g.fillRect(Math.cos(a)*d,Math.sin(a)*d,1.3,1.3);
+      dots.fillStyle=i%2?'#ffdfb884':'#ffe6b686';
+      dots.fillRect(Math.cos(a)*d,Math.sin(a)*d,1.3,1.3);
     }
+    cache.set('dust',points);
   }
   // Random knots joined to their neighbours, with density falling
   // across each filament. Repeat across the seams of the field.
-  function network(g,rand,n) {
+  function* network(g,rand,n) {
     const nodes=Array.from({length:225},()=>[rand()*n,rand()*n]);
     const wrap=x=>x-Math.round(x/n)*n;
     for(const [x,y] of nodes) {
+      yield;
       const links=nodes.map(([u,v])=>[wrap(u-x),wrap(v-y)])
         .sort(([a,b],[c,d])=>a*a+b*b-c*c-d*d);
       for(const [dx,dy] of links.slice(1,5)) {
@@ -73,22 +99,51 @@ function deepSky(invalidate) {
       glow(g,x,y,3+rand()*6,'#ffe0ab');
     }
   }
-  let m31;
-  function andromeda() {
-    if(m31===undefined) {
-      m31=null;
-      loadImage('assets/space/andromeda.webp?v=bea049eb7e89').then(image=>{
-        m31=texture('m31',image.width,(g,_,size)=>{
-          g.drawImage(image,0,0);
-          g.globalCompositeOperation='destination-in';
-          const r=size/2,p=g.createRadialGradient(r,r,r*.44,r,r,r);
-          p.addColorStop(0,'black');p.addColorStop(1,'transparent');
-          g.fillStyle=p;g.fillRect(0,0,size,size);
-        });
+  const pictures=new Map();
+  function photograph(body,url) {
+    if(!pictures.has(body)) {
+      pictures.set(body,null);
+      loadImage(url).then(image=>{
+        const c=document.createElement('canvas'),g=c.getContext('2d');
+        c.width=image.width;c.height=image.height;
+        g.drawImage(image,0,0);g.globalCompositeOperation='destination-in';
+        g.scale(c.width/2,c.height/2);
+        const p=g.createRadialGradient(1,1,.46,1,1,1);
+        p.addColorStop(0,'black');p.addColorStop(1,'transparent');
+        g.fillStyle=p;g.fillRect(0,0,2,2);
+        pictures.set(body,c);
         invalidate?.();
-      }).catch(()=>{m31=null;});
+      }).catch(()=>{});
     }
-    return m31;
+    return pictures.get(body);
+  }
+  // Sample a sparse plane of stars in fixed physical cells. Each star
+  // has its own visibility range. A pan and a zoom retain its position.
+  function neighbourhood(g,x,y,w,h,step,dpr,span) {
+    const fade=1-refinement(span,11000,74000);
+    if(!fade) return;
+    const colours=['#ffbb7a','#abc9ff','#fff2c3','#8eb2e6','#d2dfee'];
+    const spark=texture('spark',36,c=>glow(c,18,18,18,'#8dc1ff'));
+    for(let pitch=4;pitch<=16384;pitch*=2) {
+      const density=span/pitch;
+      if(density<.8 || density>39) continue;
+      const k=pitch*ly/step;
+      for(let j=Math.floor(-y/k);j<=(h-y)/k;j++)
+        for(let i=Math.floor(-x/k);i<=(w-x)/k;i++) {
+          const code=terrain.hash(i+pitch*73,j),lum=terrain.hash(code,pitch);
+          const u=(i+(code&65535)/65536)*pitch,t=(j+(code>>>16)/65536)*pitch;
+          if(u*u+t*t<49) continue;
+          const mag=(lum&255)/255;
+          const alpha=fade*refinement(density,.8+mag*2,5+mag*6)*(1-refinement(density,9+mag*9,21+mag*18));
+          if(!alpha) continue;
+          const sx=x+u*ly/step,sy=y+t*ly/step;
+          const r=dpr*(.55+1.25*mag**6)*Math.min(1.35,22/density);
+          g.globalAlpha=alpha*(.24+.61*mag);
+          if(mag>.939) g.drawImage(spark,sx-4*r,sy-4*r,8*r,8*r);
+          g.fillStyle=colours[(lum>>>8)%5];g.fillRect(sx-r/2,sy-r/2,r,r);
+        }
+    }
+    g.globalAlpha=1;
   }
   return (g,v,dpr,step,span)=>{
     const w=g.canvas.width,h=g.canvas.height,s=span/ly;
@@ -98,19 +153,22 @@ function deepSky(invalidate) {
     const visible=(u,v,r)=>u+r>0 && v+r>0 && u-r<w && v-r<h;
     g.save();
     g.globalCompositeOperation='lighter';
+    // Begin preparing the next large field well before it fills the
+    // display. Cancelled gestures resume the generator on the next frame.
+    if(s>80 && s<28e6) texture('disc',1240,spiral,v.defer);
+    const net=s>28e6 && texture('web',1152,network,v.defer);
     if(s>32e6) {
       const radius=edge/step;
       g.save();
       if(radius<2*Math.hypot(w,h)) {
         g.beginPath();g.arc(x,y,radius,0,tau);g.clip();
       }
-      const net=texture('web',1152,network);
       for(const [size,alpha,angle] of [
         [1.32e9,fade(32e6,330e6)*(1-fade(3e9,22e9)),0],
         [7e9,fade(1e9,9e9)*.86,.98],
         [12e9,fade(9e9,62e9)*.56,-.39],
         [29e9,fade(11e9,88e9)*.59,-.71]]) {
-        if(alpha<=0) continue;
+        if(!net || alpha<=0) continue;
         const k=size*ly/(step*net.width);
         const pattern=g.createPattern(net,'repeat');
         pattern.setTransform(new DOMMatrix().translate(x,y).rotate(angle*57.296).scale(k));
@@ -146,39 +204,51 @@ function deepSky(invalidate) {
     for(const b of [objects.milkyWay,objects.andromeda]) {
       const u=px(b),t=py(b),other=b===objects.andromeda;
       const a=(other?180000:59000)*ly/step;
-      const alpha=fade(2300,37000)*(1-fade(7e6,28e6));
+      const alpha=fade(750,23000)*(1-fade(7e6,28e6));
       if(!alpha || !visible(u,t,a)) continue;
-      const image=other && a>12*dpr && andromeda();
+      const image=other && a>12*dpr && photograph(b,'assets/space/andromeda.webp?v=bea049eb7e89');
       g.globalAlpha=alpha;
       if(a>3*dpr) {
-        const disc=image || texture('disc',1240,spiral);
+        const disc=image || cache.get('disc');
+        if(!disc) {glow(g,u,t,Math.min(a,60*dpr),'#e2af7e');continue;}
         g.save();g.translate(u,t);
         if(other && !image) {g.rotate(.43);g.scale(.6,.21);}
-        g.drawImage(disc,-a,-a,2*a,2*a);g.restore();
+        g.drawImage(disc,-a,-a,2*a,2*a);
+        if(!image) {
+          g.globalAlpha*=fade(15000,56000);
+          g.drawImage(cache.get('dust'),-a,-a,2*a,2*a);
+        }
+        g.restore();
       }
       if(a<62*dpr) glow(g,u,t,dpr*11,other?'#93ddff':'#ffe29e');
     }
-    if(s<48000) {
-      // Sparse dots between the individual named stars and the disc.
-      for(const scale of [22,230,2600,26000]) {
-        const alpha=fade(.23*scale,scale)*(1-fade(1.1*scale,6*scale));
-        if(!alpha) continue;
-        const cell=scale*ly/step;
-        g.globalAlpha=alpha;
-        const field=texture('stars',944,(c,r,n)=>{
-          for(let i=0;i<1400;i++) {
-            const a=r()*n,b=r()*n,l=.6+2.6*r()**5;
-            if(l>2.65) glow(c,a,b,l*4,i%3?'#5290c9':'#ff9b61');
-            c.fillStyle=i%4?'#adc8faad':'#ffe4b2b6';c.fillRect(a,b,l,l);
-          }
-        });
-        const pattern=g.createPattern(field,'repeat');
-        pattern.setTransform(new DOMMatrix().translate(x,y).rotate(15*scale).scale(cell/field.width));
-        g.fillStyle=pattern;g.fillRect(0,0,w,h);
+    neighbourhood(g,x,y,w,h,step,dpr,s);
+    for(const b of cosmos.clouds) {
+      const u=px(b),t=py(b),orion=b===objects.orion;
+      const a=(orion?50:11.5)*ly/step;
+      if(a<.23*dpr || !visible(u,t,a+8*dpr)) continue;
+      const photo=a>4*dpr && photograph(b,orion?'assets/space/PIA16684.webp?v=9113790e8758':'assets/space/PIA13121.webp?v=ddc1b2580745');
+      g.globalAlpha=refinement(a/dpr,.23,1.5);
+      if(photo) {
+        const h=a*photo.height/photo.width;
+        g.drawImage(photo,u-a,t-h,2*a,2*h);
+      }
+      if(!photo || a<19*dpr) {
+        g.globalAlpha*=photo?1-refinement(a/dpr,6,19):1;
+        glow(g,u,t,Math.max(a,9*dpr),orion?'#f88890':'#b0e2ff');
+        g.fillStyle='#ffeed5';g.fillRect(u-dpr,t-dpr,2*dpr,2*dpr);
       }
     }
     if(s<12) {
       const a=span/au;
+      if(a>108 && a<4500) {
+        const r=120*au/step;
+        g.globalAlpha=refinement(a,108,240)*(1-refinement(a,850,4500));
+        const glow=g.createRadialGradient(x,y,0,x,y,r*1.1);
+        glow.addColorStop(0,'#4685bd12');glow.addColorStop(.8,'#2c638b30');
+        glow.addColorStop(.89,'#629cb859');glow.addColorStop(1,'#17486800');
+        g.fillStyle=glow;g.fillRect(x-1.1*r,y-1.1*r,r*2.2,r*2.2);
+      }
       for(let i=0;i<2900;i++) {
         const k=terrain.hash(i,73),belt=i<660;
         const r=belt?31+19*(k&65535)/65536:2100+95000*((k&65535)/65536)**1.39;
@@ -187,18 +257,24 @@ function deepSky(invalidate) {
         const u=x+d*Math.cos(t),v=y+d*Math.sin(t);
         if(!visible(u,v,2)) continue;
         const size=dpr*(.58+(k%17)*.055);
-        g.globalAlpha=belt?refinement(a,28,108)*(1-refinement(a,215,1400))*.78:
+        g.globalAlpha=belt?refinement(a,28,108)*(1-refinement(a,380,3600))*.78:
           refinement(a,800,9800)*(1-fade(3,12))*.79;
         g.fillStyle=belt?'#b4d7fc':'#acbddc';g.fillRect(u,v,size,size);
       }
     }
-    if(span<cosmos.start) {g.restore();return;}
+    if(span<cosmos.start) {
+      g.globalAlpha=refinement(span,78*au,cosmos.start);
+      glow(g,x,y,dpr*21,'#ffbb65');
+      g.fillStyle='#ffe3a2';g.beginPath();g.arc(x,y,dpr*3.3,0,tau);g.fill();
+      g.restore();return;
+    }
     for(const mark of cosmos.markers(span)) {
-      if(mark===objects.milkyWay || mark===objects.andromeda) continue;
+      if(mark===objects.milkyWay || mark===objects.andromeda || cosmos.clouds.includes(mark)) continue;
       const u=px(mark),t=py(mark);
       if(!visible(u,t,18*dpr)) continue;
       g.globalAlpha=1;
       const star=mark===objects.proxima || mark===objects.barnard;
+      if(star) g.globalAlpha=1-fade(29,68);
       glow(g,u,t,21*dpr,star?'#ff6832':'#ffbb65');
       g.beginPath();g.arc(u,t,(star?2.45:3.3)*dpr,0,tau);
       g.fillStyle=star?'#ffb67e':'#ffe3a2';g.fill();
