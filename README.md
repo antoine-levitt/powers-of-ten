@@ -467,6 +467,11 @@ To regenerate `sites.js`, put the [RCSB downloads](https://www.rcsb.org/docs/pro
 one directory. Run `python3 tools/extract_sites.py /path/to/directory`.
 Only the compact projection belongs in the checkout.
 
+The skin, nail and hair examples share a projection of the two human
+keratin chains in [4ZRY](https://www.rcsb.org/structure/4ZRY). Run
+`python3 tools/extract_keratin.py /path/to/4ZRY.pdb.gz` to rebuild it.
+The repeated arrangement of these fragments is illustrative.
+
 ### Missing detail
 
 A specimen can declare a gap with

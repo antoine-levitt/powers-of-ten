@@ -2902,6 +2902,18 @@ test('all five fingertips retain their sweat pore, water molecule and nucleus af
       for(let i=0;i<rgb.length;i+=28) colours.add(rgb[i]+rgb[i+1]*256+rgb[i+2]*65536);
       if(colours.size<5) throw Error('Missing close-up on '+topic);
     }
+    for(const id of ['skin','hand','handBack','corneocyte','fingernail','hair','keratin']) {
+      const {target}=atlasIndex.find(e=>e.topic===id).view(scene,c);
+      const route=[step(target,18e-6)];
+      for(const span of [130e-9,13e-9,3e-9,450e-12,9e-15]) {
+        route.push(step(c.centre,span));centre();
+      }
+      const cell=id==='hair'?'cortex':id==='fingernail'?'nailCell':'corneocyte';
+      if(route.join('/')!==cell+'/filament/keratin/keratin/atom/atomicNucleus')
+        throw Error('Keratin descent '+id+' '+route);
+      const copy=atlasLocation.restore(scene,1280,720,atlasLocation.parse(atlasLocation.link(c),scene));
+      if(!copy.centre.site.atom || step(copy.centre,18e-6)!==cell) throw Error('Keratin restore '+id);
+    }
     const lawn=atlasIndex.find(e=>e.topic==='grass').view(scene,c).target;
     step(lawn,.09);
     for(const [span,expected] of [[.00016,'grassCell'],[8e-9,'water'],[5.7e-10,'waterO'],[10e-15,'proton']]) {

@@ -305,7 +305,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
       c.moveTo(-1.32,t);c.bezierCurveTo(-.5,t+.009*Math.sin(i*.08),.3,t+.004,.92,t);c.stroke();
     }
   }
-  return {frame,local,surface,objects,context,inspect,paint,anticipate,labels,labelAt,minSpan:p=>p.site.occupied?visitor.minSpan(p):0,maxLabelPixel:.09,
+  return {frame,local,surface,objects,context,inspect,paint,anticipate,labels,labelAt,maxLabelPixel:.09,
     localLabels:true,raster:px=>px>.0001};
 }
 

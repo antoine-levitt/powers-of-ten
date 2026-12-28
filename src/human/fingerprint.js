@@ -83,7 +83,7 @@ function fingerPad(seed) {
 
 // A thin surface mosaic lets the relief of each ridge show through.
 let skinSample;
-function paintCorneocytes(c,k) {
+function paintCorneocytes(c,k,periodic=false) {
   const size=768,period=.56;
   if(!skinSample) {
     const tile=document.createElement('canvas');
@@ -102,6 +102,40 @@ function paintCorneocytes(c,k) {
   const pattern=c.createPattern(tile,'repeat');
   pattern.setTransform(new DOMMatrix().rotate(18).scale(period/tile.width));
   c.globalAlpha=refinement(k,160,970);
-  c.fillStyle=pattern;c.fillRect(-9,-16,18,31);
+  c.fillStyle=pattern;
+  if(periodic) c.fillRect(-2000,-2000,4000,4000);
+  else c.fillRect(-9,-16,18,31);
+  c.restore();
+}
+
+// Relief between the scale of a hand and individual surface cells.
+// A nail has shallow longitudinal grooves, skin has intersecting folds.
+const reliefSamples=new Map();
+function surfaceRelief(c,k,key) {
+  const nail=key==='fingernail';
+  if(!reliefSamples.has(nail)) {
+    const n=768,tile=document.createElement('canvas'),g=tile.getContext('2d');
+    tile.width=tile.height=n;
+    if(nail) {
+      const rand=sampleRandom(129);
+      for(let i=0;i<32;i++) {
+        const y=(i+rand()*.65)*24;
+        g.lineWidth=1+rand()*5;
+        g.strokeStyle=i%2?'#8f402521':'#fff2d842';
+        g.beginPath();g.moveTo(0,y);
+        g.bezierCurveTo(256,y-9,512,y+9,n,y);g.stroke();
+      }
+    } else periodicCells(n,9,147,({path,t})=>{
+      g.strokeStyle='#6b2b2233';g.lineWidth=1+4*t;g.stroke(path(.98));
+      g.strokeStyle='#ffefd949';g.lineWidth=3;g.stroke(path(.91));
+    });
+    reliefSamples.set(nail,filteredImage(tile));
+  }
+  c.save();
+  c.rotate(nail?-.2:.29);
+  const tile=reliefSamples.get(nail)(4*k),pat=c.createPattern(tile,'repeat');
+  pat.setTransform(new DOMMatrix().scale(4/tile.width));
+  c.globalAlpha=refinement(k,16,85);c.fillStyle=pat;c.fillRect(-2000,-2000,4000,4000);
+  if(k>160) paintCorneocytes(c,k,true);
   c.restore();
 }

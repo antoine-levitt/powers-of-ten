@@ -336,7 +336,7 @@ function onEarth(leaf,sheet) {
       }
       return next;
     }
-    const minSpan=p=>p.site?.kind==='block' ? block.minSpan(p) : p.site?.habitat==='wild'?models.meadow.minSpan(p):0;
+    const minSpan=p=>p.site?.habitat==='wild'?models.meadow.minSpan(p):0;
     return {world,offset,place:anchor,minSpan};
   }
   // The same land-cover transition applies at every longitude.

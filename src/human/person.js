@@ -18,6 +18,11 @@ const humanViews=[
   ['cotton','Cotton fibre',onPicnic(-489.65,200.55),.000088,'cellulose cotton fiber yarn weave'],
   ['denim','Denim',onPicnic(-123,146.2),.006,'jeans trousers cloth twill fabric'],
   ['hair','Hair',onPicnic(-51,-838),.0014,'head hair strands cuticle keratin'],
+  ['skin','Skin',onPicnic(-15,-304),.008,'epidermis face hand'],
+  ['nailCell','Nail plate cells',onPicnic(68,-327),.00014,'fingernail keratin'],
+  ['cortex','Hair cortex',onPicnic(-51,-838),.000024,'shaft hair keratin bundles'],
+  ['filament','Keratin filament',onPicnic(-15,-304),.00000012,'skin intermediate filaments'],
+  ['keratin','Keratin',onPicnic(-15,-304),13e-9,'protein coiled coil keratin 1 10'],
   ['handBack','Back of hand',onPicnic(-15,-304),.225,'fingers nails knuckles right hand'],
   ['fingernail','Fingernail',onPicnic(68,-327),.039,'finger nail keratin'],
   ['hand','Hand',palmCentre,.19,'palm fingers thumb'],
@@ -28,9 +33,11 @@ const humanViews=[
 function picnicScene(leaf) {
   const detail=leaf.floor?.detail;
   const scenes={};
-  const material=picnicMaterials(),cotton=cottonSample();
+  const material=picnicMaterials(),cotton=cottonSample(),protein=keratinSample();
   const trail={person:['City','Garden'],blanket:['City','Garden'],hand:['Garden','Person'],
       cotton:['Woven fabric','Yarn'],grass:['City','Garden'],grassCell:['Garden','Grass'],fabric:['Garden','Picnic blanket'],denim:['Garden','Person'],hair:['Garden','Person'],
+      skin:['Person','Back of hand'],cortex:['Person','Hair'],nailCell:['Back of hand','Fingernail'],
+      filament:['Skin','Corneocyte'],keratin:['Corneocyte','Keratin filament'],
       handBack:['Garden','Person'],fingernail:['Person','Back of hand'],
       fingerprint:['Person','Hand'],sweatPore:['Hand','Fingerprint'],corneocyte:['Hand','Fingerprint']};
   for(const [key,title] of humanViews) {
@@ -76,8 +83,19 @@ function picnicScene(leaf) {
   const oxygen=water.molecules[0];
   const molecule=(p,q)=>({x:p.x-q.x+oxygen.x*1e-9,
                          y:p.y-q.y+oxygen.y*1e-9});
+  const surface=key=>key==='hand' || key==='handBack' || key==='person' || key==='fingerprint';
+  const hard=key=>key==='fingernail' || key==='hair';
+  function tissue(key) {
+    return key==='hair'?scenes.cortex:key==='fingernail'?scenes.nailCell:scenes.corneocyte;
+  }
   function inspect(p,px) {
     const key=part(p);
+    if(surface(key) || hard(key)) {
+      if(px<.085e-9) return protein.inspect(p,px,scenes.keratin);
+      if(px<2.8e-9) return scenes.filament;
+      if(px<(key==='hair'?.22e-6:2e-6)) return tissue(key);
+      if(surface(key) && key!=='fingerprint' && px<12e-6) return scenes.skin;
+    }
     if(key==='sweatPore' && px<1e-9) {
       return water.inspect(molecule(p,finger(p).opening),px<water.pickPixel?5:px<.2e-9?4:3,liquid);
     }
@@ -93,7 +111,6 @@ function picnicScene(leaf) {
     if(px>.0066 && key!=='blanket') return scenes.person;
     if(px>.00018 && (key==='sweatPore' || key==='fingerprint'))
       return {...scenes.fingerprint,title:'Fingertip'};
-    if(key==='fingerprint' && px<2e-6) return scenes.corneocyte;
     if(key==='sweatPore') {
       if(px>.000064) return scenes.fingerprint;
       const {x,y,r}=finger(p).opening;
@@ -108,6 +125,15 @@ function picnicScene(leaf) {
       const view=leaf.context({pixel:px,w:span/px,h:span/px,z:0},hit);
       return {...view,groundParent:'Garden',illustration:true};
     }
+    if(surface(key) || hard(key)) {
+      const cell=tissue(key),parent=key==='person'?'Person':scenes[key].title;
+      if(span<38e-9) return {...scenes.keratin,trail:[cell.title,scenes.filament.title]};
+      if(span<.7e-6) return {...scenes.filament,trail:[parent,cell.title]};
+      if(span<(key==='hair'?.000053:.00021))
+        return {...cell,trail:[parent,...(surface(key) && key!=='fingerprint'?['Skin']:[])]};
+      if(surface(key) && key!=='fingerprint' && span<.019)
+        return {...scenes.skin,trail:['Person',parent]};
+    }
     if(key==='grass' || key==='person') return scenes[key];
     if(textile(key) && span<.00017) return cotton.context(p,key,span);
     if(key==='blanket') return span<.032?scenes.fabric:scenes.blanket;
@@ -116,27 +142,23 @@ function picnicScene(leaf) {
     if(key==='fingernail') return span>.066?scenes.handBack:scenes.fingernail;
     if(key==='handBack' || key==='denim' || key==='hair') return scenes[key];
     if(span>.064 || key==='hand') return scenes.hand;
-    if(key==='fingerprint' && span<.00021) return scenes.corneocyte;
     if(span>.0012 || key==='fingerprint') return scenes.fingerprint;
     if(span<.000065 && px>=.06e-9) return {...liquid,note:'Liquid sweat'};
     return px<.06e-9 ? liquid : scenes.sweatPore;
   }
-  function minSpan(p) {
-    if(!inside(p)) return 0;
-    return {hand:.035,handBack:.032,fingernail:.013,hair:.00014,grass:0,
-      blanket:0,fabric:0,denim:0,person:.24,fingerprint:.000052,sweatPore:0}[part(p)];
-  }
   function paint(c,v,dpr,p,child) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
-    const cloth=px<33e-6 && part(p);
+    const cloth=px<65e-6 && part(p);
+    const keratin=surface(cloth) || hard(cloth);
+    if(keratin && px<=1e-9/.024) return protein.paint(c,v,dpr);
     const grass=cloth==='grass' && detailOpacity(detail.fields.grass.pitch*1e-6,px);
     const cells=()=>detail.paint('grass',c,v,dpr,child.section);
     if(cloth==='grass' && !grass) v.ahead?.(detail.anticipate('grass',px));
     if(grass===1) return cells();
     if(textile(cloth) && px<=1.2e-7) return cotton.paint(c,p,cloth,px,dpr);
-    const opening=r<.03 && finger(p)?.opening;
-    if(opening && .001*r+Math.hypot(p.x-opening.x,p.y-opening.y)<opening.r*.5) {
+    const opening=cloth==='sweatPore' && finger(p)?.opening;
+    if(opening && (.001*r+Math.hypot(p.x-opening.x,p.y-opening.y)<opening.r*.5 || px<40e-9)) {
       c.fillStyle='#426977';c.fillRect(0,0,w,h);
       drawWater(c,{...v,min:molecule(v.min,opening)},dpr);
       return;
@@ -163,6 +185,7 @@ function picnicScene(leaf) {
       if(layer.stroke) {c.strokeStyle=tone[layer.stroke]??layer.stroke;c.lineWidth=layer.width;c.stroke(layer.path);}
       material(c,layer,k,a,r);
     }
+    if(k>16 && keratin && cloth!=='fingerprint' && cloth!=='hair') surfaceRelief(c,k,cloth);
     if(k>3) {
       c.clip(art.palm);
       for(const f of fingerTips) {
@@ -174,6 +197,7 @@ function picnicScene(leaf) {
     if(grass) {
       c.save();cells();c.restore();
     }
+    if(keratin && px<.25e-6) protein.paint(c,v,dpr);
     if(px<4.6e-7 && textile(cloth)) cotton.paint(c,p,cloth,px,dpr);
   }
   // Show the next recognisable feature without pointing through the
@@ -184,10 +208,10 @@ function picnicScene(leaf) {
     [scenes.hand.title,['fingerprint','blanket']],
     [scenes.fingerprint.title,['sweatPore','corneocyte']],
     [scenes.sweatPore.title,['corneocyte','water']],
-    [scenes.corneocyte.title,['sweatPore']]
+    [scenes.corneocyte.title,['sweatPore','filament']]
   ]);
   function labelVisible(context,hit) {
     return !allowed.has(context) || allowed.get(context).includes(hit.topic);
   }
-  return {box,inside,inspect,context,paint,minSpan,labelVisible};
+  return {box,inside,inspect,context,paint,labelVisible};
 }

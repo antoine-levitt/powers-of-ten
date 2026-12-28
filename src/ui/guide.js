@@ -16,7 +16,7 @@ const fieldGuide=(()=>{
   const weaving=['Basic woven fabrics · CottonWorks','https://cottonworks.com/learning-hub/weaving/basic-woven-fabric-designs/'];
   add('fabric','Woven fabric consists of two sets of threads that cross each other. Each thread is a bundle of fibres.',
     'The loom holds one set of threads, the warp, under tension. The weft passes across the warp. In a plain weave, a weft thread passes alternately over and under successive warp threads.',
-    'The blanket and shirt share a plain weave. We show the twist of the fibres, with regular spacing and no loose ends.',weaving);
+    'The blanket, shirt and canvas shoes share a plain weave. We show the twist of the fibres, with regular spacing and no loose ends.',weaving);
   add('cotton','A cotton fibre is a single elongated cell that grows from the surface of a cotton seed. Most of the mature fibre is cellulose.',
     'As the cell grows, it deposits layers of cellulose in its wall. The hollow fibre flattens and twists as it dries. Spinning many fibres together makes a stronger yarn.',
     'We use cotton for the blanket, shirt and denim. The close view follows the uppermost thread into one sample of its wall. The bundles are schematic. At molecular scale we show an ordered sheet of cellulose and omit dyes and less ordered regions.',
@@ -48,6 +48,25 @@ const fieldGuide=(()=>{
   add('fingerprint','Raised ridges on the skin of a finger leave a fingerprint when they transfer moisture or oil to a surface.',
     'Moisture changes how the ridges deform. A little sweat can soften the skin and increase the area in contact with a smooth object. The channels between ridges help excess moisture escape.',
     'This drawn loop uses a ridge spacing of about 0.47 mm. Real patterns have many branches and endings. The sweat pores lie along the ridges.',ridges);
+  add('skin','The surface of your skin is a layer of flattened cells. Together with the fats between them, they slow down water loss.',
+    'Living cells form deeper in the epidermis. They change shape as they move outwards, eventually replacing the cells shed from the surface.',
+    'We follow the outer surface. The face and both hands share the same cell model. Only the fingertips show individual sweat pores.');
+  add('nailCell','The nail plate consists of many layers of flattened cells held tightly together.',
+    'These cells have lost their nuclei. Tough protein fibres and strong connections between cells let the nail bend a little without splitting.',
+    'We show one layer of cells and simplify their outlines. The molecular example uses skin keratins. The nail contains several kinds of keratin.',
+    ['Structure of the nail plate','https://pmc.ncbi.nlm.nih.gov/articles/PMC5383514/']);
+  add('cortex','Most of a hair shaft is cortex. Its long cells contain bundles of keratin filaments that run along the hair.',
+    'Pigment granules in the cortex give hair much of its colour. The outer layer of overlapping scales, the cuticle, protects the cortex from wear.',
+    'The cuticle fades to reveal the bundles underneath. We omit the pigment granules and use a pair of skin keratins as an example of the protein structure.',
+    ['Hair structure','https://pmc.ncbi.nlm.nih.gov/articles/PMC4201279/']);
+  add('filament','A keratin filament is a flexible cable of proteins roughly 10 nanometres wide.',
+    'Pairs of keratin proteins assemble into larger groups that overlap along the filament. Networks of these filaments help cells resist stretching.',
+    'We draw the filaments side by side to show their width. Their packing and direction vary between tissues.',
+    ['Electron microscopy of keratin filaments','https://pmc.ncbi.nlm.nih.gov/articles/PMC8360650/']);
+  add('keratin','Keratins are a family of proteins. Two different keratin chains wind around each other to form a coiled coil.',
+    'Each chain contains sections shaped like a helix. A pair of these helices twists together, forming part of a longer rod.',
+    'The atom positions come from a fragment of human skin keratins 1 and 10. We repeat the pair to illustrate a filament, omit hydrogen and project the atoms onto a plane. Hair and nails use the same example even though their keratins differ.',
+    ['Human keratins 1 and 10 · PDB 4ZRY','https://www.rcsb.org/structure/4ZRY']);
   add('corneocyte','The outer surface of the skin consists of flat, dead cells called corneocytes. They help keep water inside the body.',
     'A skin cell changes as it moves towards the surface. It loses its nucleus and fills with tough keratin filaments. Lipids between neighbouring cells help seal the gaps.',
     'We draw one layer of flat cells about 35 micrometres wide. The skin has several overlapping layers, which are thicker on the fingertips than on much of the body.',

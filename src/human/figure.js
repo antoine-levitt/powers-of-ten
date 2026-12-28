@@ -59,7 +59,7 @@ function restingFigure() {
   pen('M-166 -81 Q-133 -64 -108 -110 M75 -99 Q100 -56 156 -62 M-167 -48 L-209 331 L-215 385 L-166 702 M153 -50 L219 286 L303 658',seam,4);
   pen('M-201 359 L-129 346 M-202 386 L-154 366 M129 318 L196 294 M159 311 L219 328','#4e7887',6);
   shape('M-174 680 L-56 665 L-49 737 L-169 754Z M201 653 L316 627 L335 688 L217 724Z','#497187',deep,6);
-  topic='person';
+  topic='fabric';
   function shoe(x,y,angle) {
     const from=layers.length;
     shape('M-51 -30 Q-55 -62 -7 -55 L36 -44 Q59 -29 56 19 L47 138 Q32 170 -25 155 Q-71 150 -68 98Z','#fff2ce','#463d39',7);

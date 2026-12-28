@@ -119,7 +119,7 @@ function picnicMaterials() {
     if(topic==='grass' && Math.abs(a.x)+r<650 && Math.abs(a.y)+r<1060) return;
     if(topic==='hair' && (a.y-r> -630 || Math.abs(a.x)>180+r)) return;
     if(topic==='denim' && (a.y+r< -155 || a.y-r>760 || a.x+r< -245 || a.x-r>340)) return;
-    if(topic==='fabric' && (a.y+r< -695 || a.y-r> -45)) return;
+    if(topic==='fabric' && (a.y+r< -695 || a.y-r> -45 && a.y+r<580)) return;
 
     if(topic==='grass') {
       if(k<.23) return;
