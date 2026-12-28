@@ -197,12 +197,12 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
       zone('bacterium','bacterialInterior',p,{frame:placement(x,y,a)});
     }
   });
-  tile('bacterialInterior',2,.014,2.2,({c,size,zone,fill,stroke,radial})=>{
+  tile('bacterialInterior',2,.014,2.2,({c,size,zone,fill,stroke,radial,medium})=>{
     c.fillStyle='#c98545';c.fillRect(0,0,size,size);
     const body=oval(1.1,1.1,1.036,.368);
     fill(body,radial(1.1,1.1,1.04,'#ffcb7a','#d97842','#a84a30'));
     stroke(body,'#ffe7a7ac',.043);
-    zone('bacterium','water');
+    medium('bacterium','water');
     const rand=random(706);
     // Sweep each bundle perpendicular to its centreline. Offsetting in
     // just one direction pinched the ribbon shut on every turn and gave

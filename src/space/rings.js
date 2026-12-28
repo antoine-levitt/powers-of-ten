@@ -85,7 +85,37 @@ const saturnRings=(()=>{
       if(pen.isPointInPath(path,(cs*x+sn*y)/(q.r*stretch),(cs*y-sn*x)/q.r)) return q;
     }
   }
-  function ice(c,i,x,y,r) {
+  // Millimetre-scale relief on the faces of the larger fragments. The
+  // two sides of each raised patch catch different amounts of light.
+  let relief;
+  function frost() {
+    const tile=document.createElement('canvas'),n=512;
+    tile.width=tile.height=n;
+    const g=tile.getContext('2d'),rand=sampleRandom(882);
+    for(let i=0;i<1050;i++) {
+      const x=n*rand(),y=n*rand(),a=2+rand()**3*16,b=a*(.36+.56*rand());
+      const turn=rand()*Math.PI,outline=[];
+      for(let j=0;j<8;j++) {
+        const t=j*Math.PI/4,r=.61+.53*rand();
+        outline.push([a*r*Math.cos(t),b*r*Math.sin(t)]);
+      }
+      const top=Math.sin(turn)<Math.cos(turn)?4:0;
+      g.globalAlpha=.38+.56*rand();
+      for(const u of [x,x<n/2?x+n:x-n]) for(const v of [y,y<n/2?y+n:y-n]) {
+        if(u< -2*a || u>n+2*a || v< -2*a || v>n+2*a) continue;
+        g.save();g.translate(u,v);g.rotate(turn);
+        for(const side of [0,4]) {
+          g.beginPath();g.moveTo(-a*.28,-b*.18);
+          for(let j=0;j<=4;j++) g.lineTo(...outline[(j+side)%8]);
+          g.fillStyle=side===top?'#faffffc7':'#4363847a';
+          g.fill();
+        }
+        g.restore();
+      }
+    }
+    return filteredImage(tile);
+  }
+  function ice(c,i,x,y,r,pattern,opacity) {
     c.save();c.translate(x,y);c.scale(r,r);
     const {pts,angle,stretch,seed}=shape(pieces[i],i);
     c.rotate(angle);c.scale(stretch,1);
@@ -108,19 +138,34 @@ const saturnRings=(()=>{
       c.fillStyle=j%2?'#47567043':'#fff9ec99';
       c.beginPath();c.arc(d*Math.cos(a),d*Math.sin(a),.005+.033*(s%83)/83,0,Math.PI*2);c.fill();
     }
+    if(pattern) {
+      c.resetTransform();c.globalAlpha*=opacity;
+      c.fillStyle=pattern;c.fillRect(x-r,y-r,2*r,2*r);
+    }
     c.restore();
   }
-  function chunks(c,p,step) {
+  function chunks(c,p,step,pixel) {
     const {width:w,height:h}=c.canvas;
     const local=a=>a-period*Math.floor(a/period);
     const base=p.site?.ring ? {x:0,y:0} : focus;
     const left=local(p.x-base.x-w*step/2),top=local(p.y-base.y-h*step/2);
     const size=period/step;
+    const opacity=detailOpacity(.002,pixel);
+    let pattern;
+    if(opacity) {
+      relief??=frost();
+      // The repeat divides the sample exactly and keeps the relief in
+      // place when the camera changes from orbital to local coordinates.
+      const pitch=period/224,image=relief(pitch/step);
+      pattern=c.createPattern(image,'repeat');
+      pattern.setTransform(new DOMMatrix().translate(-(left%pitch)/step,-(top%pitch)/step)
+        .scale(pitch/(step*image.width)));
+    }
     const render=(ctx,k,x,y,width,height)=>{
       for(const [i,q] of sample().entries()) {
         const r=q.r*k;
         for(let a=(q.x-x)*k-k*period;a<width+r;a+=k*period) if(a>-r)
-          for(let b=(q.y-y)*k-k*period;b<height+r;b+=k*period) if(b>-r) ice(ctx,i,a,b,r);
+          for(let b=(q.y-y)*k-k*period;b<height+r;b+=k*period) if(b>-r) ice(ctx,i,a,b,r,pattern,opacity);
       }
     };
     if(size>2200) return render(c,1/step,left,top,w,h);
@@ -131,13 +176,13 @@ const saturnRings=(()=>{
       texture=filteredImage(tile);
     }
     const tile=texture(size);
-    const pattern=c.createPattern(tile,'repeat');
-    pattern.setTransform(new DOMMatrix().translate(-left/step,-top/step).scale(size/tile.width));
-    c.fillStyle=pattern;c.fillRect(0,0,w,h);
+    const field=c.createPattern(tile,'repeat');
+    field.setTransform(new DOMMatrix().translate(-left/step,-top/step).scale(size/tile.width));
+    c.fillStyle=field;c.fillRect(0,0,w,h);
   }
   // Draw only the range of radii intersecting the screen. At high zoom
   // use the local tangent so huge canvas transforms cannot lose precision.
-  function draw(c,p,step) {
+  function draw(c,p,step,pixel=step) {
     const {width:w,height:h}=c.canvas;
     const {r,u,v,hidden}=coordinates(p),reach=Math.hypot(w,h)*step*.5/ratio;
     if(r-reach>outer || r+reach<inner) return;
@@ -189,7 +234,7 @@ const saturnRings=(()=>{
     else c.fillRect(-outer/step,-outer/step,outer*2/step,outer*2/step);
     c.restore();
     if(resolve && r>=inner && r<=outer) {
-      c.save();c.globalAlpha=resolve*alpha;chunks(c,p,step);c.restore();
+      c.save();c.globalAlpha=resolve*alpha;chunks(c,p,step,pixel);c.restore();
     }
   }
   // Camera-sized mask. Once the view fits within a fragment, avoid
@@ -209,15 +254,16 @@ const saturnRings=(()=>{
     return any;
   }
   // Raster reductions when many grains fit, exact outlines close up.
+  const grainPitch=.008,grainCount=15;
   let grain;
-  function crystalGrains(c,v,step) {
-    const size=768,pitch=.008;
+  function crystalGrains(c,v,step,alpha) {
+    const size=768,pitch=grainPitch;
     if(!grain) {
       const tile=document.createElement('canvas');
       tile.width=tile.height=size;
       const g=tile.getContext('2d'),cells=[];
       g.fillStyle='#9eb5cf';g.fillRect(0,0,size,size);
-      periodicCells(size,15,583,({x,y,path,t})=>{
+      periodicCells(size,grainCount,583,({x,y,path,t})=>{
         const color='hsl('+(206+18*t)+' 39% '+(71+21*t)+'%)';
         g.fillStyle=color;g.fill(path(.99));g.strokeStyle='#ffffffba';g.stroke(path(.98));
         if(x>=0 && x<size && y>=0 && y<size)
@@ -228,7 +274,7 @@ const saturnRings=(()=>{
     const {width:w,height:h}=c.canvas;
     const k=pitch/(step*size),x=v.min.x*size/pitch,y=v.min.y*size/pitch;
     c.save();
-    c.globalAlpha=refinement(1/v.pixel,1/.00025,1/.000018);
+    c.globalAlpha=alpha;
     if(k<1.6) {
       const tile=grain.image(size*k);
       const fill=c.createPattern(tile,'repeat');
@@ -237,7 +283,7 @@ const saturnRings=(()=>{
     } else {
       c.fillStyle='#9eb5cf';c.fillRect(0,0,w,h);
       c.scale(k,k);c.strokeStyle='#ffffffba';
-      const reach=2*size/15;
+      const reach=2*size/grainCount;
       for(const cell of grain.cells) {
         const a=size*Math.ceil((x-cell.x-reach)/size)-x;
         const b=size*Math.ceil((y-cell.y-reach)/size)-y;
@@ -254,9 +300,12 @@ const saturnRings=(()=>{
     const p={x:v.min.x+w*step/2,y:v.min.y+h*step/2,site:v.site};
     c.save();c.resetTransform();
     c.fillStyle='#040a15';c.fillRect(0,0,w,h);
-    if(v.pixel>.000018) chunks(c,p,step);
-    if(v.pixel<.00025 && mask(c,p,step)) {
-      if(v.pixel>1e-7) crystalGrains(c,v,step);
+    // Let individual crystal outlines replace the relief once each
+    // grain spans about ten pixels.
+    const grains=refinement(grainPitch/(grainCount*v.pixel),.8,10);
+    if(grains<1) chunks(c,p,step,v.pixel);
+    if(grains && mask(c,p,step)) {
+      if(v.pixel>1e-7) crystalGrains(c,v,step,grains);
       iceSurface.paint(c,v,dpr);
     }
     c.restore();

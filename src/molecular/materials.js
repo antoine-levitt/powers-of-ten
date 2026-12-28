@@ -1,6 +1,7 @@
 // Representative atomic patches for objects whose full coordinates are
 // unknown. Rendering and picking share the same periodic 2D projections.
 const materials=(()=>{
+  const atomOpacity=pixel=>refinement(1e-9/pixel,58,180);
   function patch(size,sites,heads=null) {
     let image;
     const wrap=x=>x-size*Math.round(x/size);
@@ -25,7 +26,7 @@ const materials=(()=>{
     }
     function paint(c,viewport,dpr,apply) {
       const res=1e-9/viewport.pixel,k=res*dpr;
-      const alpha=refinement(res,58,180);
+      const alpha=atomOpacity(viewport.pixel);
       if(!alpha && (!heads || res<=1)) return;
       c.save();
       const matrix=c.getTransform().inverse()
@@ -66,7 +67,7 @@ const materials=(()=>{
   function inspect(key,point,level,parent) {
     return level<5 ? parent : field(key).inspect(point.x*1e9,point.y*1e9,level,parent);
   }
-  return {field,inspect};
+  return {field,inspect,atomOpacity};
 })();
 
 // A pair of bilayers around a thylakoid lumen. Coordinates in nm, with

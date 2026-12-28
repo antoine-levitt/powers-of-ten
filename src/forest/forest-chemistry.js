@@ -42,11 +42,11 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
         -mod(v.min.x*1e9,w)*k,-mod(v.min.y*1e9,h)*k]));
       c.globalAlpha=alpha;c.fillStyle=pat;c.fillRect(0,0,c.canvas.width,c.canvas.height);
     }};
-    if(key==='silicon') {
-      const atom=sites.findLast(a=>a.el==='Si');
-      fields[key].focus=(offset=0)=>({
-        x:(atom.x+w*Math.round(offset/w))*1e-9,
-        y:(atom.y+h*Math.round(offset/h))*1e-9
+    if(key==='silicon' || key==='waxChain') {
+      const atom=sites.findLast(a=>a.el===(key==='silicon'?'Si':'C'));
+      fields[key].focus=(x=0,y=x)=>({
+        x:(atom.x+w*Math.round(x/w))*1e-9,
+        y:(atom.y+h*Math.round(y/h))*1e-9
       });
     }
   }
@@ -197,7 +197,7 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
       materials.field('lipid').paint(c,v,dpr,p=>paintPattern(c,p,c.globalAlpha));
     }};
   for(const [key,material] of [['bacterialRNA','rna'],['nucleoid','dna']]) {
-    fields[key]={pitch:.0008,opaqueAt:0,level:5,
+    fields[key]={opacity:materials.atomOpacity,opaqueAt:0,level:5,
       inspect:(p,l,h)=>materials.inspect(material,p,l,h),
       paint(c,v,dpr){materials.field(material).paint(c,v,dpr,p=>paintPattern(c,p,c.globalAlpha));}};
   }

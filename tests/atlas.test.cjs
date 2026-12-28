@@ -17,6 +17,20 @@ test('cached detail never enlarges a reduction when a sharper source is availabl
   assert.equal(sample(120),sample(123));
 });
 
+test('picking is lazy and returning from a close view reuses the same overview',()=>{
+  const canvas=()=>({getContext:()=>({drawImage(){}})});
+  const make=vm.runInNewContext(source+'\n;sampledDrawing',{document:{createElement:canvas}});
+  const draws=[];
+  const sample=make(1024,(_,n)=>draws.push(n),256,1.5);
+  assert.deepEqual(draws,[]);
+  const image=sample(100);
+  assert.equal(image.height,192);
+  assert.deepEqual(draws,[256]);
+  assert.equal(sample(480).width,512);
+  assert.equal(sample(100),image);
+  assert.deepEqual(draws,[256,1024]);
+});
+
 test('pinching about a moving midpoint preserves the selected world point',()=>{
   const camera = new Camera({width:.04,height:.08,focus:.02,maxZoom:8});
   camera.resize(390,844);
@@ -582,10 +596,15 @@ test('map passes increase in resolution and cover exactly the same world rectang
   }
 });
 
+function sampleLeaf() {
+  const detail={silicon:{x:0,y:0},outcrop:{x:0,y:0},needle:{x:1.13,y:.005}};
+  return {width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
+    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail}};
+}
+
 test('each landscape has a drawing at every scale and only complete maps go to the worker',()=>{
   const {onEarth,landscapeViews}=makeEarth;
-  const scene=onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
-    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0},outcrop:{x:0,y:0}}}});
+  const scene=onEarth(sampleLeaf());
   const {globe}=scene,visited=new Set();
   const anchors=landscapeViews.map(([name,,lon,lat,,,east=0])=>{
     const p=globe.position(lon,lat);
@@ -622,8 +641,7 @@ test('each landscape has a drawing at every scale and only complete maps go to t
 });
 
 test('survey separates built areas and fields from nearby forest and barren ground',()=>{
-  const {globe}=makeEarth.onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
-    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0},outcrop:{x:0,y:0}}}});
+  const {globe}=makeEarth.onEarth(sampleLeaf());
   const kind=(lon,lat)=>globe.land.kind(globe.position(lon,lat));
   for(const [lon,lat,k] of [[2.61,48.43,'wood'],[2.35,48.86,'city'],[12.48,41.9,'city'],
        [9.19,45.46,'city'],[4,24,'desert'],[8.25,46.55,'outcrop'],[-68,-24,'desert'],
@@ -642,8 +660,7 @@ test('survey separates built areas and fields from nearby forest and barren grou
 });
 
 test('a country road joins a town street and shares the same position in both map passes',()=>{
-  const scene=makeEarth.onEarth({width:.04,height:.06,fit:true,focus:.02,maxZoom:8.1,
-    views:{magnesium:()=>({target:{x:.02,y:.03}})},floor:{detail:{silicon:{x:0,y:0},outcrop:{x:0,y:0}}}});
+  const scene=makeEarth.onEarth(sampleLeaf());
   const {globe}=scene;
   const [,,lon,lat]=makeEarth.landscapeViews.find(([topic])=>topic==='road');
   const centre=globe.position(lon,lat);

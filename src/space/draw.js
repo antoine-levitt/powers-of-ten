@@ -175,7 +175,7 @@ function spaceRenderer(globe,planet,invalidate) {
         g.drawImage(source,cx-a,cy-a,2*a,2*a);
         interiors.draw(g,b,v.site.span,cx,cy,r);
       }
-      if(saturn) saturnRings.draw(g,p,step);
+      if(saturn) saturnRings.draw(g,p,step,v.pixel);
       g.globalAlpha=1;
     }
     g.restore();

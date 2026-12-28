@@ -36,6 +36,7 @@ function meadowGrass(list,period,rand) {
     }
     list.push({x,y,pose,path,field:'grass',radius:length*.0011,paint(c,scale) {
       const colors=pale?['#7c8935','#9da247','#afba58','#d6cf77']:['#54612f','#7d8932','#929e3c','#b3bc4e'];
+      if(scale<=.2) { c.fillStyle=colors[1];c.fill(path);return; }
       for(let j=0;j<leaves.length;j++) {
         const {leaf,vein,l,w,bend,m}=leaves[j];
         c.fillStyle=colors[j%4];c.fill(leaf);

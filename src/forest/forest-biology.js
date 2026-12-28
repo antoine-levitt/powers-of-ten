@@ -76,39 +76,58 @@ function forestBiology({tile,polygon,oval,tau,random}) {
     zone('costa','mossCells',veins);
   });
 
-  // One plane of photosynthetic cells. Keep the fluid and the cell wall
-  // continuous between organelles. Organelles share the leaf's deeper data.
+  // Stretch the cells along the grass blade. Place the organelles
+  // inside the same convex contours used for the wall and picking.
   function leafCells(grass=false) {
     return ({c,size,zone,fill,stroke,radial,organelle})=>{
       c.fillStyle='#427442';c.fillRect(0,0,size,size);
       zone('primaryWall','cellulose');
-      const list=[];
-      cells(size,grass?10:8,4,({x,y,inset,seed})=>{
-        const outline=inset(.68);
-        fill(outline,grass ? radial(x,y+15*(seed()-.5),37+seed()*13,'#c7e494','#90c76a','#619659') :
-          radial(x,y+5*Math.sin(x),31+6*Math.cos(y),'#d7f0a3','#96ce70','#568351'));
+      const chloroplasts=[],nuclei=[],mitos=[];
+      periodicCells(size,grass?10:9,grass?387:844,({vertices,t})=>{
+        const xs=vertices.map(p=>p[0]),ys=vertices.map(p=>p[1]);
+        const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+        if(left>size || right<0 || top>size || bottom<0) return;
+        const seed=random(t*4294967296);
+        const x=xs.reduce((a,b)=>a+b)/xs.length,y=ys.reduce((a,b)=>a+b)/ys.length;
+        const inner=vertices.map(([u,v])=>[x+(u-x)*.969,y+(v-y)*.981]);
+        const outline=polygon(inner);
+        fill(outline,grass ? radial(x,y,32+seed()*17,'#c7e494','#90c76a','#619659') :
+          radial(x,y,27+seed()*11,'#d7f0a3','#96ce70','#568351'));
         stroke(outline,'#ffffb953',1.8);
         stroke(outline,'#eefaba',.42);
         zone(grass?'grassCell':'mossCell','sap',outline);
-        list.push({x,y,seed});
-      });
-      const chloroplasts=[],nuclei=[],mitos=[];
-      for(const {x,y,seed} of list) {
-        const side=seed()<.5?1:-1,offset=5*(seed()-.5);
-        nuclei.push([x+side*(1+1.6*seed()),y+offset,3.05,2.4,seed()*tau]);
-        const count=(grass?10:12)+Math.floor(4*seed()),phase=seed()*tau;
-        for(let i=0;i<count;i++) {
-          const a=phase+tau*(i+.39*seed())/count;
-          const u=x+(grass?6+seed()*1.7:5.7+seed()*2.9)*Math.cos(a),v=y+(grass?13+seed()*5:10+seed()*6)*Math.sin(a);
-          chloroplasts.push([u,v,1.94+.34*seed(),1.42,a+1.24+.64*seed()]);
-          mitos.push([u-2*Math.cos(a),v-2*Math.sin(a),.68,.28,seed()*tau]);
+
+        // A disc fits if its centre is at least its radius inside every
+        // edge and it clears the organelles already placed in this cell.
+        const edges=inner.map(([u,v],i)=>{
+          const [a,b]=inner[(i+1)%inner.length],d=Math.hypot(a-u,b-v);
+          return [(v-b)/d,(a-u)/d,u,v];
+        });
+        const placed=[];
+        function scatter(list,count,a,b) {
+          for(let tries=0;count && tries<170;tries++) {
+            const u=left+seed()*(right-left),v=top+seed()*(bottom-top);
+            let gap=Infinity;
+            for(const [nx,ny,p,q] of edges) gap=Math.min(gap,(u-p)*nx+(v-q)*ny);
+            const r=a*(.92+.16*seed());
+            if(gap<r+.35 || list===chloroplasts && gap>6) continue;
+            if(placed.some(([p,q,s])=>(p-u)**2+(q-v)**2<(s+r)**2)) continue;
+            placed.push([u,v,r]);
+            const angle=seed()*tau;
+            if(u+r>=0 && v+r>=0 && u-r<=size && v-r<=size)
+              list.push([u,v,r,b,angle]);
+            count--;
+          }
         }
-      }
+        scatter(nuclei,1,3.05,2.4);
+        scatter(chloroplasts,9+Math.floor(seed()*7),2.08,1.42);
+        scatter(mitos,5+Math.floor(seed()*5),.68,.28);
+      },grass?4:5);
       for(const [name,items] of [['chloroplast',chloroplasts],['nucleus',nuclei],['mitochondrion',mitos]])
         for(const p of items) organelle(name,...p);
     };
   }
-  tile('mossCells',-2,4,192,leafCells(),1024);
+  tile('mossCells',-2,4,216,leafCells(),1024);
 
   // The actual veins belong to the curved blade at the larger scale.
   // Fade straight into a representative strip of mesophyll here.

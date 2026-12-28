@@ -137,7 +137,7 @@ function solarGuide(add) {
     ['Ring boundaries · USGS','https://planetarynames.wr.usgs.gov/Page/Rings?rings=saturn']);
   add('ringIce','Individual pieces of ice orbit Saturn. From far away their reflected light blends into a continuous band.',
     'Ring material ranges from fine dust to blocks many metres across. Even in the broad main rings, the layer of particles is typically only about ten metres thick.',
-    'This sample represents a few sizes of ice in a single layer. It omits dust, collisions and orbital motion. The shapes and spacing are invented. We choose a fragment of crystalline water ice for the close-up.',rings);
+    'We show a single layer of fragments and omit dust, collisions and orbital motion. The close-up uses a rough surface made of many small ice crystals. The shapes, spacing and crystal sizes are illustrative.',rings);
   add('iceStep','A crystal can grow one layer at a time. The edge of a partly formed layer is called a growth step.',
     'Water molecules can attach to a step and extend the layer sideways. On a flat face of hexagonal ice, a single step can be just 0.37 nanometres high.',
     'The shapes show how layers can spread over a growing crystal in a laboratory. We exaggerate the contrast at each edge. The same example is used for snow and ring ice. It does not imply these features have been observed on Saturn’s ring particles.',

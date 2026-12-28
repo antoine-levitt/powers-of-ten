@@ -797,6 +797,23 @@ test('dense woodland and leaf views bound the number of submitted paths and patt
       draw.drawTo(g,camera.viewport,1);
       costs.push({name,paths,patterns});
     }
+    // A wide repeat of soil grains only needs one background through
+    // the gaps. Panning one full pixel must move both patterns together.
+    const detail=scene.floor.detail,pixel=5.8e-6;
+    let clips=0;
+    const clip=g.clip;
+    g.clip=function(...args) {clips++;return clip.apply(this,args);};
+    function soil(dx) {
+      g.fillStyle='#241c23';g.fillRect(0,0,canvas.width,canvas.height);
+      detail.paint('clod',g,{min:{x:-.013+dx*pixel,y:.004},pixel},1);
+      return g.getImageData(16-dx,20,256,180).data;
+    }
+    const a=soil(0),b=soil(1);
+    let delta=0,light=0,dark=255;
+    for(let i=0;i<a.length;i+=4) {
+      delta+=Math.abs(a[i]-b[i]);light=Math.max(light,a[i]);dark=Math.min(dark,a[i]);
+    }
+    if(delta*4/a.length>1 || light-dark<14 || clips>5) throw Error(JSON.stringify({delta,light,dark,clips}));
     return costs;
   });
   // Compare geometry counts, independent of the browser's GPU backend.
@@ -867,6 +884,15 @@ test('woodland landmarks stay connected to their hosts and soil pores only mask 
       if(image[k+2]>image[k]) matches++;
     }
     if(sites<20 || matches<sites*.90) errors.push({sites,matches});
+    // The full strand drawing should run once, even as the surrounding
+    // water starts to resolve. Replaying under every clip used to stall.
+    const stroke=g.stroke;
+    let strokes=0;
+    g.stroke=function(...args) {strokes++;return stroke.apply(this,args);};
+    const step=6e-10;
+    specimens.leaf.draw.drawTo(g,{min:{x:dna.target.x-step*195,y:dna.target.y-step*422},pixel:step},1);
+    g.stroke=stroke;
+    if(strokes>100) errors.push({strokes});
     const pixel=.044e-6,host={title:'Soil',topic:'soil'};
     const at=(x,y)=>detail.inspect('pores',{x,y},s.stage(pixel),host).topic;
     let checked=0,missing=0;
@@ -1546,9 +1572,14 @@ test('forest composition and microscopic plant samples survive restoring a groun
       const p={x,y:0,site:c.centre.site};
       routes.push([scene.globe.kind(p),sample(p,.00017),sample(p,1e-6),sample(p,5e-11)]);
     }
-    return routes;
+    const {target}=atlasIndex.find(e=>e.topic==='needleleaf').view(scene,c);
+    sample(target,.105);
+    const pine=[.00017,1e-6,5e-11,1e-12,1e-16].map(px=>sample(c.centre,px));
+    return {routes,pine,isotope:c.centre.site.atom?.name};
   });
-  assert.deepEqual(results,[['conifer','needle','needleCell','wax'],
+  assert.equal(results.isotope,'Carbon-12');
+  assert.deepEqual(results.pine,['needle','needleCell','wax','atomicNucleus','proton']);
+  assert.deepEqual(results.routes,[['conifer','needle','needleCell','wax'],
     ['evergreen','blade','lower','chlorophylla'],['meadow','grass','grassCell','water']]);
 });
 
@@ -2920,6 +2951,29 @@ test('an ice fragment keeps molecular offsets across astronomical and atomic fra
     c.place(target,c.middle,Math.log10(c.base/pixel));
     const cameraTopic=q=>scene.inspect(q.centre,scene.stage(q.pixel,q.centre)).topic;
     const issues=[];
+    // The middle of a large facet used to be blank between the last
+    // visible pits and the first crystal grains. The new relief must
+    // also stay put on the surface during a pan.
+    const canvas=document.createElement('canvas');
+    canvas.width=c.w;canvas.height=c.h;
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const sample=offset=>{
+      specimens.leaf.draw.drawTo(g,c.viewport,1);
+      return g.getImageData(c.middle.x-60-offset,c.middle.y-60,120,120).data;
+    };
+    for(const span of [.3,.105,.046]) {
+      at(c.centre,span);
+      const start=c.centre,a=sample(0);
+      at(c.world({x:c.middle.x+20,y:c.middle.y}),span);
+      const b=sample(20);
+      let light=0,square=0,delta=0;
+      for(let i=1;i<a.length;i+=4) {
+        light+=a[i];square+=a[i]*a[i];delta+=Math.abs(a[i]-b[i]);
+      }
+      const n=a.length/4;
+      if(square/n-(light/n)**2<9 || delta/n>2) issues.push(['ice relief',span,delta/n]);
+      at(start,span);
+    }
     for(const span of [3,.82,.001,4e-7,1.3e-9,1.2e-10,1.3e-14]) {
       at(c.centre,span);
       const link=atlasLocation.parse(atlasLocation.link(c),scene);

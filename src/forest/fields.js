@@ -27,17 +27,13 @@ function forestFields(leaf) {
     }};
   }
   function makeTile(size,build,n) {
-    const canvas=document.createElement('canvas');
-    canvas.width=canvas.height=n;
-    const ink=canvas.getContext('2d');
-    ink.scale(n/size,n/size);
     // Keep the drawing instructions alongside the small overview. The
     // paths and gradients are built once and evicted with the same tile.
     // Replaying them into the viewport needs no giant intermediate bitmap.
     const commands=[];
     const c={
-      createLinearGradient:(...args)=>ink.createLinearGradient(...args),
-      createRadialGradient:(...args)=>ink.createRadialGradient(...args),
+      createLinearGradient:(...args)=>probe.createLinearGradient(...args),
+      createRadialGradient:(...args)=>probe.createRadialGradient(...args),
       fillRect(x,y,w,h) {
         const color=this.fillStyle;
         // The repeat is clipped at whole device pixels. Bleed the
@@ -49,9 +45,9 @@ function forestFields(leaf) {
     };
     for(const method of ['save','restore','clip','translate','rotate','transform'])
       c[method]=(...args)=>commands.push(g=>g[method](...args));
-    function redraw(g,k) {
+    function redraw(g,k,view,dpr) {
       g.lineJoin=g.lineCap='round';
-      for(const draw of commands) draw(g,k);
+      for(const draw of commands) draw(g,k,view,dpr);
     }
     const zones=[],parts={plastids:[],mitochondria:[],nuclei:[]};
     function zone(topic,next,path,{separate=false,frame}={}) {
@@ -63,6 +59,15 @@ function forestFields(leaf) {
         zones.push(z);
       }
       if(path) z.path.addPath(path);
+    }
+    // A liquid behind many overlapping objects can be rendered in
+    // order, without cutting every object out of a screen-sized mask.
+    // The sample tile itself has no molecular detail.
+    function medium(topic,key) {
+      zones.push({topic,next:key,embedded:true});
+      commands.push((g,k,view,dpr)=>{
+        if(view) fields[key].paint(g,view,dpr);
+      });
     }
     function fill(p,color) {commands.push(g=>{g.fillStyle=color;g.fill(p);});}
     function stroke(p,color,w,spacing) {
@@ -93,20 +98,29 @@ function forestFields(leaf) {
         c.restore();
       }
       if(list==='plastids') {
-        c.save();c.clip(p);c.translate(x,y);c.rotate(t);
+        const stacks=new Path2D();
         for(let i=-2;i<=2;i++) for(let j=-1;j<=1;j++)
-          fill(oval(i*a*.33,j*b*.46,.22,.12),'#22562a99');
-        c.restore();
+          stacks.addPath(oval(i*a*.33,j*b*.46,.22,.12));
+        commands.push((g,k)=>{
+          if(k<1.5) return;
+          g.save();g.clip(p);g.translate(x,y);g.rotate(t);
+          g.fillStyle='#22562a99';g.fill(stacks);g.restore();
+        });
       }
       zone(type,'organelle',p);
     }
-    build({c,size,zone,fill,stroke,radial,organelle});
-    redraw(ink,n/size);
-    const sample=filteredImage(canvas);
+    build({c,size,zone,fill,stroke,radial,organelle,medium});
+    // A pick needs the paths alone. Rasterise only on first display,
+    // starting with a small drawing for distant repeats.
+    const sample=sampledDrawing(n,(g,res)=>{
+      g.scale(res/size,res/size);
+      redraw(g,res/size);
+    });
     // Inspection distinguishes each organelle, but section() already
     // draws all of them in depth order. Clip it once to their union.
     const layers=[];
     for(const z of zones) {
+      if(z.embedded) continue;
       // A named feature on a surface can share the underlying tissue.
       // Keep its inspection mask without clipping or repainting that tissue.
       const back=layers.at(-1);
@@ -117,7 +131,15 @@ function forestFields(leaf) {
         layers.at(-1).path.addPath(z.path);
       }
     }
-    return {size,zones,layers,parts,sample,redraw,resolution:n};
+    // When only a background is resolving, cache the gaps between
+    // foreground outlines. Fine repeats can otherwise generate thousands
+    // of clips while their enclosed grains still have no visible detail.
+    const openings=sampledDrawing(n,(g,res)=>{
+      g.fillRect(0,0,res,res);g.scale(res/size,res/size);
+      g.globalCompositeOperation='destination-out';
+      for(const z of layers) if(z.path) g.fill(z.path);
+    });
+    return {size,zones,layers,parts,sample,redraw,openings,resolution:n};
   }
 
   // A leaf and its surroundings have a common world origin. Shift the
@@ -173,7 +195,8 @@ function forestFields(leaf) {
     return probe.isPointInPath(path,x-r,y) && probe.isPointInPath(path,x+r,y)
       && probe.isPointInPath(path,x,y-r) && probe.isPointInPath(path,x,y+r)?1:0;
   }
-  const opacity=(field,pixel)=>field?detailOpacity(field.pitch*1e-6,pixel):0;
+  const opacity=(field,pixel)=>field ? (field.opacity?.(pixel) ?? detailOpacity(field.pitch*1e-6,pixel)) : 0;
+  let gapsLayer;
   function paint(key,c,viewport,dpr,section) {
     const v={...viewport,min:local(viewport.min)};
     const {width:w,height:h}=c.canvas;
@@ -184,6 +207,32 @@ function forestFields(leaf) {
     // Some borrowed renderers have their own fade or only paint
     // individual molecules. Keep the parent visible under those layers.
     const opaque=field=>opacity(field,v.pixel)===1 && v.pixel<=(field.opaqueAt??Infinity);
+    // A repeating background and the holes exposing it generally have
+    // different periods. Composite both once in world coordinates. Fall
+    // back to per-tile clipping when either has visible child regions.
+    function throughGaps(field,layers,openings) {
+      const first=layers[0],under=fields[first.next];
+      if(first.path || first.frame || !under?.get || !opacity(under,v.pixel)) return false;
+      if(layers.some(z=>z!==first && (!z.path || opacity(fields[z.next],v.pixel)))) return false;
+      const bg=under.get();
+      if(under.size*k>bg.resolution || bg.layers.some(z=>opacity(fields[z.next],v.pixel))) return false;
+      gapsLayer??=document.createElement('canvas');
+      if(gapsLayer.width!==w || gapsLayer.height!==h) {gapsLayer.width=w;gapsLayer.height=h;}
+      const g=gapsLayer.getContext('2d');
+      function repeat({size,phase},sample) {
+        const image=sample(size*k),scale=size*k/image.width;
+        const pattern=g.createPattern(image,'repeat');
+        pattern.setTransform(new DOMMatrix([scale,0,0,scale,
+          -k*mod(v.min.x*1e6+phase,size),-k*mod(v.min.y*1e6+phase,size)]));
+        g.fillStyle=pattern;g.fillRect(0,0,w,h);
+      }
+      g.globalCompositeOperation='copy';
+      repeat(field,openings);
+      g.globalCompositeOperation='source-in';
+      repeat(under,bg.sample);
+      c.save();c.globalAlpha=opacity(under,v.pixel);c.drawImage(gapsLayer,0,0);c.restore();
+      return true;
+    }
     // Bounds are in micrometres relative to the viewport centre. A
     // nested repeat only visits the portion inside its parent tile.
     function draw(key,x0=-w/(2*k),y0=-h/(2*k),x1=-x0,y1=-y0,pose) {
@@ -194,7 +243,7 @@ function forestFields(leaf) {
         c.save();field.paint(c,v,dpr,alpha);c.restore();
         return;
       }
-      const {size,layers,parts,sample,redraw,resolution}=field.get(),phase=field.phase;
+      const {size,layers,parts,sample,redraw,openings,resolution}=field.get(),phase=field.phase;
       // A placed child is a single sample centred inside its parent
       // outline. Its finer materials still share world coordinates.
       const centre=pose?.local(0,0);
@@ -219,7 +268,7 @@ function forestFields(leaf) {
             const tx=w/2-k*(x*cs-y*sn-i*size),ty=h/2-k*(x*sn+y*cs-j*size);
             if(!pose) clipTile(tx,ty);
             c.setTransform(k*cs,k*sn,-k*sn,k*cs,tx,ty);
-            redraw(c,k);
+            redraw(c,k,v,dpr);
             c.restore();
           }
           return;
@@ -233,6 +282,8 @@ function forestFields(leaf) {
       if(!layers.some(z=>opacity(fields[z.next],v.pixel))) return base();
       const single=left===right && top===bottom;
       if(!single) base();
+      const repeats=(right-left+1)*(bottom-top+1);
+      if(repeats>8 && size*k<=resolution && throughGaps(field,layers,openings)) return;
       for(let i=left;i<=right;i++) for(let j=top;j<=bottom;j++) {
         const u=x-i*size,t=y-j*size;
         const l=pose?x0:Math.max(-u,x0),r=pose?x1:Math.min(size-u,x1);
@@ -294,13 +345,15 @@ function forestFields(leaf) {
   forestChemistry(api,leaf);
   const composite=fieldComposite(fields,'clod','pores','siliceous');
   const accelerated=pixel=>composite.status==='ready' && pixel>=.3e-6 && pixel<=1.1e-6;
-  function siliconSite(nm) {
-    const focus=fields.silicon.focus(nm);
+  function atomicSite(field,x,y) {
+    const focus=field.focus(x,y);
     return {x:focus.x-shift,y:focus.y-shift};
   }
   // The pebble has a dark grain boundary at the origin. Centre the
   // exposed rock example on a silicon site inside its central crystal.
-  const silicon=siliconSite(0),outcrop=siliconSite(fields.pebble.size*500);
+  const silicon=atomicSite(fields.silicon,0),outcrop=atomicSite(fields.silicon,fields.pebble.size*500);
+  // Anchor the living needle sample to a carbon in the nearest wax repeat.
+  const needle=atomicSite(fields.waxChain,(1.11039+shift)*1e9,(4e-6+shift)*1e9);
   const soilOpacity=pixel=>opacity(fields.soil,pixel);
-  return {inspect,paint,fields,silicon,outcrop,composite,accelerated,soilOpacity,get resident(){return tiles.size;}};
+  return {inspect,paint,fields,silicon,outcrop,needle,composite,accelerated,soilOpacity,get resident(){return tiles.size;}};
 }

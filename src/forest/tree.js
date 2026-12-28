@@ -314,7 +314,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     if(span>.53 && o && !o.fallen) return crown;
     if(o?.field==='cone' && span<.13 && span>=.006) return scene('cone','Pine cone','Forest','Leaf litter');
     if(o?.field==='ladybird' && span<.032) return item(o);
-    if(o?.field==='grass' && span<.065 && span>=.001) return item(o);
+    if((o?.field==='grass' || o?.field==='needle') && span<.065 && span>=.001) return item(o);
     if(meadow && px>=.00011) return patch;
     if(crop && px>=.00011) return scene('cropRows','Crop rows','Earth','Farmland');
     if(px>=.00011) return o && !o.fallen ? shoot : litter;
@@ -381,8 +381,9 @@ function youngTree(site,relative,leaf,mode='tree') {
     yield* anchors;
   }
 
-  let overview,transitionLayer;
+  let transitionLayer;
   const groundSamples=1024;
+  const overview=sampledDrawing(groundSamples,(g,n)=>drawGround(g,{x:0,y:0},n/period,n,n,0));
   const crownSamples=crop?128:896,crownSpan=crop ? .144 : 2.56;
   // At crown scale most leaves are only a few pixels wide. Composite
   // them once, then pan and zoom the whole crown as a single drawing.
@@ -392,7 +393,7 @@ function youngTree(site,relative,leaf,mode='tree') {
     const c=document.createElement('canvas'),g=c.getContext('2d');
     const n=c.width=c.height=crownSamples;
     const centre=crop?stalk:{x:0,y:.15},span=crownSpan;
-    for(const o of list) drawItem(g,o,centre,n/span,n,n,0,0);
+    for(const o of list) drawItem(g,o,centre,n/span,n,n,0,0,true);
     const mask=document.createElement('canvas'),m=mask.getContext('2d');
     mask.width=mask.height=n/2;
     m.drawImage(c,0,0,n/2,n/2);
@@ -456,6 +457,10 @@ function youngTree(site,relative,leaf,mode='tree') {
     // litter to the individual sand grains in the soil field.
     function soil(span,opacity) {
       if(!opacity) return;
+      if(span===period && span*k<256) {
+        c.fillStyle='#dbbc85';c.fillRect(0,0,w,h);
+        return;
+      }
       const paper=groundPattern(span*k),pattern=c.createPattern(paper,'repeat');
       const size=span*k/paper.width;
       pattern.setTransform(new DOMMatrix([size,0,0,size,w/2-(p.x%span)*k,h/2-(p.y%span)*k]));
@@ -476,12 +481,6 @@ function youngTree(site,relative,leaf,mode='tree') {
     c.fillStyle='rgba(240,219,168,'+(.35*far)+')';c.fillRect(0,0,w,h);
     if(period*k<=groundSamples) {
       // The distant floor repeats the same objects as the close view.
-      if(!overview) {
-        const c=document.createElement('canvas');
-        c.width=c.height=groundSamples;
-        drawGround(c.getContext('2d'),{x:0,y:0},c.width/period,c.width,c.height,0);
-        overview=filteredImage(c);
-      }
       const image=overview(period*k);
       const pattern=c.createPattern(image,'repeat'),s=period*k/image.width;
       pattern.setTransform(new DOMMatrix([s,0,0,s,w/2-((p.x%period)+period/2)*k,h/2-((p.y%period)+period/2)*k]));
@@ -657,7 +656,8 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
   // Once foliage covers the land, most detail comes from cached
   // crown sprites or paths, independent of the terrain sample budget.
   function previewBudget(px,p) {
-    return p.site?.habitat && px<.025 && px>=.0001 ? 520000 : undefined;
+    if(p.site?.habitat && px<.032 && px>=.0001) return px>.004 ? 270000 : 520000;
+    if(px<2e-9 && px>1e-10 && !plant.pick(p).o) return 170000;
   }
   return {...plant,paint,inspect,context,labelAt,previewBudget,raster:px=>px>=terrain.grainPixel};
 }
@@ -772,13 +772,16 @@ function forestArt(rand,blade,crop=false) {
   // and microscopic clipping. Shared starting points mark pairs of needles.
   function pineSpray(list,p,a,length,tier) {
     const pose=placement(p.x,p.y,a,.001),path=new Path2D(),glint=new Path2D();
-    const d=length*1000;
+    const d=length*1000,sprigs=new Path2D();
     for(let i=0;i<d/5;i++) {
       const x=d-i*5,angle=(i%2?1:-1)*(.46+.44*rand()+i*.008);
       for(const s of [-1,1]) {
         const phi=angle+s*.13,l=48+rand()*27,u=Math.cos(phi),v=Math.sin(phi);
         const tipX=x+l*u,tipY=l*v,bend=3*rand()-1;
         const mx=(x+tipX)*.5-v*bend,my=tipY*.5+u*bend;
+        // Below a pixel per needle, group adjacent pairs on each
+        // side of the branch into one stroke of equivalent width.
+        if(i%4<2 && s===1) {sprigs.moveTo(x,0);sprigs.lineTo(tipX,tipY);}
         path.moveTo(x+.58*v,-.58*u);
         path.quadraticCurveTo(mx+v,my-u,tipX,tipY);
         path.quadraticCurveTo(mx-v,my+u,x-.58*v,.58*u);path.closePath();
@@ -787,7 +790,7 @@ function forestArt(rand,blade,crop=false) {
         glint.quadraticCurveTo(mx,my,x,0);
       }
     }
-    list.push({field:'needle',tissue:'greenNeedle',pose,path,glint,tier,...pose.world(d/2,0),radius:length/2+.076});
+    list.push({field:'needle',tissue:'greenNeedle',pose,path,glint,sprigs,tier,...pose.world(d/2,0),radius:length/2+.076});
   }
   // A small palette of botanical drawings shares the blade's
   // silhouette. At higher magnification the original surface takes over.
@@ -796,16 +799,12 @@ function forestArt(rand,blade,crop=false) {
     ['#4e9551','#99bd54'],['#75aa44','#c2d960'],['#387b64','#74ad69'],
     ['#ac5934','#dd8343'],['#c2802a','#f0b848'],['#936236','#c49054']
   ];
-  const leaves=[];
-  function sprite(index) {
-    if(leaves[index]) return leaves[index];
-    const c=document.createElement('canvas'),g=c.getContext('2d');
-    c.width=192;c.height=288;
-    g.scale(c.width/1024,c.height/1536);
+  const leaves=Array.from({length:10},(_,index)=>sampledDrawing(192,(g,n)=>{
+    g.scale(n/1024,n/1024);
     g.clip(blade.boundary);
     if(index===9) {
       g.fillStyle='#372f26';g.fillRect(0,0,1024,1536);
-      return leaves[index]=filteredImage(c);
+      return;
     }
     const [dark,light]=greens[index];
     g.fillStyle=dark;g.fillRect(0,0,1024,1536);
@@ -814,18 +813,17 @@ function forestArt(rand,blade,crop=false) {
     side.lineTo(0,1540);side.lineTo(0,0);side.closePath();
     g.fillStyle=light;g.fill(side);
     g.lineCap='round';
-    g.strokeStyle='#ffe39788';g.lineWidth=9;g.stroke(blade.veins);
+    if(n>24) {g.strokeStyle='#ffe39788';g.lineWidth=9;g.stroke(blade.veins);}
     g.strokeStyle='#f8e6a2';g.lineWidth=20;g.stroke(rib);
     g.strokeStyle='#1f392b80';g.lineWidth=24;g.stroke(blade.boundary);
-    return leaves[index]=filteredImage(c);
-  }
-  function drawItem(c,o,p,k,w,h,shadow,real) {
+  },24,1.5));
+  function drawItem(c,o,p,k,w,h,shadow,real,overview=false) {
     const {x,y,cs,sn,unit}=o.pose,s=k*unit;
     c.setTransform(s*cs,s*sn,-s*sn,s*cs,w/2+k*(x-p.x+shadow),h/2+k*(y-p.y+shadow*1.35));
     if(o.field==='blade') {
-      if(shadow) {c.drawImage(sprite(9)(blade.width*k),0,0,blade.width,blade.height);return;}
+      if(shadow) {c.drawImage(leaves[9](blade.width*k),0,0,blade.width,blade.height);return;}
       const alpha=c.globalAlpha;
-      if(real<1) c.drawImage(sprite(o.index)(blade.width*k),0,0,blade.width,blade.height);
+      if(real<1) c.drawImage(leaves[o.index](blade.width*k),0,0,blade.width,blade.height);
       if(real) {
         c.globalAlpha=real*alpha;
         c.drawImage(blade.source,0,0,blade.width,blade.height);
@@ -835,6 +833,10 @@ function forestArt(rand,blade,crop=false) {
     }
     c.fillStyle='#584030';
     if(shadow) {c.fill(o.path);return;}
+    if(s<=.2 && !o.paint && o.field!=='needle') {
+      c.fillStyle=({twig:'#795433',moss:'#8c9843',pebble:'#a19e92',cone:'#9b542b',lichen:'#84966b'})[o.field]??'#955325';
+      c.fill(o.path);return;
+    }
     if(o.paint) return o.paint(c,s);
     if(o.field==='cone') {
       c.fillStyle='#42251c';c.fill(o.path);
@@ -848,6 +850,11 @@ function forestArt(rand,blade,crop=false) {
         c.fillStyle='#71391f';c.fill(s.point);
       }
     } else if(o.field==='needle') {
+      if(overview && o.sprigs) {
+        c.strokeStyle=['#355b3a','#398054','#65a050'][o.tier];
+        c.lineWidth=3.4;c.stroke(o.sprigs);
+        return;
+      }
       c.fillStyle=['#154134','#166252','#347455'][o.tier]??'#565424';c.fill(o.path);
       c.fillStyle=o.tier==null?'#d5ad4a':'#b0d46a';c.fill(o.glint);
     } else if(o.field==='twig') {

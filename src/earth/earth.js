@@ -208,8 +208,12 @@ function onEarth(leaf,sheet) {
   function standSite(habitat,p) {
     const rows=habitat==='farm' ? land.planting(p) : null;
     const {x,y}=rows ?? p;
-    return {x,y,kind:habitat==='garden'?'city':'wood',habitat,focus:{x:0,y:0},
-      rows,forestType:habitat==='wood' && land.forestType(p),landing:{x:p.x,y:p.y}};
+    const forestType=habitat==='wood' && land.forestType(p);
+    // Keep the original local coordinates for saved views. Enter a pine
+    // stand over a living needle, on a carbon in its surface wax.
+    const focus=forestType==='conifer'?leaf.floor.detail.needle:{x:0,y:0};
+    return {x,y,kind:habitat==='garden'?'city':'wood',habitat,focus,
+      rows,forestType,landing:{x:p.x,y:p.y}};
   }
   function materialSite(kind,p) {
     let focus=origin;
@@ -286,7 +290,8 @@ function onEarth(leaf,sheet) {
       const habitat=habitatAt(anchor);
       if(Object.hasOwn(stands,habitat)) {
         const site=sites[stands[habitat]](anchor);
-        return {x:anchor.x-site.x-dx,y:anchor.y-site.y-dy,site};
+        const q=relative(anchor,site);
+        return {x:q.x-dx,y:q.y-dy,site};
       }
     }
     if(px>=earthScale.reference[1]) {
@@ -579,7 +584,7 @@ function earthGuide(add) {
     'The measurement runs between the centre lines of adjacent rows. Each plant uses copies of the same leaf. The spacing illustrates one planting pattern and varies in real fields.');
   add('saplings','Saplings are young trees. In a forest they often grow in the shade of taller trees.',
     'A gap left by a fallen tree can give several saplings enough light to grow rapidly. As their crowns spread, some overtop their neighbours and shade them again.',
-    'The taller trees fade away to expose the plants beneath them. A few branching patterns repeat in each stand. The central sapling always carries the reference broad leaf.');
+    'The taller trees fade away to expose the plants beneath them. A few branching patterns repeat in each stand.');
   add('snow','A snowfield is a continuous expanse of snow. Wind moves loose snow across the surface and builds long ridges.',
     'Fresh snow contains many small ice crystals separated by air. Light scatters repeatedly at their surfaces, which makes the snow appear white. Under the weight of later snowfalls, the spaces between grains can shrink and the snow can turn to ice.',
     'The satellite survey identifies permanent snow and ice. The ridges, shadows and rounded grains are invented. The molecular view shows a single layer of a hexagonal ice crystal.');

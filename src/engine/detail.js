@@ -62,6 +62,24 @@ function filteredImage(image,minimum=4) {
   };
 }
 
+// Render on first use at either overview or detail resolution, then
+// filter down from there. Picking does not have to rasterise the model.
+// The same width always selects the same drawing, even on a return visit.
+function sampledDrawing(width,paint,overview=width/4,aspect=1) {
+  const levels=[];
+  return pixels=>{
+    const level=pixels<=overview ? 0 : 1;
+    if(!levels[level]) {
+      const canvas=document.createElement('canvas');
+      const n=canvas.width=level ? width : overview;
+      canvas.height=Math.round(n*aspect);
+      paint(canvas.getContext('2d'),n);
+      levels[level]=filteredImage(canvas);
+    }
+    return levels[level](pixels);
+  };
+}
+
 // A small, byte-limited LRU for immutable assets shared by scene visits.
 // The limit covers retained pixels. A currently visible scene can also
 // hold assets larger than this budget until the viewer switches away.
@@ -106,16 +124,17 @@ function sampleRandom(seed) {
 
 // A periodic Voronoi tessellation with one jittered seed per grid box.
 // Clip each grain by the perpendicular bisectors to nearby seeds.
-function periodicCells(size,count,seed,fn) {
+function periodicCells(size,count,seed,fn,rows=count) {
   const rand=sampleRandom(seed);
-  const seeds=Array.from({length:count**2},()=>[rand()*.84+.08,rand()*.84+.08,rand()]);
-  const at=i=>(i%count+count)%count;
+  const seeds=Array.from({length:count*rows},()=>[rand()*.84+.08,rand()*.84+.08,rand()]);
+  const at=(i,n)=>(i%n+n)%n;
   const site=(i,j)=>{
-    const [x,y,t]=seeds[at(i)+at(j)*count];
+    const [x,y,t]=seeds[at(i,count)+at(j,rows)*count];
     return [(x+i)*size/count,(y+j)*size/count,t];
   };
-  for(let i=-1;i<=count;i++) for(let j=-1;j<=count;j++) {
-    const [x,y,t]=site(i,j),r=size/count*1.6;
+  for(let i=-1;i<=count;i++) for(let j=-1;j<=rows;j++) {
+    let [x,y,t]=site(i,j);
+    const r=size/count*1.6;
     let pts=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
     for(let u=i-2;u<=i+2;u++) for(let v=j-2;v<=j+2;v++) {
       if(i===u && j===v) continue;
@@ -129,6 +148,12 @@ function periodicCells(size,count,seed,fn) {
       }
       pts=next;
     }
-    fn({x,y,t,r,path:f=>samplePolygon(pts.map(([p,q])=>[x+f*(p-x),y+f*(q-y)]))});
+    // Stretch the finished cells together so even elongated tissue
+    // shares exact boundaries, including across the repeat.
+    if(rows!==count) {
+      y*=count/rows;
+      for(const p of pts) p[1]*=count/rows;
+    }
+    fn({x,y,t,r,vertices:pts,path:f=>samplePolygon(pts.map(([p,q])=>[x+f*(p-x),y+f*(q-y)]))});
   }
 }
