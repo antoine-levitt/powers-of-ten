@@ -56,13 +56,12 @@ const earthPlaces=[
   ['France',2.2,46.6,5200,550],['Spain',-3,40,2600,420],['Italy',12.6,43,3600,650],
   ['Germany',10,51,3800,760],['Ireland',-8,53,3000,620],['Alps',8,46.4,2600,300],
   ['Pyrenees',.5,42.7,2100,280],['English Channel',-1,50.2,2300,420],
-  ['Paris',2.35,48.86,2000,22],['London',-.12,51.51,1700,530],
+  ['London',-.12,51.51,1700,530],
   ['Lyon',4.84,45.76,1600,370],['Orléans',1.91,47.9,620,66],
 ];
 
 const earthViews=[
   ['earth','Earth',null],['europe','Europe',4900000],['france','France',1100000],
-  ['basin','Paris Basin',260000],
   ['canopy','Forest canopy',54]
 ];
 
@@ -290,8 +289,7 @@ function onEarth(leaf,sheet) {
     const x=lon*180/Math.PI,y=lat*180/Math.PI;
     if(span>8e6 || r>2600000 || y<36 || x< -11) return 0;
     if(span>1800000 || r>630000 || y>49.9 || y<43.6 || x< -1.6 || x>6) return 1;
-    if(span>330000 || r>110000) return 2;
-    return 3;
+    return 2;
   }
   const stage=(px,p=origin)=>local(p,px) ? leaf.stage(px,p) : -5-px;
   function inspect(p,level=0) {
@@ -304,9 +302,6 @@ function onEarth(leaf,sheet) {
   function context(c,sample,p=c.centre) {
     if(local(p,c.pixel)) return leaf.context(c,sample);
     const span=c.pixel*Math.min(c.w,c.h);
-    // Regional names depend on the area in view, even on a large
-    // display where the terrain is already resolving into fields.
-    if(span>=160000 && region(absolute(p),span)===3) return regions[3];
     if(blend(p,c.pixel)>=.5) return landscape(p,c.pixel,span,sample);
     return regions[region(absolute(p),span)];
   }
@@ -345,7 +340,7 @@ function onEarth(leaf,sheet) {
     }
     const title=anchor?.landmark;
     if(!title) return;
-    const topic=earthTopics[title] ?? (px<550 ? 'basin' : 'earth');
+    const topic=earthTopics[title] ?? 'earth';
     const article=earthNotes[title] && {...fieldGuide.get(topic),short:earthNotes[title]};
     anchor.detail={title,topic,article,layers:[]};
     return title;
@@ -380,7 +375,6 @@ const earthNotes={
   Alps:'The Alps rose as the African and Eurasian plates moved towards each other. Glaciers later carved deep valleys into the mountains.',
   Pyrenees:'The Pyrenees stretch from the Bay of Biscay to the Mediterranean along the border between France and Spain.',
   'English Channel':'The English Channel separates southern England from northern France and connects the Atlantic to the North Sea.',
-  Paris:'Paris lies on the Seine, downstream from the forest of Fontainebleau. Its suburbs spread across the valley and surrounding plateaus.',
   London:'London lies on the Thames, upstream from its estuary on the North Sea. The tide reaches well into the city.',
   Lyon:'Lyon lies where the Saône joins the Rhône. From there the Rhône flows south to the Mediterranean.',
   Orléans:'At Orléans the Loire turns west towards the Atlantic after flowing north from the Massif Central.',
@@ -464,8 +458,6 @@ function earthGuide(add) {
   add('france','Metropolitan France extends from the English Channel to the Mediterranean, with the Atlantic to the west.',
     'The Alps and the Pyrenees form two high mountain belts. Farther north, the Seine crosses a low basin on its way from Burgundy to the English Channel.',
     'The regional view uses imagery from NASA GIBS. Shading represents the relief of the land. No political boundaries are drawn.',marble);
-  add('basin','The Paris Basin is a broad region of layered sedimentary rock across northern France.',
-    'At different times, shallow seas covered this region. Sand, mud and shells accumulated in layers. Some of the sand later became the sandstone exposed in the forest of Fontainebleau.',example,naturalEarth);
   add('canopy','The canopy is the layer formed by the crowns of neighbouring trees.',
     'Leaves near the top intercept much of the sunlight. When a tree falls, a small opening can change the light and temperature on the forest floor for years.',model);
 

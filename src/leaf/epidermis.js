@@ -476,15 +476,13 @@ function leafRenderer(canvas,scene,invalidate) {
         stroke(path,.02,'#1b6064');
         coat(path,.063);
         if(res>26) {
-          ctx.save();ctx.clip(path);
-          const {count}=scene.nuclearPore(o,0);
-          for(let i=0;i<count;i++) {
-            const pore=scene.nuclearPore(o,i);
+          for(const pore of scene.nuclearRim(o).pores) {
             if(Math.hypot(pore.x-u,pore.y-v)>radius+.055) continue;
             const ring=ellipse(pore.x,pore.y,.05);
             fill(ring,'#204854');
             for(let j=0;j<8;j++) {
-              const x=pore.x+.035*Math.cos(j*tau/8),y=pore.y+.035*Math.sin(j*tau/8);
+              const t=pore.rotation+j*tau/8;
+              const x=pore.x+.035*Math.cos(t),y=pore.y+.035*Math.sin(t);
               fill(ellipse(x,y,.014),wash(x-.004,y-.004,.019,'#fcecca','#d39461','#504462'));
             }
             coat(ring,null,'actin');
@@ -494,7 +492,6 @@ function leafRenderer(canvas,scene,invalidate) {
               ctx.save();ctx.clip(channel);drawWater(ctx,viewport,dpr);ctx.restore();
             }
           }
-          ctx.restore();
         }
       }
     }
@@ -554,7 +551,7 @@ function leafRenderer(canvas,scene,invalidate) {
             ctx.restore();
             continue;
           }
-          const path=ellipse(0,0,o.a,o.b);
+          const path=list===nuclei ? scene.nuclearRim(o).path : ellipse(0,0,o.a,o.b);
           stroke(path,.33,'#0a534520');
           stroke(path,.17,'#00443339');
           paint(o,path);

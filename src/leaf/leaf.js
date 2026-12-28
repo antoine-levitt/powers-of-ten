@@ -84,7 +84,14 @@ function makeLeaf() {
     const q=organism.antenna.nearest(p,0,0);
     return centreOf(p.world(q.x,q.y));
   };
+  function rimView(gap) {
+    const o=organelles(nuclei)[0],[first,next]=organism.nuclearRim(o).pores;
+    const angle=gap ? (first.angle+next.angle)/2 : first.angle;
+    return {target:centreOf(o.world(o.a*Math.cos(angle),o.b*Math.sin(angle))),span:240e-9};
+  }
   const views={
+    nuclearPore:()=>rimView(false),
+    nuclearEnvelope:()=>rimView(true),
     surface:()=>({target:centre,span:1.6e-3}),
     epidermis:()=>({target:centre,span:240e-6}),
     stoma:()=>({target:centre,span:45e-6}),

@@ -28,21 +28,40 @@ function leafCells() {
     }
   }
   const lipids=thylakoidLipids(repeat,sac,membrane);
-  // Pore centres lie just inside the nuclear perimeter. Use the same
-  // ellipse parameter for painting and for a constant-time nearest query.
-  function nuclearPore(o,i) {
-    const count=Math.round(o.a*27);
-    // Periodic, bounded jitter keeps the nearest-index test valid
-    // even at the seam and for negative angles.
-    const a=2*Math.PI*(i+.18*Math.sin(2*Math.PI*37*i/count))/count;
-    return {x:(o.a-.026)*Math.cos(a),y:(o.b-.026)*Math.sin(a),count};
+  // Walk the perimeter by arc length. Giving each gap a separate
+  // weight avoids repeating pairs and keeps the seam like any other gap.
+  const poreCache=new WeakMap();
+  function nuclearRim(o) {
+    if(poreCache.has(o)) return poreCache.get(o);
+    const {a,b}=o,step=2*Math.PI/256,arc=[0];
+    let length=0,seed=Math.round(o.x*173+o.y*307+o.cs*47191);
+    const random=()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+    for(let i=0;i<256;i++) {
+      const t=step*(i+.5);
+      length+=step*Math.hypot(a*Math.sin(t),b*Math.cos(t));
+      arc.push(length);
+    }
+    const gaps=Array.from({length:Math.round(length/.25)},()=>.73+.54*random());
+    const unit=length/gaps.reduce((sum,gap)=>sum+gap,0);
+    let at=random()*unit*gaps.at(-1),i=0;
+    const pores=gaps.map(gap=>{
+      while(arc[i+1]<at) i++;
+      const angle=Math.PI+step*(i+(at-arc[i])/(arc[i+1]-arc[i]));
+      at+=unit*gap;
+      return {x:a*Math.cos(angle),y:b*Math.sin(angle),angle,rotation:random()*Math.PI/4};
+    });
+    const path=new Path2D();
+    path.ellipse(0,0,a,b,0,0,2*Math.PI);
+    const rim={path,pores};
+    poreCache.set(o,rim);
+    return rim;
   }
   const antenna=antennaField({repeat,sac,membrane});
   // Use nm for both drawing and stroke picking so the same folds mask
   // the matrix water. Share geometry between equal sizes.
   const shapes=new Map();
-  const hit=document.createElement('canvas').getContext('2d');
-  hit.lineCap='round';
+  const picker=document.createElement('canvas').getContext('2d');
+  picker.lineCap='round';
   function mitochondrialShape({a,b}) {
     const key=a+','+b;
     if(shapes.has(key)) return shapes.get(key);
@@ -75,8 +94,8 @@ function leafCells() {
       return {path,width,contains(u,v,padding=0) {
         const thickness=width+2*padding;
         if(thickness<=0) return false;
-        hit.lineWidth=thickness;
-        return hit.isPointInStroke(path,u*1000,v*1000);
+        picker.lineWidth=thickness;
+        return picker.isPointInStroke(path,u*1000,v*1000);
       }};
     }
     const shape={heads,rim:band(rim,36),folds:band(folds,26)};
@@ -101,7 +120,7 @@ function leafCells() {
       path.lineTo(x+rx*r*Math.cos(t),y+ry*r*Math.sin(t));
     }
     path.closePath();
-    const spot={x,y,rx,ry,path,contains:(u,v)=>hit.isPointInPath(path,u,v)};
+    const spot={x,y,rx,ry,path,contains:(u,v)=>picker.isPointInPath(path,u,v)};
     spots.set(o,spot);
     return spot;
   }
@@ -129,29 +148,32 @@ function leafCells() {
         const fluid=info('Mitochondrial matrix','matrix');
         return fluids.matrix.inspect(point,level,fluid);
       }
-      if(r>1) continue;
+      // Each pore spans both sides of the envelope.
+      if(r>1 && (list!==nuclei || level<2 || (r-1)*o.b>.05)) continue;
       organelle=list===nuclei ? 'Nucleus' : 'Chloroplast';
       if(list===nuclei) {
         if(level>=1 && nucleolus(o).contains(u,v))
           return fluids.nucleolus.inspect(point,level,info('Nucleolus','nucleolus'));
         if(level<2) return info('Nucleus','nucleus');
         layers.push({name:'Nucleus',color:'#47677b'});
-        const nx=(u-nuclearOrigin)*1000,ny=v*1000;
-        if((1-r)*o.b<.09) {
-          const angle=Math.atan2(v/(o.b-.026),u/(o.a-.026));
-          const pore=nuclearPore(o,Math.round(angle*nuclearPore(o,0).count/(2*Math.PI)));
-          const d=Math.hypot(u-pore.x,v-pore.y);
-          if(d<.05) {
+        if((1-r)*o.b<.05) {
+          const {pores,path}=nuclearRim(o);
+          const pore=pores.find(p=>(u-p.x)**2+(v-p.y)**2<.05**2);
+          if(pore) {
             const host=info('Nuclear pore','nuclearPore');
-            return d<.021 ? water.inspect(point,level,host) : materials.inspect('actin',point,level,host);
+            return Math.hypot(u-pore.x,v-pore.y)<.021 ?
+              water.inspect(point,level,host) : materials.inspect('actin',point,level,host);
           }
+          picker.lineWidth=.063;
+          if(level>=3 && picker.isPointInStroke(path,u,v)) return band('Nuclear envelope','nuclearEnvelope');
+          if(r>1) { layers.pop(); continue; }
         }
+        const nx=(u-nuclearOrigin)*1000,ny=v*1000;
         if(level===2) {
           if((1-r)*o.b>.0315 && chromatin.hit(nx,ny,3)) return info('Chromatin','chromatin');
           layers.pop();
           return info('Nucleus','nucleus');
         }
-        if((1-r)*o.b<.0315) return band('Nuclear envelope','nuclearEnvelope');
         const hit=chromatin.hit(nx,ny,level);
         if(!hit) return water.inspect(point,level,info('Nucleoplasm','nucleoplasm'));
         const molecule=(title,topic)=>({...info(title,topic),core:hit.kind!=='linker'});
@@ -295,5 +317,5 @@ function leafCells() {
     const cell={'Guard cell':'guard','Pavement cell':'pavement','Elongated epidermal cell':'elongated'}[tissue];
     return cell ? scene(tissue,cell) : scene(title,sample.topic);
   }
-  return {coverage,lipids,nuclearPore,fluids,wall,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
+  return {coverage,lipids,nuclearRim,fluids,wall,chromatin,nuclearOrigin,nucleolus,antenna,stage,prepare,repeat,sac,membrane,inspectOrganelles,mitochondrialShape,cellLabel,context};
 }

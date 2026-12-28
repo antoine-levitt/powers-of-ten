@@ -7,7 +7,7 @@ const atlasBranches=[
     roots:'earth',
     limits:'The map invents local detail. Streets and roofs lead to concrete. Buildings have no interiors. Snow skips the ice lattice.',
     children:{
-      earth:'europe woodland farm city desert shore sea snow',europe:'france',france:'basin',
+      earth:'europe woodland farm city desert shore sea snow',europe:'france',
       woodland:'canopy',canopy:'saplings @litter',saplings:'@tree',
       farm:'cropRows',cropRows:'@blade',
       city:'street roof paving garden',street:'@concrete',roof:'@concrete',paving:'@concrete',garden:'@saplings',

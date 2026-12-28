@@ -177,14 +177,14 @@ const atlasIndex=(()=>{
       const centre={x:p.x+716.1e-9,y:p.y+135.2e-9};
       return {target:scene.fluids.nucleolus.target(topic,centre),pixel:pixel*1e-9};
     }});
+  group('leaf','nuclearPore',[['nuclearPore','Nuclear pore',.58,0,0,'pore complex']]);
+  group('leaf','nuclearEnvelope',[['nuclearEnvelope','Nuclear envelope',.58,0,0]]);
   group('leaf','nucleus',[
     ['atomC','Carbon in a nucleosome',.0025,1.1095,-.80639],
     ['atomN','Nitrogen in a nucleosome',.0025,3.3286,-2.4192],
     ['atomO','Oxygen in a nucleosome',.0025,2.017745,-.189603],
     ['atomP','Phosphorus · P',.0025,2.809945,-2.220281,'phosphate'],
     ['atomS','Sulfur · S',.0025,1.022,-1.3662,'sulphur'],
-    ['nuclearPore','Nuclear pore',.45,-1533.406,131.76,'pore complex'],
-    ['nuclearEnvelope','Nuclear envelope',.45,-1551.286,-121.51],
     ['chromatin','Chromatin',2.2,0.5,0.2,'chromosomes'],
     ['nucleoplasm','Nucleoplasm',.45,1688,-707.9],
     ['nucleus','Nucleus',12,-633.4,788.2,'nuclei'],

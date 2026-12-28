@@ -2196,3 +2196,31 @@ test('atlas tree covers the search index once and follows shared branches',
   await page.waitForFunction(()=>document.querySelector('#material').textContent.includes('Ribosome precursor'));
   assert.deepEqual(errors,[]);
 });
+
+test('nuclear pores span the envelope and keep distinct gaps around the full perimeter',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf/locate-nuclearPore');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const {topics,gaps}=await page.evaluate(()=>{
+    const scene=specimens.leaf.scene;
+    const {patch,world}=scene.neighbourhood(scene.centre);
+    const o=patch.nuclei.find(n=>n.side && Math.hypot(n.x,n.y)<11);
+    const {pores}=scene.nuclearRim(o);
+    const topics=new Set(),gaps=[];
+    for(const [i,p] of pores.entries()) {
+      const q=pores[(i+1)%pores.length];
+      gaps.push(Math.hypot(p.x-q.x,p.y-q.y));
+      for(const d of [-.035,0,.035]) {
+        const point=o.world(p.x+d*Math.cos(p.angle),p.y+d*Math.sin(p.angle));
+        topics.add(scene.inspect(world(point.x,point.y),3).topic);
+      }
+    }
+    return {topics:[...topics],gaps};
+  });
+  assert.deepEqual(topics,['nuclearPore']);
+  assert.ok(Math.min(...gaps)>.15);
+  assert.ok(Math.max(...gaps)-Math.min(...gaps)>.07);
+});

@@ -2,7 +2,7 @@
 
 **[Open the atlas](https://antoine-levitt.github.io/powers-of-ten/)** · [Atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map) · [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf)
 
-The atlas opens over Fontainebleau, south of Paris. Zoom at the centre
+The atlas opens over a forest in northern France. Zoom at the centre
 or press **+** repeatedly to follow a single point from Earth to the
 magnesium in a chlorophyll molecule, then keep going to its nucleus.
 Drag the globe to explore.
@@ -100,7 +100,7 @@ cell. Some structures will remain hidden from this viewpoint.
 
 The [globe](https://antoine-levitt.github.io/powers-of-ten/#leaf/earth)
 uses [NASA satellite imagery](assets/earth/SOURCES.md). The same land-cover
-rules apply around the starting point south of Paris and elsewhere on Earth.
+rules apply around the starting point and elsewhere on Earth.
 Zoom into the [canopy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-canopy)
 to follow a young tree down to a single leaf.
 

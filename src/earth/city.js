@@ -1,12 +1,14 @@
 // Point inspection and the surrounding scene use the lot drawn by
 // landscape.js. Green spaces enter the shared tree model at ground level.
+// One generated neighbourhood, with offsets in metres from the garden.
+const citySite=[-74,40.71];
 const cityViews=[
-  ['city','City',2.35,48.86,1.1,'Paris urban buildings'],
-  ['street','Street',2.35,48.86,.03,'road crossing',-38],
-  ['roof','Roof',2.35,48.86,.024,'building tile',14],
-  ['garden','Garden',-74,40.71,.016,'green space trees'],
-  ['paving','Concrete paving',2.35,48.86,.008,'pavers street sidewalk paving slabs'],
-  ['concrete','Concrete',2.35,48.86,.00012,'roof aggregate cement'],
+  ['city','City',...citySite,1.1,'urban buildings',89],
+  ['street','Street',...citySite,.03,'road crossing',78],
+  ['roof','Roof',...citySite,.024,'building tile',-102],
+  ['garden','Garden',...citySite,.016,'green space trees'],
+  ['paving','Concrete paving',...citySite,.008,'pavers street sidewalk paving slabs',89],
+  ['concrete','Concrete',...citySite,.00012,'aggregate cement',89],
 ];
 
 function cityScene(globe,absolute,detail) {
@@ -37,7 +39,7 @@ function cityScene(globe,absolute,detail) {
     block(p.x,p.y,q);
     return q.surface;
   }
-  const avenue=globe.position(2.35,48.86);
+  const avenue=globe.position(...citySite);
   const ax=Math.cos(.307),ay=-Math.sin(.307);
   function prepare(pixel,fade,mix) {
     const blocks=fade(8,50),houses=fade(2.5,15),detail=fade(.35,4),districts=fade(95,530);
