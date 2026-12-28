@@ -210,7 +210,7 @@ function leafArtwork(scene,invalidate) {
     }
     const wash=(x,y,r,...colors)=>stops(ctx.createRadialGradient(x,y,0,x,y,r),colors);
     const linear=(x,y,u,v,...colors)=>stops(ctx.createLinearGradient(x,y,u,v),colors);
-    function granum(p,stack) {
+    function granum(p,stack,insideSac=false) {
       const {x:u,y:v,n}=stack;
       // A sac repeats every 15.7 nm. Resolve the individual lanes as
       // their separation grows from about half a pixel to three pixels.
@@ -224,7 +224,7 @@ function leafArtwork(scene,invalidate) {
       ctx.save();
       ctx.globalAlpha=detail;
       fill(block,'#98be48');
-      if(res>1000) {
+      if(res>1000 && !insideSac) {
         ctx.save();ctx.clip(block);drawWater(ctx,viewport,dpr);ctx.restore();
       }
       fill(lipid,'#063b39');
@@ -308,6 +308,20 @@ function leafArtwork(scene,invalidate) {
         ctx.save();
         ctx.setTransform(k,0,0,k,-x*k,-y*k);
         p.apply(ctx);
+        // An opaque sac hides both the surrounding stroma and the water
+        // between sacs. Keep the lumen, membrane and proteins in order.
+        if(r<sac/2) {
+          scene.prepare(p);
+          for(const row of p.rows) for(const stack of row) {
+            if(Math.abs(q.u-stack.x)+r>stack.w/2-sac/2) continue;
+            const y=q.v-stack.y+(stack.n-1)*repeat/2;
+            const i=Math.round(y/repeat);
+            if(i<0 || i>=stack.n || Math.abs(y-i*repeat)+r>=sac/2) continue;
+            granum(p,stack,true);
+            ctx.restore();
+            return;
+          }
+        }
         ctx.fillStyle=stroma(p);
         ctx.fillRect(q.u-r,q.v-r,2*r,2*r);
         scene.fluids.stroma.paint(ctx,viewport,dpr);
@@ -360,9 +374,8 @@ function leafArtwork(scene,invalidate) {
       if(!visible(u,v,16)) continue;
       fill(ellipse(u,v,16),wash(u-1,v-1,16,seed(22)<.48?'#e7f2ab':'#c6ebc6','#c7e298b3','#eaffad00'));
     }
-    if(!inGuard) {
-      scene.fluids.vacuole.paint(ctx,viewport,dpr);
-    }
+    const inWall=nearWall && diameter<.334 && strokeRegion(ctx,walls,.334,diameter)>0;
+    if(!inGuard && !inWall) scene.fluids.vacuole.paint(ctx,viewport,dpr);
     if(nearWall) {
       // A soft cytoplasmic rim, tonoplast, and a shared triple-layer wall.
       if(res<24) {
@@ -376,17 +389,21 @@ function leafArtwork(scene,invalidate) {
             [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
             [.84,'#246f56'],[.59,'#125049']]) stroke(walls,width,col);
         ctx.globalAlpha=1;
-        if(res>250) {
+        if(!inWall && res>250) {
           ctx.globalAlpha=fade(250,620);
           stroke(walls,2.912,'#357567');
           coat(walls,2.912);
           ctx.globalAlpha=1;
         }
-        paintCytoplasm(walls,2.9);
-        stroke(walls,.35,'#0c5244');
-        coat(walls,.35);
-        stroke(walls,.334,'#d7e899');
-        paintWall(walls,.334);
+        if(!inWall) {
+          paintCytoplasm(walls,2.9);
+          stroke(walls,.35,'#0c5244');
+          coat(walls,.35);
+        }
+        if(diameter>=.034 || strokeRegion(ctx,walls,.034,diameter)<=0) {
+          stroke(walls,.334,'#d7e899');
+          paintWall(walls,.334);
+        }
         if(res<1150) stroke(walls,.034+.010*(1-fade(520,1150)),'#74562d');
         stroke(walls,.034,'#e7aa42');
         stroke(walls,.012,'#fff093');
@@ -582,6 +599,11 @@ function leafArtwork(scene,invalidate) {
     if(!inGuard) contents(false);
     for(const frame of stomata) {
       if(!visible(frame.x,frame.y,13)) continue;
+      // Don't build a field of air molecules for a pore whose clip is
+      // entirely outside the viewport. The guard cells extend farther.
+      const centre=frame.local(region.x,region.y);
+      const reach=diameter/2;
+      if(Math.abs(centre.u)>10.4+reach || Math.abs(centre.v)>12.3+reach) continue;
       ctx.save();
       frame.apply(ctx);
       for(const side of [-1,1]) {
@@ -607,6 +629,10 @@ function leafArtwork(scene,invalidate) {
         stroke(guard,.16,'#376f3b');
         paintWall(guard,.63);
         ctx.restore();
+      }
+      if(Math.abs(centre.u)>3.4+reach || Math.abs(centre.v)>6.8+reach) {
+        ctx.restore();
+        continue;
       }
       fill(pore,wash(0,0,5,'#193d40','#08232b'));
       ctx.save();

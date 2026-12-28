@@ -3670,10 +3670,15 @@ test('slow desktop zoom keeps fine detail in motion and fast zoom uses a draft',
     const crops=widths.splice(0);
     c.move(fixed,pointer,z+.3);
     draw(c.viewport,1,true);
+    // Each change of span rebuilds the block site. A second fast step
+    // in the same lot should crop the first draft, not redraw the heart.
+    c.move(fixed,pointer,z+.33);
+    draw(c.viewport,1,true);
     ctx.drawImage=original;
-    return {count:crops.length,smallest:Math.min(...crops),fast:widths.at(-1)};
+    return {count:crops.length,smallest:Math.min(...crops),fast:widths[0],next:widths[1]};
   });
   assert.equal(result.count,48);
   assert.ok(result.smallest>1490,JSON.stringify(result));
   assert.ok(result.fast<800,JSON.stringify(result));
+  assert.ok(result.next<result.fast*.95,JSON.stringify(result));
 });

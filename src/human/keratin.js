@@ -2,7 +2,7 @@
 // of keratin. Coordinates below are nm in the plane of the specimen.
 function keratinSample() {
   const pitch=10,length=16;
-  let atoms,protein;
+  let atoms,protein,elements;
   const points=[];
   // Stagger four copies of the measured pair along a filament. Both
   // the two-colour drawing and the element view use these same sites.
@@ -26,19 +26,22 @@ function keratinSample() {
       for(let u=Math.floor(x-.07);u<=x+.07;u++) for(let v=Math.floor(y-.07);v<=y+.07;v++)
         atoms[repeatOffset(u,pitch)+pitch*repeatOffset(v,length)].push({x:x-u,y:y-v,el:a.el});
     }
+    protein=tileFor(48,.17,(g,x,y,a)=>
+      chemistry.sphere(g,x,y,.17,a.light?'#f0aa61':'#76bebe',a.light?'#753927':'#243555'),'#252133');
+  }
+  function tileFor(k,r,draw,background) {
     const tile=document.createElement('canvas'),g=tile.getContext('2d');
-    const k=48;
     tile.width=pitch*k;tile.height=length*k;
-    g.fillStyle='#252133';g.fillRect(0,0,tile.width,tile.height);
+    if(background) {g.fillStyle=background;g.fillRect(0,0,tile.width,tile.height);}
     g.scale(k,k);
     for(const a of points) {
       const {x,y}=a;
       for(const u of [x-pitch,x,x+pitch]) for(const v of [y-length,y,y+length]) {
-        if(u<-.17 || v<-.17 || u>pitch+.17 || v>length+.17) continue;
-        chemistry.sphere(g,u,v,.17,a.light?'#f0aa61':'#76bebe',a.light?'#753927':'#243555');
+        if(u< -r || v< -r || u>pitch+r || v>length+r) continue;
+        draw(g,u,v,a);
       }
     }
-    protein=filteredImage(tile);
+    return filteredImage(tile);
   }
   function inspect(p,px,host) {
     if(px>6e-12) return host;
@@ -111,6 +114,14 @@ function keratinSample() {
     const alpha=refinement(res,25,94);
     if(alpha) {
       c.globalAlpha=.72*alpha;c.fillStyle='#161927';c.fillRect(0,0,w,h);
+      // All repeats share the same atom coordinates. Reuse the projected
+      // elements until the individual outlines or symbols need more pixels.
+      if(k<=112) {
+        elements??=tileFor(112,.069,(g,u,t,a)=>chemistry.atom(g,u,t,a.el,1));
+        layer(elements,pitch,alpha,length);
+        c.restore();
+        return;
+      }
       c.globalAlpha=alpha;
       const left=repeatOffset(x-.07,pitch)+.07,top=repeatOffset(y-.07,length)+.07;
       for(const a of points) {

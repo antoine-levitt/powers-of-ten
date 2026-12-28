@@ -49,6 +49,9 @@ function bloodSample() {
     c.beginPath();c.arc(0,0,.83,3.54,4.87);c.strokeStyle='#ffcf9985';c.lineWidth=.09;c.stroke();
     c.restore();
   }
+  // Capillary cells have individual positions, but the same profile.
+  // Paint it once while the whole disc is only a few pixels across.
+  const disc=sampledDrawing(96,(c,n)=>paintDisc(c,{x:n/2,y:n/2,a:0,r:n/2,b:n/2}),96);
   const cells=sampledDrawing(768,(c,n)=>{
     c.scale(n/80,n/80);nearby({x:40,y:40},40,d=>paintDisc(c,d));
   });
@@ -137,7 +140,13 @@ function bloodSample() {
     }
     c.globalAlpha=opacity;
     c.setTransform(k,0,0,k,w/2-q.x*k,h/2-q.y*k);
-    visit(q,radius,d=>paintDisc(c,d));
+    const rx=w/(2*k),ry=h/(2*k);
+    const sprite=k<10 && disc(k*8);
+    visit(q,radius,d=>{
+      if(Math.abs(q.x-d.x)>rx+d.r || Math.abs(q.y-d.y)>ry+d.r) return;
+      if(sprite && !d.a) c.drawImage(sprite,d.x-d.r,d.y-d.b,2*d.r,2*d.b);
+      else paintDisc(c,d);
+    });
     if(px<12e-9) {
       const path=new Path2D();
       visit(q,radius,d=>{

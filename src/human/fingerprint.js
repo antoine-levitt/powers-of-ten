@@ -1,7 +1,7 @@
 // Millimetres in the plane of the finger pad. Trace ridges once and
 // distribute pores by arc length. The central ridge passes through (0,0).
 function fingerPad(seed) {
-  const pitch=.47,core=5*pitch,lines=new Path2D(),pores=[];
+  const pitch=.47,core=5*pitch,segments=[],pores=[];
   const warp=(x,y)=>({
     x:x+(.12+.065*seed)*y+.21*Math.sin(y*.48)+.062*Math.sin(x*1.2+y*.87)+.037*Math.sin(x*4+y*4.2),
     y:y-.08*x+.095*Math.sin(x*1.3-y*.74)+.022*Math.sin(x*4+y*3)+.014*Math.sin(x*9-y*4)
@@ -18,9 +18,8 @@ function fingerPad(seed) {
       const gap=(n===10 && side===1 && i>34 && i<47) || (n===15 && side===-1 && i>79 && i<90);
       if(gap) {last=null;continue;}
       const q=warp(x,y);
-      if(!last) lines.moveTo(q.x,q.y);
-      else {
-        lines.lineTo(q.x,q.y);
+      if(last) {
+        segments.push([last,q]);
         travel+=Math.hypot(q.x-last.x,q.y-last.y);
       }
       if(travel>=next) {
@@ -31,15 +30,26 @@ function fingerPad(seed) {
       last=q;
     }
   }
-  const openings=new Path2D();
-  for(const p of pores) {
-    openings.moveTo(p.x+p.r,p.y);
-    openings.arc(p.x,p.y,p.r,0,Math.PI*2);
-  }
   function pore(x,y) {
     return pores.find(p=>(p.x-x)**2+(p.y-y)**2<p.r*p.r);
   }
   function paint(c,k,x,y,w,h,angle,tone) {
+    // Bound the viewport in finger coordinates. Clipping a long stroke
+    // still makes Canvas tessellate every ridge, even at pore scale.
+    const cs=Math.cos(angle),sn=Math.sin(angle),u=x*cs-y*sn,v=y*cs+x*sn;
+    const rx=(w*Math.abs(cs)+h*Math.abs(sn))/(2*k),ry=(w*Math.abs(sn)+h*Math.abs(cs))/(2*k);
+    const left=Math.max(-8.8,u-rx)-.32,right=Math.min(8.8,u+rx)+.32;
+    const top=Math.max(-15,v-ry)-.32,bottom=Math.min(14,v+ry)+.32;
+    if(left>right || top>bottom) return;
+    const lines=new Path2D();
+    let last;
+    for(const [a,b] of segments) {
+      if(a.x<left && b.x<left || a.x>right && b.x>right ||
+         a.y<top && b.y<top || a.y>bottom && b.y>bottom) continue;
+      if(a!==last) lines.moveTo(a.x,a.y);
+      lines.lineTo(b.x,b.y);
+      last=b;
+    }
     c.save();
     c.setTransform(k,0,0,k,w/2-x*k,h/2-y*k);
     c.rotate(-angle);
@@ -59,14 +69,18 @@ function fingerPad(seed) {
     if(k>160) paintCorneocytes(c,k);
     c.globalAlpha=refinement(k,12,35);
     if(k>12) {
+      const openings=new Path2D();
+      for(const p of pores) {
+        if(p.x<left || p.x>right || p.y<top || p.y>bottom) continue;
+        openings.moveTo(p.x+p.r,p.y);
+        openings.arc(p.x,p.y,p.r,0,Math.PI*2);
+      }
       c.fillStyle='#754437';c.fill(openings);
       c.lineWidth=.014;c.strokeStyle='#ffcb9c';c.stroke(openings);
     }
     if(k>54) {
-      const radius=Math.hypot(w,h)/k*.5+.12;
-      const u=x*Math.cos(angle)-y*Math.sin(angle),v=y*Math.cos(angle)+x*Math.sin(angle);
       for(const q of pores) {
-        if(Math.abs(q.x-u)>radius || Math.abs(q.y-v)>radius) continue;
+        if(q.x<left || q.x>right || q.y<top || q.y>bottom) continue;
         const {x:a,y:b,r}=q;
         const light=c.createRadialGradient(a,b,0,a,b,r);
         light.addColorStop(0,'#426977');light.addColorStop(.5,'#426977');

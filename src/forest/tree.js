@@ -694,7 +694,9 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
     const ground=detailOpacity(.009,v.pixel);
     const foliage=crop || wild ? cropDetail(v.pixel) : detailOpacity(.017,v.pixel);
     const plants=()=>plant.paint(c,v,dpr,p,1,moving,child,{ground,foliage});
-    if(ground<1) land.paint(c,v,dpr,absolute(p),1,moving,foliage?plants:null);
+    // The block already painted this garden in the correct lot. Sampling
+    // the regional map again here would cover it with a different address.
+    if(ground<1 && !p.site.plantings) land.paint(c,v,dpr,absolute(p),1,moving,foliage?plants:null);
     else plants();
   }
   function labelAt(p,px,gaps,anchor) {

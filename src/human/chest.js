@@ -89,7 +89,7 @@ function chestSample() {
   }
   for(const [x,y,a] of [[-89,-490,2],[-89,-490,-2],[27,-500,1.1],[27,-500,-1.1]])
     branch(x,y,a,39,7,5);
-  function illustration(c,span,centre,detail) {
+  function illustration(c,span,centre,detail,view) {
     const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
     const line=(path,col,width)=>{c.lineWidth=width;c.strokeStyle=col;c.stroke(path);};
     const gradient=(x,y,r,a,b,d)=>{
@@ -112,7 +112,7 @@ function chestSample() {
     c.restore();
     line(airway,'#6e3d3f',19);line(airway,'#e2af83',15);line(airway,'#f8d7b6',8);
     for(let i=0;i<11;i++) line(shape('M-40 '+(-606+i*7)+' q7 3 14 0'),'#926456',1.8);
-    heart.paint(c,span,detail);
+    heart.paint(c,span,detail,view);
   }
   function paint(c,p,px,dpr) {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
@@ -141,7 +141,12 @@ function chestSample() {
       }
       c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
-    illustration(c,span,key,px<50e-6 ? detail : null);
+    if(px<50e-6) {
+      const view={...a,r:r+.1};
+      view.inside=heart.covers(view);
+      if(view.inside) heart.paint(c,span,detail,view);
+      else illustration(c,span,key,detail,view);
+    } else illustration(c,span,key);
     c.restore();
   }
   let layer;

@@ -101,7 +101,7 @@ function interactiveRenderer(canvas,draw,previewWhen,{budget=420000,reuse=false,
     const w=Math.ceil(width*factor*(1+2*margin)),h=Math.ceil(height*factor*(1+2*margin));
     let rect;
     if(reuse && cached && cached.progressive===progressive && cached.frame===viewport.frame &&
-       cached.sharp===sharp && (cached.site===viewport.site || sharp && viewport.sameSite?.(cached.site)) &&
+       cached.sharp===sharp && (cached.site===viewport.site || viewport.sameSite?.(cached.site)) &&
        (cached.native || cached.factor===factor) && cached.dpr===dpr && cached.width===width && cached.height===height &&
        cached.hideCoverage===hideCoverage) {
       const ratio=cached.pixel/pixel;

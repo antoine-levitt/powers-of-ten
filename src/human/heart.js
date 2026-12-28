@@ -75,13 +75,21 @@ function heartPlate() {
     [18,-15,75],[-2,-33,-96],[10,-90,-7]
   ];
   const marker=shape('M-5 -.92 L.7 -.92 L.1 -3.2 L5 0 L.1 3.2 L.7 .92 L-5 .92Z');
-  function paint(c,span,detail) {
+  // At tissue scale reject entire layers in millimetres, before Canvas
+  // clips them. A disc around the viewport includes its corners.
+  function coverage(path,{x,y,r},extra=0) {
+    pen.lineWidth=2*(r+extra);
+    if(pen.isPointInStroke(path,x,y+450)) return 0;
+    return pen.isPointInPath(path,x,y+450) ? 1 : -1;
+  }
+  function paint(c,span,detail,view) {
     c.save();c.translate(0,-450);
     c.lineJoin=c.lineCap='round';
     const line=(path,tint,width)=>{c.lineWidth=width;c.strokeStyle=tint;c.stroke(path);};
     const fill=(path,tint)=>{c.fillStyle=tint;c.fill(path);};
     const alpha=open(span);
     function cavity([key,col,path],rim=true) {
+      if(view && coverage(path,view,1.2)<0) return;
       const g=c.createLinearGradient(-18,-45,10,37);
       g.addColorStop(0,col[1]);g.addColorStop(.58,col[2]);g.addColorStop(1,col[1]);
       if(rim) line(path,col[0],2.2);
@@ -90,7 +98,7 @@ function heartPlate() {
         c.save();c.clip(path);detail(key);c.restore();
       }
     }
-    for(const entry of behind) cavity(entry);
+    if(!view || !view.inside) for(const entry of behind) cavity(entry);
     const shade=c.createRadialGradient(-19,-24,0,-13,-10,86);
     shade.addColorStop(0,'#e66758');shade.addColorStop(.67,'#b23343');shade.addColorStop(1,'#701d37');
     line(wall,'#642139',4);fill(wall,shade);
@@ -110,7 +118,7 @@ function heartPlate() {
       line(wall,'#8e3739',2.4);
       c.restore();
     }
-    if(detail) detail('myocardium');
+    if(detail && (!view || coverage(wall,view)>=0)) detail('myocardium');
     if(alpha) {
       c.save();c.globalAlpha*=alpha;
       for(const entry of inside) {
@@ -137,7 +145,7 @@ function heartPlate() {
     }
     c.save();c.clip(wall);
     line(coronary,'#6e1730',6);line(coronary,'#ffba80',4.1);line(coronary,'#cc3c34',2.8);
-    if(detail) detail('coronary',coronary);
+    if(detail && (!view || coverage(coronary,view,1.5)===0)) detail('coronary',coronary);
     c.restore();
     // Direction symbols describe a full cardiac cycle. They disappear
     // before microscopic blood resolves, and never intercept a tap.
@@ -148,5 +156,5 @@ function heartPlate() {
     }
     c.restore();
   }
-  return {at,paint};
+  return {at,paint,covers:view=>coverage(wall,view)>0};
 }

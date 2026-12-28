@@ -181,7 +181,10 @@ function wallRenderer(model) {
     const atoms=refinement(res,12,39);
     const pectin=refinement(res,.5,2);
     function cached(f) {
-      if(res>(f.pectin?10:4)) return false;
+      // A draft may have fewer samples per nm than the settled view.
+      // Keep using the tile until the draft can show finer structure.
+      const density=Math.min(k,res);
+      if(f.pectin ? density>10 || res>35 : density>4 || atoms) return false;
       if(f.pectin && (wood || !pectin)) return true;
       const {cs,sn,period,spacing}=f;
       const u=(x*cs+y*sn)%period,v=(y*cs-x*sn+spacing/2)%(8*spacing);
@@ -201,15 +204,17 @@ function wallRenderer(model) {
       g.save();
       g.setTransform(k*f.cs,k*f.sn,-k*f.sn,k*f.cs,w/2,h/2);
       g.lineCap='round';
+      // All stripes on a microfibril follow the same sampled curve.
+      const strandPath=new Path2D();
+      const delta=Math.min(f.pectin?1.1:5,.45/res**.5*(f.pectin?1:7));
+      const count=Math.ceil((2*a+2)/delta);
+      for(let j=0;j<=count;j++) {
+        const t=(a+1)*(2*j/count-1);
+        strandPath.lineTo(t,Y(t));
+      }
       function strand(offset,width,color) {
-        const delta=Math.min(f.pectin?1.1:5,.45/res**.5*(f.pectin?1:7));
-        const count=Math.ceil((2*a+2)/delta);
-        g.beginPath();
-        for(let j=0;j<=count;j++) {
-          const t=(a+1)*(2*j/count-1);
-          g.lineTo(t,Y(t)+offset);
-        }
-        g.strokeStyle=color;g.lineWidth=width;g.stroke();
+        g.save();g.translate(0,offset);
+        g.strokeStyle=color;g.lineWidth=width;g.stroke(strandPath);g.restore();
       }
       if(f.pectin) {
         g.globalAlpha=pectin;
