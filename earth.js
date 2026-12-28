@@ -123,7 +123,7 @@ function snowfield(land,absolute) {
   function context(px) {return px<.013e-9 ? ice : snow;}
   function inspect(p,px) {
     if(px>1e-7) return snow;
-    return {...water.inspect(p,px<.004e-9 ? 5 : px<.2e-9 ? 4 : 3,snow),illustration:true};
+    return {...water.inspect(p,px<water.pickPixel ? 5 : px<.2e-9 ? 4 : 3,snow),illustration:true};
   }
   function paint(c,v,dpr,p,alpha,moving) {
     if(v.pixel>=1e-9) return land.paint(c,v,dpr,absolute(p),alpha,moving);

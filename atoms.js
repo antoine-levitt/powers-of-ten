@@ -10,13 +10,13 @@ function atomSymbol(hit) {
   return hit.element ?? ({potassium:'K',chloride:'Cl'})[hit.topic] ??
     /^(?:atom|pigment|water|cellulose)([A-Z][a-z]?)$/.exec(hit.topic)?.[1];
 }
-function referenceAtom(symbol) {
+function referenceAtom(symbol,space=Infinity) {
   const [name,A,shells]=isotopes[symbol],Z=shells.reduce((a,b)=>a+b);
   const radius=(A===1?.84:1.2*Math.cbrt(A))*1e-15;
   const electrons=[],nucleons=[],terms=[];
   let inner=0;
   shells.forEach((count,i)=>{
-    const n=i+1,r=(i+1)*Math.min(44,106/shells.length)*1e-12;
+    const n=i+1,r=n*Math.min(44e-12,106e-12/shells.length,.81*space/shells.length);
     for(let j=0;j<count;j++) {
       const t=.7+2.32*i+2*Math.PI*j/count;
       electrons.push({x:r*Math.cos(t),y:r*Math.sin(t),r,topic:'electron'});
@@ -46,7 +46,7 @@ function referenceAtom(symbol) {
   }
   return {symbol,name:name+'-'+A,Z,A,radius,size,electrons,nucleons,density};
 }
-const shellSpan=265e-12;
+const shellSpan=420e-12;
 function atomicPhase(site,px) {
   if(site.atom.radius/px>22) return 'atomicNucleus';
   return px*site.short>140e-12?'atom':'electronDensity';
@@ -59,6 +59,17 @@ const atomViews=[
   ['proton','Proton','positive nucleon',16e-15],
   ['neutron','Neutron','neutral nucleon',16e-15]
 ];
+function sameAtom(a,b) {
+  return a.atom.symbol===b.atom.symbol && Math.hypot(a.x-b.x,a.y-b.y)<.05e-12;
+}
+function nearestAtom(p) {
+  let nearest=p.site.focus,distance=Infinity;
+  for(const a of p.site.points) {
+    const d=(a.x-p.x)**2+(a.y-p.y)**2;
+    if(d<distance) { nearest=a; distance=d; }
+  }
+  return nearest;
+}
 function withAtoms(parent) {
   function source(p) {
     if(!p.site?.atom) return p;
@@ -71,33 +82,102 @@ function withAtoms(parent) {
     const q=site.source,t=parent.globe.relative(source(p),q.site);
     return {x:t.x-q.x,y:t.y-q.y,site};
   }
+  // Probe the same depth-ordered pickers as the molecular view. The grid
+  // finds candidates only. Their positions always come from model geometry.
+  // Cache nearby tiles so a pan need only resolve the newly exposed strip.
+  function neighbourhood(q) {
+    const tiles=new Map(),step=50e-12,pitch=4*step;
+    const models=new Map();
+    function probe(x,y) {
+      const p={x:q.x+x,y:q.y+y,site:q.site};
+      const hit=parent.inspect(p,parent.stage(1e-12,p)),d=hit.offsetAtom;
+      const symbol=atomSymbol(hit);
+      if(!d || !Object.hasOwn(isotopes,symbol)) return;
+      const key=symbol+':'+d.r;
+      if(!models.has(key)) models.set(key,referenceAtom(symbol,d.r));
+      return {x:x+d.x,y:y+d.y,r:d.r,atom:models.get(key)};
+    }
+    // A pointer can land between atoms. Open the field if a nearby
+    // centre is visible, without placing an invented nucleus at the pin.
+    let original=probe(0,0);
+    if(!original) {
+      for(let i=0;i<12 && !original;i++) {
+        const r=i<4?50e-12:115e-12,t=i*Math.PI/(i<4?2:4);
+        original=probe(r*Math.cos(t),r*Math.sin(t));
+      }
+      if(!original) return;
+    }
+    function tile(i,j) {
+      const key=i+','+j;
+      if(tiles.has(key)) return tiles.get(key);
+      const points=[];
+      for(let u=0;u<4;u++) for(let v=0;v<4;v++) {
+        const p=probe(i*pitch+u*step,j*pitch+v*step);
+        if(!p || points.some(b=>sameAtom(p,b))) continue;
+        // A partly visible sphere can have its centre behind a closer
+        // atom in a protein projection. Only draw exposed centres.
+        const check=probe(p.x,p.y);
+        if(check && sameAtom(p,check)) points.push(p);
+      }
+      if(tiles.size>=192) tiles.delete(tiles.keys().next().value);
+      tiles.set(key,points);
+      return points;
+    }
+    const site={source:q,atom:original.atom,focus:original,points:[]};
+    site.update=(centre,w,h)=>{
+      const margin=105e-12;
+      const a=Math.floor((centre.x-w/2-margin)/pitch),b=Math.floor((centre.x+w/2+margin)/pitch);
+      const c=Math.floor((centre.y-h/2-margin)/pitch),d=Math.floor((centre.y+h/2+margin)/pitch);
+      const key=[a,b,c,d].join();
+      if(site.key!==key) {
+        const points=[];
+        for(let i=a;i<=b;i++) for(let j=c;j<=d;j++)
+          for(const p of tile(i,j)) if(!points.some(other=>sameAtom(other,p))) points.push(p);
+        site.points=points;
+        site.key=key;
+      }
+      site.focus=nearestAtom(centre);
+      site.atom=site.focus.atom;
+    };
+    return site;
+  }
   function navigation(c) {
     const nav=parent.navigation();
     const entry=()=>c.base*10**-parent.maxZoom;
-    function frame(site) {
+    function frame(centre) {
+      const {site}=centre;
       site.short=Math.min(c.w,c.h);
       site.entry=entry();
+      site.update(centre,c.w*c.pixel,c.h*c.pixel);
     }
-    let pending;
+    let pending,pendingFocus;
     function limit(anchor,z) {
       pending=null;
       if(z<=parent.maxZoom) return z;
-      pending=anchor.site?.atom?anchor.site:c.centre.site?.atom?c.centre.site:null;
-      if(pending) return z;
-      const q=nav.place(c.centre,anchor,0,0,entry());
-      const symbol=atomSymbol(parent.inspect(q,parent.stage(entry(),q)));
-      if(!Object.hasOwn(isotopes,symbol)) return parent.maxZoom;
-      pending={source:q,atom:referenceAtom(symbol)};
+      // A held gesture can keep its molecular anchor for the entire
+      // zoom. A new search can also arrive from outside the local frame.
+      const current=c.centre.site,held=current?.entryAnchor;
+      if(anchor.site?.atom) pending=anchor.site;
+      else if(held && held.site===anchor.site && held.x===anchor.x && held.y===anchor.y) pending=current;
+      else {
+        pending=neighbourhood(nav.place(source(c.centre),anchor,0,0,entry()));
+        if(pending) pending.entryAnchor=anchor;
+      }
+      if(!pending) return parent.maxZoom;
+      pendingFocus=nearestAtom(anchor.site===pending?anchor:{x:0,y:0,site:pending});
       return z;
+    }
+    function maximum(atom) {
+      return Math.log10(c.base*Math.min(c.w,c.h)/(atom?atom.radius*3.2:2e-15));
     }
     function place(centre,p,dx,dy,px) {
       if(c.z<=parent.maxZoom) return nav.place(source(centre),source(p),dx,dy,px);
-      const site=p.site?.atom?p.site:pending??centre.site;
-      pending=null;
-      // A gesture begun in the molecule retains its original anchor.
-      frame(site);
+      const site=pending;
+      pending=pendingFocus=null;
       const q=p.site===site?p:{x:0,y:0};
-      return {site,x:q.x-dx,y:q.y-dy};
+      const next={site,x:q.x-dx,y:q.y-dy};
+      frame(next);
+      return next;
     }
     function offset(centre,p,px) {
       if(!centre.site?.atom) return nav.offset(centre,source(p),px);
@@ -108,28 +188,27 @@ function withAtoms(parent) {
       resize(centre) {
         if(!centre.site?.atom) return;
         if(c.z<=parent.maxZoom) c.centre=source(centre);
-        else frame(centre.site);
+        else frame(centre);
       },
-      maxZoom() {
-        const atom=(pending??c.centre?.site)?.atom;
-        return Math.log10(c.base*Math.min(c.w,c.h)/(atom?atom.radius*3.2:2e-15));
-      }};
+      maxZoom:()=>maximum(pending?pendingFocus.atom:c.centre?.site?.atom)};
   }
   function view(topic,span,c) {
-    const atom=referenceAtom('Mg'),site={atom,source:parent.views.magnesium().target};
+    const site=neighbourhood(parent.views.magnesium().target);
+    const {atom,x,y}=site.focus;
     const p=topic==='electron'?atom.electrons.at(-1):atom.nucleons.find(t=>t.topic===topic);
-    return {target:{x:p?.x??0,y:p?.y??0,site},pixel:span/Math.min(c.w,c.h)};
+    return {target:{x:x+(p?.x??0),y:y+(p?.y??0),site},pixel:span/Math.min(c.w,c.h)};
   }
-  // The site identifies the model, so retain the pixel size directly.
   const stage=(px,p)=>p?.site?.atom?px:parent.stage(px,p);
   function inspect(p,level) {
     if(!p.site?.atom) return parent.inspect(p,level);
-    const a=p.site.atom,px=level,d=Math.hypot(p.x,p.y),phase=atomicPhase(p.site,px);
-    const near=(q,r)=>Math.hypot(q.x-p.x,q.y-p.y)<=r;
+    const centre=nearestAtom(p),a=centre.atom,px=level;
+    const x=p.x-centre.x,y=p.y-centre.y,d=Math.hypot(x,y);
+    const phase=atomicPhase(p.site,px);
+    const near=(q,r)=>Math.hypot(q.x-x,q.y-y)<=r;
     let topic='electronDensity';
     if(phase==='atom') topic=a.electrons.some(q=>near(q,10*px))?'electron':'atom';
     if(d<=Math.max(7*px,a.radius)) topic='atomicNucleus';
-    if(phase==='atomicNucleus') topic=a.nucleons.findLast(q=>near(q,a.size))?.topic??topic;
+    if(a.radius/px>22) topic=a.nucleons.findLast(q=>near(q,a.size))?.topic??topic;
     const title=atomViews.find(row=>row[0]===topic)[1];
     const pinRadius=topic==='proton' || topic==='neutron' ? a.size :
       topic==='electron' || topic==='atomicNucleus' ? 8*px : undefined;
@@ -137,7 +216,7 @@ function withAtoms(parent) {
   }
   function context(c,hit,p=c.centre) {
     if(!p.site?.atom) return parent.context(c,hit,p);
-    const a=p.site.atom;
+    const a=nearestAtom(p).atom;
     const topic=atomicPhase(p.site,c.pixel);
     return {atomic:true,topic,title:topic==='atom'?a.name+' atom':topic==='atomicNucleus'?'Atomic nucleus':'Electron density',
       trail:topic==='atom'?['Neutral atom']:[a.name],layers:[]};
@@ -145,11 +224,14 @@ function withAtoms(parent) {
   function* labelPoints(c) {
     const site=c.centre.site;
     if(!site?.atom) return yield* parent.labelPoints(c);
-    const a=site.atom;
-    yield {x:0,y:0,site};
     const phase=atomicPhase(site,c.pixel);
-    for(const q of phase==='atom'?a.electrons:phase==='atomicNucleus'?a.nucleons:[])
-      yield {x:q.x,y:q.y,site};
+    for(const centre of [site.focus,...site.points.filter(p=>p!==site.focus)]) {
+      const {atom:a,x,y}=centre;
+      yield {x,y,site};
+      const particles=phase==='atom'?a.electrons:phase==='atomicNucleus'?a.nucleons:[];
+      for(const q of particles)
+        yield {x:x+q.x,y:y+q.y,site};
+    }
   }
   function labelAt(p,px,gaps,anchor) {
     if(!p.site?.atom) return parent.labelAt(p,px,gaps,anchor);
@@ -163,22 +245,35 @@ function withAtoms(parent) {
 }
 
 function paintAtom(g,v,dpr,moving,draw) {
-  const {atom:a,source:q,entry}=v.site,{pixel:px,min}=v;
+  const {source:q,entry,points}=v.site,{pixel:px,min}=v;
   const w=g.canvas.width/dpr,h=g.canvas.height/dpr,span=Math.min(w,h)*px;
-  const x=-min.x/px,y=-min.y/px,R=a.radius/px;
   const blend=(value,lo,hi)=>{
     const t=Math.max(0,Math.min(1,(value-lo)/(hi-lo)));
     return t*t*(3-2*t);
   };
-  const alpha=blend(entry/px,1,1.32);
-  if(alpha<1) {
-    // Scale a safe molecular frame. Never send nuclear coordinates into
-    // the parent renderer, even for the first frame of the transition.
-    const left=q.x-x*entry,top=q.y-y*entry;
-    draw(g,{site:q.site,pixel:entry,min:{x:left,y:top},max:{x:left+w*entry,y:top+h*entry}},dpr,null,moving);
+  const alpha=blend(entry/px,1,1.38);
+  const backdrop=alpha*(.81+.19*blend(340e-12-span,0,180e-12));
+  if(backdrop<1) {
+    // Keep every molecular centre aligned throughout the fade.
+    const left=q.x+min.x,top=q.y+min.y;
+    const parentView={site:q.site,pixel:px,min:{x:left,y:top},max:{x:left+w*px,y:top+h*px}};
+    withSymbolOpacity(1-alpha,()=>draw(g,parentView,dpr,null,moving));
   }
   g.save();
-  g.setTransform(dpr,0,0,dpr,x*dpr,y*dpr);
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.globalAlpha=backdrop;
+  g.fillStyle='#061322'; g.fillRect(0,0,w,h);
+  const shells=blend(span,70e-12,180e-12);
+  for(const node of points) {
+    const x=(node.x-min.x)/px,y=(node.y-min.y)/px;
+    const pad=Math.max(node.r/px*shells,Math.min(w,h)*1.1*(1-shells),16);
+    if(x < -pad || y < -pad || x>w+pad || y>h+pad) continue;
+    g.save();
+    g.translate(x,y);
+    drawSite(node,node===v.site.focus);
+    g.restore();
+  }
+  g.restore();
   function disc(x,y,r,fill) {
     g.beginPath(); g.arc(x,y,r,0,2*Math.PI); g.fillStyle=fill; g.fill();
   }
@@ -187,59 +282,64 @@ function paintAtom(g,v,dpr,moving,draw) {
     grad.addColorStop(0,light); grad.addColorStop(.64,base); grad.addColorStop(1,edge);
     disc(x,y,r,grad);
   }
-  const shells=blend(span,70e-12,180e-12),core=blend(R,7,24);
-  g.globalAlpha=alpha;
-  g.fillStyle='#061322'; g.fillRect(-x,-y,w,h);
-  // Contrast follows the field of view. A logarithmic transfer function
-  // resolves outer shells. Close to the nucleus the density is nearly flat.
-  const extent=1.1*Math.min(w,h),edge=a.density(extent*px*1e12),peak=a.density(0);
-  const cloud=g.createRadialGradient(0,0,0,0,0,extent);
-  for(let i=0;i<=96;i++) {
-    const f=(i/96)**2,rho=a.density(f*extent*px*1e12);
-    const value=Math.max(0,(rho-edge)/(peak-edge));
-    const t=Math.log1p(32*value)/Math.log(33)*(1-blend(f,.38,1));
-    cloud.addColorStop(f,'rgb('+(6+13*t+90*t**8)+' '+(19+163*t)+' '+(34+165*t)+')');
-  }
-  g.globalAlpha=alpha*(1-.83*shells)*(1-.92*core);
-  disc(0,0,extent,cloud);
-  if(shells) {
-    let last;
-    for(const e of a.electrons) {
-      if(last!==e.r) {
-        g.globalAlpha=alpha*shells*.48;
-        g.beginPath(); g.arc(0,0,e.r/px,0,Math.PI*2);
-        g.strokeStyle='#91dfe4'; g.lineWidth=1.1; g.stroke();
-        last=e.r;
+  function drawSite({atom:a,r:space},focus) {
+    const R=a.radius/px,core=blend(R,7,24);
+    if(shells<1) {
+      // Contrast follows the field of view. A logarithmic transfer function
+      // resolves outer shells. Close to the nucleus the density is nearly flat.
+      const extent=1.1*Math.min(w,h),edge=a.density(extent*px*1e12),peak=a.density(0);
+      const cloud=g.createRadialGradient(0,0,0,0,0,extent);
+      for(let i=0;i<=96;i++) {
+        const f=(i/96)**2,rho=a.density(f*extent*px*1e12);
+        const value=Math.max(0,(rho-edge)/(peak-edge));
+        const t=Math.log1p(32*value)/Math.log(33)*(1-blend(f,.38,1));
+        cloud.addColorStop(f,'rgb('+(6+13*t+90*t**8)+' '+(19+163*t)+' '+(34+165*t)+')');
       }
-      const u=e.x/px,b=e.y/px,r=Math.min(11,14e-12/px,Math.min(w,h)*.022);
-      g.globalAlpha=alpha*shells;
-      g.shadowColor='#36defb'; g.shadowBlur=10*dpr;
-      orb(u,b,r,'#ffffff','#77edff','#2b9dbe');
-      g.shadowBlur=0;
-      g.fillStyle='#093551';g.fillRect(u-r*.5,b-1,r,2);
+      g.globalCompositeOperation='lighter';
+      g.globalAlpha=alpha*(1-shells)*(1-.92*core);
+      disc(0,0,extent,cloud);
+      g.globalCompositeOperation='source-over';
     }
-  }
-  const marker=Math.max(5,R);
-  g.globalAlpha=alpha*(1-core);
-  g.shadowColor='#ffad50'; g.shadowBlur=16*dpr;
-  orb(0,0,marker,'#fffada','#ffb957','#d45523');
-  g.shadowBlur=0;
-  if(core) {
-    const r=a.size/px;
-    g.globalAlpha=core;
-    g.textAlign='center'; g.textBaseline='middle';
-    g.font='600 '+Math.min(28,r*.83)+'px system-ui';
-    for(const n of a.nucleons) {
-      const u=n.x/px,b=n.y/px,p=n.topic==='proton';
-      if(p) orb(u,b,r,'#ffe9b0','#ff9055','#ad372a');
-      else orb(u,b,r,'#efffff','#9dc6de','#42638d');
-      if(r>10) {
-        g.fillStyle=p?'#651c10':'#183953';
-        g.fillText(p?'p⁺':'n',u,b);
+    if(shells) {
+      const ink=alpha*shells*(focus?1:.76);
+      let last;
+      for(const e of a.electrons) {
+        if(last!==e.r) {
+          g.globalAlpha=ink*(focus?.75:.55);
+          g.beginPath(); g.arc(0,0,e.r/px,0,Math.PI*2);
+          g.strokeStyle=focus?'#c3fcff':'#91dfe4'; g.lineWidth=focus?1.5:1.1; g.stroke();
+          last=e.r;
+        }
+        const u=e.x/px,b=e.y/px,r=Math.min(10,space*.105/px,Math.min(w,h)*.022);
+        g.globalAlpha=ink;
+        g.shadowColor='#36defb'; g.shadowBlur=(focus?10:4)*dpr;
+        orb(u,b,r,'#ffffff','#77edff','#2b9dbe');
+        g.shadowBlur=0;
+        g.fillStyle='#093551';
+        if(r>3) g.fillRect(u-r*.5,b-1,r,2);
       }
     }
+    const marker=Math.max(5,R);
+    g.globalAlpha=alpha*(1-core);
+    g.shadowColor='#ffad50'; g.shadowBlur=16*dpr;
+    orb(0,0,marker,'#fffada','#ffb957','#d45523');
+    g.shadowBlur=0;
+    if(core) {
+      const r=a.size/px;
+      g.globalAlpha=core;
+      g.textAlign='center'; g.textBaseline='middle';
+      g.font='600 '+Math.min(28,r*.83)+'px system-ui';
+      for(const n of a.nucleons) {
+        const u=n.x/px,b=n.y/px,p=n.topic==='proton';
+        if(p) orb(u,b,r,'#ffe9b0','#ff9055','#ad372a');
+        else orb(u,b,r,'#efffff','#9dc6de','#42638d');
+        if(r>10) {
+          g.fillStyle=p?'#651c10':'#183953';
+          g.fillText(p?'p⁺':'n',u,b);
+        }
+      }
+    }
   }
-  g.restore();
 }
 
 function atomGuide(add) {
@@ -249,7 +349,7 @@ function atomGuide(add) {
   const nuclei=['OpenStax · Properties of nuclei','https://openstax.org/books/university-physics-volume-3/pages/10-1-properties-of-nuclei'];
   add('atom','An atom has a small, positively charged nucleus surrounded by electrons. The number of protons in the nucleus determines the element.',
     'Rutherford inferred that most of the mass of an atom occupies a tiny volume. A few of the particles fired at thin gold foil bounced almost straight back. That required a very strong electric force concentrated near the centre.',
-    'We centre the diagram on the selected point within the molecular drawing and use a common isotope of an isolated neutral atom. This omits bonding and charge transfer. The nuclear model comes from Rutherford. The rings are a later convention for counting electrons in shells. Their spacing is schematic and the central dot is enlarged until the nucleus becomes visible at scale.',shells,nuclei);
+    'Each diagram uses the centre of an atom in the molecular drawing. Atoms hidden behind others can be omitted. We use a common isotope and count electrons as if each atom were neutral and isolated. The rings group electrons into shells and are sized to fit the drawing. The nucleus is enlarged until it becomes visible at scale.',shells,nuclei);
   add('electron','Electrons carry negative charge. A neutral atom contains one electron for each proton.',
     'Electrons occupy quantum states with particular energies. Those in the outermost occupied shell largely determine how atoms interact in chemical reactions.',
     'The dots count electrons. Their sizes and positions are illustrative. An electron in an atom has no definite track around the nucleus.',shells,hydrogen);

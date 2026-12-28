@@ -81,7 +81,7 @@ function start() {
     if(camera) redraw();
   };
   let loading,wideHome;
-  async function show(landmark) {
+  async function show(landmark,detail) {
     labels.clear();
     loading?.abort();
     const request = loading = new AbortController();
@@ -142,11 +142,11 @@ function start() {
       history.replaceState(null,'','#leaf');
       reset();
     } else if(landmark) {
-      const {target,span,pixel}=result ? result.view(scene,camera) : scene.views[landmark]();
+      const {target,span,pixel}=result ? result.view(scene,camera,detail) : scene.views[landmark]();
       interrupt();
       clearPoint();
       camera.place(target,camera.middle,Math.log10(camera.base/(pixel ?? span/Math.min(camera.w,camera.h))));
-      if(result?.enclosing) redraw();
+      if(result?.enclosing || detail==='shells' && camera.centre.site?.atom) redraw();
       else inspect(camera.middle);
     }
     $('#loading').hidden = true;
@@ -257,13 +257,13 @@ function start() {
       const phase=nuclear?'Nucleus':topic==='atom'?'Shell model':'Electron density';
       const counts=atom.Z+' p⁺ · '+(atom.A-atom.Z)+' n'+(nuclear?'':' · '+atom.Z+' e⁻');
       const scale=atom.radius/camera.pixel;
-      const note=topic==='atom'?'Neutral atom · nucleus enlarged':
+      const note=topic==='atom'?'Highlighted atom · nucleus enlarged':
         nuclear?'Nuclear diameter ≈ '+lengthLabel(2*atom.radius):
         'Nucleus ≈ '+lengthLabel(2*atom.radius)+(scale<5?' · marker enlarged '+(+(5/scale).toPrecision(2)).toLocaleString('en')+'×':' · to scale');
       key.querySelector('small').textContent=note;
       key.querySelector('strong').textContent=atom.name+' · '+phase;
       key.querySelector('span').textContent=counts;
-      key.querySelector('button').hidden=Math.hypot(centre.x,centre.y)<camera.pixel*centre.site.short*.22;
+      key.querySelector('button').hidden=distance(centre,centre.site.focus)<camera.pixel*centre.site.short*.14;
     }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
@@ -412,7 +412,7 @@ function start() {
   $('#atom-key button').onclick=()=>{
     interrupt();
     clearPoint();
-    camera.place({x:0,y:0,site:camera.centre.site},camera.middle,camera.z);
+    camera.place({...camera.centre.site.focus,site:camera.centre.site},camera.middle,camera.z);
     redraw();
   };
   $('#home').onclick = reset;
@@ -437,7 +437,7 @@ function start() {
     const r=distance(p,camera.middle);
     if(r*camera.pixel>scene.globe.R) return camera.middle;
     if(camera.centre.site?.atom) {
-      const centre=camera.screen({site:camera.centre.site,x:0,y:0});
+      const centre=camera.screen({...nearestAtom(camera.world(p)),site:camera.centre.site});
       if(distance(p,centre)<(compact.matches?32:18)) return centre;
     }
     if(r<(compact.matches?25:14))
@@ -749,8 +749,8 @@ function start() {
     e.preventDefault();
   });
   function route() {
-    const [id,landmark]=location.hash.slice(1).split('/');
-    if(id==='leaf') return show(landmark);
+    const [id,landmark,detail]=location.hash.slice(1).split('/');
+    if(id==='leaf') return show(landmark,detail);
     if(id) history.replaceState(null,'','#leaf/earth');
     return show('earth');
   }

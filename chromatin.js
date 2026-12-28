@@ -102,8 +102,8 @@ function chromatinLayer(sites) {
       if(dx*dx+dy*dy>radius*radius) return;
       const a=p.cs*dx+p.sn*dy,b=p.cs*dy-p.sn*dx;
       if(level===5) {
-        const el=chemistry.core.hit(a,b);
-        if(el) {core={el};return;}
+        const atom=chemistry.core.hit(a,b);
+        if(atom) {core=rotateHit(atom,p);return;}
       }
       for(let i=cores.length-1;i>=0;i--) {
         if(contains(cores[i],a,b)) {

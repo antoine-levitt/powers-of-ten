@@ -71,7 +71,7 @@ function leafCells() {
     shapes.set(key,shape);
     return shape;
   }
-  const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>.004e-9?4:5;
+  const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>water.pickPixel?4:5;
   const fluids=Object.fromEntries(['stroma','vacuole','matrix','nucleolus'].map(name=>[name,cellFluid(name)]));
   const wall=celluloseModel();
   const chromatin=chromatinLayer(nucleosomeSites);
@@ -132,7 +132,7 @@ function leafCells() {
         if(hit.kind==='linker') return molecule('Linker DNA','linker');
         layers.shift();
         layers.push({name:'Nucleosome',color:'#c76e32'});
-        if(hit.el) return chemistry.identify(hit.el,molecule('Nucleosome','nucleosome'));
+        if(hit.el) return rotateHit(chemistry.identify(hit.el,molecule('Nucleosome','nucleosome'),hit.offsetAtom),o);
         if(hit.kind==='histone') return molecule('Histone · '+['H3','H4','H2A','H2B'][hit.index],'histone');
         return hit.kind==='pair'?molecule('Base pair','pair'):molecule('DNA backbone','dna');
       }
@@ -156,7 +156,7 @@ function leafCells() {
           layers.push({name:'LHCII',color:'#c07142'});
           if(!pigment) {
             const protein=info('Light-harvesting protein','antenna');
-            return hit.element ? chemistry.identify(hit.element,protein) : protein;
+            return hit.element ? rotateHit(rotateHit(chemistry.identify(hit.element,protein,hit.offsetAtom),pose),o) : protein;
           }
           pigmentName='Chlorophyll '+pigment.kind;
           const name=pigmentName+' · '+pigment.site;
@@ -164,13 +164,15 @@ function leafCells() {
             const q=pose.local(u,v);
             if(Math.hypot(q.u-atom.x,q.v-atom.y)<atom.r*.05) pinRadius=atom.r*1e-9;
             layers.splice(0,1,{name,color:'#268654'});
-            return info(atom.name+' · '+atom.el,'pigment'+atom.el);
+            const result=info(atom.name+' · '+atom.el,'pigment'+atom.el);
+            result.offsetAtom=atomOffset(atom.x-q.u,atom.y-q.v,atom.r);
+            return rotateHit(rotateHit(result,pose),o);
           }
           return info(name,'chlorophyll'+pigment.kind);
         }
         if(d>sac/2) return water.inspect(point,level,{...info('Stromal gap','stromalGap'),observation});
         if(d<sac/2-membrane) return water.inspect(point,level,info('Thylakoid lumen','lumen'));
-        return lipids.inspect(stack,u,v,level,{...info('Thylakoid membrane','thylakoid'),observation});
+        return rotateHit(lipids.inspect(stack,u,v,level,{...info('Thylakoid membrane','thylakoid'),observation}),o);
       }
       for(const row of o.rows) for(let j=1;j<row.length;j++) {
         const a=row[j-1],b=row[j];

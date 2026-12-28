@@ -148,6 +148,6 @@ function makeLeaf(source) {
       }
     }
   }
-  return {...organism,labelAt,labelPoints,views,blade,width,height,fit:true,focus:centre.x,maxZoom:8.1,inspect,
+  return {...organism,labelAt,labelPoints,views,blade,width,height,fit:true,focus:centre.x,maxZoom:7.9,inspect,
     centre,pore,guard,pavement,neighbourhood};
 }

@@ -29,8 +29,8 @@ const chemistry=(()=>{
     const [,color,dark]=palette[el];
     sphere(c,x,y,r,color,dark,el,res);
   }
-  function identify(el,parent) {
-    return {...parent,title:palette[el][0]+' · '+el,topic:'atom'+el,
+  function identify(el,parent,offsetAtom) {
+    return {...parent,offsetAtom,title:palette[el][0]+' · '+el,topic:'atom'+el,
       layers:[...parent.layers.slice(-1),{name:parent.title,color:'#527575'}],
       host:parent.title,hostTopic:parent.topic,todo:undefined};
   }
@@ -53,7 +53,7 @@ const chemistry=(()=>{
     const {sites}=small[name];
     for(let i=sites.length-1;i>=0;i--) {
       const {x,y,el}=sites[i];
-      if((x-u)**2+(y-v)**2<=.055**2) return identify(el,parent);
+      if((x-u)**2+(y-v)**2<=.055**2) return identify(el,parent,atomOffset(x-u,y-v,.055));
     }
     return parent;
   }
@@ -85,7 +85,7 @@ const chemistry=(()=>{
       let best;
       for(const a of near(x,y,.069))
         if((x-a.x)**2+(y-a.y)**2<=.069**2 && (!best || a.i>best.i)) best=a;
-      return best?.el;
+      return best && {el:best.el,offsetAtom:atomOffset(best.x-x,best.y-y)};
     }
     function paint(c,res) {
       const alpha=refinement(res,95,215);
@@ -136,6 +136,7 @@ function cellFluid(kind) {
       if(level===3 && p.r<1 || (x-p.x)**2+(y-p.y)**2>p.r**2) continue;
       const hit={...host,title:p.title,topic:p.topic,host:host.title,hostTopic:host.topic,
         layers:[...host.layers.slice(-1),{name:host.title,color:p.dark}]};
+      if(p.topic==='potassium' || p.topic==='chloride') hit.offsetAtom=atomOffset(p.x-x,p.y-y,p.r);
       if(p.r>=1) return materials.inspect(p.topic==='rubisco'?'rubisco':'rna',point,level,hit);
       return level===5 && (p.symbol==='GLC'||p.symbol==='ATP') ?
         chemistry.pick(p.symbol,x-p.x,y-p.y,hit) : hit;

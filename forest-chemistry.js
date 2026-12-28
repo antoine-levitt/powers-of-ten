@@ -28,7 +28,7 @@ function forestChemistry({tile,fields,host,mod,oval,tau},leaf) {
         const a=sites[i];
         const x=wrap(a.x-p.x*1e9,w),y=wrap(a.y-p.y*1e9,h);
         if(x*x+y*y>radius(a)**2) continue;
-        const hit=chemistry.identify(a.el,target);
+        const hit=chemistry.identify(a.el,target,atomOffset(x,y,radius(a)));
         // Translation to the matching site in the next basal repeat.
         // Keep this in crystal coordinates until the grain is positioned.
         if(key==='silicon') hit.repeat={x:x*1e-9,y:y*1e-9,length:w*1e-9};

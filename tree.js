@@ -326,7 +326,7 @@ function youngTree(site,relative,leaf,crop=false) {
     const q=local(point),{o,p}=pick(q),parent=item(o);
     if(o?.field==='blade') {
       const {u,v}=o.pose.local(p.x,p.y);
-      if(px<.00011) return {...leaf.inspect({x:u,y:v},level),illustration:true};
+      if(px<.00011) return {...rotateHit(leaf.inspect({x:u,y:v},level),o.pose),illustration:true};
       const {cs,sn}=o.pose;
       const dx=.01976-base.x,dy=.0004-base.y,length=Math.hypot(dx,dy);
       const a=dx/length,b=dy/length;

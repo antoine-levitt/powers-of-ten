@@ -29,8 +29,8 @@ function lightHarvester(data) {
       if(pigment.sites.some(a=>contains(a,u,v,.113))) return {pigment};
     }
     if(level===5) {
-      const element=chemistry.antenna.hit(u,v);
-      if(element) return {element};
+      const atom=chemistry.antenna.hit(u,v);
+      if(atom) return {element:atom.el,offsetAtom:atom.offsetAtom};
     }
     if(residues.some(a=>contains(a,u,v,.335))) return {};
   }

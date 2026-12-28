@@ -11,11 +11,21 @@ function refinement(resolution,start,end) {
 // A scratch surface may be rotated when it is composited. Chemical
 // symbols stay upright through both that rotation and local transforms.
 const surfaceAngle=new WeakMap();
+// A molecular pass can span several scratch canvases. Fade all its
+// element names together as the shell diagrams replace the letters.
+let symbolOpacity=1;
+function withSymbolOpacity(opacity,draw) {
+  const previous=symbolOpacity;
+  symbolOpacity=opacity;
+  try { draw(); } finally { symbolOpacity=previous; }
+}
 function elementText(c,text,x,y) {
+  if(!symbolOpacity) return;
   const m=c.getTransform();
   const angle=(surfaceAngle.get(c)??0)+Math.atan2(m.b,m.a);
-  if(!angle) return c.fillText(text,x,y);
+  if(!angle && symbolOpacity===1) return c.fillText(text,x,y);
   c.save();
+  c.globalAlpha*=symbolOpacity;
   c.translate(x,y);
   c.rotate(-angle);
   c.fillText(text,0,0);

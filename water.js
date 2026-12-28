@@ -26,12 +26,13 @@ function waterLayer() {
   }
   function inspect(point,level,fluid,accept) {
     if(level<4) return fluid;
-    let hit,bond;
+    let hit,bond,offsetAtom;
     visit(point.x*1e9-.5,point.y*1e9-.5,1,1,(m,u,v)=>{
       if(accept && !accept((u-.5)*1e-9+point.x,(v-.5)*1e-9+point.y)) return;
       for(const a of m.atoms) {
         if((u-.5+a.x)**2+(v-.5+a.y)**2>a.r*a.r) continue;
         hit=a;
+        offsetAtom=atomOffset(u-.5+a.x,v-.5+a.y,a.r);
         if(level!==5 || !fluid.illustration) continue;
         // The pin can be anywhere on either atom. Resolve its offset
         // along and perpendicular to the actual bond in this molecule.
@@ -45,10 +46,10 @@ function waterLayer() {
     });
     const layers=[...fluid.layers.slice(-1),{name:fluid.title,color:'#4899ac'}];
     const atom=level===5 && hit;
-    return {title:atom ? atom.name+' · '+atom.symbol : 'Water · H₂O',
+    return {offsetAtom,title:atom ? atom.name+' · '+atom.symbol : 'Water · H₂O',
       topic:atom ? 'water'+atom.symbol : 'water', layers,fluid:fluid.title,fluidTopic:fluid.topic,...bond};
   }
-  return {size,molecules,visit,inspect};
+  return {size,molecules,visit,inspect,pickPixel:6e-12};
 }
 const water=waterLayer();
 

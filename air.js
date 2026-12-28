@@ -54,10 +54,10 @@ function makeAir() {
     if(level<4) return {title:location,topic,layers};
     let hit;
     visit(point.x*1e9,point.y*1e9,0,0,(gas,u,v,atom)=>{
-      if(u*u+v*v<=atom.r**2) hit={gas,atom};
+      if(u*u+v*v<=atom.r**2) hit={gas,atom,u,v};
     });
     if(!hit) return {title:'Air between molecules',topic:'betweenGas',gas:location,gasTopic:topic,layers};
-    return {element:hit.atom.symbol,gas:location,gasTopic:topic,layers:[{name:location,color:hit.atom.colors[1]}],title:hit.gas.name,topic:'gas'+hit.gas.symbol,
+    return {offsetAtom:atomOffset(hit.u,hit.v,hit.atom.r),element:hit.atom.symbol,gas:location,gasTopic:topic,layers:[{name:location,color:hit.atom.colors[1]}],title:hit.gas.name,topic:'gas'+hit.gas.symbol,
       observation:hit.gas.bond ? 'The centres of the two atoms are '+(1000*hit.gas.bond).toFixed(2)+' picometres apart.' : null};
   }
   // The gaps between gas molecules are much larger than the atoms.

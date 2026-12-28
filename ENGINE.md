@@ -149,11 +149,18 @@ a boundary. Which layer should the inspector select?
 ## Below the molecular drawing
 
 The Earth scene keeps its molecular limit in `scene.maxZoom`. The interactive
-camera asks its navigation model for a deeper limit. At the boundary,
-`withAtoms` in `atoms.js` resolves the material under the gesture anchor
-once. A recognised element opens a local frame in metres with that point as
-its origin. The original site and coordinates stay on the frame for the
-return trip. The parent renderer only draws at its own supported scale.
+camera asks its navigation model for a deeper limit. Molecular pickers
+return `offsetAtom` in metres from the query point to the projected centre,
+plus the drawing radius. Rotate these displacements through nested frames
+with `rotateHit`. Translations leave displacements unchanged.
+
+In `atoms.js`, `withAtoms` retains the gesture anchor as a coordinate origin.
+A tiled search asks the existing pickers for nearby centres and checks
+visibility at each centre. Tiles cache results during pans. The grid only
+discovers candidates and does not quantize their positions. A heavily
+occluded sphere can escape this sampling. Shells, inspection and labels
+share the same list. Keeping local displacements separate from the parent
+coordinates preserves precision through the nuclear view.
 
 Particle counts, hit targets and drawing positions share one reference
 model per entry. Use the `magnesium` and `hydrogen` comparison routes to

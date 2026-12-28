@@ -191,6 +191,9 @@ dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100p
 #atom-key {position:fixed; left:50%; top:calc(var(--top) + 72px); transform:translateX(-50%);
   color:#edfcff; text-align:center; font:14px/1.5 system-ui; white-space:nowrap; pointer-events:none;
   text-shadow:0 1px 5px #031826,0 0 8px #031826}
+#atom-key:before {content:''; position:absolute; inset:-7px -13px; z-index:-1;
+  background:#061322d9; border-radius:12px; box-shadow:0 0 16px 5px #06132280}
+#atom-key {isolation:isolate}
 #atom-key span {display:block; font-variant-numeric:tabular-nums; letter-spacing:.04em}
 #atom-key button {pointer-events:auto; margin:7px auto; border-radius:20px; padding:8px 14px; background:var(--paper); color:var(--ink)}
 @media(min-width:850px),(max-height:490px) {

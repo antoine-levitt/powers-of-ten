@@ -99,7 +99,7 @@ test('leaf paths, anchored navigation and air in a pore',
     await ready();
   }
   await closer(1);
-  assert.equal(await readZoom(page),8.1);
+  assert.equal(await readZoom(page),await page.evaluate(()=>specimens.leaf.scene.maxZoom));
   await page.waitForTimeout(140);  // Let the high-resolution redraw replace the motion preview.
   const mg=await page.evaluate(()=>view.toDataURL());
   for(const key of ['-','-','=','=']) await page.keyboard.press(key);
@@ -441,7 +441,7 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
     await page.tap('#closer');
   }
   await page.waitForTimeout(140);
-  assert.equal(await readZoom(page),8.1);
+  assert.equal(await readZoom(page),await page.evaluate(()=>specimens.leaf.scene.maxZoom));
   const atom=await page.getAttribute('#point','title');
   assert.match(await page.getAttribute('#point','title'),/Water|Oxygen|Hydrogen|ATP|Carbon|Phosphorus|Potassium|Chloride|Nitrogen/);
   await inspectPoint(page);
@@ -1334,7 +1334,8 @@ test('arbitrary world positions keep their material, atomic precision and return
                                   ['desert','Desert','Silicon · Si'],['woodland','Forest','Magnesium · Mg']]) {
     await page.evaluate(key=>location.hash='leaf/locate-'+key,topic);
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,title);
-    const steps=Math.ceil((8.1-await readZoom(page))/Math.log10(2));
+    const edge=await page.evaluate(()=>specimens.leaf.scene.maxZoom);
+    const steps=Math.ceil((edge-await readZoom(page))/Math.log10(2));
     await page.evaluate(steps=>{
       for(let i=0;i<steps;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
     },steps);
@@ -1840,8 +1841,10 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
       const sample=()=>scene.inspect(c.world(pointer),scene.stage(c.pixel,c.centre)).topic;
       const before=sample();
       c.place(c.world(pointer),pointer,scene.maxZoom+.2);
-      if(c.centre.site?.atom?.symbol!==symbol) {issues.push([topic,before,c.centre.site?.atom?.symbol]);continue;}
       const fixed=c.world(pointer);
+      const nucleus=fixed.site?.atom && nearestAtom(fixed);
+      if(nucleus?.atom.symbol!==symbol) {issues.push([topic,before,nucleus?.atom.symbol]);continue;}
+      if(Math.hypot(nucleus.x-fixed.x,nucleus.y-fixed.y)>.001e-12) issues.push([topic,'bookmark']);
       c.place(fixed,pointer,c.maxZoom);
       const q=c.screen(fixed);
       if(Math.hypot(q.x-pointer.x,q.y-pointer.y)>.01) issues.push([topic,'drift']);
@@ -1863,6 +1866,7 @@ test('atomic frames keep an off-centre anchor, resolve labels and return to the 
   await page.waitForSelector('#atom-key button');
   await page.tap('#atom-key button');
   await page.waitForSelector('#atom-key button',{state:'hidden'});
+  await page.keyboard.press('+');
   await page.keyboard.press('+');
   await page.waitForSelector('#stage span:text-is("Electron density")');
   assert.deepEqual(errors,[]);
@@ -1940,4 +1944,66 @@ test('a trailing finger preserves pinch momentum, a pause or fresh touch brakes 
   await page.waitForTimeout(350);
   assert.ok(Math.abs(await readZoom(page)-base-Math.log10(8))<.001);
   assert.deepEqual(errors,[]);
+});
+
+test('shells share molecular centres and neighbours survive a pan and a nuclear zoom',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  await page.goto(atlasURL+'#leaf/locate-waterO/shells');
+  await page.waitForSelector('#stage span:text-is("Oxygen-16 atom")');
+  await page.evaluate(()=>location.hash='leaf/locate-atomSi/shells');
+  await page.waitForSelector('#stage span:text-is("Silicon-28 atom")');
+  const issues=await page.evaluate(()=>{
+    const {scene,draw}=specimens.leaf,errors=[];
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+    canvas.width=390;canvas.height=600;
+    for(const topic of ['waterO','atomSi','pigmentMg','desert','woodland']) {
+      const c=new Camera(scene);
+      c.resize(canvas.width,canvas.height);
+      const {target,pixel}=atlasIndex.find(e=>e.topic===topic).view(scene,c);
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      c.place(c.centre,c.middle,scene.maxZoom);
+      const centre=c.centre;
+      // Enter at an arbitrary point 21 pm away from the original centre.
+      const offset={...centre,x:centre.x+21e-12};
+      const z=Math.log10(c.base*c.w/420e-12);
+      c.place(offset,c.middle,z);
+      const site=c.centre.site;
+      if(!site?.atom) {errors.push([topic,'missing field']);continue;}
+      if(Math.hypot(site.focus.x+21e-12,site.focus.y)>.01e-12) errors.push([topic,'anchor became a nucleus']);
+      const visible=site.points.filter(p=>Math.abs(p.x)<200e-12 && Math.abs(p.y)<300e-12);
+      if(visible.length<3) errors.push([topic,'neighbours',visible.length]);
+      draw.drawTo(g,c.viewport,1);
+      const hits=[];
+      for(const p of visible) {
+        const point={x:p.x,y:p.y,site};
+        const {x,y}=c.screen(point);
+        const [red,green,blue]=g.getImageData(Math.round(x),Math.round(y),1,1).data;
+        if(red<185 || blue>green) errors.push([topic,'marker',red,green,blue]);
+        if(scene.inspect(point,scene.stage(c.pixel,point)).topic!=='atomicNucleus') errors.push([topic,'picking']);
+        const q=scene.globe.relative(point,centre.site);
+        const hit=scene.inspect(q,scene.stage(1e-12,q));
+        if(atomSymbol(hit)!==p.atom.symbol || !hit.offsetAtom || Math.hypot(hit.offsetAtom.x,hit.offsetAtom.y)>.01e-12)
+          errors.push([topic,'misaligned',p.atom.symbol,hit.topic]);
+        hits.push(p);
+      }
+      if(topic==='waterO') {
+        const hydrogens=hits.filter(p=>p.atom.symbol==='H' &&
+          Math.abs(Math.hypot(p.x-site.focus.x,p.y-site.focus.y)-.09578e-9)<1e-15);
+        if(hydrogens.length!==2) {errors.push(['water geometry',hydrogens.length]);continue;}
+        const h={...hydrogens[0],site};
+        c.place(h,c.middle,z);
+        if(site.atom.symbol!=='H') errors.push('did not change focus');
+        c.place(h,c.middle,c.maxZoom);
+        if(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic!=='proton') errors.push('lost proton');
+        c.place(h,c.middle,scene.maxZoom);
+        if(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic!=='waterH') errors.push('lost hydrogen');
+      }
+    }
+    return errors;
+  });
+  assert.deepEqual(issues,[]);
 });

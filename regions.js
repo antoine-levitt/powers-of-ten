@@ -1,3 +1,14 @@
+// Displacements from a molecular hit to the projected atom centre.
+// Keep the offset in metres and rotate it back through nested placements.
+function atomOffset(x,y,r=.069) {
+  return {x:x*1e-9,y:y*1e-9,r:r*1e-9};
+}
+function rotateHit(hit,{cs,sn}) {
+  if(!hit.offsetAtom) return hit;
+  const {x,y,r}=hit.offsetAtom;
+  return {...hit,offsetAtom:{x:x*cs-y*sn,y:x*sn+y*cs,r}};
+}
+
 // A placement in the parent's coordinates. Child geometry has its own unit
 // (e.g. nm inside a plastid described in µm). Canvas and picking use inverses.
 function placement(x,y,phi=0,unit=1) {

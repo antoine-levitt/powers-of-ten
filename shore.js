@@ -108,7 +108,7 @@ function sandyShore(site,relative,detail) {
     if(px>1.3e-6 && Math.abs(d)<px*1.6) return line;
     if(d>0) {
       if(px<.2e-9) {
-        const hit=water.inspect(p,px<.004e-9 ? 5 : 4,sea,px<=1e-9/160 ? fits : null);
+        const hit=water.inspect(p,px<water.pickPixel ? 5 : 4,sea,px<=1e-9/160 ? fits : null);
         const title=hit.topic==='waterO' ? 'Oxygen in water' : hit.title;
         return {...hit,title,illustration:true};
       }
@@ -337,7 +337,7 @@ function openWater(detail,stage) {
     if(d<=0 && px<air.pickPixel)
       return {...air.inspect(p,4,'Air bubble','bubble'),illustration:true};
     if(d>0 && px<.2e-9)
-      return {...water.inspect(p,px<.004e-9?5:4,sea,px<=1e-9/160?fits:null),illustration:true};
+      return {...water.inspect(p,px<water.pickPixel?5:4,sea,px<=1e-9/160?fits:null),illustration:true};
     if(px<1.1e-6 && Math.abs(d)<1.5*px) return edge;
     if(d>1.5*px) return sea;
     return {...bubble,measure:{axis:{x:1,y:0},start:a.x-p.x-a.r,end:a.x-p.x+a.r,offset:a.y-p.y},

@@ -175,8 +175,8 @@ const atlasIndex=(()=>{
     ['rRNA','Ribosomal RNA',.27,710.9845,163.234,'rrna'],
     ['atomC','Carbon in a nucleosome',.0025,1.1095,-.80639],
     ['atomN','Nitrogen in a nucleosome',.0025,3.3286,-2.4192],
-    ['atomO','Oxygen in a nucleosome',.0025,1.9571,-.13833],
-    ['atomP','Phosphorus · P',.0025,2.6046,-2.3044,'phosphate'],
+    ['atomO','Oxygen in a nucleosome',.0025,2.017745,-.189603],
+    ['atomP','Phosphorus · P',.0025,2.809945,-2.220281,'phosphate'],
     ['atomS','Sulfur · S',.0025,1.022,-1.3662,'sulphur'],
     ['nuclearPore','Nuclear pore',.45,-1533.406,131.76,'pore complex'],
     ['nuclearEnvelope','Nuclear envelope',.45,-1551.286,-121.51],
@@ -221,6 +221,20 @@ const atlasIndex=(()=>{
     id:'leaf',topic,name,terms,enclosing:['atom','electronDensity','atomicNucleus'].includes(topic),
     view:(scene,camera)=>scene.atomic.view(topic,span,camera)
   });
+  // Some bookmarks were sampled on the flank of a sphere. Place
+  // atomic bookmarks at its measured centre, including in rotated hosts.
+  for(const item of entries) {
+    if(!/^(?:atom[A-Z]|water[HO]|cellulose[CO]|pigment|gas[A-Z]|potassium|chloride)/.test(item.topic)) continue;
+    const locate=item.view;
+    item.view=(scene,camera,detail)=>{
+      const result=locate(scene,camera),p=result.target;
+      const hit=scene.inspect(p,scene.stage(1e-12,p));
+      if(hit.topic!==item.topic || !hit.offsetAtom) return result;
+      const {x,y}=hit.offsetAtom;
+      const pixel=detail==='shells'?shellSpan/Math.min(camera.w,camera.h):result.pixel;
+      return {...result,pixel,target:{...p,x:p.x+x,y:p.y+y}};
+    };
+  }
   return entries.sort((a,b)=>a.name.localeCompare(b.name,'en'));
 })();
 

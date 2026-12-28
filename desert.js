@@ -150,7 +150,7 @@ function sandSea(reference,absolute,detail) {
   }
   function crystalHit(p,level,onLand) {
     const {x,y}=location(p),id=grain(x,y,{}).id;
-    const q=frame(p,id),hit=detail.inspect('silicaSteps',q,level,quartz);
+    const q=frame(p,id),hit=rotateHit(detail.inspect('silicaSteps',q,level,quartz),q);
     if(!hit.repeat) return {...hit,illustration:true};
     const {cs,sn}=q,{length,x:u,y:v}=hit.repeat;
     // The full line must lie inside one grain. Check the ends of the

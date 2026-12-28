@@ -46,10 +46,15 @@ The browser remembers this choice.
 
 ## Inside an atom
 
-Zooming into an identifiable atom opens a reference model of that element.
-The atlas centres the model at the selected point. It uses a common isotope
-of a neutral atom, including when the original site was an ion. A gap
-between molecules stops at the molecular drawing.
+Compare [water](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-waterO/shells),
+[quartz](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atomSi/shells)
+and [chlorophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atom).
+As you zoom into a molecule, shell diagrams appear at the projected
+centres of its atoms. The counts at the top describe the highlighted atom
+nearest the centre of the view. Pan to another atom to switch between them.
+The diagrams use common isotopes of neutral atoms, including for ions.
+They omit the effects of bonding. Overlapping atoms whose centres are hidden
+may be omitted.
 
 - The [shell diagram](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atom)
   counts electrons. Ring radii, electron positions and marker sizes are schematic.

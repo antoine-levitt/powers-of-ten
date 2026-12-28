@@ -8,7 +8,7 @@ const materials=(()=>{
       if(level<5) return parent;
       for(let i=sites.length-1;i>=0;i--) {
         const [el,u,v]=sites[i];
-        if(wrap(x-u)**2+wrap(y-v)**2<=.069**2) return chemistry.identify(el,parent);
+        if(wrap(x-u)**2+wrap(y-v)**2<=.069**2) return chemistry.identify(el,parent,atomOffset(wrap(u-x),wrap(v-y)));
       }
       return parent;
     }
@@ -112,7 +112,7 @@ function thylakoidLipids(repeat,sac,membrane) {
     const d=(v-stack.y)*1000+(stack.n-1)*size/2,y=d-size*Math.round(d/size);
     for(let i=sites.length-1;i>=0;i--) {
       const [el,a,b]=sites[i];
-      if((x-a)**2+(y-b)**2<=.069**2) return chemistry.identify(el,host);
+      if((x-a)**2+(y-b)**2<=.069**2) return chemistry.identify(el,host,atomOffset(a-x,b-y));
     }
     return host;
   }

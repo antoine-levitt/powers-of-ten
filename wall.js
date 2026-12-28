@@ -55,7 +55,7 @@ function celluloseModel() {
           hit={title:'Pectin',topic:'pectin'};
           if(level===5) {
             const t=Math.round(u/.46)*.46;
-            hit=chemistry.pick('ADA',u-t,v-curve(f,i,t),{...hit,layers:host.layers});
+            hit=rotateHit(chemistry.pick('ADA',u-t,v-curve(f,i,t),{...hit,layers:host.layers}),f);
           }
         }
         return;
@@ -73,7 +73,8 @@ function celluloseModel() {
           const site=sites[n],x=j*step+site.x;
           const y=curve(f,i,x)+chainOffset(row)+sign*site.y;
           if((u-x)**2+(v-y)**2<=site.r**2)
-            hit={topic:'cellulose'+site.el,title:site.el==='O'?'Oxygen · O':'Carbon · C'};
+            hit=rotateHit({offsetAtom:atomOffset(x-u,y-v,site.r),topic:'cellulose'+site.el,
+              title:site.el==='O'?'Oxygen · O':'Carbon · C'},f);
         }
       }
     });
