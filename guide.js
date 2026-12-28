@@ -3,6 +3,7 @@
 const fieldGuide=(()=>{
   const topics=new Map();
   earthGuide(add);
+  atomGuide(add);
   function add(id,short,more,model,...sources) {
     if(topics.has(id)) throw new Error('Duplicate guide topic '+id);
     topics.set(id,{short,more,model,sources});

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Earth · Powers of Ten</title>
-  <link rel="stylesheet" href="style.css?v=31">
-  <script defer src="camera.js?v=36"></script>
+  <link rel="stylesheet" href="style.css?v=37">
+  <script defer src="camera.js?v=37"></script>
   <script defer src="detail.js?v=30"></script>
-  <script defer src="air.js?v=35"></script>
+  <script defer src="air.js?v=37"></script>
   <script defer src="water.js?v=30"></script>
   <script defer src="sites.js?v=20"></script>
   <script defer src="chemistry.js?v=30"></script>
@@ -39,17 +39,18 @@
   <script defer src="earth.js?v=36"></script>
   <script defer src="globe.js?v=36"></script>
   <script defer src="woodland.js?v=28"></script>
-  <script defer src="epidermis.js?v=36"></script>
-  <script defer src="labels.js?v=31"></script>
+  <script defer src="epidermis.js?v=37"></script>
+  <script defer src="labels.js?v=37"></script>
   <script defer src="forest-guide.js?v=33"></script>
-  <script defer src="guide.js?v=33"></script>
-  <script defer src="search.js?v=33"></script>
-  <script defer src="viewer.js?v=36"></script>
+  <script defer src="atoms.js?v=37"></script>
+  <script defer src="guide.js?v=37"></script>
+  <script defer src="search.js?v=37"></script>
+  <script defer src="viewer.js?v=37"></script>
   <script defer src="continuity.js?v=31"></script>
 </head>
 <body>
   <main id="atlas" inert>
-  <canvas id="view" aria-label="Earth, from space to atoms" tabindex="0"></canvas>
+  <canvas id="view" aria-label="Earth, from space to atomic nuclei" tabindex="0"></canvas>
   <div id="shade"></div>
   <svg id="measure" aria-hidden="true">
     <path id="span-line"/>
@@ -76,6 +77,7 @@
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
   </aside>
+  <div id="atom-key" hidden><strong></strong><span></span><small></small><button>Centre nucleus</button></div>
   <div id="pin" hidden></div>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>
@@ -131,13 +133,15 @@
     </section>
     <section id="guide" hidden>
       <small>Powers of Ten</small>
-      <h2 id="guide-title">From Earth to atoms</h2>
+      <h2 id="guide-title">From Earth to atomic nuclei</h2>
       <p>Imagine enlarging a leaf until a single cell, 30 micrometres across, fills a 10 cm screen. At that scale a 6 cm leaf would be 200 metres long.</p>
       <p>The atlas helps you build a sense of size by following one place across many scales. Each time you zoom in tenfold, you see a tenth of the width and a hundredth of the area.</p>
       <h3>Where does the map end?</h3>
       <p>Satellite images and maps give way to invented landscapes. A tree can stand for a whole forest. Its position, the shapes of its leaves and the cells inside them are examples. You can compare their sizes, but you can’t use the atlas to identify a tree at a particular address.</p>
       <h3>What would a microscope see?</h3>
       <p>Some views combine observations from different instruments and even different species. Colours distinguish materials, and outer layers turn transparent to reveal what lies underneath. Objects that appear to touch in a flat drawing may be separated in depth.</p>
+      <h3>How small is a nucleus?</h3>
+      <p>If a hydrogen atom were about 100 metres wide, its nucleus would be roughly 2 millimetres across. The atlas enlarges the nuclear marker until the nucleus is big enough to draw at scale. Electron rings count electrons. The cloud gives a better sense of where an electron might be detected.</p>
       <p>The notes under <em>In this model</em> explain which measurements the drawings use and what they leave out.</p>
     </section>
   </dialog>

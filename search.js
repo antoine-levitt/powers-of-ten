@@ -217,6 +217,10 @@ const atlasIndex=(()=>{
     ['waterH','Hydrogen in water',.0025,0.2198,-0.608],
     ['waterO','Oxygen in water',.0025,-0.5704,0.05384]
   ]);
+  for(const [topic,name,terms,span] of atomViews) entries.push({
+    id:'leaf',topic,name,terms,enclosing:['atom','electronDensity','atomicNucleus'].includes(topic),
+    view:(scene,camera)=>scene.atomic.view(topic,span,camera)
+  });
   return entries.sort((a,b)=>a.name.localeCompare(b.name,'en'));
 })();
 
@@ -224,21 +228,25 @@ const atlasIndex=(()=>{
 // destinations. Normalise subscripts so a keyboard can enter H2O or O2.
 function setupSearch(open,go) {
   const box=$('#query'), list=$('#matches'), feedback=$('#search-status');
-  const normal=s=>s.toLowerCase().replace(/₂/g,'2').replace(/[^a-z0-9]+/g,' ').trim();
-  const index=atlasIndex.map(item=>({...item,key:normal(item.name),
+  const normal=s=>s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,' ').trim();
+  const index=atlasIndex.map(item=>({...item,key:normal(item.name),aliases:normal(item.terms??'').split(' '),
     text:normal([item.name,item.terms].join(' '))}));
   function update() {
     const query=normal(box.value);
     const words=query.split(' ');
-    const rank=item=>item.key===query ? 0 : item.terms.split(' ').includes(query) ? 1 :
-      item.key.startsWith(query)?2:item.key.includes(query)?3:4;
+    const plural={leaves:'leaf',nuclei:'nucleus',fungi:'fungus',stomata:'stoma',cities:'city'};
+    const rank=item=>item.key===query ? 0 : item.key.split(' ')[0]===query ? 1 : item.key.split(' ').includes(query) ? 2 :
+      item.aliases.includes(query)?3:item.key.startsWith(query)?4:item.key.includes(query)?5:6;
     const matches=query ? index.filter(item=>words.every(w=>item.text.includes(w) ||
+      plural[w] && item.text.includes(plural[w]) ||
       w.length>3 && w.endsWith('s') && item.text.includes(w.slice(0,-1))))
       .sort((a,b)=>rank(a)-rank(b)) : [];
     feedback.textContent=!query?'':matches.length?'':'No matching structures in the atlas.';
     list.replaceChildren(...matches.map(item=>{
       const button=document.createElement('button');
       button.textContent=item.name;
+      if(item.enclosing) button.className='scene';
       button.onclick=()=>go(item.id+'/locate-'+item.topic);
       return button;
     }));
@@ -247,14 +255,14 @@ function setupSearch(open,go) {
   box.oninput=update;
   box.onkeydown=e=>{
     if(e.isComposing) return;
-    if(e.key==='ArrowDown' || e.key==='Enter') {
+    if(e.key==='ArrowDown' || e.key==='ArrowUp' || e.key==='Enter') {
       e.preventDefault();
       if(e.key==='Enter') list.firstElementChild?.click();
-      else list.firstElementChild?.focus();
+      else (e.key==='ArrowUp'?list.lastElementChild:list.firstElementChild)?.focus();
     }
   };
   list.onkeydown=e=>{
-    if(e.key==='ArrowDown') e.target.nextElementSibling?.focus();
+    if(e.key==='ArrowDown') (e.target.nextElementSibling || box).focus();
     else if(e.key==='ArrowUp') (e.target.previousElementSibling || box).focus();
     else return;
     e.preventDefault();

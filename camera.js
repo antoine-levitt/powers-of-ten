@@ -4,7 +4,7 @@ class Camera {
     this.scene = scene;
     // A view owns its navigation state. Search previews never change
     // the local origin or projection of another camera.
-    this.navigation=scene.navigation?.();
+    this.navigation=scene.navigation?.(this);
     this.z = 0;
   }
   resize(w, h) {
@@ -20,6 +20,7 @@ class Camera {
     if(wide) this.z=this.minZoom;
     else if(span) this.z=Math.max(this.minZoom,Math.min(this.maxZoom,Math.log10(this.base*Math.min(w,h)/span)));
     if (!this.centre) this.centre = this.home;
+    this.navigation?.resize?.(this.centre);
   }
   get home() {
     const {width, height, focus} = this.scene;
@@ -35,7 +36,7 @@ class Camera {
   get forestZoom() {
     return this.scene.woodland ? Math.log10(this.base/this.scene.woodland(this.w,this.h)) : this.minZoom;
   }
-  get maxZoom() { return this.scene.maxZoom ?? 3; }
+  get maxZoom() { return this.navigation?.maxZoom?.() ?? this.scene.maxZoom ?? 3; }
   get pixel() { return this.base * 10 ** -this.z; }
   get middle() { return {x:this.w / 2, y:this.h / 2}; }
   world({x,y}) {
@@ -58,6 +59,7 @@ class Camera {
   }
   // Put a fixed world point under the current pointer or pinch midpoint.
   place(anchor, pointer, z) {
+    z=this.navigation?.limit?.(anchor,z) ?? z;
     this.z = Math.max(this.minZoom, Math.min(this.maxZoom, z));
     const dx=(pointer.x-this.w/2)*this.pixel,dy=(pointer.y-this.h/2)*this.pixel;
     if(this.navigation) {

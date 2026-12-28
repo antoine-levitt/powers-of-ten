@@ -33,7 +33,7 @@ async function loadImage(src,signal) {
 }
 const specimens = {
   leaf: {
-    label:'Earth, from space to atoms',
+    label:'Earth, from space to atomic nuclei',
     async make(signal,landmark) {
       // The blade still supplies the silhouette and vein mask. Forest
       // backgrounds have no bearing on the globe or other materials.
@@ -42,7 +42,7 @@ const specimens = {
         loadImage('blade.webp',signal),loadImage('epidermis-preview.webp',signal),
         loadImage('earth/overview.webp',signal),planet ? [] : loadWoodland(signal)
       ]);
-      return onEarth(forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth),sheet);
+      return withAtoms(onEarth(forestFloor({...makeLeaf(image),maps:{preview,relief:'relief.webp',tissue:'tissue.webp?v=12'}},ground,earth),sheet));
     },
     renderer:leafRenderer
   }
@@ -54,6 +54,7 @@ const specimens = {
 function enclosingScene(camera,sample,previous) {
   const {scene,pixel,centre}=camera;
   const next=scene.context(camera,sample);
+  if(centre.site?.atom || previous?.atomic) return next;
   if(!previous || previous.topic===next.topic) return next;
   const r=.055*pixel*Math.min(camera.w,camera.h);
   let retained=0;
@@ -155,7 +156,7 @@ function start() {
   function lengthLabel(m) {
     m=+m.toPrecision(3);
     const [unit,label] = m>=1000 ? [1000,'km'] : m>=1 ? [1,'m'] : m>=.01 ? [.01,'cm'] : m>=.001 ? [.001,'mm'] :
-      m>=1e-6 ? [1e-6,'µm'] : m>=1e-9 ? [1e-9,'nm'] : [1e-10,'Å'];
+      m>=1e-6 ? [1e-6,'µm'] : m>=1e-9 ? [1e-9,'nm'] : m>=1e-10 ? [1e-10,'Å'] : m>=1e-12 ? [1e-12,'pm'] : [1e-15,'fm'];
     return +(m/unit).toPrecision(3)+' '+label;
   }
   let dpr, selected, frame, animation, lastCentre, context;
@@ -214,9 +215,10 @@ function start() {
       render(viewport,dpr,moving,trace);
       lastCentre = camera.centre;
     }
-    const remaining=camera.maxZoom-camera.z;
+    const atMolecule=Math.abs(camera.z-scene.maxZoom)<.001;
+    const remaining=nextStop()-camera.z;
     $('#closer').hidden = remaining<=.001;
-    $('#closer').firstChild.textContent = remaining<1 ? 'Zoom in ' : 'Zoom in 10× ';
+    $('#closer').firstChild.textContent = atMolecule?'Explore atom ':remaining<.999 ? 'Zoom in ' : 'Zoom in 10× ';
     if(selected && selected.site!==camera.centre.site && scene.globe)
       selected=scene.globe.relative(selected,camera.centre.site);
     const level=scene.stage?.(camera.pixel,selected ?? camera.centre) ?? 0;
@@ -225,6 +227,7 @@ function start() {
       describe(level);
       if (wasTracing && availableTrace?.stop) setTrace(availableTrace);
     }
+    if(atMolecule && !Object.hasOwn(isotopes,atomSymbol(inspectedDetail??{}))) $('#closer').hidden=true;
     ruler();
     if (selected) {
       const {x,y} = camera.screen(selected);
@@ -247,6 +250,21 @@ function start() {
     // A pin can be anywhere, including outside the enclosing scene.
     // Always use the actual centre for the scene name.
     const centre=camera.centre;
+    const atom=centre.site?.atom,key=$('#atom-key');
+    key.hidden=!atom;
+    if(atom) {
+      const topic=atomicPhase(centre.site,camera.pixel),nuclear=topic==='atomicNucleus';
+      const phase=nuclear?'Nucleus':topic==='atom'?'Shell model':'Electron density';
+      const counts=atom.Z+' p⁺ · '+(atom.A-atom.Z)+' n'+(nuclear?'':' · '+atom.Z+' e⁻');
+      const scale=atom.radius/camera.pixel;
+      const note=topic==='atom'?'Neutral atom · nucleus enlarged':
+        nuclear?'Nuclear diameter ≈ '+lengthLabel(2*atom.radius):
+        'Nucleus ≈ '+lengthLabel(2*atom.radius)+(scale<5?' · marker enlarged '+(+(5/scale).toPrecision(2)).toLocaleString('en')+'×':' · to scale');
+      key.querySelector('small').textContent=note;
+      key.querySelector('strong').textContent=atom.name+' · '+phase;
+      key.querySelector('span').textContent=counts;
+      key.querySelector('button').hidden=Math.hypot(centre.x,centre.y)<camera.pixel*centre.site.short*.22;
+    }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
     const trail=sceneTrail(scene,context,sample);
@@ -278,6 +296,7 @@ function start() {
     availableTrace = null;
     $('#read-more').onclick = null;
     setTrace(null);
+    selectedLabel?.group.classList.remove('selected');
     selectedLabel = selected = inspectedDetail = null;
     showMeasure();
     $('#inspect').hidden = $('#pin').hidden = true;
@@ -287,7 +306,9 @@ function start() {
     if(!label && scene.globe && distance(point,camera.middle)*camera.pixel>scene.globe.R)
       return clearPoint();
     selected = label?.point ?? camera.world(point);
+    selectedLabel?.group.classList.remove('selected');
     selectedLabel=label;
+    selectedLabel?.group.classList.add('selected');
     const avoid=label ? label.left+label.rect.getBoundingClientRect().width/2 : camera.screen(selected).x;
     inspector.classList.toggle('right',avoid<camera.w/2);
     inspector.hidden=!open;
@@ -325,11 +346,16 @@ function start() {
     setTrace(null);
     const [unit,label]=scene.width<.001 ? [1e-6,'µm'] : [1e-3,'mm'];
     const places=Math.max(2,Math.ceil(Math.log10(unit/camera.pixel)));
-    if(scene.globe && level<=-5) {
+    const element=isotopes[atomSymbol(result)];
+    if(selected.site?.atom) $('#position').textContent=result.observation;
+    else if(element) $('#position').textContent=element[0]+' · atomic number '+element[2].reduce((n,k)=>n+k);
+    else if(result.measure && result.observation) $('#position').textContent=result.observation;
+    else if(scene.globe && level<=-5) {
       const {lat,lon}=scene.globe.angles(scene.globe.absolute(selected));
       const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
       $('#position').textContent=result.illustration?(result.observation ?? 'Illustrative sample'):angle(lat,'N','S')+'  '+angle(lon,'E','W');
-    } else $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
+    } else if(places>5) $('#position').textContent='Molecular scale';
+    else $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
     $('#material').textContent = result.title;
     $('#todo').hidden=!result.todo;
     $('#todo span').textContent=result.todo?.note ?? '';
@@ -353,6 +379,7 @@ function start() {
     const target = home ? (wideHome==='earth'?scene.globe.origin:camera.home) : anchor;
     function move(t) {
       const next = from+(to-from)*t;
+      if(home && fixed.site?.atom && next>scene.maxZoom) return camera.place(fixed,pointer,next);
       const progress = home && from-to>.01 ? (10**(-next)-10**(-from))/(10**(-to)-10**(-from)) : t;
       if(t===1 && home) return camera.place(target,pointer,to);
       camera.place({site:anchor.site,x:anchor.x+(target.x-anchor.x)*progress,y:anchor.y+(target.y-anchor.y)*progress},pointer,next);
@@ -378,12 +405,28 @@ function start() {
     const goal=wideHome==='earth' ? camera.minZoom : wideHome ? camera.forestZoom : 0;
     zoom(goal,camera.middle,480+Math.max(0,Math.abs(camera.z-goal)-3)*115,true);
   }
-  const step = direction => zoom((animation?.goal ?? camera.z)+direction*Math.log10(2));
+  function step(direction) {
+    const z=animation?.goal ?? camera.z,goal=z+direction*Math.log10(2);
+    zoom(direction>0 && z<scene.maxZoom-1e-8 ? Math.min(scene.maxZoom,goal) : goal);
+  }
+  $('#atom-key button').onclick=()=>{
+    interrupt();
+    clearPoint();
+    camera.place({x:0,y:0,site:camera.centre.site},camera.middle,camera.z);
+    redraw();
+  };
   $('#home').onclick = reset;
   $('#inspect .close').onclick = clearPoint;
+  // Stop at the molecule and shell diagram before the larger jumps.
+  function nextStop() {
+    if(camera.z<scene.maxZoom-.001) return scene.maxZoom;
+    const shell=Math.log10(camera.base*Math.min(camera.w,camera.h)/shellSpan);
+    if(camera.z<shell-.001) return shell;
+    return camera.maxZoom;
+  }
   $('#closer').onclick = () => {
     if(compact.matches) inspector.hidden=true;
-    const distance=Math.min(1,camera.maxZoom-camera.z);
+    const distance=Math.min(1,nextStop()-camera.z);
     zoom(camera.z+distance,undefined,620*distance);
   };
   const pos = e => ({x:e.clientX,y:e.clientY});
@@ -393,6 +436,10 @@ function start() {
     if(!scene.globe) return p;
     const r=distance(p,camera.middle);
     if(r*camera.pixel>scene.globe.R) return camera.middle;
+    if(camera.centre.site?.atom) {
+      const centre=camera.screen({site:camera.centre.site,x:0,y:0});
+      if(distance(p,centre)<(compact.matches?32:18)) return centre;
+    }
     if(r<(compact.matches?25:14))
       return camera.middle;
     return p;
@@ -580,7 +627,10 @@ function start() {
         animation=null;
       } else {
         camera.place(anchor,pointer,goal-left);
-        redraw();
+        // A gap between molecules has no finer representation. Do not
+        // keep easing towards an unreachable target after hitting it.
+        if(camera.z<goal-left-1e-8) animation=null;
+        else redraw();
       }
     };
     animation.goal=goal;
@@ -636,7 +686,11 @@ function start() {
   });
   $('#help').onclick=()=>openGuide('guide');
   $('dialog .close').onclick = () => dialog.close();
-  dialog.onclick = e => { if (e.target===dialog) dialog.close(); };
+  dialog.onclick = e => {
+    if(e.target!==dialog) return;
+    const b=dialog.getBoundingClientRect();
+    if(e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom) dialog.close();
+  };
   $('#full').hidden = !document.fullscreenEnabled;
   $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   window.addEventListener('keydown',e => {

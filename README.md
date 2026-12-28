@@ -4,7 +4,8 @@
 
 The atlas opens over Fontainebleau, south of Paris. Zoom at the centre
 or press **+** repeatedly to follow a single point from Earth to the
-magnesium atom in a chlorophyll molecule. Drag the globe to explore.
+magnesium in a chlorophyll molecule, then keep going to its nucleus.
+Drag the globe to explore.
 Try a [sandy shore](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-shore), the
 [open sea](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-sea),
 [desert](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-desert),
@@ -40,6 +41,22 @@ the screen. New captions fade in over 320 ms. Reduced motion disables the fades.
 Small or crowded features may be omitted. The **?** panel explains how to interpret the illustrations.
 Select **Unfinished detail** above the ruler to toggle the checkerboard.
 The browser remembers this choice.
+
+## Inside an atom
+
+Zooming into an identifiable atom opens a reference model of that element.
+The atlas centres the model at the selected point. It uses a common isotope
+of a neutral atom, including when the original site was an ion. A gap
+between molecules stops at the molecular drawing.
+
+- The [shell diagram](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atom)
+  counts electrons. Ring radii, electron positions and marker sizes are schematic.
+- The [electron density](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-electronDensity)
+  uses a spherical ground-state profile for hydrogen and approximate screened
+  shells for the other elements. Contrast adjusts as the view narrows.
+- The [nucleus](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-atomicNucleus)
+  uses an estimated radius. Particles are packed into a flat diagram so each
+  proton and neutron can be counted. One picometre equals 1,000 femtometres.
 
 ## Running locally
 

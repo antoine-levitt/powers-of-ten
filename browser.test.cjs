@@ -17,7 +17,7 @@ async function inspectPoint(page) {
 // Measure the rendered scale independently of the gesture that set it.
 const readZoom=page=>page.evaluate(()=>{
   const [length,unit]=document.querySelector('#ruler span').textContent.split(' ');
-  const metres=length*{km:1000,m:1,cm:.01,mm:.001,'µm':1e-6,nm:1e-9,'Å':1e-10}[unit];
+  const metres=length*{km:1000,m:1,cm:.01,mm:.001,'µm':1e-6,nm:1e-9,'Å':1e-10,pm:1e-12,fm:1e-15}[unit];
   const pixels=parseFloat(document.querySelector('#ruler div').style.width);
   const scene=specimens.leaf.scene;
   const camera=new Camera(scene);
@@ -467,7 +467,7 @@ test('mitochondrial zoom stays local through the matrix, a fold and the envelope
     return cases.map(o=>{
       const at=(u,v)=>{
         const p=o.world(u,v),target=world(p.x,p.y);
-        camera.place(target,camera.middle,camera.maxZoom);
+        camera.place(target,camera.middle,camera.scene.maxZoom);
         largest=0;
         draw.drawTo(ctx,{...camera.viewport,hideCoverage:true},1);
         const rgb=Array.from(ctx.getImageData(195,422,1,1).data).slice(0,3);
@@ -555,7 +555,7 @@ test('local wall queries agree with full paths and deep views skip huge strokes'
       stroke.apply(this,args);
     };
     for(const id of ['nucleus','wall']) {
-      camera.place(scene.views[id]().target,camera.middle,camera.maxZoom);
+      camera.place(scene.views[id]().target,camera.middle,camera.scene.maxZoom);
       draw.drawTo(g,camera.viewport,1);
       g.getImageData(195,422,1,1);
     }
@@ -876,7 +876,7 @@ test('leaf search anchors can reach atomic scale, including the two membrane ban
     const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
     for(const a of atlasIndex.filter(a=>a.id==='leaf')) {
       const {target}=a.view(scene,camera);
-      camera.place(target,camera.middle,camera.maxZoom);
+      camera.place(target,camera.middle,camera.scene.maxZoom);
       const hit=scene.inspect(camera.centre,scene.stage(camera.pixel,camera.centre));
       if(!fieldGuide.has(hit.topic) || hit.todo)
         errors.push([a.topic,hit.topic]);
@@ -1260,21 +1260,22 @@ test('Earth zooms through the woodland to magnesium and back without losing the 
   assert.ok(await caption.isVisible());
   await page.tap('#inspect .close');
   const frames=await page.evaluate(async()=>{
-    const names=[];
+    const names=[],points=[];
     for(const key of ['+','-']) {
-      for(let i=0;i<60;i++) {
+      for(let i=0;i<75;i++) {
         window.dispatchEvent(new KeyboardEvent('keydown',{key}));
         await new Promise(requestAnimationFrame);
         names.push(document.querySelector('#stage span').textContent);
+        points.push(document.querySelector('#point').title);
       }
-      names.push(document.querySelector('#point').title);
     }
-    return names;
+    return {names,points};
   });
-  for(const name of ['Europe','France','Paris Basin','Forest of Fontainebleau','Forest canopy','Woodland clearing','Forest floor','Chlorophyll a'])
-    assert.ok(frames.indexOf(name)>=0 && frames.indexOf(name)<60 && frames.lastIndexOf(name)>60,name+' missing on round trip');
-  assert.equal(frames[60],'Magnesium · Mg');
-  assert.equal(frames[120],'Earth');
+  for(const name of ['Europe','France','Paris Basin','Forest of Fontainebleau','Forest canopy','Woodland clearing','Forest floor','Chlorophyll a','Magnesium-24 atom','Electron density','Atomic nucleus'])
+    assert.ok(frames.names.indexOf(name)>=0 && frames.names.indexOf(name)<75 && frames.names.lastIndexOf(name)>75,name+' missing on round trip');
+  assert.ok(frames.points.includes('Magnesium · Mg'));
+  assert.equal(frames.points[74],'Proton');
+  assert.equal(frames.names.at(-1),'Earth');
   assert.equal(await readZoom(page),start);
   assert.deepEqual(errors,[]);
 });
@@ -1305,8 +1306,8 @@ test('arbitrary world positions keep their material, atomic precision and return
       const centre=g.position(lon,lat);
       c.place(centre,c.middle,c.minZoom);
       const zoom=z=>c.place(c.world(c.middle),c.middle,z);
-      for(let z=c.minZoom;z<c.maxZoom;z+=.29) zoom(z);
-      zoom(c.maxZoom);
+      for(let z=c.minZoom;z<c.scene.maxZoom;z+=.29) zoom(z);
+      zoom(c.scene.maxZoom);
       const {x,y,site}=c.centre;
       const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
       if(site?.kind!==kind || hit.topic!==atom) failures.push([lon,lat,site?.kind,hit.topic]);
@@ -1317,8 +1318,8 @@ test('arbitrary world positions keep their material, atomic precision and return
       c.place(p,pointer,c.z-.5);
       const q=c.screen(p);
       if(Math.hypot(q.x-pointer.x,q.y-pointer.y)>.001) failures.push([lon,lat,'anchor']);
-      c.place({x,y,site},c.middle,c.maxZoom);
-      for(let z=c.maxZoom;z>c.minZoom;z-=.29) zoom(z);
+      c.place({x,y,site},c.middle,c.scene.maxZoom);
+      for(let z=c.scene.maxZoom;z>c.minZoom;z-=.29) zoom(z);
       zoom(c.minZoom);
       if(c.centre.site || Math.hypot(c.centre.x-centre.x,c.centre.y-centre.y)>.0001)
         failures.push([lon,lat,'drift']);
@@ -1330,13 +1331,21 @@ test('arbitrary world positions keep their material, atomic precision and return
                                   ['desert','Desert','Silicon · Si'],['woodland','Forest','Magnesium · Mg']]) {
     await page.evaluate(key=>location.hash='leaf/locate-'+key,topic);
     await page.waitForFunction(title=>document.querySelector('#stage span').textContent===title,title);
-    await page.evaluate(()=>{
-      for(let i=0;i<56;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
-    });
+    const steps=Math.ceil((8.1-await readZoom(page))/Math.log10(2));
+    await page.evaluate(steps=>{
+      for(let i=0;i<steps;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
+    },steps);
     await page.waitForFunction(atom=>document.querySelector('#point').title===atom,atom);
     await inspectPoint(page);
     assert.equal(await page.textContent('#material'),atom);
-    await page.tap('#inspect .close');
+    await page.tap('#closer');
+    await page.waitForSelector('#atom-key');
+    assert.match(await page.textContent('#atom-key strong'),/Shell model/);
+    await page.evaluate(()=>{
+      for(let i=0;i<20;i++) window.dispatchEvent(new KeyboardEvent('keydown',{key:'+'}));
+    });
+    await page.waitForSelector('#stage span:text-is("Atomic nucleus")');
+    assert.match(await page.textContent('#ruler span'),/ fm$/);
     await page.tap('#home');
     await page.waitForSelector('#stage span:text-is("Earth")');
   }
@@ -1394,7 +1403,7 @@ test('procedural desert measurements survive zoom and the grain projection agree
     for(const x of [0,.00036,-.00084]) {
       camera.place(origin,camera.middle,z(.000009));
       const p={...camera.centre,x:camera.centre.x+x};
-      camera.place(p,camera.middle,camera.maxZoom);
+      camera.place(p,camera.middle,camera.scene.maxZoom);
       const q=scene.globe.dunes.crystalPoint(p);
       angles.push(q.sn);
       draw.drawTo(ctx,camera.viewport,1);
@@ -1508,7 +1517,7 @@ test('rotated tree leaves retain their length and cellular coordinates down to m
       c.place(c.centre,c.middle,Math.log10(c.base/16e-9));
       const cell=hit().organelle;
       draw.drawTo(g,c.viewport,1);
-      c.place(c.centre,c.middle,c.maxZoom);
+      c.place(c.centre,c.middle,c.scene.maxZoom);
       draw.drawTo(g,c.viewport,1);
       const [r,,b]=g.getImageData(c.middle.x,c.middle.y+26,1,1).data;
       results.push({delta,cell,topic:hit().topic,gold:r-b});
@@ -1583,7 +1592,7 @@ test('one landscape contains fields, forest and town with fixed positions throug
     for(const key of ['farm','snow']) {
       const {target,pixel}=atlasIndex.find(e=>e.topic===key).view(scene,c);
       zoom(target,pixel);
-      for(const px of [.3,.01,.001,.00001,1e-10,1e-12]) {
+      for(const px of [.3,.01,.001,.00001,1e-10,c.base*10**-scene.maxZoom]) {
         zoom(c.centre,px);
         draw.drawTo(g,c.viewport,1);
       }
@@ -1719,7 +1728,7 @@ test('neighbouring plants survive pans, an overview detour and zooms into leaf t
         const cell=at(point,.85e-6),trail=sceneTrail(scene,scene.context(c,cell),cell);
         if(!trail.includes('Farmland') || trail.includes('Forest floor')) throw Error('lost crop origin '+trail);
       }
-      const atom=at(point,1e-12);
+      const atom=at(point,c.base*10**-scene.maxZoom);
       const world=g.absolute(point);
       at(target,.06);
       at(world,.00018);
@@ -1760,10 +1769,11 @@ test('ocean and city preserve the chosen surface through the molecular view',
     const diameter=left.measure.end-left.measure.start;
     const edge=zoom(c.centre,1e-7);
     const particle=at(c.world({x:450,y:390}));
-    const oxygen=zoom(c.centre,1e-12);
+    const moleculePixel=c.base*10**-scene.maxZoom;
+    const oxygen=zoom(c.centre,moleculePixel);
     const gas=at(c.world({x:20,y:10}));
     const city=[zoom(target('city'),.008)];
-    for(const px of [.00012,5e-6,1e-12]) city.push(zoom(c.centre,px));
+    for(const px of [.00012,5e-6,moleculePixel]) city.push(zoom(c.centre,px));
     // A repeat boundary used to leave a strip of unresolved material.
     const row=g.getImageData(0,210,580,1).data;
     const margins=[0,480].map(x=>new Set(Array.from({length:100},(_,i)=>row[(x+i)*4])).size);
@@ -1804,4 +1814,53 @@ test('chromatin returns to the same wide view after individual cores resolve',
     return {visible:before.some(v=>v>0),stable:before.every((v,i)=>v===after[i])};
   });
   assert.deepEqual(result,{visible:true,stable:true});
+});
+
+test('atomic frames keep an off-centre anchor, resolve labels and return to the same material',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(atlasURL+'#leaf/locate-atom');
+  await page.waitForSelector('#atom-key');
+  const issues=await page.evaluate(()=>{
+    const {scene}=specimens.leaf,issues=[];
+    for(const [topic,symbol] of Object.entries({pigmentMg:'Mg',celluloseC:'C',celluloseO:'O',waterH:'H',
+      waterO:'O',atomFe:'Fe',atomSi:'Si',atomS:'S',atomP:'P',atomN:'N',gasAr:'Ar',chloride:'Cl',potassium:'K'})) {
+      const c=new Camera(scene); c.resize(390,844);
+      const target=atlasIndex.find(e=>e.topic===topic).view(scene,c).target;
+      const pointer={x:170,y:471};
+      c.place(target,pointer,scene.maxZoom);
+      const sample=()=>scene.inspect(c.world(pointer),scene.stage(c.pixel,c.centre)).topic;
+      const before=sample();
+      c.place(c.world(pointer),pointer,scene.maxZoom+.2);
+      if(c.centre.site?.atom?.symbol!==symbol) {issues.push([topic,before,c.centre.site?.atom?.symbol]);continue;}
+      const fixed=c.world(pointer);
+      c.place(fixed,pointer,c.maxZoom);
+      const q=c.screen(fixed);
+      if(Math.hypot(q.x-pointer.x,q.y-pointer.y)>.01) issues.push([topic,'drift']);
+      if(!['proton','neutron'].includes(sample())) issues.push([topic,'core']);
+      c.resize(844,390);
+      c.place(fixed,pointer,scene.maxZoom);
+      if(c.centre.site?.atom || sample()!==before) issues.push([topic,'return']);
+    }
+    return issues;
+  });
+  assert.deepEqual(issues,[]);
+  await page.waitForSelector('#labels.visible text:text-is("Electron")');
+  await page.evaluate(()=>location.hash='leaf/locate-atomicNucleus');
+  await page.waitForSelector('#labels.visible text:text-is("Neutron")');
+  await page.tap('#stage');
+  assert.match(await page.textContent('#simplification'),/femtometre/);
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>location.hash='leaf/locate-electron');
+  await page.waitForSelector('#atom-key button');
+  await page.tap('#atom-key button');
+  await page.waitForSelector('#atom-key button',{state:'hidden'});
+  await page.keyboard.press('+');
+  await page.waitForSelector('#stage span:text-is("Electron density")');
+  assert.deepEqual(errors,[]);
 });

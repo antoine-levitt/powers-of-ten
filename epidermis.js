@@ -631,6 +631,7 @@ function leafRenderer(canvas,scene,invalidate) {
   }
   let litter;
   function draw(ctx,viewport,dpr,trace,moving) {
+    if(viewport.site?.atom) return scene.atomic.paint(ctx,viewport,dpr,moving,draw);
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
     const material=viewport.site && (viewport.site.habitat || viewport.site.kind!=='wood');
     if(ground && !scene.floor.image && !material && pixel<.12 &&
@@ -749,7 +750,7 @@ function leafRenderer(canvas,scene,invalidate) {
     }
     return 420000;
   }
-  const render=interactiveRenderer(canvas,draw,v=>v.pixel<9e-6 || usesRaster(v),{reuse:true,budget});
+  const render=interactiveRenderer(canvas,draw,v=>!v.site?.atom && (v.pixel<9e-6 || usesRaster(v)),{reuse:true,budget});
   const cancel=render.cancel;
   render.cancel=()=>{
     cancel();

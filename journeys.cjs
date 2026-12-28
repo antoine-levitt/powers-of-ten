@@ -9,6 +9,8 @@ if(!out || base && path.resolve(out)===path.resolve(base))
   throw Error('Usage: node journeys.cjs OUTPUT [REFERENCE|-] [ROUTE ...]');
 // Metres per CSS pixel. Arrays pan by a fraction of the viewport.
 const routes={
+  magnesium:['pigmentMg',2.5e-12,6.8e-13,1.5e-13,2e-15,4e-17,1e-12],
+  hydrogen:['waterH',2.5e-12,6.8e-13,1.5e-13,2e-15,8e-18,1e-12],
   earth:['earth',35000,120,1,.002,.00015,1e-6,1.4e-7,1.8e-9,1e-12],
   farm:['farm',39,.12,.0062,.0007,.00003,1e-7,1e-12],
   grove:['woodland',2,.009,.001,.012,[.8,-.05],.001,.00002,1e-8],

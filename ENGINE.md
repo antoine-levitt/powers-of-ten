@@ -146,6 +146,19 @@ An irregular outline can be split into several such bands. The harder
 case still to test is a translucent third material that obscures part of
 a boundary. Which layer should the inspector select?
 
+## Below the molecular drawing
+
+The Earth scene keeps its molecular limit in `scene.maxZoom`. The interactive
+camera asks its navigation model for a deeper limit. At the boundary,
+`withAtoms` in `atoms.js` resolves the material under the gesture anchor
+once. A recognised element opens a local frame in metres with that point as
+its origin. The original site and coordinates stay on the frame for the
+return trip. The parent renderer only draws at its own supported scale.
+
+Particle counts, hit targets and drawing positions share one reference
+model per entry. Use the `magnesium` and `hydrogen` comparison routes to
+check both directions, including the special case of a one-proton nucleus.
+
 ## Comparing two builds
 
 Use the Chrome and Playwright setup in [the README](README.md).
