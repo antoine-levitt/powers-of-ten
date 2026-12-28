@@ -8,6 +8,13 @@ function refinement(resolution,start,end) {
   return t*t*(3-2*t);
 }
 
+// Begin resolving a pattern just before its characteristic spacing
+// reaches one CSS pixel. It replaces the coarser layer by two pixels.
+// A low-resolution gesture preview should not change which objects exist.
+function detailOpacity(spacing,pixel) {
+  return refinement(spacing/pixel,.55,1.9);
+}
+
 // A scratch surface may be rotated when it is composited. Chemical
 // symbols stay upright through both that rotation and local transforms.
 const surfaceAngle=new WeakMap();
@@ -39,7 +46,8 @@ function filteredImage(image,minimum=4) {
   const levels=[image];
   return width=>{
     let level=0;
-    while(levels[level].width>width*1.5 && levels[level].width>=2*minimum) {
+    // Never enlarge a reduced image when the next sharper level exists.
+    while(Math.floor(levels[level].width/2)>=Math.max(width,minimum)) {
       if(!levels[level+1]) {
         const source=levels[level];
         const half=document.createElement('canvas');

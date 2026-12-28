@@ -101,7 +101,7 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
 
   // Nested surface steps and dissolution pits on a representative
   // crystal face. Shading describes relief, not different minerals.
-  for(const iron of [false,true]) tile(iron?'ironSteps':'silicaSteps',1,.065,7,({size,c,zone})=>{
+  for(const iron of [false,true]) tile(iron?'ironSteps':'silicaSteps',1,.065,7,({size,c,zone,fill,stroke})=>{
     const relief=[];
     const tint=iron?'#854933':'#3e6e82',light=iron?'#ed9a65':'#91c5c7';
     zone('steps',iron?'iron':'silicon');
@@ -124,17 +124,11 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
         }
       }
     }
-    function draw(ctx) {
-      ctx.fillStyle=tint;ctx.fillRect(-.01,-.01,size+.02,size+.02);
-      ctx.lineJoin='round';
-      for(const {p,pit,light} of relief) {
-        if(pit) {ctx.fillStyle='#193a5340';ctx.fill(p);}
-        else {ctx.strokeStyle='#19304155';ctx.lineWidth=.035;ctx.stroke(p);}
-        ctx.strokeStyle=light;ctx.lineWidth=.016;ctx.stroke(p);
-      }
+    c.fillStyle=tint;c.fillRect(-.01,-.01,size+.02,size+.02);
+    for(const {p,pit,light} of relief) {
+      if(pit) {fill(p,'#193a5340');stroke(p,'#19304155',.035);}
+      stroke(p,light,.016);
     }
-    draw(c);
-    return draw;
   },1024);
 
   // Reveal the grains around ten pixels per grain spacing. The fine
@@ -210,19 +204,46 @@ function forestGeology({tile,polygon,oval,tau,random,threads}) {
     stroke(body,'#ffe7a7ac',.043);
     zone('bacterium','water');
     const rand=random(706);
-    // A folded ribbon represents DNA bundles in projection. Keep the
-    // drawing and the hit region on the same curved path.
+    // Sweep each bundle perpendicular to its centreline. Offsetting in
+    // just one direction pinched the ribbon shut on every turn and gave
+    // crossing bundles opposite winding in the combined picking path.
+    const count=128;
     for(let i=0;i<26;i++) {
       const centre=1.1+.008*(i-12.5),phase=rand()*tau;
       const pts=[];
-      for(let j=0;j<=96;j++) {
-        const a=tau*j/96;
-        const x=1.1+(.58+.048*Math.cos(5*a+phase))*Math.cos(a);
-        const y=centre+.088*Math.sin(a)+.045*Math.sin(10*a+phase);
-        pts.push([x,y]);
+      for(let j=0;j<count;j++) {
+        const a=tau*j/count,cs=Math.cos(a),sn=Math.sin(a);
+        const r=.58+.048*Math.cos(5*a+phase),dr=-.24*Math.sin(5*a+phase);
+        const dx=dr*cs-r*sn,dy=.088*cs+.45*Math.cos(10*a+phase);
+        const m=1/Math.hypot(dx,dy);
+        pts.push({x:1.1+r*cs,y:centre+.088*sn+.045*Math.sin(10*a+phase),u:-dy*m,v:dx*m});
       }
-      const p=polygon([...pts.map(([x,y])=>[x,y-.006]),...pts.reverse().map(([x,y])=>[x,y+.006])]);
-      fill(p,i%2?'#235582cc':'#377c9ac4');stroke(p,'#9bdef0a1',.0014);
+      function strand(path,d,sign=1) {
+        const point=j=>{
+          const index=(2*count+sign*j)%count;
+          const {x,y,u,v}=pts[index];
+          const offset=Math.abs(d)>.004?d:d+.00038*Math.sin(13*tau*index/count+phase+900*d);
+          return [x+offset*u,y+offset*v];
+        };
+        let [x,y]=point(0);
+        for(let j=1;j<=count+1;j++) {
+          const [a,b]=point(j);
+          if(j===1) path.moveTo((x+a)/2,(y+b)/2);
+          else path.quadraticCurveTo(x,y,(x+a)/2,(y+b)/2);
+          x=a;y=b;
+        }
+        path.closePath();
+      }
+      const p=new Path2D();
+      strand(p,-.0048);strand(p,.0048,-1);
+      fill(p,i%2?'#25507a':'#286d8b');
+      stroke(p,'#92dcedaa',.00055,.0009);
+      const lines=new Path2D(),glints=new Path2D();
+      for(const d of [-.003,0,.003]) {
+        strand(lines,d);strand(glints,d-.00052);
+      }
+      stroke(lines,i%2?'#4587b7':'#4d9bb4',.0021,.00072);
+      stroke(glints,'#9bdef0',.00055,.0004);
       zone('nucleoid','nucleoid',p);
     }
     for(let i=0;i<870;i++) {

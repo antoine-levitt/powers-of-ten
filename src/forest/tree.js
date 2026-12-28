@@ -342,14 +342,16 @@ function youngTree(site,relative,leaf,mode='tree') {
   }
 
   let overview,transitionLayer;
+  const groundSamples=1024;
+  const crownSamples=crop?128:896,crownSpan=crop ? .144 : 2.56;
   // At crown scale most leaves are only a few pixels wide. Composite
   // them once, then pan and zoom the whole crown as a single drawing.
   function crownImage(list) {
     const entry=crowns.get(list);
     if(entry.image) return entry.image;
     const c=document.createElement('canvas'),g=c.getContext('2d');
-    const n=c.width=c.height=crop?128:896;
-    const centre=crop?stalk:{x:0,y:.15},span=crop ? .144 : 2.56;
+    const n=c.width=c.height=crownSamples;
+    const centre=crop?stalk:{x:0,y:.15},span=crownSpan;
     for(const o of list) drawItem(g,o,centre,n/span,n,n,0,0);
     const mask=document.createElement('canvas'),m=mask.getContext('2d');
     mask.width=mask.height=n/2;
@@ -368,7 +370,9 @@ function youngTree(site,relative,leaf,mode='tree') {
       c.restore();
     }
     const offset=crop ? .005+far*.007 : .014+far*.027;
-    const cached=crop ? refinement(step,.001,.00155) : refinement(step,.0016,.00245);
+    // Refine from the actual texel pitch, including high-density displays.
+    const pitch=crownSpan/crownSamples;
+    const cached=refinement(step,pitch*.9,pitch*1.35);
     // Interpolate complete composites. Fading the blades individually
     // would expose the hidden branches and darken overlapping shadows.
     if(cached>0 && cached<1) {
@@ -407,10 +411,19 @@ function youngTree(site,relative,leaf,mode='tree') {
     c.resetTransform();
   }
   function groundLayer(c,p,k,pixel,w,h,real,far) {
-    const paper=groundPattern(),pattern=c.createPattern(paper,'repeat');
-    const size=period*k/paper.width;
-    pattern.setTransform(new DOMMatrix([size,0,0,size,w/2-(p.x%period)*k,h/2-(p.y%period)*k]));
-    c.resetTransform();c.fillStyle=pattern;c.fillRect(0,0,w,h);
+    c.resetTransform();
+    // Two sizes of soil crumb bridge the gap from the centimetre-scale
+    // litter to the individual sand grains in the soil field.
+    function soil(span,opacity) {
+      if(!opacity) return;
+      const paper=groundPattern(span*k),pattern=c.createPattern(paper,'repeat');
+      const size=span*k/paper.width;
+      pattern.setTransform(new DOMMatrix([size,0,0,size,w/2-(p.x%span)*k,h/2-(p.y%span)*k]));
+      c.save();c.globalAlpha*=opacity;c.fillStyle=pattern;c.fillRect(0,0,w,h);c.restore();
+    }
+    const fineSpan=period/16,fine=detailOpacity(fineSpan/100,pixel);
+    if(fine<1) soil(period,1);
+    soil(fineSpan,fine);
     // Resolve the ground before adding pebbles, litter and plants. The
     // soil field owns its fade independently of the leaf tissue overlay.
     const grains=floor.detail.soilOpacity(pixel);
@@ -418,20 +431,23 @@ function youngTree(site,relative,leaf,mode='tree') {
       const min={x:p.x-w/(2*k),y:p.y-h/(2*k)};
       floor.detail.paint('soil',c,{min,pixel},k*pixel);
     }
-    if(pixel>.0018) {
+    // Keep the distant wash underneath the litter. Tinting the entire
+    // illustration used to erase the grass until late in the transition.
+    c.fillStyle='rgba(240,219,168,'+(.35*far)+')';c.fillRect(0,0,w,h);
+    if(period*k<=groundSamples) {
       // The distant floor repeats the same objects as the close view.
       if(!overview) {
         const c=document.createElement('canvas');
-        c.width=c.height=1024;
+        c.width=c.height=groundSamples;
         drawGround(c.getContext('2d'),{x:0,y:0},c.width/period,c.width,c.height,0);
-        overview=c;
+        overview=filteredImage(c);
       }
-      const pattern=c.createPattern(overview,'repeat'),s=period*k/overview.width;
+      const image=overview(period*k);
+      const pattern=c.createPattern(image,'repeat'),s=period*k/image.width;
       pattern.setTransform(new DOMMatrix([s,0,0,s,w/2-((p.x%period)+period/2)*k,h/2-((p.y%period)+period/2)*k]));
       c.fillStyle=pattern;c.fillRect(0,0,w,h);
     } else drawGround(c,p,k,w,h,real);
     c.resetTransform();
-    c.fillStyle='rgba(240,219,168,'+(.74*far)+')';c.fillRect(0,0,w,h);
     if(grains===1) return;
     c.globalAlpha*=1-grains;
     const x=w/2+(.01-p.x)*k,y=h/2+(.2-p.y)*k;
@@ -587,8 +603,10 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
   }
   function paint(c,v,dpr,p,alpha,moving,child) {
     if(!p.site?.habitat) return plant.paint(c,v,dpr,p,alpha,moving,child);
-    const ground=1-refinement(v.pixel,.00065,.0035);
-    const foliage=1-refinement(v.pixel,crop || wild ? .004 : .008,crop ? .009 : .031);
+    // Fine stems, litter and the gaps between leaves are visible well
+    // before individual grass blades. Resolve those groups together.
+    const ground=detailOpacity(.009,v.pixel);
+    const foliage=crop || wild ? cropDetail(v.pixel) : detailOpacity(.017,v.pixel);
     const plants=()=>plant.paint(c,v,dpr,p,1,moving,child,{ground,foliage});
     if(ground<1) land.paint(c,v,dpr,absolute(p),1,moving,foliage?plants:null);
     else plants();
@@ -599,7 +617,7 @@ function stand(plant,land,absolute,{canopy,garden,crop=false,wild}) {
   // Once foliage covers the land, most detail comes from cached
   // crown sprites or paths, independent of the terrain sample budget.
   function previewBudget(px,p) {
-    return p.site?.habitat && px<canopyPixel && px>=.0001 ? 520000 : undefined;
+    return p.site?.habitat && px<.025 && px>=.0001 ? 520000 : undefined;
   }
   return {...plant,paint,inspect,context,labelAt,previewBudget,raster:px=>px>=terrain.grainPixel};
 }
@@ -812,8 +830,8 @@ function forestArt(rand,blade,crop=false) {
     }
   }
   let earth;
-  function groundPattern() {
-    if(earth) return earth;
+  function groundPattern(width=768) {
+    if(earth) return earth(width);
     const c=document.createElement('canvas'),g=c.getContext('2d');
     const n=c.width=c.height=768;
     g.fillStyle='#d9b980';g.fillRect(0,0,n,n);
@@ -823,7 +841,7 @@ function forestArt(rand,blade,crop=false) {
       g.fillStyle=i%2?'#fff0b823':'#8c5a3018';
       g.beginPath();g.ellipse(x,y,r,r*.62,rand()*3,0,tau);g.fill();
     }
-    return earth=c;
+    earth=filteredImage(c);return earth(width);
   }
   return {segment,object,pineCone,pineNeedles,drawItem,groundPattern};
 }

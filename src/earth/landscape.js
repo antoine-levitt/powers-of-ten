@@ -15,6 +15,9 @@ const mapQuality={
   }
 };
 
+// Both the map tufts and the individual leaves use the same handoff.
+const cropDetail=pixel=>detailOpacity(.011,pixel);
+
 function plantHash(i,j) {
   return i===0 && j===0 ? 0 : terrain.hash(i,j);
 }
@@ -182,7 +185,7 @@ function landscapes(globe,cover,fieldOrigin,stalk,city) {
     const q={relief:0};
     const ice=fade(.000014,.00016);
     const curvature=globe.curvature(pixel);
-    const distantPlant=refinement(pixel,.004,.009);
+    const distantPlant=1-cropDetail(pixel);
     // Wind ripples ride on a longer swell. Remove frequencies above
     // the sampling limit and fade the last crests into the bubble view.
     const waves=[64,12,2.1,.38,.064,.011].map((length,i)=>({

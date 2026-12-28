@@ -29,9 +29,30 @@ function forestFields(leaf) {
   function makeTile(size,build,n) {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=n;
-    const c=canvas.getContext('2d');
-    c.scale(n/size,n/size);
-    c.lineJoin=c.lineCap='round';
+    const ink=canvas.getContext('2d');
+    ink.scale(n/size,n/size);
+    // Keep the drawing instructions alongside the small overview. The
+    // paths and gradients are built once and evicted with the same tile.
+    // Replaying them into the viewport needs no giant intermediate bitmap.
+    const commands=[];
+    const c={
+      createLinearGradient:(...args)=>ink.createLinearGradient(...args),
+      createRadialGradient:(...args)=>ink.createRadialGradient(...args),
+      fillRect(x,y,w,h) {
+        const color=this.fillStyle;
+        // The repeat is clipped at whole device pixels. Bleed the
+        // background under that clip so rounding cannot expose a seam.
+        const pad=x===0 && y===0 && w===size && h===size?size/n:0;
+        commands.push(g=>{g.fillStyle=color;g.fillRect(x-pad,y-pad,w+2*pad,h+2*pad);});
+      },
+      set globalAlpha(value) {commands.push(g=>{g.globalAlpha=value;});}
+    };
+    for(const method of ['save','restore','clip','translate','rotate','transform'])
+      c[method]=(...args)=>commands.push(g=>g[method](...args));
+    function redraw(g,k) {
+      g.lineJoin=g.lineCap='round';
+      for(const draw of commands) draw(g,k);
+    }
     const zones=[],parts={plastids:[],mitochondria:[],nuclei:[]};
     function zone(topic,next,path,{separate=false,frame}={}) {
       // Merge adjacent masks with the same destination. Preserve overlap
@@ -43,8 +64,16 @@ function forestFields(leaf) {
       }
       if(path) z.path.addPath(path);
     }
-    function fill(p,color) {c.fillStyle=color;c.fill(p);}
-    function stroke(p,color,w) {c.strokeStyle=color;c.lineWidth=w;c.stroke(p);}
+    function fill(p,color) {commands.push(g=>{g.fillStyle=color;g.fill(p);});}
+    function stroke(p,color,w,spacing) {
+      commands.push((g,k)=>{
+        const alpha=spacing?detailOpacity(spacing,1/k):1;
+        if(!alpha) return;
+        if(alpha<1) {g.save();g.globalAlpha*=alpha;}
+        g.strokeStyle=color;g.lineWidth=w;g.stroke(p);
+        if(alpha<1) g.restore();
+      });
+    }
     function radial(x,y,r,...colors) {
       const g=c.createRadialGradient(x-.28*r,y-.32*r,0,x,y,r);
       colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));
@@ -71,7 +100,8 @@ function forestFields(leaf) {
       }
       zone(type,'organelle',p);
     }
-    const redraw=build({c,size,zone,fill,stroke,radial,organelle});
+    build({c,size,zone,fill,stroke,radial,organelle});
+    redraw(ink,n/size);
     const sample=filteredImage(canvas);
     // Inspection distinguishes each organelle, but section() already
     // draws all of them in depth order. Clip it once to their union.
@@ -83,7 +113,7 @@ function forestFields(leaf) {
         layers.at(-1).path.addPath(z.path);
       }
     }
-    return {size,zones,layers,parts,sample,redraw};
+    return {size,zones,layers,parts,sample,redraw,resolution:n};
   }
 
   // A leaf and its surroundings have a common world origin. Shift the
@@ -139,7 +169,7 @@ function forestFields(leaf) {
     return probe.isPointInPath(path,x-r,y) && probe.isPointInPath(path,x+r,y)
       && probe.isPointInPath(path,x,y-r) && probe.isPointInPath(path,x,y+r)?1:0;
   }
-  const opacity=(field,pixel)=>field?refinement(field.pitch*1e-6/pixel,.55,1.9):0;
+  const opacity=(field,pixel)=>field?detailOpacity(field.pitch*1e-6,pixel):0;
   function paint(key,c,viewport,dpr,section) {
     const v={...viewport,min:local(viewport.min)};
     const {width:w,height:h}=c.canvas;
@@ -160,7 +190,7 @@ function forestFields(leaf) {
         c.save();field.paint(c,v,dpr,alpha);c.restore();
         return;
       }
-      const {size,layers,parts,sample,redraw}=field.get(),phase=field.phase;
+      const {size,layers,parts,sample,redraw,resolution}=field.get(),phase=field.phase;
       // A placed child is a single sample centred inside its parent
       // outline. Its finer materials still share world coordinates.
       const centre=pose?.local(0,0);
@@ -174,18 +204,18 @@ function forestFields(leaf) {
         const r=Math.min(w,Math.round(tx+k*size)),b=Math.min(h,Math.round(ty+k*size));
         c.resetTransform();c.beginPath();c.rect(l,t,r-l,b-t);c.clip();
       }
+      const left=pose?0:Math.floor((x+x0)/size),right=pose?0:Math.floor((x+x1)/size);
+      const top=pose?0:Math.floor((y+y0)/size),bottom=pose?0:Math.floor((y+y1)/size);
       function base(blend=alpha) {
-        // Vector relief stays sharp between the last texture sample
-        // and the first visible lattice. Repeat only the visible tiles.
-        if(redraw && size*k>1800 && blend===1 && !pose) {
-          const left=Math.floor((x+x0)/size),right=Math.floor((x+x1)/size);
-          const top=Math.floor((y+y0)/size),bottom=Math.floor((y+y1)/size);
+        // Once one texel spans more than a screen pixel, use the same
+        // vector paths at display resolution, even inside rotated hosts.
+        if(size*k>resolution*1.25 && blend===1) {
           for(let i=left;i<=right;i++) for(let j=top;j<=bottom;j++) {
             c.save();c.globalAlpha=1;
-            const tx=w/2-k*(x-i*size),ty=h/2-k*(y-j*size);
-            clipTile(tx,ty);
-            c.setTransform(k,0,0,k,tx,ty);
-            redraw(c);
+            const tx=w/2-k*(x*cs-y*sn-i*size),ty=h/2-k*(x*sn+y*cs-j*size);
+            if(!pose) clipTile(tx,ty);
+            c.setTransform(k*cs,k*sn,-k*sn,k*cs,tx,ty);
+            redraw(c,k);
             c.restore();
           }
           return;
@@ -197,8 +227,6 @@ function forestFields(leaf) {
         c.save();c.globalAlpha=blend;c.fillStyle=pattern;c.fillRect(0,0,w,h);c.restore();
       }
       if(!layers.some(z=>opacity(fields[z.next],v.pixel))) return base();
-      const left=pose?0:Math.floor((x+x0)/size),right=pose?0:Math.floor((x+x1)/size);
-      const top=pose?0:Math.floor((y+y0)/size),bottom=pose?0:Math.floor((y+y1)/size);
       const single=left===right && top===bottom;
       if(!single) base();
       for(let i=left;i<=right;i++) for(let j=top;j<=bottom;j++) {

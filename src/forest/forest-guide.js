@@ -166,7 +166,7 @@ function forestGuide(add) {
   add('nucleoid',
     'The nucleoid is the region of a bacterial cell that contains most of its DNA. It has no surrounding membrane.',
     'A bacterial chromosome can be hundreds of times longer than the cell. Coiling and folding help the chromosome fit inside.',
-    'The model represents folded DNA with a cluster of strands. Atomic detail repeats a small DNA sample from a plant nucleosome.',bacteria);
+    'Curved bands represent bundles of folded DNA. The lines within a band suggest how strands run alongside one another. Their number and arrangement are illustrative. Atomic detail repeats a small DNA sample from a plant nucleosome.',bacteria);
 
   const stone=['Quartz and iron minerals in sandstone','https://www.nps.gov/zion/learn/nature/navajo-colors.htm'];
   const quartz=['Quartz crystal coordinates · Carnegie Mellon','https://som.web.cmu.edu/structures/S097-alpha-quartz.html'];

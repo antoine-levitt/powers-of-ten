@@ -9,7 +9,24 @@ if(!out || base && path.resolve(out)===path.resolve(base))
   throw Error('Usage: node journeys.cjs OUTPUT [REFERENCE|-] [ROUTE ...]');
 // Start at a topic or [longitude, latitude]. Subsequent entries are
 // metres per CSS pixel or a pan by a fraction of the viewport.
+// Reproducible off-centre paths catch gaps that a search landing misses.
+function wander(topic,pixel,seed) {
+  const steps=[topic,pixel];
+  for(let i=0;i<8;i++) {
+    seed=Math.imul(seed,1664525)+1013904223>>>0;
+    steps.push([((seed&255)-128)/700,((seed>>>8&255)-128)/900],pixel/=2.4);
+  }
+  return steps;
+}
 const routes={
+  meadow:['#view/1/2.2483177953033207,0.5601659799364808,-0.4929847000863205/meadow,223780.77428570655,431994.8314271616',.024,.015,.01,.005765,.004,.002,.001,.0005,.00015],
+  nucleoid:['#view/1/6.416466329366818e-8,0.5852589233205068,-0.344268195723164/meadow,223780.77428570655,431994.8314271616',3e-9,1.3e-9,6e-10,3.3e-10,1.645e-10,8e-11,4e-11,1.9e-11,1e-11],
+  acornWalk:wander('starch',2e-6,184),
+  woodWalk:wander('pit',1e-6,407),
+  mossWalk:wander('mossCell',4e-6,142),
+  soilWalk:wander('film',4e-7,588),
+  rockWalk:wander('quartz',2e-6,911),
+  leafWalk:wander('chloroplast',6e-7,96),
   touch:['sweatPore',.0036,.00051,.000045,5e-6,9e-7,1.3e-7,2e-8,1.5e-9,1.2e-10,1e-12,1e-13,1e-17],
   crystal:['ringIce',.02,.004,.002,.00027,.00004,5e-6,9e-7,1.3e-7,2e-8,1.5e-9,1.2e-10,1e-11,1e-12,1e-13,1e-17],
   europa:['europa',2.55e10,8e7,1.1e7,3e6,1e6,7e4,1e4],
@@ -59,6 +76,7 @@ async function run(browser) {
       if(topic) {
         c=new Camera(scene);c.resize(canvas.width,canvas.height);
         const target=Array.isArray(topic) ? scene.globe.position(...topic)
+          : topic.startsWith('#view/') ? atlasLocation.restore(scene,c.w,c.h,atlasLocation.parse(topic,scene)).centre
           : atlasIndex.find(e=>e.topic===topic).view(scene,c).target;
         c.place(target,c.middle,Math.log10(c.base/step));
       } else if(Array.isArray(step)) {

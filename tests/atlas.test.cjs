@@ -6,6 +6,17 @@ const vm = require('node:vm');
 
 const source = ['src/engine/camera.js','src/engine/detail.js','src/molecular/air.js','src/molecular/water.js','src/engine/regions.js','assets/molecules/lhcii-data.js','src/molecular/antenna.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
 const {Camera,air,water,iceWater,placement,modelCoverage,antennaField} = vm.runInNewContext(source+'\n;({Camera,air,water,iceWater,placement,modelCoverage,antennaField})');
+test('cached detail never enlarges a reduction when a sharper source is available',()=>{
+  const canvas=()=>({getContext:()=>({drawImage(){}})});
+  const sample=vm.runInNewContext(source+'\n;filteredImage',{document:{createElement:canvas}})({width:511,height:703});
+  for(const width of [127.7,210,270,500,67,4.1,129,431]) {
+    const image=sample(width);
+    assert.ok(image.width>=width && image.width<2*width+1);
+  }
+  assert.equal(sample(800).width,511);
+  assert.equal(sample(120),sample(123));
+});
+
 test('pinching about a moving midpoint preserves the selected world point',()=>{
   const camera = new Camera({width:.04,height:.08,focus:.02,maxZoom:8});
   camera.resize(390,844);

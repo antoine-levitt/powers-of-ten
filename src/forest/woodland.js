@@ -114,10 +114,19 @@ function forestRenderer(scene,section) {
   const plate=document.createElement('canvas');
   plate.width=2304;plate.height=1792;
   const g=plate.getContext('2d');
-  for(const shift of [.0013,0]) {
-    g.globalAlpha=shift?.34:1;
-    for(const o of items) art.drawItem(g,o,scene.centre,1/unit,plate.width,plate.height,shift,0);
+  function drawItems(ctx,p,scale,w,h) {
+    const radius=.003+Math.hypot(w,h)/(2*scale);
+    ctx.save();
+    for(const shift of [.0013,0]) {
+      ctx.globalAlpha=shift?.34:1;
+      for(const o of items) {
+        if(Math.hypot(o.x-p.x,o.y-p.y)>radius+o.radius) continue;
+        art.drawItem(ctx,o,p,scale,w,h,shift,0);
+      }
+    }
+    ctx.restore();
   }
+  drawItems(g,scene.centre,1/unit,plate.width,plate.height);
   const shadow=document.createElement('canvas');
   shadow.width=360;shadow.height=490;
   const c=shadow.getContext('2d');
@@ -148,7 +157,13 @@ function forestRenderer(scene,section) {
     const dirt=ctx.createPattern(earth,'repeat'),scale=1.8*k;
     dirt.setTransform(new DOMMatrix([scale,0,0,scale,dx-154*k,dy-871*k]));
     ctx.fillStyle=dirt;ctx.fillRect(0,0,w,h);
-    ctx.drawImage(plate,dx-384*k,dy-384*k,plate.width*k,plate.height*k);
+    // Resolve the original silhouettes after the overview runs out of
+    // pixels. Once every surface is microscopic the plate only adds light.
+    if(k<=1.25) ctx.drawImage(plate,dx-384*k,dy-384*k,plate.width*k,plate.height*k);
+    else if(pixel>6e-6) {
+      const centre={x:min.x+w*pixel/(2*dpr),y:min.y+h*pixel/(2*dpr)};
+      drawItems(ctx,centre,dpr/pixel,w,h);
+    }
     if(near) ctx.drawImage(shadow,dx+(768-shadow.width/2)*k,dy+(512-shadow.height/2)*k,
       shadow.width*k,shadow.height*k);
     if(pixel<80e-6 && !inside) {
