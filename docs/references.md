@@ -10,6 +10,14 @@ The [Earth data notes](../assets/earth/SOURCES.md) give the image credits, cloud
 
 ## Human anatomy
 
+See the [biology review](anatomy-review.md) for the choice of branches.
+The circular sections are illustrations. The [extraction script](../tools/extract_anatomy.py)
+takes small projected samples from the following structures.
+
+- [Collagen-like peptide 1CAG](https://www.rcsb.org/structure/1CAG), [tubulin 1TUB](https://www.rcsb.org/structure/1TUB), [gastric pump 5YLV](https://www.rcsb.org/structure/5YLV), [insulin 3I40](https://www.rcsb.org/structure/3I40), [aquaporin 4NEF](https://www.rcsb.org/structure/4NEF) and [bacterial ribosome 4YBB](https://www.rcsb.org/structure/4YBB). Fragments illustrate atomic spacing. The same collagen example stands in for different collagen types.
+- [Rhodopsin 1F88](https://www.rcsb.org/structure/1F88) supplies the bound retinal. The small molecule examples use the chemical component dictionary for [urea](https://www.rcsb.org/ligand/URE), [glutamic acid](https://www.rcsb.org/ligand/GLU) and [triglyceride](https://www.rcsb.org/ligand/TGL). The drawings omit hydrogen and do not resolve protonation. The liver uses free glucose as a reference for a sugar unit in glycogen.
+- [Hydroxyapatite coordinates, table 2.4](https://index.cbpf.br/files/publicacao/6ad2a767639f62b11adbcfc9/pdf#page=31). [The mineral projection](../src/human/matter.js) looks down the c axis of an ideal crystal over half a repeat. Two oxygens per phosphate coincide in projection. Hydrogen and substitutions in bone mineral are omitted. The membrane projection is a schematic array of phosphate groups.
+
 - [Organ systems](https://openstax.org/books/anatomy-and-physiology-2e/pages/1-2-structural-organization-of-the-human-body) and [anatomical terminology](https://openstax.org/books/anatomy-and-physiology-2e/pages/1-6-anatomical-terminology), OpenStax. The front view combines depths, omits the ribs and uses a common outline for different ages and builds.
 - [Central nervous system](https://openstax.org/books/anatomy-and-physiology-2e/pages/13-2-the-central-nervous-system), OpenStax. The spinal cord is shifted sideways in the neck. The folds on the cerebrum are schematic.
 - [Digestion](https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works), [urinary tract](https://www.niddk.nih.gov/health-information/urologic-diseases/urinary-tract-how-it-works) and [kidney function](https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work), NIDDK. The drawing shortens the intestine and moves the kidneys outwards for visibility.

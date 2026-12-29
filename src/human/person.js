@@ -23,7 +23,7 @@ const vesselKeys=['venaCava','pulmonaryArtery','pulmonaryVein','aorta'];
 const valveKeys=['tricuspid','mitral','pulmonaryValve','aorticValve'];
 const microKeys=['arteriole','venule','cardiacCapillary'];
 const chestViews=[
-  ...[...anatomyViews,...boneViews,...renalViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
+  ...[...anatomyViews,...boneViews,...renalViews,...sectionViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
   ['chest','Chest',onPicnic(-35,-485),.44,'thorax lungs heart anatomy'],
   ['lung','Lung',lungPoint,.32,'lungs respiratory system chest breathing'],
   ['trachea','Trachea',onPicnic(-33,-568),.14,'windpipe airway bronchus'],
@@ -299,7 +299,7 @@ function picnicScene(leaf) {
     // the specimen or pick textile atoms through an organ.
     if(opacity===1 && r<60) {
       const q=chestPoint(p),reach=r/q.body.scale;
-      if((Math.abs(q.xMM+35)+reach<132 && Math.abs(q.yMM+488)+reach<112) ||
+      if(chest().section(q) || (Math.abs(q.xMM+35)+reach<132 && Math.abs(q.yMM+488)+reach<112) ||
          Math.hypot(q.xMM-134,q.yMM-149)+reach<40 ||
          kidneys.some(k=>Math.hypot(q.xMM-k.x,q.yMM-k.y)+reach<38))
         return chest().paint(c,q,px,dpr);
@@ -423,6 +423,7 @@ function picnicScene(leaf) {
     [scenes.corneocyte.title,['sweatPore','filament']]
   ]);
   function labelVisible(context,hit) {
+    if(anatomySections.topics.has(hit.topic)) return true;
     return !allowed.has(context) || allowed.get(context).includes(hit.topic);
   }
   return {box,inside,inspect,context,paint,select,labelVisible,landmarks,

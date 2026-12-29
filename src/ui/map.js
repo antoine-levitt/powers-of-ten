@@ -25,11 +25,11 @@ const atlasBranches=[
   {
     title:'Human body & textiles',colour:'#963d4b',
     roots:'person blanket',
-    limits:'The front view combines several depths. Most organs stop at the whole organ. Try the heart wall, air sacs, kidney filters and compact bone for microscopic samples.',
+    limits:'The front view combines several depths. Circular sections show examples at different depths. The atomic views use representative structures.',
     children:{
       blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       person:'anatomy hand handBack hair skin denim @fabric',
-      anatomy:'brain spinalCord chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps femur knee tibia',
+      anatomy:'brain eye ear peripheralNerve dermis pancreas spinalCord chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps femur knee tibia',
       kidney:'renalCortex renalPyramid renalPelvis',renalCortex:'glomerulus renalTubule',
       glomerulus:'bowmanCapsule @redCell',bowmanCapsule:'@renalTubule @water',renalTubule:'@water',renalPelvis:'ureter',ureter:'@bladder',
       femur:'compactBone marrow',compactBone:'osteon',osteon:'centralCanal',centralCanal:'@redCell',
@@ -122,6 +122,22 @@ const atlasBranches=[
   }
 ];
 
+// Place each specimen once. Other routes to the same material are links.
+{
+  const tree=atlasBranches.find(b=>b.roots==='person blanket').children;
+  function child(parent,key) {
+    const list=tree[parent]?.split(' ')??[];
+    if(!list.includes(key)) tree[parent]=[...list,key].join(' ');
+  }
+  for(const s of anatomySections.topics.values()) child(s.parent,s.key);
+  for(const {root,levels,material} of anatomySections.routes) {
+    for(let i=0;i<levels.length;i++) {
+      const current=levels[i].key,last=i?levels[i-1].key:root;
+      if(anatomySections.topics.get(current).parent!==last) child(last,'@'+current);
+    }
+    child(levels.at(-1).key,material==='striated'?'@myofibril':material==='blood'?'@redCell':'@atom');
+  }
+}
 // @ marks a cross-reference. The target lives elsewhere in the diagram.
 function buildAtlasMap(panel) {
   const entries=new Map(atlasIndex.map(item=>[item.topic,item]));

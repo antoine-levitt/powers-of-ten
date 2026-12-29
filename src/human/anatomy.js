@@ -3,6 +3,11 @@
 const anatomyViews=[
   ['anatomy','Human anatomy',-25,-18,1.14,'person organ systems human body'],
   ['brain','Brain',-67,-808,.25,'nervous system cerebral cortex'],
+  ['eye','Eye',-86,-734,.088,'visual system sight retina'],
+  ['ear','Ear',46,-736,.078,'hearing inner ear'],
+  ['peripheralNerve','Peripheral nerve',-229,-485,.071,'arm nerve axon'],
+  ['dermis','Dermis',-287,-221,.058,'skin layers sweat glands'],
+  ['pancreas','Pancreas',-16,-303,.146,'insulin digestion'],
   ['spinalCord','Spinal cord',-53,-647,.143,'nervous system spine nerves'],
   ['armArtery','Arm artery',-267,-307,.22,'brachial artery circulation'],
   ['armVein','Arm vein',291,-308,.22,'veins circulation'],
@@ -80,6 +85,14 @@ function anatomyPlate() {
       const p=new Path2D();p.addPath(layer.path,new DOMMatrix([-1,0,0,1,-74,0]));layer.path=p;
     }
   }
+  // Two small windows beneath the exposed hemispheres.
+  add('eye','M-101 -734 Q-87 -748 -71 -734 Q-86 -721 -101 -734Z','#fff2cb',ink,1.3);
+  mark('M-86 -734 h.01','#407572',11);mark('M-86 -734 h.01','#442a36',5);
+  add('ear','M40 -750 C66 -766 66 -717 43 -719 Q38 -721 40 -750Z','#edb992',ink,2);
+  mark('M47 -726 Q58 -740 48 -743 Q44 -744 45 -738','#9f5552',2);
+  tube('peripheralNerve','M-186 -574 Q-213 -555 -229 -485 L-288 -303','#ffdd75',3,'#8e6242');
+  add('dermis','M-298 -231 Q-290 -236 -276 -226 L-279 -211 Q-289 -208 -301 -217Z','#e7ab81','#9e5e49',1);
+  mark('M-296 -225 q7 -3 15 3','#ffe4aa',2);
   // The kidneys sit behind the gut. The ureters meet the bladder.
   for(const k of kidneys) {
     const {x,y,s}=k;
@@ -102,6 +115,8 @@ function anatomyPlate() {
   mark('M-152 -346 Q-130 -379 -75 -373','#c76356',9);
   mark('M-44 -373 Q-57 -353 -41 -322','#682b33',3);
   tube('diaphragm','M-173 -359 Q-114 -397 -36 -380 Q53 -395 105 -361','#cf6253',10);
+  add('pancreas','M-53 -279 C-67 -305 -44 -316 -31 -309 Q-22 -317 -6 -310 Q6 -314 23 -311 L54 -322 Q61 -311 42 -305 Q35 -299 19 -300 Q8 -293 -9 -295 Q-27 -282 -33 -284 Q-43 -269 -53 -279Z','#efb955',ink,2);
+  mark('M-47 -286 Q-32 -304 -10 -302 L41 -310','#fff0ad',2);
   // The facing legs expose complementary layers, as in a wall chart.
   const bundles=[
     ['M-153 -55 Q-240 74 -149 329 Q-123 214 -153 -55Z','#9e3443'],
@@ -166,6 +181,21 @@ function anatomyGuide(add) {
   add('anatomy','The heart pumps blood through the lungs and the rest of the body. Blood carries oxygen from the lungs and nutrients from the gut to cells in every organ.',
     'Several organs share the work of removing waste. The lungs release carbon dioxide, the liver converts toxic ammonia to urea and the kidneys remove urea from the blood.',
     'The person faces you, so their left is on your right. We combine structures at different depths and leave out the ribs and most connective tissue. '+sides,anatomy,urine);
+  add('eye','Light passes through the front of the eye and falls on a layer of cells at the back, the retina.',
+    'A lens helps focus the image. Rods and cones convert light into electrical signals.',
+    'We open a section through one eye to expose the retina.',nerves);
+  add('ear','The outer ear collects sound. The middle ear transmits vibrations to the fluid of the inner ear.',
+    'In the cochlea these vibrations move tiny projections on sensory cells.',
+    'Zoom through the outer ear to the cochlea. We omit the intervening bones.',nerves);
+  add('peripheralNerve','A nerve carries signals between the spinal cord and other parts of the body.',
+    'Bundles of long cell extensions carry signals to muscles and from sensory receptors.',
+    'We show one example in the arm and omit most branches.',nerves);
+  add('dermis','The dermis supports the outer layer of skin. It contains collagen, small blood vessels and sensory nerve endings.',
+    'Sweat glands lie deep in the skin. Their ducts carry sweat to the surface.',
+    'This patch of skin is left on the arm to show a section through its layers.',['Skin · NCBI','https://www.ncbi.nlm.nih.gov/books/NBK470464/']);
+  add('pancreas','The pancreas produces digestive juices and hormones, including insulin.',
+    'Digestive juices flow through a duct into the small intestine. Hormones enter the blood.',
+    'The pancreas normally lies behind the stomach. We draw it in front to expose it.',gut);
   add('brain','The brain combines information from the senses, coordinates movement and supports memory, thought and emotion.',
     'The two halves of the cerebrum exchange signals through a broad band of nerve fibres. Folds allow a large area of the outer layer, the cerebral cortex, to fit inside the skull.',
     'The diagram exposes the front of the cerebrum. The folds are illustrative. Deeper structures and the skull are omitted.',nerves);
@@ -191,7 +221,7 @@ function anatomyGuide(add) {
     'The shape and size of the stomach change as it fills and empties. Its outlet and the start of the intestine are simplified.',gut);
   add('smallIntestine','Most digestion and nutrient absorption take place in the small intestine.',
     'Tiny projections called villi increase the surface available for absorption. Sugars and amino acids enter blood vessels. Many fats first enter vessels of the lymphatic system.',
-    'Several metres of intestine normally fold into the abdomen. We shorten the tube to a few loops and omit the pancreas.',gut);
+    'Several metres of intestine normally fold into the abdomen. We shorten the tube to a few loops and expose the pancreas over part of the stomach.',gut);
   add('colon','The large intestine absorbs water from what remains after digestion. The remaining material forms stool.',
     'Bacteria in the colon break down some of the fibre that human digestive enzymes cannot digest. Cells lining the colon use some of the resulting molecules for energy.',
     'The colon forms most of the large intestine. Its bends are simplified. We omit the appendix and the end of the rectum.',gut);

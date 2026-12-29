@@ -1,6 +1,7 @@
 // A local coordinate frame for a reference atom. Positions stay in metres.
 // The molecular drawing need never handle a femtometre-sized pixel.
 const isotopes={
+  Ca:['Calcium',40,[2,8,8,2]],
   H:['Hydrogen',1,[1]], C:['Carbon',12,[2,4]], N:['Nitrogen',14,[2,5]],
   O:['Oxygen',16,[2,6]], Mg:['Magnesium',24,[2,8,2]], Si:['Silicon',28,[2,8,4]],
   P:['Phosphorus',31,[2,8,5]], S:['Sulfur',32,[2,8,6]], Cl:['Chlorine',35,[2,8,7]],
@@ -13,6 +14,7 @@ function atomSymbol(hit) {
 // Only sites with an explicit ionic interpretation depart from the
 // isolated neutral reference. Charge changes the shells, never the nucleus.
 const ionicSites={
+  atomCa:{label:'Ca²⁺',shells:[2,8,8]},
   potassium:{label:'K⁺',shells:[2,8,8]},
   chloride:{label:'Cl⁻',shells:[2,8,8]},
   pigmentMg:{label:'Mg²⁺',shells:[2,8]}
@@ -366,7 +368,7 @@ function atomGuide(add) {
   const nuclei=['OpenStax · Properties of nuclei','https://openstax.org/books/university-physics-volume-3/pages/10-1-properties-of-nuclei'];
   add('atom','An atom has a small, positively charged nucleus surrounded by electrons. The number of protons in the nucleus determines the element.',
     'Rutherford inferred that most of the mass of an atom occupies a tiny volume. A few of the particles fired at thin gold foil bounced almost straight back. That required a very strong electric force concentrated near the centre.',
-    'Each diagram uses the centre of an atom in the molecular drawing. Atoms hidden behind others can be omitted. The diagrams use common isotopes. Potassium and chloride in solution and magnesium in chlorophyll retain their ionic charges. Other sites show isolated neutral atoms. We omit bonding. The rings group electrons into shells and are sized to fit the drawing. The nucleus is enlarged until it becomes visible at scale.',shells,nuclei);
+    'Each diagram uses the centre of an atom in the molecular drawing. Atoms hidden behind others can be omitted. The diagrams use common isotopes. Potassium and chloride in solution, magnesium in chlorophyll and calcium in apatite retain their ionic charges. Other sites show isolated neutral atoms. We omit bonding. The rings group electrons into shells and are sized to fit the drawing. The nucleus is enlarged until it becomes visible at scale.',shells,nuclei);
   add('electron','Electrons carry negative charge. A neutral atom contains one electron for each proton.',
     'Electrons occupy quantum states with particular energies. Those in the outermost occupied shell largely determine how atoms interact in chemical reactions.',
     'The dots count electrons. Their sizes and positions are illustrative. An electron in an atom has no definite track around the nucleus.',shells,hydrogen);

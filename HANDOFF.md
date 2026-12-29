@@ -14,7 +14,7 @@ when adding a route. The build gives the links the current bundle version.
 ## Where we left off · 29 December 2026
 
 The main scale range is in place. The latest work covered city layouts,
-people, anatomy and zoom performance. The anatomy plan suggests next steps.
+people, anatomy and zoom performance. See the [biology review](docs/anatomy-review.md) for the reasoning behind the branches.
 
 - [Garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person) → [anatomy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy) → [heart muscle](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-myocardium).
   Everyone on the blanket changes representation together. Follow the
@@ -28,9 +28,14 @@ people, anatomy and zoom performance. The anatomy plan suggests next steps.
   or follow the pelvis towards the bladder. Zoom straight in from either
   the femur or kidney bookmark to reach iron in haemoglobin. The pale
   space in [Bowman’s capsule](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-bowmanCapsule)
-  and the centre of a renal tubule lead to oxygen in water. Marrow and
-  the mineral layers of bone still stop short of atoms. Most other organs
-  currently stop at the whole-body diagram.
+  and the centre of a renal tubule lead to oxygen in water. Marrow now leads
+  to fat and the mineral layers to calcium.
+- All 56 routes in the anatomy plan reach an atom when zooming down
+  the centre. This is coverage of selected examples. Try the
+  [eye](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-eye)
+  or [pancreas](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pancreas).
+  The next useful pass is off-centre exploration. Many tissue drawings
+  have just one detailed spot and the last molecular view is a sample.
 - [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) → [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast) → [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
   The leaf also supplies microscopic structures to other plants. Check
   a rotated example after changing it.
@@ -69,6 +74,7 @@ The browser console exposes `liveAtlas.scene` and `liveAtlas.draw` after loading
 | Trace a pasted location | [viewer](src/ui/viewer.js) → [location](src/engine/location.js) → [camera](src/engine/camera.js). Keep `#view/1/…` and the historical `#leaf/locate-…` URLs working. |
 | Fix a scale transition | [renderer](src/engine/renderer.js), [gesture previews](src/engine/interactive.js), [Earth routing](src/earth/earth.js). Compare `inspect` for the point, `context` for the scene and `paint` for the image. |
 | Trace a person | [house](src/earth/house.js) → [person](src/human/person.js) → [chest](src/human/chest.js) → [heart](src/human/heart.js), [muscle](src/human/muscle.js) or [blood](src/human/blood.js). |
+| Add a tissue | [Sections](src/human/sections.js) defines bookmarks, windows and guide text. See the support, neural and visceral art files alongside it. [Matter](src/human/matter.js) projects and picks atoms in the final window. |
 | Trace a kidney | [Anatomy](src/human/anatomy.js) draws the [section](src/human/kidney.js) behind the gut. The two sides share a reflected model. |
 | Trace the femur | [Anatomy](src/human/anatomy.js) → [bone](src/human/bone.js). The shaft scales with the person. The osteons keep their size in micrometres. |
 | Add a topic | Check [search](src/ui/search.js), [guide](src/ui/guide.js), [tree](src/ui/map.js) and [labels](src/ui/labels.js). Enter a topic once in the tree and use `@` for cross-links. |
@@ -85,7 +91,7 @@ need Chrome and [playwright-core](README.md#tests). Check the pass and
 skip counts. For a focused pass after bundling, try
 
 ```sh
-node --test --test-name-pattern='each search result|atlas tree|location links|front view|slow desktop zoom' tests/browser.test.cjs
+node --test --test-name-pattern='each search result|atlas tree|location links|front view|human sections|anatomy plan|saved off-centre|slow desktop zoom' tests/browser.test.cjs
 ```
 
 For visual work, capture [the same journey before and after](ENGINE.md#comparing-two-builds).

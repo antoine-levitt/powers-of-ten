@@ -23,6 +23,7 @@ function chestSample() {
   scenes.anatomy.trail=['Garden','Person'];
   scenes.chest.trail=['Person','Human anatomy'];
   const blood=bloodSample(),muscle=cardiacMuscle(scenes,blood);
+  const sections=bodySections(scenes,muscle,blood);
   let tissue;
   const lung=()=>tissue??=lungSample(blood);
   // Scale anatomy with its owner but keep cells and molecules in metres.
@@ -54,6 +55,8 @@ function chestSample() {
         return scenes.chest;
       return;
     }
+    const specimen=sections.inspect(p,px,context);
+    if(specimen) return specimen;
     const key=region(p);
     if(!key) return;
     if(context && span>.78) return scenes.anatomy;
@@ -84,6 +87,8 @@ function chestSample() {
   }
   function minSpan(p) {
     if(!visible(p)) return 0;
+    const stop=sections.minSpan(p);
+    if(stop!==undefined) return stop;
     const key=region(p,0);
     if(!key) return 0;
     if(fluid(key,p)) return 0;
@@ -134,6 +139,9 @@ function chestSample() {
     heart.paint(c,span,detail,view);
   }
   function paint(c,p,px,dpr) {
+    sections.paint(c,p,px,dpr,()=>plate(c,p,px,dpr));
+  }
+  function plate(c,p,px,dpr) {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
     const k=.001*p.body.scale*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
     const key=region(p);
@@ -188,7 +196,7 @@ function chestSample() {
     if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
     return layer.getContext('2d');
   }
-  return {inspect,paint,minSpan,scratch};
+  return {inspect,paint,minSpan,scratch,section:sections.locate};
 }
 
 function chestGuide(add) {

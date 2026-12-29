@@ -217,9 +217,35 @@ function cardiacMuscle(scenes,blood) {
     vessels(c,q,px,dpr);
     c.restore();
   }
+  // Share the contractile apparatus, not the cardiac nuclei, branching
+  // or vascular pattern, with a longitudinal view of a skeletal fibre.
+  function skeletal(q,span,px,context) {
+    if(span>(context?4e-6:12e-6))
+      return {...scenes.myofibril,trail:['Muscle fascicle','Skeletal muscle fibre']};
+    if(span>(context?200e-9:1.55e-6))
+      return {...scenes.sarcomere,trail:['Skeletal muscle fibre','Myofibril']};
+    const topic=filament(q),host=scenes[topic];
+    return context || topic!=='thinFilament' || px>9e-12 ? host :
+      materials.inspect('actin',actinPoint(q),5,host);
+  }
+  function paintSkeletal(c,q,px,dpr) {
+    const k=1e-6/px;
+    if(k<=5) return;
+    c.save();c.resetTransform();
+    if(k<240) {
+      c.globalAlpha=refinement(k,5,21);
+      tissuePattern(c,striations,22,k*dpr,{x:q.x*1e6,y:q.y*1e6});
+    }
+    if(k>82) {
+      c.globalAlpha=refinement(k,82,240);
+      filaments(c,q,px,dpr);
+    }
+    c.restore();
+  }
+  const skeletalStop=q=>filament(q)==='thinFilament'?0:5e-8;
   function minSpan(q) {
     if(vessel(q)) return 0;
-    return filament(q)==='thinFilament'?0:5e-8;
+    return skeletalStop(q);
   }
-  return {paint,inspect,minSpan};
+  return {paint,inspect,minSpan,skeletal,paintSkeletal,skeletalStop};
 }

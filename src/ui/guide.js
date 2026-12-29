@@ -7,6 +7,7 @@ const fieldGuide=(()=>{
   atomGuide(add);
   chestGuide(add);
   anatomyGuide(add);
+  sectionGuide(add);
   const ridges=['Fingerprint ridges and grip · PNAS','https://pmc.ncbi.nlm.nih.gov/articles/PMC7749313/'];
   add('person','A person 1.75 metres tall measures 1,750 millimetres from head to heel. An adult hand is about a tenth of that length.',
     'Melanin gives skin much of its colour and absorbs ultraviolet radiation. Over many generations, populations living under intense ultraviolet light, often near the equator, generally evolved darker skin. People move, and skin tones vary widely within a city.',
@@ -532,6 +533,8 @@ const fieldGuide=(()=>{
 // Keep the search topic for the element, but describe the selected site.
 function fieldArticle(hit) {
   if(hit.article) return hit.article;
+  if(anatomySections.topics.has(hit.hostTopic))
+    return {...fieldGuide.get(hit.hostTopic),short:hit.title.split(' · ')[0]+' in the '+hit.host.toLowerCase()+' sample.'};
   const entry=fieldGuide.get(hit.topic);
   if(hit.hostTopic==='thinFilament') return {...fieldGuide.get('thinFilament'),short:hit.title.split(' · ')[0]+' is one of the elements in the actin sample.'};
   if(hit.hostTopic==='haem' || hit.hostTopic==='haemoglobin') {

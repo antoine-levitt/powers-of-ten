@@ -185,7 +185,7 @@ test('refinement is continuous in log magnification with fixed endpoints',()=>{
 });
 
 const drawing=['src/engine/camera.js','src/engine/interactive.js','src/engine/detail.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
-const landscapes=['src/earth/terrain.js','src/earth/roads.js','src/earth/landscape.js','src/earth/desert.js','src/earth/shore.js','src/forest/meadow.js','src/forest/tree.js','src/earth/city.js','src/human/figure.js','src/human/fingerprint.js','src/human/cotton.js','src/human/materials.js','src/human/keratin.js','src/human/blood.js','src/human/lung.js','src/human/heart.js','src/human/muscle.js','src/human/kidney.js','src/human/bone.js','src/human/anatomy.js','src/human/chest.js','src/human/person.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const landscapes=['src/earth/terrain.js','src/earth/roads.js','src/earth/landscape.js','src/earth/desert.js','src/earth/shore.js','src/forest/meadow.js','src/forest/tree.js','src/earth/city.js','src/human/figure.js','src/human/fingerprint.js','src/human/cotton.js','src/human/materials.js','src/human/keratin.js','src/human/blood.js','src/human/lung.js','src/human/heart.js','src/human/muscle.js','src/human/kidney.js','src/human/bone.js','src/human/anatomy.js','src/human/sections.js','src/human/chest.js','src/human/person.js','src/earth/house.js'].map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
 const makeEarth=vm.runInNewContext(source+'\n'+landscapes+'\n'+fs.readFileSync(__dirname+'/../src/earth/earth.js','utf8')+
   '\n;({onEarth,landscapeViews,water})',{atob,fieldGuide:new Map(),
   coverRuns:vm.runInNewContext(fs.readFileSync(__dirname+'/../assets/earth/cover.js','utf8')+'\n;coverRuns')});
@@ -500,7 +500,7 @@ test('the material mask skips empty and covering spans and closes disjoint outli
 test('the ion model changes electron count without changing the isotope',()=>{
   const models=fs.readFileSync(__dirname+'/../src/molecular/atoms.js','utf8');
   const {referenceAtom,ionicSites}=vm.runInNewContext(models+'\n;({referenceAtom,ionicSites})');
-  for(const [key,symbol,Z,count] of [['potassium','K',19,18],['chloride','Cl',17,18],['pigmentMg','Mg',12,10]]) {
+  for(const [key,symbol,Z,count] of [['atomCa','Ca',20,18],['potassium','K',19,18],['chloride','Cl',17,18],['pigmentMg','Mg',12,10]]) {
     const atom=referenceAtom(symbol,Infinity,ionicSites[key]);
     assert.equal(atom.electrons.length,count);
     assert.equal(atom.nucleons.filter(q=>q.topic==='proton').length,Z);
@@ -511,7 +511,7 @@ test('the ion model changes electron count without changing the isotope',()=>{
 test('neutral atoms preserve shell populations, charge and nucleon counts',()=>{
   const models=fs.readFileSync(__dirname+'/../src/molecular/atoms.js','utf8');
   const {referenceAtom,isotopes}=vm.runInNewContext(models+'\n;({referenceAtom,isotopes})');
-  for(const [symbol,Z] of Object.entries({H:1,C:6,N:7,O:8,Mg:12,Si:14,P:15,S:16,Cl:17,Ar:18,K:19,Fe:26})) {
+  for(const [symbol,Z] of Object.entries({H:1,C:6,N:7,O:8,Mg:12,Si:14,P:15,S:16,Cl:17,Ar:18,K:19,Ca:20,Fe:26})) {
     const atom=referenceAtom(symbol);
     assert.equal(atom.Z,Z);
     assert.equal(atom.electrons.length,Z);

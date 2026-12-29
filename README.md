@@ -55,7 +55,11 @@ with their head towards the top of the screen. As you zoom in, everyone
 on the blanket changes to the [whole-body diagram](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy).
 One leg exposes muscle and the other exposes bones. Both legs have both layers.
 The diagram combines structures at different depths and omits the ribs.
-Most organs have labels and descriptions at this scale.
+Choose an example from the [anatomy plan](https://antoine-levitt.github.io/powers-of-ten/anatomy.html)
+and press **+** to follow it to an atom. The circles show sections through
+selected tissues. Some turn the specimen or expose another layer. Several
+organs share the same molecular example. The [biology review](docs/anatomy-review.md)
+explains where the paths branch.
 
 Inside the [chest](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chest)
 the [heart](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-heart)

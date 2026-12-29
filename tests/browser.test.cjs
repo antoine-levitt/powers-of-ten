@@ -3539,7 +3539,10 @@ test('street layouts, household anatomy and muscle samples agree across scales',
       const point=start(key);
       if(block.inspect(point,.0001).topic!==key) throw Error('Misplaced '+key);
       if(valveKeys.includes(key)) {
-        if(block.minSpan(point)<.01) throw Error('Valve opens into blood');
+        if(key==='mitral') {
+          const leaflet={...point,site:block.frame(.001,point.site)};
+          if(block.inspect(leaflet,1e-6).topic!=='valveTissue') throw Error('Missing mitral leaflet');
+        } else if(block.minSpan(point)<.01) throw Error('Valve opens into blood');
       } else {
         const cell={...point,site:block.frame(.000022,point.site)};
         if(block.inspect(cell,5e-8).topic!=='redCell') throw Error('No blood at '+key);
@@ -3611,10 +3614,10 @@ test('front view follows one sleeper and separates heart capillaries from muscle
     const pos=c.screen(gap);
     const [red,green,blue]=g.getImageData(pos.x,pos.y,1,1).data;
     if(red<blue+20 || green<blue+10) throw Error('Blanket replaced by a backdrop');
-    for(const key of ['brain','stomach','quadriceps']) {
+    for(const [key,section] of [['brain','greyMatter'],['stomach','gastricPit'],['quadriceps','fascicle']]) {
       c.place(start(key),c.middle,zoom(.42));
-      c.move(c.centre,c.middle,zoom(1e-8));
-      if(current().topic!==key || c.pixel*c.w<.06) throw Error('Missing organ stop '+key);
+      c.move(c.centre,c.middle,zoom(.004));
+      if(scene.context(c,current()).topic!==section) throw Error('Missing organ detail '+key);
     }
     c.place(start('kidney'),c.middle,zoom(.152));
     for(const [span,topic] of [[.036,'renalCortex'],[390e-6,'glomerulus']]) {
@@ -3749,4 +3752,79 @@ test('a saved off-centre kidney capillary stays visible through red-cell zoom',
   await page.mouse.move(800,450);
   for(let i=0;i<5;i++) await page.mouse.wheel(0,-240);
   await page.waitForSelector('#stage span:text-is("Haemoglobin")',{timeout:4000});
+});
+
+test('human sections keep their position through the molecular example and back',
+  {skip:!chromium && 'requires playwright-core',timeout:22000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:766},reducedMotion:'reduce'});
+  await page.goto(atlasURL+'#leaf/locate-anatomy');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(()=>{
+    const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(390,766);
+    const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const zoom=span=>Math.log10(c.base*c.w/span);
+    const current=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    const site=scene.globe.models.block.frame(.25);
+    for(const {x,y,dx,dy,levels,material} of anatomySections.routes) {
+      const centre={...onPicnic(x+dx/1000,y+dy/1000),site};
+      c.place(centre,c.middle,zoom(.25));
+      for(const {radius,key} of levels) {
+        c.move(c.centre,c.middle,zoom(radius*2.6e-6));
+        const host=scene.context(c,current());
+        if(host.topic!==key) throw Error('Wrong section '+[x,y,key,host.topic]);
+        draw.drawTo(g,c.viewport,1);
+        const cols=new Set();
+        const data=g.getImageData(52,245,286,276).data;
+        for(let i=0;i<data.length;i+=156) cols.add(data[i]*65536+data[i+1]*256+data[i+2]);
+        if(cols.size<3) throw Error('Flat section '+key);
+      }
+      c.move(c.centre,c.middle,zoom(1e-9));
+      const hit=current(),el=atomSymbol(hit);
+      if(!el || !fieldArticle(hit)?.short) throw Error('Missing atom '+[material,x,y,hit.topic]);
+      if(material==='apatite' && el!=='Ca') throw Error('Missed calcium');
+      if(material==='lipid' && el!=='P') throw Error('Missed phosphate');
+      draw.drawTo(g,c.viewport,1);
+      const rgba=g.getImageData(195,383,1,1).data;
+      if(rgba[0]+rgba[1]+rgba[2]<160) throw Error('Blank atomic projection '+[material,x,y]);
+      c.move(c.centre,c.middle,zoom(1e-13));
+      if(c.centre.site.atom?.symbol!==el) throw Error('Wrong atom on approach '+[material,x,y]);
+      const copy=atlasLocation.restore(scene,1050,760,atlasLocation.parse(atlasLocation.link(c),scene));
+      if(copy?.centre.site.atom?.symbol!==el) throw Error('Wrong restored atom '+material);
+      c.move(c.centre,c.middle,zoom(levels[0].radius*2.6e-6));
+      if(scene.context(c,current()).topic!==levels[0].key) throw Error('Lost specimen '+material);
+    }
+  });
+});
+
+test('anatomy plan links marked Atoms reach an atom by centred zoom',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:766},reducedMotion:'reduce'});
+  await page.goto(pathToFileURL(__dirname+'/../docs/anatomy.html').href);
+  const routes=await page.locator('article:has(.atoms)').evaluateAll(rows=>
+    rows.map(row=>row.querySelector('a').hash.split('locate-')[1]));
+  assert.ok(routes.length);
+  assert.equal(new Set(routes).size,routes.length);
+  await page.goto(atlasURL+'#leaf/locate-anatomy');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(keys=>{
+    const {scene}=liveAtlas;
+    for(const key of keys) {
+      const c=new Camera(scene);c.resize(390,766);
+      const entry=atlasIndex.find(e=>e.topic===key);
+      if(!entry) throw Error('Missing anatomy link '+key);
+      const {target,pixel}=entry.view(scene,c);
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      const approach=span=>c.move(c.centre,c.middle,Math.log10(c.base*c.w/span));
+      for(let span=c.pixel*c.w;span>1e-9;span/=2) approach(span);
+      approach(1e-9);
+      const symbol=atomSymbol(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)));
+      approach(1e-13);
+      if(!symbol || symbol!==c.centre.site.atom?.symbol) throw Error('Lost atom from '+key);
+    }
+  },routes);
 });
