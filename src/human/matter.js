@@ -50,29 +50,61 @@ function anatomyMatter() {
     }
     cache.set(key,sites);return sites;
   }
-  function inspect(key,q,host) {
+  // Repeat only bulk samples. Keep individual proteins and ligands
+  // finite. Dimensions here are illustration pitches in nm.
+  const repeats={TGL:[2.85,1.7],lipid:[12,12]};
+  const tiles=new Map();
+  function visit(key,a,b,w,h,draw) {
     const sites=model(key);
-    for(let i=sites.length-1;i>=0;i--) {
-      const [el,x,y]=sites[i],dx=x-q.x*1e9,dy=y-q.y*1e9;
-      const r=key==='apatite' ? .053 : .069;
-      if(dx*dx+dy*dy>r*r) continue;
-      const hit=chemistry.identify(el,host,atomOffset(dx,dy,r));
-      if(el==='Ca') hit.article={...fieldGuide.get(host.topic),short:'A calcium ion in the mineral carries two positive charges. Its nucleus contains 20 protons.'};
-      return hit;
+    function copy(u,v) {
+      for(const [el,x,y] of sites) {
+        const dx=u+x,dy=v+y;
+        if(Math.abs(dx)<=w+.07 && Math.abs(dy)<=h+.07) draw(el,dx,dy);
+      }
     }
-    return host;
+    if(!repeats[key]) return copy(-a,-b);
+    const [sx,sy]=repeats[key];
+    // The 15 × 15 lipid patch straddles the origin. Stagger four
+    // rows of triglycerides, preserving the reference atom at zero.
+    const rows=key==='TGL' ? [0,1.34,.42,1.95] : [0];
+    for(let n=0;n<rows.length;n++) {
+      const x=a-rows[n],y=b-n*sy/rows.length;
+      for(let j=Math.floor((y-h)/sy);j<=Math.ceil((y+h)/sy);j++)
+        for(let i=Math.floor((x-w)/sx);i<=Math.ceil((x+w)/sx);i++)
+          copy(i*sx-x,j*sy-y);
+    }
+  }
+  function inspect(key,q,host) {
+    let hit;
+    const r=key==='apatite' ? .053 : .069;
+    visit(key,q.x*1e9,q.y*1e9,0,0,(el,dx,dy)=>{
+      if(dx*dx+dy*dy>r*r) return;
+      hit=chemistry.identify(el,host,atomOffset(dx,dy,r));
+      if(el==='Ca') hit.article={...fieldGuide.get(host.topic),short:'A calcium ion in the mineral carries two positive charges. Its nucleus contains 20 protons.'};
+    });
+    return hit??host;
+  }
+  function projection(c,key,a,b,w,h,k,res) {
+    c.setTransform(k,0,0,k,w/2,h/2);
+    visit(key,a,b,w/(2*k),h/(2*k),(el,x,y)=>
+      chemistry.atom(c,x,y,el,res,key==='apatite' ? .053 : .069));
   }
   function paint(c,key,q,px,dpr) {
-    const {width:w,height:h}=c.canvas,k=1e-9*dpr/px;
+    const {width:w,height:h}=c.canvas,res=1e-9/px,k=res*dpr;
     const a=q.x*1e9,b=q.y*1e9;
     c.save();c.resetTransform();
-    c.globalAlpha=refinement(1e-9/px,30,95);
+    c.globalAlpha=key==='TGL' ? refinement(res,1,16) : refinement(res,30,95);
     c.fillStyle='#192e42';c.fillRect(0,0,w,h);
-    c.setTransform(k,0,0,k,w/2-a*k,h/2-b*k);
-    for(const [el,x,y] of model(key)) {
-      if(Math.abs(x-a)>w/(2*k)+.1 || Math.abs(y-b)>h/(2*k)+.1) continue;
-      chemistry.atom(c,x,y,el,k,key==='apatite' ? .053 : .069);
-    }
+    if(repeats[key] && k<120 && res<160) {
+      const [sx,sy]=repeats[key];
+      if(!tiles.has(key)) {
+        const n=Math.round(sx*120);
+        tiles.set(key,sampledDrawing(n,g=>projection(g,key,sx/2,sy/2,n,g.canvas.height,120,0),n,sy/sx));
+      }
+      const tile=tiles.get(key)(sx*k),pattern=c.createPattern(tile,'repeat');
+      pattern.setTransform(new DOMMatrix([sx*k/tile.width,0,0,sy*k/tile.height,w/2-(a%sx)*k,h/2-(b%sy)*k]));
+      c.fillStyle=pattern;c.fillRect(0,0,w,h);
+    } else projection(c,key,a,b,w,h,k,res);
     c.restore();
   }
   return {inspect,paint};

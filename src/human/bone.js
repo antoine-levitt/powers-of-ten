@@ -7,8 +7,9 @@ const boneViews=[
   ['centralCanal','Central canal',125,149,.00012,'haversian canal blood vessels osteon']
 ];
 const boneKeys=boneViews.map(row=>row[0]);
+const marrowRadiusMM=6.5;
 function femurSection(scenes) {
-  const radius=14,marrow=6.5;
+  const radius=14,marrow=marrowRadiusMM;
   const distance=p=>Math.hypot(p.xMM-134,p.yMM-149);
   const opacity=span=>1-refinement(span,.09,.19);
   const point=p=>({x:(p.xMM-125)*1000*p.body.scale,y:(p.yMM-149)*1000*p.body.scale});
@@ -119,4 +120,115 @@ function femurSection(scenes) {
     c.restore();
   }
   return {inspect,minSpan,paint,vessel};
+}
+
+// A field of adipocytes across the shaft. Distances are µm relative
+// to the marrow bookmark. Only the enclosing cavity scales with the body.
+function marrowField(levels,matter) {
+  const [fat,drop]=levels;
+  const liquid=terrain.scene('water','Water · H₂O','Bone marrow',fat.host.title);
+  const sx=80,sy=69;
+  function cells(x,y,w,h,visit) {
+    for(let j=Math.ceil((y-h-40)/sy);j<=(y+h+40)/sy;j++) {
+      const shift=(j&1)*sx/2;
+      for(let i=Math.ceil((x-w-shift-40)/sx);i<=(x+w-shift+40)/sx;i++) {
+        const seed=terrain.hash(i&7,j&7),fixed=!(i&7) && !(j&7);
+        const u=i*sx+shift-x+(fixed ? 0 : (seed&7)*.5-1.75);
+        const v=j*sy-y+(fixed ? 0 : ((seed>>3)&7)*.5-1.75);
+        visit(u,v,29+((seed>>6)&15)*.25);
+      }
+    }
+  }
+  function locate(q,span,context) {
+    let point;
+    if(span<=(context ? 4*drop.radius : drop.show))
+      cells(q.x*1e6,q.y*1e6,0,0,(x,y,r)=>{
+        if(x*x+y*y<r*r) point={x:-x*1e-6,y:-y*1e-6};
+      });
+    return point ? {level:drop,q:point} : {level:fat,q};
+  }
+  function inspect({level,q},px,context) {
+    if(level===drop) return context || px>9e-12 ? drop.host : matter.inspect('TGL',q,drop.host);
+    if(px>=1e-9) return fat.host;
+    return context ? liquid : water.inspect(q,px<water.pickPixel?5:4,liquid);
+  }
+  function overview(c,x,y,w,h,k) {
+    c.setTransform(k,0,0,k,w*k/2,h*k/2);
+    c.fillStyle='#a95244';c.fillRect(-w/2,-h/2,w,h);
+    function oval(x,y,r,b,col,angle=0) {
+      c.beginPath();c.ellipse(x,y,r,b,angle,0,2*Math.PI);c.fillStyle=col;c.fill();
+    }
+    cells(x,y,w/2,h/2,(u,v,r)=>{
+      oval(u,v,r+5,r+5,'#ffeeae');
+      oval(u,v,r,r,'#ffc35c');
+      oval(u-9,v-13,15,6,'#ffe592',-.25);
+      oval(u,v+r+2,10,2,'#58335a');
+    });
+  }
+  const sheet=sampledDrawing(1024,(c,n)=>overview(c,sx*4,sy*4,sx*8,sy*8,n/(sx*8)),512,sy/sx);
+  // A fixed stipple gives the eye a reference for motion through
+  // otherwise uniform material. Fade it as molecules become visible.
+  const grain=sampledDrawing(512,(g,n)=>{
+    const rand=sampleRandom(74);
+    for(let i=0;i<1800;i++) {
+      const x=rand()*n,y=rand()*n;
+      g.fillStyle=i%2?'#fffbd8':'#743223';
+      g.beginPath();g.ellipse(x,y,1+rand()*3,1+rand(),rand()*Math.PI,0,2*Math.PI);g.fill();
+    }
+  },512);
+  function stipple(c,x,y,k,w,h) {
+    c.save();c.resetTransform();
+    for(const pitch of [36,4,.45,.05]) {
+      const size=pitch*k;
+      if(size<80 || size>5000) continue;
+      const tile=grain(size),s=size/tile.width,pattern=c.createPattern(tile,'repeat');
+      pattern.setTransform(new DOMMatrix([s,0,0,s,w/2-x%pitch*k,h/2-y%pitch*k]));
+      c.globalAlpha=.16*refinement(size,80,420)*(1-refinement(size,1100,5000));
+      c.fillStyle=pattern;c.fillRect(0,0,w,h);
+    }
+    c.restore();
+  }
+  function paint(c,q,px,dpr) {
+    const {width:w,height:h}=c.canvas,k=dpr*1e-6/px,x=q.x*1e6,y=q.y*1e6;
+    c.resetTransform();
+    if(k<1.5) {
+      const tile=sheet(sx*8*k),pattern=c.createPattern(tile,'repeat');
+      pattern.setTransform(new DOMMatrix([sx*8*k/tile.width,0,0,sy*8*k/tile.height,
+        w/2-x%(sx*8)*k,h/2-y%(sy*8)*k]));
+      c.fillStyle=pattern;c.fillRect(0,0,w,h);return;
+    }
+    if(px>1e-9/16) {
+      overview(c,x,y,w/k,h/k,k);
+      stipple(c,x,y,k,w,h);
+      c.resetTransform();
+    }
+    if(px>=1e-9) return;
+    // Clip both samples at the same interface, including when a pan
+    // puts the centre on the other side of the droplet.
+    const reach=.5*Math.hypot(w,h)/k,drops=[];
+    cells(x,y,w/(2*k),h/(2*k),(u,v,r)=>{
+      if(Math.hypot(u,v)<r+reach) drops.push({u,v,r});
+    });
+    const full=drops.some(({u,v,r})=>Math.hypot(u,v)+reach<r);
+    if(!full) {
+      c.save();
+      c.beginPath();c.rect(0,0,w,h);
+      for(const {u,v,r} of drops) {
+        c.moveTo(w/2+(u+r)*k,h/2+v*k);
+        c.arc(w/2+u*k,h/2+v*k,r*k,0,2*Math.PI);
+      }
+      c.clip('evenodd');
+      drawWater(c,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
+      c.restore();
+    }
+    for(const {u,v,r} of drops) {
+      c.save();
+      if(!full) {
+        c.beginPath();c.arc(w/2+u*k,h/2+v*k,r*k,0,2*Math.PI);c.clip();
+      }
+      matter.paint(c,'TGL',{x:-u*1e-6,y:-v*1e-6},px,dpr);
+      c.restore();
+    }
+  }
+  return {locate,inspect,paint,radius:p=>marrowRadiusMM*1000*p.body.scale};
 }

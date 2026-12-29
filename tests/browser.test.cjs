@@ -3828,3 +3828,48 @@ test('anatomy plan links marked Atoms reach an atom by centred zoom',
     }
   },routes);
 });
+
+test('off-centre marrow droplets, water and repeated membrane heads survive zoom and restore',
+  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  await page.goto(atlasURL+'#leaf/locate-marrowFat');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(()=>{
+    const {scene,draw}=liveAtlas,site=scene.globe.models.block.frame(.25);
+    for(const [w,h,dpr] of [[390,766,2],[1100,720,1]]) {
+      const c=new Camera(scene);c.resize(w,h);
+      const canvas=document.createElement('canvas');canvas.width=w*dpr;canvas.height=h*dpr;
+      const g=canvas.getContext('2d',{willReadFrequently:true});
+      const zoom=span=>Math.log10(c.base*Math.min(w,h)/span);
+      const approach=span=>c.move(c.centre,c.middle,zoom(span));
+      const hit=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      const start=(x,y)=>c.place({...onPicnic(x,y),site},c.middle,zoom(.02));
+      const oxygen=water.molecules[0];
+      const membrane=anatomySections.topics.get('cellBilayer');
+      // Five repeat tiles into the shaft, then 4000 molecular repeats
+      // along the droplet. In the gap choose an exposed water oxygen.
+      for(const [x,y,topic,el] of [
+        [137.2114,149,'fatDrop','C'],[130.7886,149,'fatDrop','C'],
+        [134+(675000*water.size+oxygen.x)*1e-6,149+oxygen.y*1e-6,'water','O'],
+        [membrane.x-.000012,membrane.y,'cellBilayer','P'],
+        // A phosphorus less than 0.2 nm inside the 21 nm window.
+        [membrane.x+(20.8+.05*Math.sin(-4))*1e-6,membrane.y+.05*Math.sin(-4)*1e-6,'cellBilayer','P']
+      ]) {
+        start(x,y);
+        for(let span=.01;span>1e-9;span/=4) approach(span);
+        approach(1e-9);
+        if(atomSymbol(hit())!==el) throw Error('Missing '+[x,y,el,hit().topic]);
+        draw.drawTo(g,c.viewport,dpr);
+        const rgba=g.getImageData(w*dpr/2,h*dpr/2,1,1).data;
+        if(rgba[0]+rgba[1]+rgba[2]<160) throw Error('Blank '+topic);
+        approach(1e-13);
+        const copy=atlasLocation.restore(scene,h,w,atlasLocation.parse(atlasLocation.link(c),scene));
+        if(copy?.centre.site.atom?.symbol!==el) throw Error('Lost '+el);
+        approach(topic==='fatDrop'?55e-6:5e-9);
+        if(scene.context(c,hit()).topic!==topic) throw Error('Lost '+[topic,hit().topic]);
+      }
+    }
+  });
+});

@@ -101,25 +101,6 @@ function supportArt(art,g) {
       nucleus(-69,-12,21,54,-.06);
       for(let i=0;i<32;i++) disc(-47+9*rand(),(rand()-.5)*118,1.5,ink);
       break;
-    case 'fat':
-      base('#a95244');
-      for(let j=-7;j<=7;j++) for(let i=-6;i<=6;i++) {
-        const x=i*18+9*(j%2)+rand()-.5,y=j*15.6+rand()-.5,r=8.2+rand();
-        disc(x,y,r+1,'#b36042');disc(x,y,r,'#ffeeae');disc(x,y,r-1.25,'#ffc35c');
-        oval(x-2,y-3,3.8,1.6,'#ffe592',-.25);
-        oval(x,y+r-1,2.7,.78,plum);
-      }
-      break;
-    case 'droplet':
-      base('#ffcc62');
-      // Only part of a single lipid droplet fits in this field.
-      for(let i=0;i<350;i++) {
-        const x=rand()*200-100,y=rand()*200-100;
-        oval(x,y,2.9,.63,'#e7953c7c',rand()*tau);
-      }
-      stroke('M49 -108 Q122 -8 50 108','#9f5139',9);
-      stroke('M48 -108 Q121 -8 49 108',cream,5);
-      break;
     case 'compact':
       base('#d69562');
       // An osteon spans about 5 drawing units here.

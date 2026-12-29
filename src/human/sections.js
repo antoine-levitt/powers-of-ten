@@ -45,9 +45,9 @@ const anatomySections=(()=>{
       'These cells help sense loads on bone. The section follows the surface of an extension to its membrane.'],membrane],68,-.21);
   route('marrow',134,149,'TGL',[
     [440,'marrowFat','Marrow fat cells','fat','Many cells in yellow marrow each contain one large fat droplet. It pushes the nucleus against the edge of the cell.',
-      'The yellow patches in the wider view stand for groups of cells.'],
+      'The yellow patches in the wider view stand for groups of cells. Zoom into any orange droplet to see fat. The fine speckles help you track motion. Elsewhere we show a sample of water, leaving out proteins, DNA and other cell contents.'],
     [22,'fatDrop','Lipid droplet','droplet','A droplet stores fat as triglycerides. Each molecule has three fatty acids attached to glycerol.',
-      'The atomic example is tristearin, one possible triglyceride. The straight chains are shown in projection.']]);
+      'We repeat a view of one triglyceride, tristearin, so you can explore the whole droplet. The rows are a drawing convention. Hydrogen atoms are omitted.']]);
   route('tibia',229,518,'apatite',[
     [4100,'tibiaWall','Shin bone wall','compact','The shaft of the tibia has a dense outer wall. Long cylinders of bone run along it.',
       'This section looks across the cylinders. The centre of the sample is on the solid wall of one of them.'],lamella,mineral,lattice]);
@@ -243,7 +243,8 @@ function bodySections(scenes,muscle,blood) {
       parent=host;
       return {...level,host};
     });
-    const route={...spec,levels};
+    const route={...spec,levels,bulk:['lipid','apatite'].includes(spec.material)};
+    if(route.root==='marrow') route.field=marrowField(levels,matter);
     const x=Math.floor(route.x/40),y=Math.floor(route.y/40);
     for(let i=x-1;i<=x+1;i++) for(let j=y-1;j<=y+1;j++) {
       const cell=i*100+j;
@@ -265,6 +266,11 @@ function bodySections(scenes,muscle,blood) {
     for(const route of nearby(p)) {
       if(span>route.levels[0].show) continue;
       const q=relative(p,route);
+      if(route.field) {
+        if(q.d<route.field.radius(p) && (!context || span<=route.levels[0].radius*4))
+          return {route,...route.field.locate(q,span,context)};
+        continue;
+      }
       for(let j=route.levels.length-1;j>=0;j--) {
         const level=route.levels[j];
         if(span<=(context?level.radius*4:level.show) && q.d<level.radius) return {level,q,route};
@@ -275,6 +281,7 @@ function bodySections(scenes,muscle,blood) {
     const sample=locate(p,p.site.span*1e6,context);
     if(!sample) return;
     const {level,q,route}=sample,host=level.host;
+    if(route.field) return route.field.inspect(sample,px,context);
     if(route.material==='blood')
       return context ? blood.context(q,p.site.span,host) : blood.inspect(q,px,host);
     if(route.material==='striated' && p.site.span<20e-6)
@@ -286,8 +293,9 @@ function bodySections(scenes,muscle,blood) {
     const sample=locate(p,0);
     if(!sample) return;
     const {level,q,route}=sample;
+    if(route.field) return 0;
     if(level!==route.levels.at(-1)) return level.radius*.45e-6;
-    if(route.material==='blood') return 0;
+    if(route.bulk || route.material==='blood') return 0;
     if(route.material==='striated') return muscle.skeletalStop(q);
     return q.d<.002 ? 0 : Math.min(level.radius*.3e-6,5e-9);
   }
@@ -323,6 +331,11 @@ function bodySections(scenes,muscle,blood) {
     for(const route of nearby(p)) {
       if(span>=route.levels[0].show*1.25) continue;
       const q=relative(p,route);
+      if(route.field) {
+        const radius=route.field.radius(p),level=route.levels[0];
+        if(q.d<radius+reach) windows.push({level,route,q,radius,full:q.d+reach<radius && span<=level.show*.8});
+        continue;
+      }
       for(const level of route.levels) {
         const {show,radius}=level;
         if(span>=show*1.25 || q.d>radius+reach) break;
@@ -333,10 +346,10 @@ function bodySections(scenes,muscle,blood) {
     const start=windows.findLastIndex(win=>win.full);
     if(start<0) background();
     for(let i=Math.max(start,0);i<windows.length;i++) {
-      const {level,route,q,full}=windows[i],{art,radius,show}=level;
-      const inner=full && level===route.levels.at(-1);
+      const {level,route,q,full,radius=level.radius}=windows[i],{art,show}=level;
+      const inner=(full || route.bulk) && level===route.levels.at(-1);
       const atomic=inner && route.material!=='striated' && route.material!=='blood' && px<1e-9/30;
-      if(atomic && px<=1e-9/95) {
+      if(full && atomic && px<=1e-9/95) {
         matter.paint(c,route.material,q,px,dpr);
         continue;
       }
@@ -345,16 +358,19 @@ function bodySections(scenes,muscle,blood) {
       c.scale(k*radius/100,k*radius/100);
       if(!full) {c.beginPath();c.arc(0,0,100,0,tau);c.clip();}
       c.globalAlpha=1-refinement(span,show*.8,show*1.25);
-      if(art==='blood') {
+      if(route.field) route.field.paint(c,q,px,dpr);
+      else if(art==='blood') {
         c.fillStyle='#7f2138';c.fillRect(-101,-101,202,202);
         if(px<4e-6) blood.paint(c,q,px,dpr);
       } else illustration(c,art);
-      if(!full) {
+      // Preserve the window clip even if the pointer is over an atom
+      // and the opposite corner still shows the surrounding tissue.
+      if(atomic) matter.paint(c,route.material,q,px,dpr);
+      if(!full && !route.field && !atomic) {
         c.beginPath();c.arc(0,0,100,0,tau);c.lineWidth=2;c.strokeStyle='#572d43';c.stroke();
       }
       c.restore();
       if(inner && route.material==='striated') muscle.paintSkeletal(c,q,px,dpr);
-      else if(atomic) matter.paint(c,route.material,q,px,dpr);
     }
   }
   return {inspect,minSpan,paint,locate};
@@ -387,7 +403,7 @@ function sectionGuide(add) {
     if(id) links.push(['Molecular example · PDB '+id,'https://www.rcsb.org/structure/'+id]);
     if(['URE','GLU','ATP','GLC','TGL'].includes(s.material))
       links.push(['Molecular example · '+s.material,'https://www.rcsb.org/ligand/'+s.material]);
-    const note='The circle marks an illustrative section. Each closer view follows a selected example near its centre.';
+    const note=s.material==='TGL'?'The cells are illustrative.':'The circle marks an illustrative section. Each closer view follows a selected example near its centre.';
     const model=id?' The atomic view uses a projected fragment. Hydrogen atoms are omitted.':
       s.material==='lipid'?' Lipid heads are schematic.':'';
     add(s.key,s.short,s.more,note+model,...links);

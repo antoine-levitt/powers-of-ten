@@ -30,12 +30,20 @@ people, anatomy and zoom performance. See the [biology review](docs/anatomy-revi
   space in [Bowman’s capsule](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-bowmanCapsule)
   and the centre of a renal tubule lead to oxygen in water. Marrow now leads
   to fat and the mineral layers to calcium.
+  The [marrow fat cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-marrowFat)
+  fill the entire cavity. Zoom anywhere in an orange droplet for repeated
+  triglycerides. Elsewhere in the cavity the molecular sample is water,
+  even over a drawn nucleus. Try [a droplet away from the centre](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000055,-1.9627886,-5.901/block,-5651614.548672442,858424.8644153004).
+  Its centre of view leads to carbon.
 - All 56 routes in the anatomy plan reach an atom when zooming down
   the centre. This is coverage of selected examples. Try the
   [eye](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-eye)
   or [pancreas](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pancreas).
-  The next useful pass is off-centre exploration. Many tissue drawings
-  have just one detailed spot and the last molecular view is a sample.
+  Membrane head groups and apatite can be explored across their final
+  windows. Many other tissue drawings still have one detailed spot.
+  For off-centre exploration see `marrowField` in [bone.js](src/human/bone.js).
+  It uses the same cells for drawing and picking. Finite molecular
+  fragments still need a decision about what surrounds them.
 - [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) → [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast) → [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
   The leaf also supplies microscopic structures to other plants. Check
   a rotated example after changing it.
