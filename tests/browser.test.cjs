@@ -3999,7 +3999,10 @@ test('card zoom keeps the chosen atom, including a partially covered oxygen',
     const at=p=>s.inspect(p,s.stage(c.pixel,p));
     const hit=at(c.centre),d=hit.offsetAtom;
     if(hit.element!=='O' || at({...q,x:q.x+d.x,y:q.y+d.y}).element!=='N') throw Error('Overlap moved');
-    c.move(s.atomic.target(c.centre),c.middle,s.maxZoom+.4);
+    if(c.navigation.approach(c.centre,{})) throw Error('Entered an unidentified atom');
+    const step=c.navigation.approach(c.centre,hit);
+    if(!step.enterAtom || step.distance<=0 || step.distance>1) throw Error('Invalid atom step');
+    c.move(step.focus(),c.middle,c.z+step.distance);
     if(c.centre.site.atom.symbol!=='O' || at(c.centre).topic!=='atomicNucleus') throw Error('Lost oxygen');
     const saved=atlasLocation.parse(atlasLocation.link(c),s);
     const restored=atlasLocation.restore(s,c.w,c.h,saved);
@@ -4119,7 +4122,20 @@ test('a tissue tip entering between corners stays in place during a pan',
         const {topic,blood}=body.at(p.xMM,p.yMM);
         return blood ? 'blood' : topic;
       };
-      const radius=Math.hypot(w,h)*px*500;
+      // Sweep across the boundary at several scales. Every picked material
+      // inside the viewport must survive culling, even in a narrow sliver.
+      const radius=Math.hypot(w,h)*px*1000/2;
+      for(const scale of [.05,.25,1,2]) {
+        for(let j=-4;j<=4;j++) {
+          const cy=y+j*radius*scale/4;
+          const {regions,covered}=body.visibleRegions(x,cy,radius*scale);
+          for(let k=0;k<16;k++) {
+            const angle=k*Math.PI/8;
+            const q=body.at(x+w*px*500*scale*Math.cos(angle),cy+h*px*500*scale*Math.sin(angle));
+            if(q ? !regions.has(q) : covered) throw Error(`Missed ${q?.topic} at ${x},${cy} scale ${scale}`);
+          }
+        }
+      }
       const complete=[first,last].every(p=>{
         const {regions}=body.visibleRegions(p.xMM,p.yMM,radius);
         return [first,last].every(q=>regions.has(body.at(q.xMM,q.yMM)));

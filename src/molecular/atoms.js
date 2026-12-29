@@ -201,7 +201,27 @@ function withAtoms(parent) {
       const q=relative(p,centre.site);
       return {x:q.x-centre.x,y:q.y-centre.y};
     }
-    return {...nav,offset,limit,place,
+    // Explicit zoom pauses at the molecule and shell diagram. Resolve the
+    // selected atom only on activation, since this can build a neighbourhood.
+    function approach(point,hit) {
+      const epsilon=.001;
+      const enterAtom=Math.abs(c.z-parent.maxZoom)<epsilon;
+      if(enterAtom && !Object.hasOwn(isotopes,atomSymbol(hit??{}))) return;
+      const molecular=c.z<parent.maxZoom-epsilon;
+      const shell=Math.log10(c.base*Math.min(c.w,c.h)/shellSpan);
+      const stop=molecular ? Math.min(parent.maxZoom,c.zoomLimit(point)) :
+        c.z<shell-epsilon ? shell : c.maxZoom;
+      if(stop-c.z<=epsilon) return;
+      return {
+        enterAtom,distance:Math.min(1,stop-c.z),
+        focus() {
+          if(molecular) return;
+          if(!point.site?.atom) return target(point);
+          if(hit?.focus) return {...hit.focus,site:point.site};
+        }
+      };
+    }
+    return {...nav,offset,limit,place,approach,
       resize(centre) {
         if(!centre.site?.atom) return;
         if(c.z<=parent.maxZoom) c.centre=source(centre);
@@ -285,7 +305,7 @@ function withAtoms(parent) {
     }
   };
   return {...parent,address,globe:{...parent.globe,relative,absolute:p=>parent.globe.absolute(source(p))},
-    navigation,stage,inspect,context,labelPoints,labelAt,atomic:{view,target,paint:paintAtom}};
+    navigation,stage,inspect,context,labelPoints,labelAt,atomic:{view,paint:paintAtom}};
 }
 
 function paintAtom(g,v,dpr,moving,draw) {

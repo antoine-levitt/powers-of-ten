@@ -251,6 +251,12 @@ return `offsetAtom` in metres from the query point to the projected centre,
 plus the drawing radius. Rotate these displacements through nested frames
 with `rotateHit`. Translations leave displacements unchanged.
 
+The inspector asks `camera.navigation.approach(point, hit)` for the next
+zoom step. The navigation model applies the local limit and pauses at
+the molecule and electron shells. A missing step hides the control.
+Call `step.focus()` only on activation, as finding the selected atom
+can require a neighbourhood search.
+
 In `atoms.js`, `withAtoms` retains the gesture anchor as a coordinate origin.
 A tiled search asks the existing pickers for nearby centres and checks
 visibility at each centre. Tiles cache results during pans. The grid only

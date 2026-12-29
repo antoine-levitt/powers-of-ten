@@ -208,10 +208,6 @@ function start() {
       render(viewport,dpr,moving);
       lastCentre = camera.centre;
     }
-    const atMolecule=Math.abs(camera.z-scene.maxZoom)<.001;
-    const remaining=nextStop()-camera.z;
-    $('#closer').hidden = remaining<=.001;
-    $('#closer').firstChild.textContent = atMolecule?'Explore atom ':remaining<.999 ? 'Zoom in ' : 'Zoom in 10× ';
     if(selected && selected.site!==camera.centre.site && scene.globe) {
       if(inSpace(selected) || inSpace(camera.centre)) clearPoint();
       else selected=scene.globe.relative(selected,camera.centre.site);
@@ -220,7 +216,6 @@ function start() {
     if(selected && (level?.pixel ?? level)!==(inspectedLevel?.pixel ?? inspectedLevel)) {
       describe(level);
     }
-    if(atMolecule && !Object.hasOwn(isotopes,atomSymbol(inspectedDetail??{}))) $('#closer').hidden=true;
     ruler();
     if (selected) {
       const {x,y} = camera.screen(selected);
@@ -240,6 +235,10 @@ function start() {
         if(!selectedLabel && Math.abs(x-camera.w/2)>slack) inspector.classList.toggle('right',x<camera.w/2);
       }
     }
+    const step=selected && camera.navigation.approach(selected,inspectedDetail);
+    $('#closer').hidden=!step;
+    if(step) $('#closer').firstChild.textContent=step.enterAtom?'Explore atom ':
+      step.distance<.999?'Zoom in ':'Zoom in 10× ';
     showMeasure();
     // A pin can be anywhere, including outside the enclosing scene.
     // Always use the actual centre for the scene name.
@@ -430,26 +429,13 @@ function start() {
   }
   $('#home').onclick = reset;
   $('#inspect .close').onclick = clearPoint;
-  // Stop at the molecule and shell diagram before the larger jumps.
-  function nextStop() {
-    if(camera.z<scene.maxZoom-.001)
-      return selected ? Math.min(scene.maxZoom,camera.zoomLimit(selected)) : scene.maxZoom;
-    const shell=Math.log10(camera.base*Math.min(camera.w,camera.h)/shellSpan);
-    if(camera.z<shell-.001) return shell;
-    return camera.maxZoom;
-  }
   $('#closer').onclick = () => {
+    const step=selected && camera.navigation.approach(selected,inspectedDetail);
+    if(!step) return;
     if(compact.matches) inspector.hidden=true;
-    // An explicit exploration follows the object, even for an edge hit.
-    // Wheel and pinch gestures still follow the pointer.
-    let focus=compact.matches?selected:undefined;
-    if(camera.z>=scene.maxZoom-.001 && selected && !$('#pin').hidden) {
-      if(!selected.site?.atom) focus=scene.atomic.target(selected);
-      else if(inspectedDetail.focus) focus={...inspectedDetail.focus,site:selected.site};
-      if(focus) selected=focus;
-    }
-    const distance=Math.min(1,nextStop()-camera.z);
-    zoom(camera.z+distance,undefined,620*distance,{focus});
+    const focus=step.focus() ?? (compact.matches?selected:undefined);
+    if(focus) selected=focus;
+    zoom(camera.z+step.distance,undefined,620*step.distance,{focus});
   };
   const pos = e => ({x:e.clientX,y:e.clientY});
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
