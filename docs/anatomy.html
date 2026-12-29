@@ -27,8 +27,8 @@ footer{padding-top:1rem;border-top:1px solid #aeb8b5;font-size:.9rem}
 </style>
 <a id="atlas" href="../#leaf/locate-anatomy">Powers of Ten · Open the body</a>
 <h1>Human anatomy</h1>
-<p>Choose an example and press <kbd>+</kbd> repeatedly to reach an atom. Each circle opens a section through a specimen. Some sections expose a deeper layer or turn the specimen sideways.</p>
-<p>You can also pan. Try the dark nucleus of a beta cell or the pale centre of a nerve fibre. A view marked “sample” shows one possible tissue or material at that scale. If you land between atoms, pan to one of them to continue.</p>
+<p>Choose an example and press <kbd>+</kbd> repeatedly to reach an atom. These routes keep the same viewing plane.</p>
+<p>You can also pan. Try a purple nucleus in the thyroid or the pale centre of a nerve fibre. A view marked “sample” shows one possible tissue or material at that scale. If you land between atoms, pan to one of them to continue.</p>
 <p><a href="https://github.com/antoine-levitt/powers-of-ten/blob/main/docs/anatomy-review.md">Biology review and sources</a> · <a href="https://github.com/antoine-levitt/powers-of-ten/blob/main/docs/references.md">Model notes</a></p>
 <input type="search" aria-label="Filter routes by organ or material" placeholder="Try muscle, DNA or iodine" autocomplete="off">
 <nav aria-label="Anatomy routes">
@@ -37,116 +37,94 @@ footer{padding-top:1rem;border-top:1px solid #aeb8b5;font-size:.9rem}
   <button type="button">Expand all</button>
 </nav>
 <main></main>
-<footer>The steps below each system name describe changes of scale. Arrows can also mark a change of section or the use of a representative molecule. They do not indicate flow.</footer>
+<footer>The steps below each system name describe changes of scale. The molecular views use representative structures. They do not indicate flow.</footer>
 <script>
 // One row per route. The third field is a live atlas topic, or null.
 // Keep future work separate from what can be seen today.
 const systems=[
 ['Heart and circulation',[
  ['Blood',[
-  ['atoms','Red blood cell','redCell','Haemoglobin → haem → iron.'],
-  ['atoms','Plasma','plasma','Water between red cells → oxygen.'],
-  ['atoms','Blood glucose','bloodGlucose','Plasma → a dissolved glucose molecule.'],
-  ['atoms','White blood cell','lymphocyte','Lymphocyte → nucleus → chromatin → DNA.'],
-  ['atoms','Platelet','platelet','Surface of a cell fragment → membrane → phosphate.']]],
+  ['atoms', 'Red blood cell', 'redCell', 'Haemoglobin → haem → iron.'],
+  ['atoms', 'Plasma', 'plasma', 'Water between red cells → oxygen.'],
+  ['atoms', 'White blood cell', 'lymphocyte', 'Lymphocyte → nucleus → chromatin → DNA.'],
+  ['atoms', 'Platelet', 'platelet', 'Surface of a cell fragment → membrane → phosphate.']]],
  ['Heart',[
-  ['atoms','Heart chamber','leftVentricle','Blood in the left ventricle → red cell → haemoglobin.'],
-  ['atoms','Coronary artery','coronary','Blood supplying the muscle wall → red cell → iron.'],
-  ['atoms','Heart muscle','myocardium','Muscle cell → myofibril → sarcomere → thin filament → actin.'],
-  ['atoms','Heart capillary','cardiacCapillary','Between muscle cells → red cell → iron.'],
-  ['atoms','Myosin head','myosinHead','ATP in the binding pocket. Elsewhere in the thick filament → myosin.'],
-  ['atoms','Heart valve','mitral','Valve leaflet → connective tissue → collagen. Try any of the four valves.']]],
+  ['atoms', 'Heart chamber', 'leftVentricle', 'Blood in the left ventricle → red cell → haemoglobin.'],
+  ['atoms', 'Coronary artery', 'coronary', 'Blood supplying the muscle wall → red cell → iron.'],
+  ['atoms', 'Heart muscle', 'myocardium', 'Muscle cell → myofibril → sarcomere → thin filament → actin.'],
+  ['atoms', 'Heart capillary', 'cardiacCapillary', 'Between muscle cells → red cell → iron.'],
+  ['atoms', 'Heart valve', 'mitral', 'Valve leaflet → connective tissue → collagen. Try any of the four valves.']]],
  ['Spleen',[
-  ['atoms','Red pulp','redPulp','Splenic sinus → red cell → haemoglobin → iron.'],
-  ['atoms','Spleen','spleen','White pulp → lymphocyte → nucleus → DNA. Red pulp → blood.']]],
+  ['atoms', 'Red pulp', 'redPulp', 'Splenic sinus → red cell → haemoglobin → iron.']]],
  ['Arm',[
-  ['atoms','Arm artery','armArtery','Artery wall → smooth muscle cell → actin.'],
-  ['atoms','Inside the artery','armBlood','Lumen → red cell → haemoglobin → iron.'],
-  ['atoms','Arm vein','armVein','Valve leaflet → collagen bundle → fibril → model peptide.']]]
+  ['atoms', 'Arm artery', 'armArtery', 'Blood in the lumen → red cell → haemoglobin.'],
+  ['atoms', 'Arm vein', 'armVein', 'Blood in the lumen → red cell → haemoglobin.']]]
 ]],
 ['Teeth, glands and bile',[
  ['Mouth and neck',[
-  ['atoms','Front tooth','incisor','Incisor edge → enamel rod → crystal → calcium ion.'],
-  ['atoms','Dentine','dentine','Tubule → fluid → water → oxygen.'],
-  ['atoms','Thyroid capillary','thyroidCapillary','Blood between follicles → red cell → haemoglobin → iron.'],
-  ['atoms','Thyroid','thyroid','Follicle → colloid → thyroxine (T4) → iodine. Purple nuclei in the lining lead to DNA.']]],
+  ['atoms', 'Front tooth', 'incisor', 'Enamel → apatite → calcium ion.'],
+  ['atoms', 'Thyroid capillary', 'thyroidCapillary', 'Blood between follicles → red cell → haemoglobin → iron.'],
+  ['atoms', 'Thyroid', 'thyroid', 'Follicle → colloid → thyroxine (T4) → iodine. Purple nuclei in the lining lead to DNA.']]],
  ['Under the liver',[
-  ['atoms','Gallbladder','gallbladder','Bile → cholesterol.']]]
+  ['atoms', 'Gallbladder', 'gallbladder', 'Bile → cholesterol.']]]
 ]],
 ['Lungs and breathing',[
  ['Air and blood',[
-  ['atoms','Air space','alveolus','Alveolus → gas mixture → oxygen molecule.'],
-  ['atoms','Lung capillary','capillary','Vessel beside the air space → red cell → haemoglobin → iron.']]],
+  ['atoms', 'Air space', 'alveolus', 'Alveolus → gas mixture → oxygen molecule.'],
+  ['atoms', 'Lung capillary', 'capillary', 'Vessel beside the air space → red cell → haemoglobin → iron.']]],
  ['Moving air',[
-  ['atoms','Trachea','trachea','Air in the lumen → oxygen molecule.'],
-  ['atoms','Main bronchus','mainBronchus','Air in the lumen → oxygen molecule.'],
-  ['atoms','Diaphragm','diaphragm','Skeletal muscle fibre → sarcomere → actin.']]]
+  ['atoms', 'Trachea', 'trachea', 'Air in the lumen → oxygen molecule.'],
+  ['atoms', 'Main bronchus', 'mainBronchus', 'Air in the lumen → oxygen molecule.'],
+  ['atoms', 'Diaphragm', 'diaphragm', 'Skeletal muscle → myofibril → sarcomere → actin.']]]
 ]],
 ['Kidneys and urinary tract',[
  ['Filtration',[
-  ['atoms','Kidney','kidney','Cortex → glomerulus → central capillary → red cell → iron.'],
-  ['atoms','Bowman’s capsule','bowmanCapsule','Space around the tuft → filtered fluid → water → oxygen.'],
-  ['atoms','Renal tubule','renalTubule','Centre of a tubule → water → oxygen.'],
-  ['atoms','Tubule wall','kidneyBrush','Brush border of a proximal tubule → microvillus → actin.'],
-  ['atoms','Filtration barrier','filterBarrier','Capillary wall → podocyte foot → membrane lipid.']]],
+  ['atoms', 'Kidney', 'kidney', 'Cortex → glomerulus → central capillary → red cell → iron.'],
+  ['atoms', 'Bowman’s capsule', 'bowmanCapsule', 'Space around the tuft → filtered fluid → water → oxygen.'],
+  ['atoms', 'Renal tubule', 'renalTubule', 'Centre of a tubule → water → oxygen.']]],
  ['Drainage',[
-  ['atoms','Renal pyramid','renalPyramid','Collecting duct → lining cell → water channel → aquaporin 2.'],
-  ['atoms','Renal pelvis','renalPelvis','Urine → one dissolved urea molecule.'],
-  ['atoms','Ureter','ureter','Muscular wall → smooth muscle → actin.'],
-  ['atoms','Bladder','bladder','Folded lining → surface cell → membrane lipid.']]]
+  ['atoms', 'Renal pelvis', 'renalPelvis', 'Urine → one dissolved urea molecule.'],
+  ['atoms', 'Ureter', 'ureter', 'Smooth muscle → nucleus → DNA.'],
+  ['atoms', 'Bladder', 'bladder', 'Smooth muscle → nucleus → DNA.']]]
 ]],
 ['Bones, joints and skeletal muscle',[
  ['Shoulder and arm',[
-  ['atoms','Collarbone','clavicle','Compact bone → mineral platelet → calcium ion.'],
-  ['atoms','Biceps','biceps','Fascicle → muscle fibre → sarcomere → actin.'],
-  ['atoms','Humerus','humerus','Shaft wall → mineralised layer → apatite.'],
-  ['atoms','Radius','radiusBone','Thumb side of the forearm → compact bone → apatite.'],
-  ['atoms','Ulna','ulna','Little finger side of the forearm → compact bone → apatite.']]],
+  ['atoms', 'Collarbone', 'clavicle', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.'],
+  ['atoms', 'Biceps', 'biceps', 'Skeletal muscle → myofibril → sarcomere → actin.'],
+  ['atoms', 'Humerus', 'humerus', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.'],
+  ['atoms', 'Radius', 'radiusBone', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.'],
+  ['atoms', 'Ulna', 'ulna', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.']]],
  ['Hip and thigh bone',[
-  ['atoms','Hip bone','hip','Strut in spongy bone → mineralised layer → calcium ion.'],
-  ['atoms','Blood in bone','femur','Compact bone → osteon → central canal → red cell → iron.'],
-  ['atoms','Mineral in bone','boneLamella','Layer of an osteon → mineral platelet → ideal apatite → calcium ion.'],
-  ['atoms','Bone cell','osteocyte','Cell in a lacuna → cell extension → membrane lipid.'],
-  ['atoms','Yellow marrow','marrow','Orange droplet → triglyceride. Dark nucleus → DNA. Elsewhere → water.']]],
+  ['atoms', 'Hip bone', 'hip', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.'],
+  ['atoms', 'Femur', 'femur', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.']]],
  ['Leg and knee',[
-  ['atoms','Quadriceps','quadriceps','Fascicle → skeletal muscle fibre → myofibril → sarcomere → actin.'],
-  ['atoms','Knee','knee','Back of the kneecap → cartilage → collagen → model peptide.'],
-  ['atoms','Quadriceps tendon','quadricepsTendon','Tendon above the kneecap → collagen bundle → fibril.'],
-  ['atoms','Spongy bone','spongyBone','Strut → mineral and collagen. Between struts → marrow.'],
-  ['atoms','Shin muscle','shinMuscle','Tibialis anterior → muscle fibre → sarcomere → actin.'],
-  ['atoms','Fibula','fibula','Shaft wall → mineralised layer → apatite → calcium ion.'],
-  ['atoms','Foot','footBones','Metatarsal → compact bone → apatite → calcium ion.'],
-  ['atoms','Tibia','tibia','Shaft wall → mineralised layer → apatite → calcium ion.']]]
+  ['atoms', 'Quadriceps', 'quadriceps', 'Skeletal muscle → myofibril → sarcomere → actin.'],
+  ['atoms', 'Knee', 'knee', 'Connective tissue → collagen.'],
+  ['atoms', 'Shin muscle', 'shinMuscle', 'Skeletal muscle → myofibril → sarcomere → actin.'],
+  ['atoms', 'Fibula', 'fibula', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.'],
+  ['atoms', 'Foot', 'footBones', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.'],
+  ['atoms', 'Tibia', 'tibia', 'Mineralised fibres → collagen. Pan onto a mineral platelet for apatite.']]]
 ]],
-['Brain, spinal cord and senses',[
+['Spinal cord and nerves',[
  ['Nervous tissue',[
-  ['atoms','Brain','brain','Cortex → neuron → excitatory synapse → glutamate.'],
-  ['atoms','Spinal cord','spinalCord','White matter → axon sheath → central myelin → membrane lipid.'],
-  ['atoms','Peripheral nerve','peripheralNerve','Nerve bundle → axon sheath → Schwann cell myelin → membrane lipid.']]],
- ['Senses',[
-  ['atoms','Eye','eye','Retina → rod → disc → rhodopsin → bound retinal.'],
-  ['atoms','Ear','ear','Cochlea → organ of Corti → hair cell → stereocilium → actin.']]]
+  ['atoms', 'Spinal cord', 'spinalCord', 'Nerve fibre → tubulin.'],
+  ['atoms', 'Peripheral nerve', 'peripheralNerve', 'Nerve fibre → tubulin.']]]
 ]],
 ['Digestion',[
  ['Food and absorption',[
-  ['atoms','Upper oesophagus','oesophagus','Skeletal muscle in the upper wall → sarcomere → actin.'],
-  ['atoms','Stomach','stomach','Gastric pit → gland → parietal cell → proton pump.'],
-  ['atoms','Small intestine','smallIntestine','Villus → absorptive cell → brush border → microvillus → actin.'],
-  ['atoms','Large intestine','colon','Lumen beside the lining → bacterium → ribosome → bacterial RNA.']]],
+  ['atoms', 'Upper oesophagus', 'oesophagus', 'Muscle wall → cell nucleus → DNA.'],
+  ['atoms', 'Small intestine', 'smallIntestine', 'Intestinal lining → membrane lipids.']]],
  ['Liver and glands',[
-  ['atoms','Liver','liver','Lobule → liver cell → glycogen → reference glucose molecule.'],
-  ['atoms','Pancreas','pancreas','Islet → beta cell → secretory granule → insulin.']]]
+  ['atoms', 'Liver', 'liver', 'Liver cell → nucleus → DNA.']]]
 ]],
 ['Skin, hair and nails',[
  ['Fingertip and skin',[
-  ['atoms','Sweat pore','sweatPore','Opening on a ridge → water → oxygen.'],
-  ['atoms','Sweat gland','sweatGland','Coiled gland in a section of skin → cell membrane → phosphate.'],
-  ['atoms','Skin surface','corneocyte','Corneocyte → keratin filament → coiled protein chains.'],
-  ['atoms','Sensory ending','skinNerve','Nerve ending in the skin → cell membrane → phosphate.'],
-  ['atoms','Deeper skin','dermis','Section through skin → collagen in the dermis → model peptide.']]],
+  ['atoms', 'Sweat pore', 'sweatPore', 'Opening on a ridge → water → oxygen.'],
+  ['atoms', 'Skin surface', 'corneocyte', 'Corneocyte → keratin filament → coiled protein chains.'],
+  ['atoms', 'Deeper skin', 'dermis', 'Dermis → collagen fibres.']]],
  ['Keratin',[
-  ['atoms','Hair','hair','Hair shaft → cortex → keratin. The molecular example uses skin keratin.'],
-  ['atoms','Fingernail','fingernail','Nail plate cells → keratin. The molecular example uses skin keratin.']]]
+  ['atoms', 'Hair', 'hair', 'Hair shaft → cortex → keratin. The molecular example uses skin keratin.'],
+  ['atoms', 'Fingernail', 'fingernail', 'Nail plate cells → keratin. The molecular example uses skin keratin.']]]
 ]]
 ];
 const atlas=location.pathname.endsWith('/docs/anatomy.html')?'../':'./';

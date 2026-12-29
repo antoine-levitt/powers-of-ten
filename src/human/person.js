@@ -27,7 +27,7 @@ const microKeys=['arteriole','venule','cardiacCapillary'];
 const tracheaPoint=onPicnic(-33,-568);
 const bronchusPoint=onPicnic(-78,-497.000032); // 32 nm to the nearest 96 nm repeat
 const chestViews=[
-  ...[...anatomyViews,...boneViews,...renalViews,...sectionViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
+  ...[...anatomyViews,...renalViews,...sectionViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
   ['chest','Chest',onPicnic(-35,-485),.44,'thorax lungs heart anatomy'],
   ['lung','Lung',lungPoint,.32,'lungs respiratory system chest breathing'],
   ['trachea','Trachea',tracheaPoint,.14,'windpipe airway'],
@@ -403,8 +403,7 @@ function picnicScene(leaf) {
     ['Human anatomy',['brain','lung','heart','liver','bladder','armArtery','quadriceps','femur','knee','smallIntestine']],
     ['Kidney',['stomach','colon','ureter',...renalKeys]],
     ...renalViews.map(([,title])=>[title,['ureter',...renalKeys,'redCell','plasma','water']]),
-    ['Femur',['knee','tibia',...boneKeys]],
-    ...boneViews.map(([,title])=>[title,['femur',...boneKeys,'redCell','plasma']]),
+    ['Femur',['knee','tibia']],
     ['Chest',['heart','lung','trachea','mainBronchus',...vesselKeys]],
     ['Heart',[...chamberKeys,'coronary','myocardium']],
     ['Lung',[...organsOnly,'pulmonaryArtery','pulmonaryVein']],['Trachea',organsOnly],['Main bronchus',organsOnly],
@@ -430,8 +429,9 @@ function picnicScene(leaf) {
     [scenes.corneocyte.title,['sweatPore','filament']]
   ]);
   function labelVisible(context,hit) {
-    if(anatomySections.topics.has(hit.topic)) return true;
+    if(tissueTopics.has(hit.topic)) return true;
     return !allowed.has(context) || allowed.get(context).includes(hit.topic);
   }
-  return {box,inside,inspect,context,paint,select,labelVisible,landmarks};
+  return {box,inside,inspect,context,paint,select,labelVisible,landmarks,
+    minSpan:p=>chest().minSpan(chestPoint(p))};
 }

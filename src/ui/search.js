@@ -160,26 +160,6 @@ const atlasIndex=(()=>{
   }
   entries.push({topic:'vein',name:'Vein',terms:'veins',
     view:scene=>({target:scene.blade.veinPoints[16],pixel:18e-6})});
-  for(const [topic,name,cut,x,y,span,terms] of [
-    ['vascularBundle','Vascular bundle',0,0,0,345,'leaf cross section midrib veins'],
-    ['xylem','Xylem vessel',0,0,0,94,'vein water lignin'],
-    ['phloem','Phloem sieve tube',0,0,52,54,'sugar transport leaf sap'],
-    ['companionCell','Companion cell',0,14.8,48,17,'phloem sieve tube'],
-    ['sucrose','Sucrose',0,0,52,.003,'sugar phloem glucose fructose'],
-    ['mesophyll','Spongy mesophyll',1,0,0,320,'photosynthesis chloroplasts leaf'],
-    ['leafAir','Air space in a leaf',1,0,0,26,'intercellular mesophyll carbon dioxide']
-  ]) entries.push({topic,name,terms,enclosing:topic==='vascularBundle'||topic==='mesophyll'||topic==='sucrose',
-    view(scene,camera) {
-      const centre=scene.sections.cuts[cut];
-      const target=topic==='mesophyll'?scene.sections.pigment():topic==='leafAir'?scene.sections.carbon():
-        {x:centre.x+x*1e-6,y:centre.y+y*1e-6};
-      if(topic==='companionCell') {
-        const d=scene.sections.inspect(target,5).offsetAtom;
-        if(d) {target.x+=d.x;target.y+=d.y;}
-      }
-      return {target,pixel:span*1e-6/Math.min(camera.w,camera.h)};
-    }
-  });
   group('stoma',[
     ['glucose','Glucose',.008,-8315.7524,-9294.1004,'sugar'],
     ['potassium','Potassium ion · K⁺',.007,-8306.2705,-9307.0555],

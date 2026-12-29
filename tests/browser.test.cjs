@@ -3539,14 +3539,9 @@ test('street layouts, household anatomy and muscle samples agree across scales',
       const point=start(key);
       if(block.inspect(point,.0001).topic!==key) throw Error('Misplaced '+key);
       if(valveKeys.includes(key)) {
-        if(key==='mitral') {
-          const leaflet={...point,site:block.frame(.001,point.site)};
-          if(block.inspect(leaflet,1e-6).topic!=='valveTissue') throw Error('Missing mitral leaflet');
-        } else {
-          const leaflet={...point,site:block.frame(8e-6,point.site)};
-          if(block.minSpan(point) || block.inspect(leaflet,2e-8).topic!=='collagenFibril')
-            throw Error('Missing valve collagen at '+key);
-        }
+        const leaflet={...point,site:block.frame(8e-6,point.site)};
+        if(block.minSpan(point) || !block.inspect(leaflet,2e-8).title.startsWith('Collagen'))
+          throw Error('Missing valve collagen at '+key);
       } else {
         const cell={...point,site:block.frame(.000022,point.site)};
         if(block.inspect(cell,5e-8).topic!=='redCell') throw Error('No blood at '+key);
@@ -3618,10 +3613,10 @@ test('front view follows one sleeper and separates heart capillaries from muscle
     const pos=c.screen(gap);
     const [red,green,blue]=g.getImageData(pos.x,pos.y,1,1).data;
     if(red<blue+20 || green<blue+10) throw Error('Blanket replaced by a backdrop');
-    for(const [key,section] of [['brain','greyMatter'],['stomach','gastricPit'],['quadriceps','fascicle']]) {
+    for(const key of ['brain','stomach','quadriceps']) {
       c.place(start(key),c.middle,zoom(.42));
       c.move(c.centre,c.middle,zoom(.004));
-      if(scene.context(c,current()).topic!==section) throw Error('Missing organ detail '+key);
+      if(scene.context(c,current()).topic!==key) throw Error('Unexpected change of plane in '+key);
     }
     c.place(start('kidney'),c.middle,zoom(.152));
     for(const [span,topic] of [[.036,'renalCortex'],[390e-6,'glomerulus']]) {
@@ -3638,25 +3633,12 @@ test('front view follows one sleeper and separates heart capillaries from muscle
     c.move(c.centre,c.middle,zoom(.152));
     if(scene.context(c,current()).topic!=='kidney') throw Error('Lost kidney on zoom out');
     c.place(start('femur'),c.middle,zoom(.42));
-    for(const [span,topic] of [[.052,'compactBone'],[360e-6,'osteon'],[120e-6,'centralCanal']]) {
+    for(const span of [.052,360e-6,120e-6]) {
       c.move(c.centre,c.middle,zoom(span));
-      if(scene.context(c,current()).topic!==topic) throw Error('Wrong femur section '+topic);
+      if(scene.context(c,current()).topic!=='femur') throw Error('Unexpected transverse slice');
+      draw.drawTo(g,c.viewport,1);
     }
-    for(const dpr of [1,2]) {
-      canvas.width=390*dpr;canvas.height=766*dpr;
-      draw.drawTo(g,c.viewport,dpr);
-      const [r,green,b]=g.getImageData(195*dpr,383*dpr,1,1).data;
-      if(r<green+75 || r<b+75) throw Error('Missing vessel in bone');
-    }
-    canvas.width=390;canvas.height=766;
-    c.move(c.centre,c.middle,zoom(360e-6));
-    c.move(c.world({x:280,y:383}),c.middle,c.z);
-    const ring=current();
-    if(ring.topic!=='osteon' || Math.abs(ring.measure.end-ring.measure.start-220e-6)>1e-10)
-      throw Error('Wrong osteon diameter');
-    c.move(c.centre,c.middle,zoom(.42));
-    if(current().topic!=='femur') throw Error('Lost shaft on zoom out');
-    for(const [key,atom] of [['kidney','atomFe'],['femur','atomFe'],['bowmanCapsule','waterO'],['renalTubule','waterO'],['plasma','waterO']]) {
+    for(const [key,atom] of [['kidney','atomFe'],['bowmanCapsule','waterO'],['renalTubule','waterO'],['plasma','waterO']]) {
       const water=atom==='waterO';
       c.place(start(key),c.middle,zoom(.00042));
       for(const [span,topic] of [[22e-6,water?key:'redCell'],[13e-9,water?'water':'haemoglobin'],[1e-9,atom]]) {
@@ -3787,54 +3769,8 @@ test('panning over hair keeps the cutaway and airway gas stays inside the lumen'
     const red=x=>g.getImageData(x,c.middle.y,1,1).data[0];
     if(red(160)>100 || red(1200)<180) throw Error('Air crosses wall '+[red(160),red(1200)]);
     for(const key of ['bronchus','bronchiole','surfactant','airBarrier','airwayLining'])
-      if(anatomySections.topics.has(key)) throw Error('Detached airway section '+key);
+      if(atlasIndex.some(item=>item.topic===key)) throw Error('Detached airway section '+key);
   },hash);
-});
-
-test('human sections keep their position through the molecular example and back',
-  {skip:!chromium && 'requires playwright-core',timeout:22000},async t=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
-  t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:390,height:766},reducedMotion:'reduce'});
-  await page.goto(atlasURL+'#leaf/locate-anatomy');
-  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
-  await page.evaluate(()=>{
-    const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(390,766);
-    const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;
-    const g=canvas.getContext('2d',{willReadFrequently:true});
-    const zoom=span=>Math.log10(c.base*c.w/span);
-    const current=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
-    const site=scene.globe.models.block.frame(.25);
-    for(const {x,y,dx,dy,levels,material} of anatomySections.routes) {
-      const centre={...onPicnic(x+dx/1000,y+dy/1000),site};
-      c.place(centre,c.middle,zoom(.25));
-      for(const {radius,key} of levels) {
-        c.move(c.centre,c.middle,zoom(radius*2.6e-6));
-        const host=scene.context(c,current());
-        if(host.topic!==key) throw Error('Wrong section '+[x,y,key,host.topic]);
-        draw.drawTo(g,c.viewport,1);
-        const cols=new Set();
-        const data=g.getImageData(52,245,286,276).data;
-        for(let i=0;i<data.length;i+=156) cols.add(data[i]*65536+data[i+1]*256+data[i+2]);
-        if(cols.size<3) throw Error('Flat section '+key);
-      }
-      c.move(c.centre,c.middle,zoom(1e-9));
-      const hit=current(),el=atomSymbol(hit);
-      if(!el || !fieldArticle(hit)?.short) throw Error('Missing atom '+[material,x,y,hit.topic]);
-      if(material==='T44' && el!=='I') throw Error('Missed iodine');
-      if(material==='apatite' && el!=='Ca') throw Error('Missed calcium');
-      if((material==='lipid' || material==='dna') && el!=='P') throw Error('Missed phosphate');
-      draw.drawTo(g,c.viewport,1);
-      const rgba=g.getImageData(195,383,1,1).data;
-      if(rgba[0]+rgba[1]+rgba[2]<160) throw Error('Blank atomic projection '+[material,x,y]);
-      c.move(c.centre,c.middle,zoom(1e-13));
-      if(c.centre.site.atom?.symbol!==el) throw Error('Wrong atom on approach '+[material,x,y]);
-      const copy=atlasLocation.restore(scene,1050,760,atlasLocation.parse(atlasLocation.link(c),scene));
-      if(copy?.centre.site.atom?.symbol!==el) throw Error('Wrong restored atom '+material);
-      c.move(c.centre,c.middle,zoom(levels[0].radius*2.6e-6));
-      if(scene.context(c,current()).topic!==levels[0].key) throw Error('Lost specimen '+material);
-    }
-  });
 });
 
 test('anatomy plan links marked Atoms reach an atom by centred zoom',
@@ -3881,60 +3817,7 @@ test('anatomy plan links marked Atoms reach an atom by centred zoom',
   },routes);
 });
 
-test('off-centre marrow droplets, water and repeated membrane heads survive zoom and restore',
-  {skip:!chromium && 'requires playwright-core',timeout:16000},async t=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
-  t.after(()=>browser.close());
-  const page=await browser.newPage({reducedMotion:'reduce'});
-  await page.goto(atlasURL+'#leaf/locate-marrowFat');
-  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
-  await page.evaluate(()=>{
-    const {scene,draw}=liveAtlas,site=scene.globe.models.block.frame(.25);
-    for(const [w,h,dpr] of [[390,766,2],[1100,720,1]]) {
-      const c=new Camera(scene);c.resize(w,h);
-      const canvas=document.createElement('canvas');canvas.width=w*dpr;canvas.height=h*dpr;
-      const g=canvas.getContext('2d',{willReadFrequently:true});
-      const zoom=span=>Math.log10(c.base*Math.min(w,h)/span);
-      const approach=span=>c.move(c.centre,c.middle,zoom(span));
-      const hit=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
-      const start=(x,y)=>c.place({...onPicnic(x,y),site},c.middle,zoom(.02));
-      const oxygen=water.molecules[0];
-      const membrane=anatomySections.topics.get('cellBilayer');
-    const nucleusY=149+(31+((terrain.hash(0,0)>>6)&15)*.25)*.001;
-    start(134,nucleusY);approach(5e-9);
-    if(scene.context(c,hit()).topic!=='lymphChromatin') throw Error('Missed flattened marrow nucleus');
-    approach(1e-9);
-    const dna=atomSymbol(hit());
-    approach(1e-13);
-    if(!dna || c.centre.site.atom?.symbol!==dna) throw Error('Lost marrow DNA atom');
-      // Five repeat tiles into the shaft, then 4000 molecular repeats
-      // along the droplet. In the gap choose an exposed water oxygen.
-      for(const [x,y,topic,el] of [
-        [137.2114,149,'fatDrop','C'],[130.7886,149,'fatDrop','C'],
-        [134+(675000*water.size+oxygen.x)*1e-6,149+oxygen.y*1e-6,'water','O'],
-        [membrane.x-.000012,membrane.y,'cellBilayer','P'],
-        // A phosphorus less than 0.2 nm inside the 21 nm window.
-        [membrane.x+(20.8+.05*Math.sin(-4))*1e-6,membrane.y+.05*Math.sin(-4)*1e-6,'cellBilayer','P']
-      ]) {
-        start(x,y);
-        for(let span=.01;span>1e-9;span/=4) approach(span);
-        approach(1e-9);
-        if(atomSymbol(hit())!==el) throw Error('Missing '+[x,y,el,hit().topic]);
-        draw.drawTo(g,c.viewport,dpr);
-        const rgba=g.getImageData(w*dpr/2,h*dpr/2,1,1).data;
-        if(rgba[0]+rgba[1]+rgba[2]<160) throw Error('Blank '+topic);
-        approach(1e-13);
-        const copy=atlasLocation.restore(scene,h,w,atlasLocation.parse(atlasLocation.link(c),scene));
-        if(copy?.centre.site.atom?.symbol!==el) throw Error('Lost '+el);
-        approach(topic==='fatDrop'?55e-6:5e-9);
-        if(scene.context(c,hit()).topic!==topic) throw Error('Lost '+[topic,hit().topic]);
-      }
-    }
-  });
-});
-
-
-test('off-centre tissue in every section and anatomy route resolves nearby atoms',
+test('off-centre anatomy resolves nearby atoms or stops at an unmodelled surface',
   {skip:!chromium && 'requires playwright-core',timeout:30000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -3956,7 +3839,12 @@ test('off-centre tissue in every section and anatomy route resolves nearby atoms
       c.place(point,c.middle,zoom(span));
       for(let w=span/7;w>5e-9;w/=7) c.move(c.centre,c.middle,zoom(w));
       c.move(c.centre,c.middle,zoom(5e-9));
-      if(c.pixel*c.w>5.01e-9) throw Error('Stopped early at '+name);
+      if(c.pixel*c.w>5.01e-9) {
+        const limit=c.navigation.minSpan(c.centre);
+        if(!limit || Math.abs(c.pixel*c.w-limit)>1e-10)
+          throw Error('Unexpected stop at '+name);
+        return;
+      }
       draw.drawTo(g,c.viewport,1);
       const bytes=g.getImageData(0,0,c.w,c.h).data;
       let min=255,max=0;
@@ -3982,62 +3870,14 @@ test('off-centre tissue in every section and anatomy route resolves nearby atoms
       const lumen=block.inspect({...q,site:block.frame(22e-6,site)},60e-9);
       if(!['redCell','plasma'].includes(lumen.topic)) throw Error('Missed arm blood '+[x,lumen.topic]);
     }
-    // The same thyroid section continues past the 380 µm window.
-    // Probe the bookmarked follicle and one full repeat away.
+    // The thyroid is one continuous tissue, including beyond the old inset.
     for(const x of [0,8*186]) for(const [dx,expected] of [
-      [55,'thyroxine'],[65.5,'cellBilayer'],[72,'lymphChromatin'],[77,'water'],[90,'collagenFibril']
+      [55,'Thyroxine'],[65.5,'Membrane lipids'],[72,'Nuclear DNA'],[77,'Water'],[90,'Collagen']
     ]) {
       const q=onPicnic(-11+(x+dx)/1000,-628);
-      const hit=block.inspect({...q,site:block.frame(4e-9,site)},12e-12);
-      if(hit.topic!==expected) throw Error('Wrong follicle material '+[x,dx,expected,hit.topic]);
-      if(x) check('thyroid/'+dx,{...q,site},240e-6);
-    }
-    // An opening, its rim, and the surrounding tissue are different
-    // targets. Offsets are in µm from each named channel centre.
-    for(const [name,x,y,expected] of [
-      ['dentine',0,0,'water'],['dentine',1,0,'apatite'],
-      ['redPulp',0,0,'haem'],['redPulp',25,0,'lymphChromatin'],
-      ['thyroidCapillary',0,0,'haem'],['thyroidCapillary',6.6,0,'lymphChromatin'],
-      ['thyroidCapillary',11,0,'collagenFibril']
-    ]) {
-      const t=anatomySections.topics.get(name);
-      const p=onPicnic(t.x+x/1000,t.y+y/1000);
-      const hit=block.inspect({...p,site:block.frame(4e-9,site)},12e-12);
-      if(hit.topic!==expected) throw Error('Wrong channel material '+[name,x,y,expected,hit.topic]);
-    }
-    // Points in the original drawing units. Check both sides of
-    // boundaries independently of the molecular density test.
-    for(const [name,x,y,expected] of [
-      ['veinValve',0,1,'collagenFibril'],['veinValve',0,60,'haemoglobin'],
-      ['rodLayer',0,15,'rhodopsin'],['colloid',83.6,0,'lymphChromatin'],
-      ['toothSection',0,6,'apatite'],['toothSection',0,50,'water'],
-      ['bile',30,0,'cholesterol'],['whitePulp',53,-26,'haemoglobin'],
-      ['greyMatter',-3,6,'water'],['greyMatter',-1,6,'microtubule'],
-      ['greyMatter',4,6.2,'cellBilayer'],['greyMatter',0,6.6,'lymphChromatin'],
-      ['neuron',-17,37,'lymphChromatin'],['neuron',11,-24,'microtubule'],
-      ['synapse',10,-1,'cellBilayer'],['synapse',0,27,'water'],
-      ['rodDiscs',10,7.6,'cellBilayer'],['rodDiscs',10,7.98,'water'],
-      ['stereocilium',3.74,30,'stereocilium'],['stereocilium',1.87,30,'water'],
-      ['intestinalVillus',5.4,32,'water'],['intestinalVillus',-32,-51,'water'],
-      ['intestinalVillus',10.7,5,'lymphChromatin'],['gastricPit',2.3,-24,'water'],
-      ['colonLining',15,30,'water'],['colonLining',19.8,12,'lymphChromatin'],
-      ['parietalCell',4,15,'water'],['parietalCell',1.25,9,'gastricPump'],
-      ['islet',44,0,'water'],['islet',52,0,'lymphChromatin'],
-      ['betaCell',32,2,'lymphChromatin'],['betaCell',64.8,0,'cellBilayer'],
-      ['nerveFibre',-40,0,'water'],['nerveFibre',-40,43,'cellBilayer'],
-      ['collectingDuct',29,0,'urea'],['collectingDuct',39,0,'lymphChromatin'],
-      ['aquaporin2',6,0,'water'],['aquaporin2',18,0,'cellBilayer'],
-      ['myosinHead',0,0,'myosinHead'],['myosinHead',45,0,'myosin'],
-      ['hairCell',46,57,'lymphChromatin'],['hairCell',46,0,'smoothActin']
-    ]) {
-      const t=anatomySections.topics.get(name);
-      const at=onPicnic(t.x+x*t.radius/1e5,t.y+y*t.radius/1e5);
-      const hit=block.inspect({...at,site:block.frame(4e-9,site)},12e-12);
-      if(hit.topic!==expected) throw Error('Wrong material '+[name,x,y,expected,hit.topic]);
-    }
-    for(const {root,x,y,dx,dy,levels} of anatomySections.routes) for(const {key,radius} of levels) {
-      const point=onPicnic(x+(dx+.55*radius)/1000,y+(dy-.28*radius)/1000);
-      check(root+'/'+key,{...point,site},radius*2.6e-6);
+      const material=block.inspect({...q,site:block.frame(4e-9,site)},2e-9);
+      if(!material.title.startsWith(expected)) throw Error('Wrong follicle material '+[x,dx,expected,material.title]);
+      check('thyroid/'+dx,{...q,site},240e-6);
     }
     for(const key of keys) {
       const {target,pixel}=atlasIndex.find(e=>e.topic===key).view(scene,c);
@@ -4047,7 +3887,7 @@ test('off-centre tissue in every section and anatomy route resolves nearby atoms
   },routes);
 });
 
-test('off-centre renal loops, filtrate and neighbouring bone canals keep their material',
+test('off-centre renal loops and filtrate keep their material',
   {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -4090,67 +3930,38 @@ test('off-centre renal loops, filtrate and neighbouring bone canals keep their m
     check(at(118.142,-270),'renalTubule');
     check(at(118.157,-270),'renalTubule');
     check(at(118-.105,-270),'bowmanCapsule');
-    for(const i of [-2,1,3]) {
-      const h=terrain.hash(i,0);
-      check(at(125+.001*(250*i+(h&31)-16),149+.001*(((h>>5)&31)-16)),'blood');
-    }
   });
 });
 
-test('midrib transport and mesophyll sections keep the same material through nuclear zoom',
-  {skip:!chromium && 'requires playwright-core',timeout:18000},async t=>{
+test('the former specimen locations stay on the leaf surface and the exposed anatomy',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
-  const page=await browser.newPage();
-  await page.goto(atlasURL+'#leaf/locate-vascularBundle');
-  await page.waitForFunction(()=>liveAtlas.draw);
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  await page.goto(atlasURL+'#leaf/locate-midrib');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
   await page.evaluate(()=>{
-    const {scene,draw}=liveAtlas,c=new Camera(scene),canvas=document.createElement('canvas');
+    const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(390,780);
+    const canvas=document.createElement('canvas');canvas.width=390;canvas.height=780;
     const g=canvas.getContext('2d',{willReadFrequently:true});
-    const topic=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
-    const at=(target,px)=>c.place(target,c.middle,Math.log10(c.base/px));
-    const get=key=>atlasIndex.find(e=>e.topic===key).view(scene,c);
-    for(const [w,h,dpr] of [[390,720,2],[960,720,1]]) {
-      c.resize(w,h);canvas.width=w*dpr;canvas.height=h*dpr;
-      for(const [key,atom] of [['midrib','O'],['vascularBundle','O'],['xylem','O'],['phloem','O'],
-        ['sucrose','O'],['companionCell','O'],['mesophyll','Mg'],['leafAir','C']]) {
-        const {target,pixel}=get(key);
-        at(target,pixel);
-        for(let px=pixel;px>2.6e-12;px/=5) c.move(c.centre,c.middle,Math.log10(c.base/px));
-        c.move(c.centre,c.middle,Math.log10(c.base/2.6e-12));
-        const hit=topic();
-        if(atomSymbol(hit)!==atom || !hit.offsetAtom || Math.hypot(hit.offsetAtom.x,hit.offsetAtom.y)>1e-14)
-          throw Error('Missed '+[key,atom,hit.topic]);
-        if(key==='leafAir' && hit.topic!=='gasCO2') throw Error('Lost carbon dioxide');
-        if(key==='phloem' && hit.hostTopic!=='sucrose') throw Error('Lost sucrose');
-        draw.drawTo(g,c.viewport,dpr);
-        c.move(c.centre,c.middle,Math.log10(c.base*Math.min(w,h)/1e-13));
-        if(c.centre.site.atom?.symbol!==atom) throw Error('Wrong nucleus in '+key);
-        c.move(c.centre,c.middle,Math.log10(c.base/pixel));
-        const back=get(key);
-        if(Math.hypot(c.centre.x-back.target.x,c.centre.y-back.target.y)>1e-12)
-          throw Error('Moved on return from '+key);
-      }
-      const {target}=get('xylem');
-      for(const [x,y,expected] of [[0,0,'xylem'],[24,0,'woodWall'],[0,52,'phloem'],
-        [14.8,48,'companionCell'],[14.8,53.6,'nucleus'],[0,132,'elongated']]) {
-        at({x:target.x+x*1e-6,y:target.y+y*1e-6},70e-9);
-        if(topic().topic!==expected) throw Error('Incorrect midrib section '+[x,y,topic().topic]);
-        draw.drawTo(g,c.viewport,dpr);
-        const [r,green,b]=g.getImageData(w*dpr/2,h*dpr/2,1,1).data;
-        if(expected==='xylem' && green<=r || expected==='phloem' && r<=b)
-          throw Error('Transport tissues have swapped colours');
-      }
-    }
-    const {models,tree:site}=scene.globe;
-    const o=models.tree.pick({x:0,y:0}).o;
-    for(const key of ['mesophyll','phloem']) {
-      const {target}=get(key);
-      const p={...o.pose.world(target.x,target.y),site};
-      if(models.tree.pick(p).o!==o) throw Error('Covered leaf section '+key);
-      at(p,2.6e-12);
-      if(atomSymbol(topic())!==(key==='mesophyll'?'Mg':'O')) throw Error('Lost rotated '+key);
+    const removed=['vascularBundle','mesophyll','xylem','phloem','retina','cochlea','osteon','filterBarrier'];
+    for(const key of removed) if(atlasIndex.some(item=>item.topic===key) || fieldGuide.has(key))
+      throw Error('Obsolete destination '+key);
+    for(const dx of [-6596,-6146]) for(const offset of [-132,-70,0,70,132]) {
+      const p={x:scene.centre.x+(dx+offset)*1e-6,y:scene.centre.y+11530e-6};
+      c.place(p,c.middle,Math.log10(c.base/70e-9));
+      const hit=scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+      if(hit.cut || removed.includes(hit.topic)) throw Error('Hidden section at '+dx);
+      if(dx===-6596 && !offset && hit.topic!=='elongated') throw Error('Lost midrib surface '+hit.topic);
       draw.drawTo(g,c.viewport,1);
+      if(!g.getImageData(195,390,1,1).data[3]) throw Error('Blank leaf');
+    }
+    for(const key of ['eye','ear']) {
+      const {target}=atlasIndex.find(e=>e.topic===key).view(scene,c);
+      c.place(target,c.middle,Math.log10(c.base/.0002));
+      c.move(c.centre,c.middle,c.z+5);
+      if(c.pixel*c.w<.0249) throw Error('Zoom passed the '+key+' surface');
+      if(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)).topic!==key) throw Error('Unrelated detail in '+key);
     }
   });
 });
@@ -4190,37 +4001,6 @@ test('card zoom keeps the chosen atom, including a partially covered oxygen',
     const restored=atlasLocation.restore(s,c.w,c.h,saved);
     if(restored.centre.site.atom.symbol!=='O') throw Error('Shared view lost oxygen');
   });
-});
-
-test('vein links reveal transport tissue and fluid views stay free of prompts',
-  {skip:!chromium && 'requires playwright-core',timeout:14000},async t=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
-  t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:390,height:800},hasTouch:true,reducedMotion:'reduce'});
-  page.setDefaultTimeout(3000);
-  for(const key of ['vein','midrib']) {
-    await page.goto(atlasURL+'#leaf/locate-'+key);
-    await page.waitForFunction(k=>document.querySelector('#point').title.toLowerCase()===k,key);
-    await inspectPoint(page);
-    if(key==='midrib') await page.tap('#read-more');
-    await page.tap((key==='midrib'?'#reading':'#inspect')+' .leaf-section');
-    await page.waitForSelector('#stage span:text-is("Vascular bundle")');
-    assert.ok(await page.isHidden('dialog'));
-  }
-  for(const [key,name] of [['pore','Stomatal pore'],['alveolus','Alveolus'],['xylem','Xylem vessel']]) {
-    await page.goto(atlasURL+'#leaf/locate-'+key);
-    await page.waitForFunction(n=>document.querySelector('#point').title===n,name);
-    for(let i=0;i<2;i++) {
-      await inspectPoint(page);
-      await page.tap('#closer');
-    }
-    assert.equal(await page.locator('#zoom-hint').count(),0);
-    for(let i=0;i<3;i++) {
-      await inspectPoint(page);
-      await page.tap('#closer');
-    }
-    assert.ok(await page.isVisible('#stage'));
-  }
 });
 
 test('the shared quadriceps view draws many myosin heads without a giant path',

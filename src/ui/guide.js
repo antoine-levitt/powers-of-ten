@@ -156,36 +156,13 @@ const fieldGuide=(()=>{
   add('blade',
     'The blade is the broad part of a leaf. Its large surface lets it absorb sunlight and exchange gases with the air.',
     'Most photosynthesis in a broad leaf takes place in a tissue called the mesophyll. Carbon dioxide enters through pores and diffuses through air spaces to these cells. Their chloroplasts use light energy to make sugars from carbon dioxide and water.',
-    'This leaf is about 6 cm long, with its underside facing up. Two circular windows near the midrib reveal a vein and the spongy mesophyll. Elsewhere we follow the lower epidermis.',
+    'This leaf is about 6 cm long, with its underside facing up. Zooming in follows the cells of the lower epidermis.',
     ['Leaf structure · OpenStax','https://openstax.org/books/biology-2e/pages/30-4-leaves']);
   const veins=['Anatomy of a leaf · UC Davis','https://labs.plb.ucdavis.edu/courses/bis/1c/text/Chapter6nf.pdf#page=9'];
-  const transport=['Phloem · University of Florida','https://propg.ifas.ufl.edu/01-biology/02-cell-types/08-celltypes-phloem.html'];
-  add('vascularBundle','A vein contains two sets of tubes. The blue openings carry water and the gold ones carry sugary sap.',
-    'We have cut across the midrib. Xylem lies towards the upper face of the leaf and phloem towards the lower face. A sheath of cells surrounds the bundle.',
-    'We turned this section so the upper face is towards the top of the screen. The numbers and sizes of tubes are illustrative.',veins);
-  add('xylem','Water rises from the roots through hollow vessels. Each blue circle is a cut across one of them.',
-    'As water evaporates from cell walls inside the leaf, it pulls on the water in the vessels. Their thick walls contain cellulose and lignin and resist collapse.',
-    'The blue interior contains water. Keep zooming to see individual water molecules. The brown rim shows the vessel wall. We omit dissolved minerals.',veins);
-  add('phloem','A sieve tube carries sugars from a leaf to places where the plant uses or stores them.',
-    'Living cells join end to end to make the tube. Sap passes through pores in the plates between them. The cells lose their nuclei as they mature.',
-    'We cut across the tubes between the plates. Zoom into the gold sap for sucrose in water. The smaller green cells alongside have nuclei. Fine speckles in the sap help you follow a point as you zoom.',transport,veins);
-  add('companionCell','A companion cell helps a sieve tube stay alive. Look for its blue nucleus beside a gold tube.',
-    'In a mature leaf, companion cells can help load sugar into the phloem. Tiny channels connect each companion cell to its neighbour.',
-    'We reuse the leaf cell model for the nucleus and cytoplasm and leave out the connecting channels.',transport);
-  add('sucrose','Table sugar is sucrose. Many plants transport it dissolved in the water of the phloem.',
-    'One glucose unit and one fructose unit join to form sucrose. You can see a ring of six atoms and a ring of five.',
-    'We project one possible shape onto the page. We omit hydrogen in the sugar and include it in the surrounding water. The spacing is illustrative.',
-    ['Sucrose · PubChem CID 5988','https://pubchem.ncbi.nlm.nih.gov/compound/5988'],transport);
-  add('mesophyll','The green cells just inside the leaf contain chloroplasts. The dark spaces between the cells contain air.',
-    'Carbon dioxide diffuses from the stomata through these spaces. It dissolves in the moisture on the cell walls and enters the cells. Inside the chloroplasts it supplies carbon for sugars.',
-    'Here we have peeled back the lower epidermis. We show a single layer of rounded cells and omit the palisade tissue further inside.',leafTissue);
-  add('leafAir','These air spaces connect the pores of the leaf to the moist surfaces of its cells.',
-    'Carbon dioxide diffuses in and water vapour diffuses out. A gas molecule can cross many of the gaps you see here.',
-    'We use the same gas sample as in the stomatal pore. The mixture inside a real leaf varies with light and humidity. The bookmark follows the carbon in carbon dioxide.',leafTissue);
   add('midrib',
     'The midrib is the main vein of a leaf. It supports the blade and connects the smaller veins to the stalk.',
     'A vein contains two transport systems. The xylem supplies water and minerals from the roots. The phloem carries sugars from mature leaves to parts of the plant that use or store them.',
-    'Zoom into the circular section for the vessels. The surrounding surface shows the elongated cells over the midrib.',veins);
+    'The elongated cells cover the midrib. The vessels beneath them are hidden.',veins);
   add('petiole',
     'The petiole is the stalk connecting the leaf blade to the stem. Water and sugars pass through it.',
     'The length and angle of the stalk help determine how much light reaches each leaf. In some species, growth on one side of the stalk changes the angle of the blade in response to shade.',
@@ -567,7 +544,7 @@ const fieldGuide=(()=>{
 function fieldArticle(hit) {
   if(hit.article) return hit.article;
   if(hit.topic==='atomCa' || hit.topic==='atomI') return fieldGuide.get(hit.topic);
-  if(anatomySections.topics.has(hit.hostTopic))
+  if(tissueTopics.has(hit.hostTopic))
     return {...fieldGuide.get(hit.hostTopic),short:hit.title.split(' · ')[0]+' in the '+hit.host.toLowerCase()+' sample.'};
   const entry=fieldGuide.get(hit.topic);
   if(hit.title==='Gallbladder wall')

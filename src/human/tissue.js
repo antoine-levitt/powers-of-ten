@@ -24,39 +24,31 @@ const tissueGrain=(()=>{
   return stipple;
 })();
 
-// Away from a named cut the plate cannot identify an individual cell.
-// Show a labelled, representative field. Lengths in the field are µm.
-// The same shape list drives the overview, molecular masks and picker.
-function tissueSamples(matter,muscle,blood,marrow) {
+// Each tissue fills its host in the frontal view. A point without a
+// mapped tissue stays at organ scale. Drawing and picking use the same
+// field, with distances in µm and a fixed origin for each organ.
+function tissueSamples(matter,muscle,blood) {
   const kinds=new Map();
   function use(kind,keys) {
     for(const key of keys.split(' ')) kinds.set(key,kind);
   }
-  use('nerve','spinalCord peripheralNerve cordSection nerveBundle skinNerve');
-  use('duct','renalPyramid kidney');
-  use('cortex','brain greyMatter');
-  use('hepatic','liver lobule');
-  use('acini','pancreas islet');
-  use('gut','smallIntestine intestinalVillus');
-  use('gastric','stomach gastricPit');
-  use('crypt','colon colonLining');
-  use('follicles','thyroid thyroidFollicles colloid');
-  use('CLR','gallbladder bile');
-  use('redPulp','spleen splenicPulp');
-  use('water','whitePulp splenicCell');
-  use('muscle','biceps shinMuscle quadriceps diaphragm oesophagus fascicle');
-  use('smooth','armArtery arteryWall ureter ureterWall');
-  use('bone','hip clavicle humerus ulna radiusBone clavicleWall humerusWall ulnaWall radiusWall femur tibia fibula footBones fibulaWall metatarsal compactBone osteon tibiaWall boneLamella');
-  use('fibres','centralCanal knee cartilage cartilageMatrix valveTissue dermis skinSection armVein veinValve quadricepsTendon mitral tricuspid pulmonaryValve aorticValve');
-  use('collagen','collagenBundle');
-  use('apatite','incisor toothSection enamel enamelCrystal bonePlatelet');
-  use('lipid','myelin filterBarrier platelet osteocyte');
-  use('dna','lymphNucleus chromatinThread');
-  use('GLU','synapse');
-  use('URE','urine renalPelvis');
-  use('actin','smoothCell');
-  use('marrow','hipTrabeculae spongyBone');
-  use('water','rodDiscs ductCell lymphocyte neuron parietalCell betaCell hepatocyte gutMicrobe rodLayer enterocyte kidneyBrush hairCell collectingDuct sweatGland nerveFibre whiteMatter');
+  use('nerve','spinalCord peripheralNerve');
+  use('duct','renalPyramid');
+  use('cortex','brain');
+  use('hepatic','liver');
+  use('acini','pancreas');
+  use('gut','smallIntestine');
+  use('gastric','stomach');
+  use('crypt','colon');
+  use('follicles','thyroid');
+  use('CLR','gallbladder');
+  use('redPulp','spleen');
+  use('muscle','biceps shinMuscle quadriceps diaphragm');
+  use('smooth','armArtery ureter oesophagus bladder');
+  use('bone','hip clavicle humerus ulna radiusBone femur tibia fibula footBones');
+  use('fibres','knee dermis armVein mitral tricuspid pulmonaryValve aorticValve');
+  use('apatite','incisor');
+  use('URE','renalPelvis');
   const descriptions={
     CLR:['Cholesterol in bile','We isolate one molecule in water and omit the other components of bile.'],
     T44:['Thyroxine','This molecular example shows the hormone after release from its storage protein.'],
@@ -80,8 +72,8 @@ function tissueSamples(matter,muscle,blood,marrow) {
   const names={redPulp:'Red pulp',dentine:'Dentine tubules',follicles:'Thyroid follicles',cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
     gut:'Intestinal lining',gastric:'Gastric glands',crypt:'Colonic crypts',nerve:'Nerve fibres',duct:'Ducts',smooth:'Smooth muscle',bone:'Mineralised fibres',
     fibres:'Collagen fibres',cells:'Tissue cells',muscle:'Skeletal muscle'};
-  const refs={redPulp:'redPulp',dentine:'dentine',follicles:'thyroidFollicles',T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
-    lipid:'cellBilayer',dna:'lymphChromatin',URE:'urea',GLU:'synapse',water:'water'};
+  const refs={redPulp:'redPulp',follicles:'thyroidFollicles',T44:'thyroxine',
+    apatite:'apatite',dna:'lymphChromatin',water:'water'};
   const generic='The positions of the cells and molecules are illustrative. Fine speckles help you follow a point as you zoom. The atomic view repeats a small sample.';
   function sample(host,key) {
     const [title,short]=descriptions[key]??[names[key],key==='cortex'?'Trace a branch to its microtubules or zoom into a purple nucleus to see DNA. The smaller blue nuclei belong to supporting cells.':'Zoom in on different parts of the drawing to compare their materials.'];
@@ -90,13 +82,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
     return {...terrain.scene(topic,title+' · sample',host.trail.at(-1),host.title),
       article:{short,more:source?.more??'',model:generic,sources:source?.sources??[]}};
   }
-  // Prefer a small-scale material over introducing an entire cell
-  // inside a window that already fits inside one cell.
-  function kind(host,radius=Infinity) {
-    const k=kinds.get(host.topic)??'cells';
-    if(radius>=50 || descriptions[k]) return k;
-    return ({nerve:'lipid',bone:'apatite',fibres:'collagen',smooth:'actin'})[k]??'water';
-  }
+  const kind=host=>kinds.get(host.topic);
   function shapes(k,x,y,w,h,add) {
     if(k==='cortex') return neuralShapes(k,x,y,w,h,add);
     if(glandPitch[k]) return glandShapes(k,x,y,w,h,add);
@@ -163,8 +149,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
     const o=key==='tubuleFluid'?water.molecules[0]:{x:0,y:0};
     return {x:o.x*1e-9-x*1e-6,y:o.y*1e-9-y*1e-6};
   }
-  function inspect(host,q,px,context,radius,span,k=kind(host,radius)) {
-    if(k==='marrow') return marrow.inspect(marrow.locate(q,span*1e6,context),px,context);
+  function inspect(host,q,px,context,span,k) {
     if(k==='blood') return context ? blood.context(q,span,host) : blood.inspect(q,px,host);
     if(k==='muscle') return span>40e-6 ? sample(host,k) : muscle.skeletal(q,span,px,context);
     let key,local;
@@ -178,11 +163,13 @@ function tissueSamples(matter,muscle,blood,marrow) {
         if(name==='blood' || name==='tubuleFluid') local=atCentre(x,y,name);
       }
     });
+    if(key==='blood' && context && span>30e-6 && (k==='follicles' || k==='redPulp'))
+      return k==='follicles'?terrain.scene('thyroidCapillary','Thyroid capillary','Thyroid gland'):sample(host,k);
     if(key==='blood') return context ? blood.context(local,span,host) : blood.inspect(local,px,host);
     if(key==='tubuleFluid') {key='water';q=local;}
-    if(key==='bone' && px<2e-9) return inspect(host,q,px,context,radius,span,'bone');
+    if(key==='bone' && px<2e-9) return inspect(host,q,px,context,span,'bone');
     if(key==='bone') key='collagen';
-    const scene=sample(host,context && px>1e-8 ? k : key);
+    const scene=sample(host,context && (px>1e-8 || span>250e-6) ? k : key);
     if(key==='dna' && !context) return matter.inspect(key,q,scene,px);
     if(context || px>9e-12) return scene;
     if(key==='water') return water.inspect(q,px<water.pickPixel?5:4,scene);
@@ -191,11 +178,8 @@ function tissueSamples(matter,muscle,blood,marrow) {
   const colours={T44:'#e4a494',CLR:'#9fa548',water:'#76adae',lipid:'#457b82',dna:'#7c486e',insulin:'#398d8a',actin:'#b3474c',
     apatite:'#5c969f',GLC:'#d08d62',URE:'#edb851',GLU:'#97bda2',tubulin:'#528a86'};
   const tiles=new Map();
-  function paint(c,host,q,px,dpr,alpha,radius,k=kind(host,radius)) {
+  function paint(c,host,q,px,dpr,alpha,k) {
     const {width:w,height:h}=c.canvas,z=dpr*1e-6/px,x=q.x*1e6,y=q.y*1e6;
-    if(k==='marrow') {
-      c.save();c.globalAlpha=alpha;marrow.paint(c,q,px,dpr);c.restore();return;
-    }
     if(k==='blood') {
       c.save();c.resetTransform();c.fillStyle='#87203d';c.fillRect(0,0,w,h);
       blood.paint(c,q,px,dpr);c.restore();return;
@@ -235,7 +219,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
           return;
         }
         if(key==='bone') {
-          if(px<2e-9) paint(g,host,q,px,dpr,alpha,radius,'bone');
+          if(px<2e-9) paint(g,host,q,px,dpr,alpha,'bone');
           return;
         }
         if(!atomic && (key!=='dna' || px>=9e-9)) return;
@@ -264,5 +248,5 @@ function tissueSamples(matter,muscle,blood,marrow) {
     if(px>1e-9/16) tissueGrain(c,x,y,z,w,h,alpha*refinement(px,1e-9/16,1e-9));
     c.restore();
   }
-  return {paint,inspect};
+  return {paint,inspect,kind};
 }

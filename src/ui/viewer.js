@@ -282,16 +282,7 @@ function start() {
     describe(scene.stage?.(camera.pixel,selected) ?? 0,label?.detail);
     redraw();
   }
-  function showSectionLink(container,result) {
-    const link=$(container+' .leaf-section');
-    const blade=result.topic==='blade';
-    link.hidden=!blade && result.topic!=='vein' && result.topic!=='midrib';
-    if(link.hidden) return;
-    link.href=blade?'#leaf/locate-mesophyll':'#leaf/locate-vascularBundle';
-    link.textContent=blade?'See cells inside the leaf →':'See vessels in the midrib →';
-  }
   function read(result,location=false) {
-    showSectionLink('#reading',result);
     pointButton.hidden=!location;
     const entry=fieldArticle(result);
     $('#reading h2').textContent=result.title;
@@ -313,7 +304,6 @@ function start() {
     inspectedLevel = level;
     const result = detail ?? scene.inspect(selected,level);
     inspectedDetail=result;
-    showSectionLink('#inspect',result);
     const entry=fieldArticle(result);
     $('#description').textContent=entry.short;
     $('#read-more').onclick=()=>read(result);

@@ -16,14 +16,14 @@ function chestSample() {
   const kidney=kidneySection(scenes,pen);
   for(const key of renalKeys) scenes[key].trail=['Human anatomy','Kidney'];
   for(const key of ['glomerulus','bowmanCapsule','renalTubule']) scenes[key].trail=['Kidney','Renal cortex'];
-  const bone=femurSection(scenes);
-  for(const key of boneKeys) scenes[key].trail=['Human anatomy','Femur'];
-  scenes.osteon.trail=['Femur','Compact bone'];
-  scenes.centralCanal.trail=['Compact bone','Osteon'];
   scenes.anatomy.trail=['Garden','Person'];
   scenes.chest.trail=['Person','Human anatomy'];
   const blood=bloodSample(),matter=anatomyMatter(),muscle=cardiacMuscle(scenes,blood,matter);
-  const sections=bodySections(scenes,muscle,blood,matter);
+  const tissue=tissueSamples(matter,muscle,blood),cells=bloodCells(scenes,matter,tissue);
+  const origins=new Map();
+  for(const [key,,x,y] of [...anatomyViews,...renalViews]) origins.set(key,{x,y});
+  for(const [key,,point] of chestViews) if(valves.has(key))
+    origins.set(key,{x:(point.x-picnic.x)*1000,y:(point.y-picnic.y)*1000});
   let sacs;
   const lung=()=>sacs??=lungSample(blood);
   // Scale anatomy with its owner but keep cells and molecules in metres.
@@ -31,7 +31,7 @@ function chestSample() {
     const centre=p.body.point(anchor);
     return {x:p.x-centre.x,y:p.y-centre.y};
   }
-  const fluid=(key,p)=>key==='kidney'?kidney.fluid(p):key==='femur'?bone.vessel(p):undefined;
+  const fluid=(key,p)=>key==='kidney'?kidney.fluid(p):undefined;
   const oxygen=water.molecules[0];
   const molecule=f=>({x:f.x+oxygen.x*1e-9,y:f.y+oxygen.y*1e-9});
   const mm=p=>({x:p.xMM,y:p.yMM});
@@ -64,18 +64,14 @@ function chestSample() {
       host=kidney.inspect(p,false);
       if(host.topic!=='renalPelvis' && host.topic!=='renalPyramid') limit=12e-6;
     }
-    if(key==='femur') {
-      host=bone.inspect(p,false);
-      if(host.topic==='marrow') return;
-      if(host.topic!=='femur') limit=15e-6;
-    }
+    const material=tissue.kind(host);
+    if(!material) return;
     const alpha=1-refinement(p.site.span,limit*.5,limit*1.5);
     if(!alpha) return;
-    // Continue the same follicles across the edge of the named section.
-    const origin=key==='thyroid' ? anatomySections.topics.get('thyroidFollicles') : {x:0,y:0};
+    const origin=origins.get(host.topic)??origins.get(key);
     const q={x:(p.xMM-origin.x)*p.body.scale*.001,y:(p.yMM-origin.y)*p.body.scale*.001};
     const lumen=(key==='armArtery' || key==='armVein') && body.lumen(key,p.xMM,p.yMM);
-    return {host,q,alpha,material:lumen?'blood':undefined};
+    return {host,q,alpha,material:lumen?'blood':material};
   }
   function inspect(p,px,context=false) {
     const span=p.site.span/p.body.scale;
@@ -85,7 +81,7 @@ function chestSample() {
         return scenes.chest;
       return;
     }
-    const specimen=sections.inspect(p,px,context);
+    const specimen=cells.inspect(p,px,context);
     if(specimen) return specimen;
     const key=region(p);
     if(!key) return;
@@ -99,9 +95,8 @@ function chestSample() {
     }
     const patch=!f && sample(p,key);
     if(patch?.material==='air') return !context && px<air.pickPixel && inAirway(p,airwayWidth) ? air.inspect(patch.q,4,patch.host.title,key) : patch.host;
-    if(patch && patch.alpha>=.5) return sections.tissue.inspect(patch.host,patch.q,px,context,Infinity,p.site.span,patch.material);
+    if(patch && patch.alpha>=.5) return tissue.inspect(patch.host,patch.q,px,context,p.site.span,patch.material);
     if(key==='kidney') return kidney.inspect(p,context);
-    if(key==='femur') return bone.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
     if(context && span>.38) return scenes.chest;
     if(context && span>.105 && span<=.38 && (bloodKeys.has(key) || valves.has(key) || key==='myocardium'))
@@ -141,7 +136,7 @@ function chestSample() {
     heart.paint(c,span,detail,view);
   }
   function paint(c,p,px,dpr) {
-    sections.paint(c,p,px,dpr,()=>{
+    cells.paint(c,p,px,dpr,()=>{
       const key=region(p);
       const patch=p.site.span<.002 && !fluid(key,p) && sample(p,key);
       if(patch?.material==='air' && patch.alpha) {
@@ -166,7 +161,7 @@ function chestSample() {
         g.restore();return;
       }
       if(!patch || patch.alpha<1) plate(c,p,px,dpr);
-      if(patch?.alpha) sections.tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,Infinity,patch.material);
+      if(patch?.alpha) tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,patch.material);
     });
   }
   function plate(c,p,px,dpr) {
@@ -215,7 +210,6 @@ function chestSample() {
       if(view.inside) heart.paint(c,span,detail,view);
       else illustration(c,span,key,section,detail,view);
     } else illustration(c,span,key,section);
-    bone.paint(c,p,r,fillBlood);
     c.restore();
   }
   let layer;
@@ -224,7 +218,21 @@ function chestSample() {
     if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
     return layer.getContext('2d');
   }
-  return {inspect,paint,section:p=>sections.locate(p) || p.site.span<.002 && region(p)};
+  // Stop on unresolved surfaces before the last visible feature leaves
+  // the viewport. This limit only applies while zooming in.
+  function minSpan(p) {
+    if(onSurface(p)) return 0;
+    const key=region(p);
+    if(key==='eye' || key==='ear') return .025;
+    if(key==='anatomy' || key==='chest') return .032;
+    if(key==='trachea' || key==='mainBronchus') return inAirway(p,airwayWidth)?0:.006;
+    if(key==='kidney' && !kidney.fluid(p)) {
+      const host=kidney.inspect({...p,site:{...p.site,span:1e-6}},false);
+      if(!tissue.kind(host)) return 22e-6;
+    }
+    return 0;
+  }
+  return {inspect,paint,minSpan,section:p=>cells.locate(p) || p.site.span<.002 && region(p)};
 }
 
 function chestGuide(add) {
@@ -323,7 +331,7 @@ function chestGuide(add) {
     'We draw one capillary along each shared edge to keep the air spaces visible. Real capillaries also cover the curved faces of the sacs. The red cells are shown face-on.',exchange,cells);
   add('plasma','Plasma is the liquid part of blood. It carries blood cells, dissolved salts, nutrients and proteins.',
     'Most of the carbon dioxide released by cells travels in the blood as bicarbonate ions. In the lungs the reaction reverses and carbon dioxide passes into the air sacs.',
-    'Zoom between the red cells to see the water in plasma. We omit dissolved substances, white blood cells and platelets.',
+    'Zoom between the red cells to see the water in plasma. We omit dissolved substances. Individual white blood cells and platelets are shown in the atria.',
     ['Blood composition · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood']);
   add('redCell','Red blood cells carry oxygen from the lungs to tissues throughout the body. Each cell is about 7–8 micrometres across.',
     'A mature human red blood cell has no nucleus or mitochondria. Much of its interior is occupied by haemoglobin. A hollow on each face gives the cell a thin centre and a thick rim.',

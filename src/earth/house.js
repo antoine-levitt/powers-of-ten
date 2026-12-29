@@ -62,7 +62,7 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   }
   function minSpan(p) {
     if(p.site?.kind!=='block' || !p.site.occupied) return 0;
-    if(!p.site.plan.hall && visitor.inside(p)) return 0;
+    if(!p.site.plan.hall && visitor.inside(p)) return visitor.minSpan(p);
     const key=city.parcel(p.site,p.x,p.y);
     if(key==='extension') return .85;
     if(key!=='roof') return 0;

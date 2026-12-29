@@ -48,7 +48,6 @@ footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-event
 #pin.ring:before {display:none}
 #pin:before {content:''; background:white; border:1px solid var(--ink); width:4px; height:4px; border-radius:50%}
 dialog,article {padding:24px; font-size:14px; user-select:text; overflow-wrap:break-word}
-.leaf-section {display:block; padding:10px 0; font-weight:600; color:#155f50}
 #description {line-height:1.55}
 #material {line-height:1.12; padding-right:10px}
 #position {font-variant-numeric:tabular-nums}

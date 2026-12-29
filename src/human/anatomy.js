@@ -279,7 +279,7 @@ function anatomyGuide(add) {
     'We expose part of one hip bone behind the gut and the head of the femur.',['Pelvic girdle · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/8-3-the-pelvic-girdle-and-pelvis']);
   add('incisor','Incisors cut food with a thin edge of hard enamel.',
     'Dentine makes up most of a tooth. It surrounds the pulp, where nerves and blood vessels enter through the root.',
-    'We cut along an upper incisor and follow the enamel at its biting edge.',['Enamel rods','https://pmc.ncbi.nlm.nih.gov/articles/PMC2885799/']);
+    'The close view follows the mineral in the enamel at the biting edge.',['Enamel rods','https://pmc.ncbi.nlm.nih.gov/articles/PMC2885799/']);
   add('thyroid','The thyroid uses iodine to make hormones that regulate how fast the body uses energy.',
     'Two lobes lie on either side of the windpipe. A narrow bridge connects them.',
     'Follow a follicle to one of the four iodine atoms in thyroxine.',['Thyroid follicles','https://www.ncbi.nlm.nih.gov/books/NBK551659/']);
@@ -300,16 +300,16 @@ function anatomyGuide(add) {
     'We simplify the ankle and group the tiny bones of each toe together.',leg);
   add('eye','Light passes through the front of the eye and falls on a layer of cells at the back, the retina.',
     'A lens helps focus the image. Rods and cones convert light into electrical signals.',
-    'We open a section through either eye to expose the retina.',nerves);
+    'The drawing shows the eye from the front. The retina lies behind it.',nerves);
   add('ear','The outer ear collects sound. The middle ear transmits vibrations to the fluid of the inner ear.',
     'In the cochlea these vibrations move tiny projections on sensory cells.',
-    'Zoom through the outer ear to the cochlea. We omit the intervening bones.',nerves);
+    'The drawing stops at the outer ear.',nerves);
   add('peripheralNerve','A nerve carries signals between the spinal cord and other parts of the body.',
     'Bundles of long cell extensions carry signals to muscles and from sensory receptors.',
     'We show one example in the arm and omit most branches.',nerves);
   add('dermis','The dermis supports the outer layer of skin. It contains collagen, small blood vessels and sensory nerve endings.',
     'Sweat glands lie deep in the skin. Their ducts carry sweat to the surface.',
-    'This patch of skin is left on the arm to show a section through its layers.',['Skin · NCBI','https://www.ncbi.nlm.nih.gov/books/NBK470464/']);
+    'The exposed dermis shows collagen fibres. We omit the sweat glands and sensory endings.',['Skin · NCBI','https://www.ncbi.nlm.nih.gov/books/NBK470464/']);
   add('pancreas','The pancreas produces digestive juices and hormones, including insulin.',
     'Digestive juices flow through a duct into the small intestine. Hormones enter the blood.',
     'The pancreas normally lies behind the stomach. We draw it in front to expose it.',gut);
@@ -378,21 +378,7 @@ function anatomyGuide(add) {
     'One of the four muscles lies beneath the others. '+sides,leg,knee);
   add('femur','The femur is the thigh bone. It carries loads between the hip and knee.',
     'The rounded head fits into a socket in the pelvis. The broad lower end spreads forces across the knee joint.',
-    'Zoom in halfway down the shaft to see a slice cut across it. We omit the hip socket and the surrounding muscles. '+sides,leg,knee);
-  const structure=['Bone structure · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/6-3-bone-structure'];
-  const osteons=['Human cortical bone · Figure 1','https://pmc.ncbi.nlm.nih.gov/articles/PMC4562496/'];
-  add('compactBone','A thick wall of compact bone surrounds the marrow. Zoom in on the wall to see the tiny tubes that run along the bone.',
-    'When you bend a rod, one side stretches and the other shortens. The material near the middle changes length much less. Putting most of the bone near the outside makes the shaft stiff for its weight.',
-    'We turn a slice of the shaft to face you. The rings in the close view are sections through cylinders called osteons.',structure,osteons);
-  add('marrow','Bone marrow fills the cavity inside the shaft. In adults much of this marrow is yellow because it contains fat.',
-    'Red marrow makes blood cells. In adults it is found mainly in bones such as the pelvis, ribs and vertebrae, and near the upper ends of the thigh and arm bones.',
-    'The yellow patches suggest groups of fat cells. We use the same adult example for everyone.',structure);
-  add('osteon','An osteon is a cylinder of bone built up in layers around a narrow canal. Here you see it end on.',
-    'As old bone is replaced, cells dig a tunnel through it. Other cells line the tunnel with new bone, one layer at a time. The rings are these layers, called lamellae. The dark spots mark tiny spaces that house bone cells.',
-    'Osteons are roughly a fifth of a millimetre across. We draw regular rings and leave out the fine channels connecting the cells.',osteons,structure);
-  add('centralCanal','A blood vessel runs along the centre of the osteon. It brings oxygen and nutrients to living cells in the bone.',
-    'Tiny channels link the spaces that house these cells. The cells extend slender processes through the channels to reach their neighbours.',
-    'The central canal is also called a Haversian canal. Zoom into the red vessel to see the iron in a red blood cell. We omit nerves and side branches.',structure,osteons);
+    'The close view shows mineralised fibres. We omit the marrow cavity. '+sides,leg,knee);
   add('knee','The knee joins the thigh bone to the shin bone. The kneecap helps the thigh muscles straighten the leg.',
     'Smooth cartilage covers the ends of the bones. Two pads of cartilage called menisci help distribute the load. Ligaments limit unwanted movement.',
     'We show the joint from the front and omit most of the ligaments and cartilage. '+sides,leg,knee);

@@ -73,6 +73,10 @@ function kidneySection(scenes,pen) {
       marginX:(29-Math.abs(x))*1e-6,marginY:(6-Math.abs(y))*1e-6};
   }
   function on(path,x,y,width) {
+    // Canvas can miss a round end cap when y is within a rounding
+    // error of zero. Measure the two straight segments directly.
+    if(path===lumen || path===outlet)
+      return Math.hypot(Math.max((path===lumen?103:109)-x,0,x-151),y)<=width/2;
     pen.lineCap=pen.lineJoin='round';pen.lineWidth=width;
     return pen.isPointInStroke(path,x,y);
   }

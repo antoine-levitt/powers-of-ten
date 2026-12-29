@@ -1,8 +1,6 @@
 // Fixed overhead projections. All lengths here are in micrometres.
 // The leaf's organelles can be placed in any living cell in these fields.
 const forestNames={
-  vascularBundle:'Vascular bundle',xylem:'Xylem vessel',phloem:'Phloem sieve tube',companionCell:'Companion cell',
-  mesophyll:'Spongy mesophyll',leafAir:'Air space in a leaf',
   atomSi:'Silicon · Si',atomFe:'Iron · Fe',
   outside:'Air between moss leaves',mossLeaf:'Moss leaf',costa:'Moss midrib',mossCell:'Moss leaf cell',grassCell:'Grass leaf cell',
   chloroplast:'Chloroplast',nucleus:'Nucleus',mitochondrion:'Mitochondrion',

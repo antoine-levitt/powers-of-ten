@@ -43,7 +43,6 @@ function forestFloor(leaf) {
   objects.push({topic:'soil',title:'Soil',path:null});
   const coverage=modelCoverage({});
   const detail=forestFields(leaf);
-  const sections=leafSections(leaf,detail);
   const test=document.createElement('canvas').getContext('2d');
   // At close range the model follows the air immediately around the
   // specimen. Elsewhere the ground remains the visible surface.
@@ -51,7 +50,7 @@ function forestFloor(leaf) {
   airPocket.ellipse(768,512,151,226,0,0,2*Math.PI);
   const inAir=(x,y)=>test.isPointInPath(airPocket,x,y);
   function inspect(point,level=0) {
-    return sections.inspect(point,level) ?? (blade.contains(point) ? leaf.inspect(point,level) : outside(point,level));
+    return blade.contains(point) ? leaf.inspect(point,level) : outside(point,level);
   }
   function outside(point,level) {
     const {x,y}=local(point);
@@ -65,7 +64,6 @@ function forestFloor(leaf) {
   function context(camera,sample) {
     const forest={title:'Forest floor',topic:'forest'};
     if(camera.z<-.16) return forest;
-    if(sample.cut) return sections.context(camera,sample);
     if(sample.ground) {
       const span=camera.pixel*Math.min(camera.w,camera.h);
       if(span>=.032) return forest;
@@ -86,16 +84,6 @@ function forestFloor(leaf) {
         anchor.detail={title:'Leaf',topic:'blade',layers:[]};
         return 'Leaf';
       }
-      const cut=sections.inspect(point,stage(pixel));
-      if(cut) {
-        if(pixel>1e-6) {
-          if(anchor) anchor.detail=cut.cut;
-          return cut.cut.title;
-        }
-        if(anchor) anchor.detail=cut;
-        if(pixel>.22e-6 && !['xylem','phloem','chloroplast','leafAir'].includes(cut.topic)) return;
-        return leaf.cellLabel(inspect,point,pixel,stage(pixel),gaps,anchor);
-      }
       return leaf.labelAt(point,pixel,gaps,anchor);
     }
     const hit=outside(point,stage(pixel));
@@ -108,12 +96,6 @@ function forestFloor(leaf) {
     return hit.title.split(' · ')[0];
   }
   function* labelPoints(camera) {
-    if(camera.pixel<=1.3e-6 && camera.pixel>5e-9) {
-      yield* sections.cuts;
-      const p=sections.cuts[0];
-      yield {x:p.x,y:p.y+52e-6};
-      yield {x:p.x+14.8e-6,y:p.y+48e-6};
-    }
     if(camera.z<-.16) yield world(830,452);
     for(const p of anchors.values()) yield p;
     if(camera.z>=-.16 && Math.abs(camera.centre.x-centre.x)<leaf.width+camera.w*camera.pixel/2 &&
@@ -124,7 +106,7 @@ function forestFloor(leaf) {
   function previewBudget(pixel,point) {
     if(detail.accelerated(pixel) && inspect(point,-4).topic==='soil') return 1680000;
   }
-  return {...leaf,sections,extent,overview,stage,coverage,inspect,labelAt,labelPoints,context,previewBudget,
+  return {...leaf,extent,overview,stage,coverage,inspect,labelAt,labelPoints,context,previewBudget,
     floor:{art,items,local,unit,airPocket,detail,objects,anchors}};
 }
 

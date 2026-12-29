@@ -25,23 +25,25 @@ const atlasBranches=[
   {
     title:'Human body & textiles',colour:'#963d4b',
     roots:'person blanket',
-    limits:'The front view combines several depths. Circular sections show examples at different depths. The atomic views use representative structures.',
+    limits:'The front view combines several depths. Only selected tissues have microscopic detail. The atomic views use representative structures.',
     children:{
       blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       person:'anatomy hand handBack hair skin denim @fabric',
       anatomy:'brain eye ear incisor thyroid spleen gallbladder peripheralNerve dermis pancreas spinalCord clavicle humerus radiusBone ulna biceps hip chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps shinMuscle femur knee tibia fibula footBones',
+      lymphocyte:'lymphNucleus',lymphNucleus:'chromatinThread',chromatinThread:'lymphChromatin',lymphChromatin:'@nucleosome',
+      platelet:'@atom',thyroid:'thyroidFollicles',thyroidFollicles:'thyroxine thyroidCapillary',thyroidCapillary:'@redCell',
+      incisor:'apatite',spleen:'redPulp',redPulp:'@redCell',quadriceps:'@myofibril',
       apatite:'atomCa',atomCa:'@atom',thyroxine:'atomI',atomI:'@atom',
       kidney:'renalCortex renalPyramid renalPelvis',renalCortex:'glomerulus renalTubule',
       glomerulus:'bowmanCapsule @redCell',bowmanCapsule:'@renalTubule @water',renalTubule:'@water',renalPelvis:'ureter',ureter:'@bladder',
-      femur:'compactBone marrow',compactBone:'osteon',osteon:'centralCanal',centralCanal:'@redCell',
       chest:'heart lung trachea',
       heart:'rightAtrium rightVentricle leftAtrium leftVentricle myocardium coronary',
       myocardium:'cardiomyocyte arteriole cardiacCapillary venule',
       arteriole:'@cardiacCapillary @redCell',cardiacCapillary:'@venule @redCell @plasma',venule:'@redCell',
       cardiomyocyte:'myofibril',myofibril:'sarcomere',
       sarcomere:'myosin thinFilament',thinFilament:'@atom',
-      rightAtrium:'venaCava tricuspid',rightVentricle:'pulmonaryValve pulmonaryArtery',
-      leftAtrium:'pulmonaryVein mitral',leftVentricle:'aorticValve aorta',
+      rightAtrium:'venaCava tricuspid lymphocyte',rightVentricle:'pulmonaryValve pulmonaryArtery',
+      leftAtrium:'pulmonaryVein mitral platelet',leftVentricle:'aorticValve aorta',
       pulmonaryArtery:'@capillary',pulmonaryVein:'@capillary',aorta:'@coronary',
       coronary:'redCell plasma',plasma:'@water',lung:'alveolus',trachea:'mainBronchus @gasO',mainBronchus:'@lung @gasO',
       alveolus:'capillary @gasO @gasCO2',capillary:'@redCell @plasma',
@@ -81,11 +83,10 @@ const atlasBranches=[
   {
     title:'Leaf & plant cell',colour:'#116856',
     roots:'blade primaryWall cytoplasm vacuole',
-    limits:'Two circular sections expose the spongy mesophyll and a cut across the midrib. Elsewhere we follow the lower epidermis.',
+    limits:'We follow the lower epidermis. The mesophyll and the vessels inside the veins are hidden.',
     children:{
-      blade:'midrib vein petiole surface mesophyll @outside @grassCell',midrib:'vascularBundle @elongated',
-      vascularBundle:'xylem phloem',xylem:'@water @woodWall',phloem:'companionCell sucrose @water',
-      companionCell:'@nucleus @cytoplasm',sucrose:'@atom',mesophyll:'leafAir @chloroplast @vacuole @primaryWall @nucleus',leafAir:'@outside',petiole:'@elongated',
+      blade:'midrib vein petiole surface @outside @grassCell',midrib:'@elongated',
+      petiole:'@elongated',
       surface:'cuticle lower',lower:'elongated pavement stoma adjoining',elongated:'@primaryWall',
       stoma:'pore guard',pore:'poreWall @outside',guard:'guardWall @membrane @cytoplasm @nucleus @vacuole @chloroplast',
       guardWall:'@primaryWall',poreWall:'@guardWall',
@@ -125,22 +126,6 @@ const atlasBranches=[
   }
 ];
 
-// Place each specimen once. Other routes to the same material are links.
-{
-  const tree=atlasBranches.find(b=>b.roots==='person blanket').children;
-  function child(parent,key) {
-    const list=tree[parent]?.split(' ')??[];
-    if(!list.includes(key)) tree[parent]=[...list,key].join(' ');
-  }
-  for(const s of anatomySections.topics.values()) child(s.parent,s.key);
-  for(const {root,levels,material} of anatomySections.routes) {
-    for(let i=0;i<levels.length;i++) {
-      const current=levels[i].key,last=i?levels[i-1].key:root;
-      if(anatomySections.topics.get(current).parent!==last) child(last,'@'+current);
-    }
-    child(levels.at(-1).key,material==='dna'?'@nucleosome':material==='striated'?'@myofibril':material==='blood'?'@redCell':material==='water'?'@water':'@atom');
-  }
-}
 // @ marks a cross-reference. The target lives elsewhere in the diagram.
 function buildAtlasMap(panel) {
   const entries=new Map(atlasIndex.map(item=>[item.topic,item]));
