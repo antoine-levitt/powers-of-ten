@@ -2,6 +2,9 @@
 
 [Open the atlas](https://antoine-levitt.github.io/powers-of-ten/) · [Browse the atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map)
 
+This atlas was inspired by Charles and Ray Eames’ 1977 film
+[*Powers of Ten*](https://www.eamesoffice.com/the-work/powers-of-ten/).
+
 The aim is to get a feel for the relative sizes of things, from the observable
 universe down to atomic nuclei. Ideally, you should be able to zoom in on
 anything that catches your eye, see what it’s made of and keep zooming.
