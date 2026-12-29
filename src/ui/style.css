@@ -56,6 +56,9 @@ footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-event
 #pin.ring:before {display:none}
 #pin:before {content:''; background:white; border:1px solid var(--ink); width:4px; height:4px; border-radius:50%}
 dialog,article {padding:24px; font-size:14px; user-select:text; overflow-wrap:break-word}
+.leaf-section {display:block; padding:10px 0; font-weight:600; color:#155f50}
+#zoom-hint {position:fixed; left:50%; top:calc(var(--top) + 60px); transform:translateX(-50%);
+  pointer-events:none; padding:8px 14px; white-space:nowrap; font-size:14px}
 #description {line-height:1.55}
 #material {line-height:1.12; padding-right:10px}
 #position {font-variant-numeric:tabular-nums}
@@ -143,6 +146,10 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
   }
   #inspect .close {width:44px; height:44px}
   #inspect:not([hidden]) + footer {display:none}
+}
+
+@media(max-width:639px), (pointer:coarse) and (min-height:521px) {
+  #inspect.above {top:calc(var(--top) + 60px); bottom:auto}
 }
 
 /* Keep the selected point visible beside the panel on a rotated phone. */

@@ -323,7 +323,7 @@ test('phone pans and zooms coast, while a pause or a new touch stops motion',
   });
   const centre=async()=>{
     await inspectPoint(page);
-    const x=parseFloat(await page.textContent('#position'));
+    const x=parseFloat((await page.textContent('#position')).replace(/^x /,''));
     await page.tap('#inspect .close');
     return x*360/1.6;
   };
@@ -1119,7 +1119,7 @@ test('reading and closing a description leaves the selection and zoom unchanged'
   assert.equal(new URL(page.url()).hash,'#leaf');
   for(const [key,name,source] of [['chlorophyll','Chlorophyll a · 610','https://www.rcsb.org/structure/1RWT'],
                                 ['mitochondrion','Mitochondrion','https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells'],
-                                ['locate-mitoEnvelope','Mitochondrial envelope',null]]) {
+                                ['locate-mitoEnvelope','Mitochondrial envelope','https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells']]) {
     await page.evaluate(k=>{location.hash='leaf/'+k},key);
     await page.waitForFunction(n=>document.querySelector('#material').textContent===n,name);
     await inspectPoint(page);
@@ -4121,4 +4121,73 @@ test('midrib transport and mesophyll sections keep the same material through nuc
       draw.drawTo(g,c.viewport,1);
     }
   });
+});
+
+test('card zoom keeps the chosen atom, including a partially covered oxygen',
+  {skip:!chromium && 'requires playwright-core',timeout:14000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+  page.setDefaultTimeout(3000);
+  await page.goto(atlasURL+'#leaf/locate-waterH');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  // Select a hydrogen label away from the screen centre.
+  await page.waitForSelector('#labels text:text-is("Hydrogen")');
+  const box=await page.locator('#labels text:text-is("Hydrogen")').first().boundingBox();
+  await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+  await page.click('#closer');
+  await page.waitForSelector('#closer:has-text("Explore atom")');
+  for(let i=0;i<3;i++) {
+    await page.click('#closer');
+    await page.waitForSelector('#stage span:text-is("Hydrogen-1 atom")');
+    assert.equal(await page.textContent('#material'),'Atomic nucleus');
+    assert.ok(await page.isHidden('#centre-nucleus'));
+  }
+  assert.match(await page.textContent('#description'),/single proton/);
+  await page.evaluate(()=>{
+    const s=liveAtlas.scene,c=new Camera(s);c.resize(1280,800);
+    // In the pore, the exposed edge belongs to O₂ but its centre lies behind N₂.
+    const q={x:s.centre.x+10.34538435e-9,y:s.centre.y+45.09890253e-9};
+    c.place(q,c.middle,s.maxZoom);
+    const at=p=>s.inspect(p,s.stage(c.pixel,p));
+    const hit=at(c.centre),d=hit.offsetAtom;
+    if(hit.element!=='O' || at({...q,x:q.x+d.x,y:q.y+d.y}).element!=='N') throw Error('Overlap moved');
+    c.move(s.atomic.target(c.centre),c.middle,s.maxZoom+.4);
+    if(c.centre.site.atom.symbol!=='O' || at(c.centre).topic!=='atomicNucleus') throw Error('Lost oxygen');
+    const saved=atlasLocation.parse(atlasLocation.link(c),s);
+    const restored=atlasLocation.restore(s,c.w,c.h,saved);
+    if(restored.centre.site.atom.symbol!=='O') throw Error('Shared view lost oxygen');
+  });
+});
+
+test('vein links reveal transport tissue and empty air views explain how to continue',
+  {skip:!chromium && 'requires playwright-core',timeout:14000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:800},hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(3000);
+  for(const key of ['vein','midrib']) {
+    await page.goto(atlasURL+'#leaf/locate-'+key);
+    await page.waitForFunction(k=>document.querySelector('#point').title.toLowerCase()===k,key);
+    await inspectPoint(page);
+    if(key==='midrib') await page.tap('#read-more');
+    await page.tap((key==='midrib'?'#reading':'#inspect')+' .leaf-section');
+    await page.waitForSelector('#stage span:text-is("Vascular bundle")');
+    assert.ok(await page.isHidden('dialog'));
+  }
+  for(const [key,name,medium] of [['pore','Stomatal pore','Air'],['alveolus','Alveolus','Air'],['xylem','Xylem vessel','Water']]) {
+    await page.goto(atlasURL+'#leaf/locate-'+key);
+    await page.waitForFunction(n=>document.querySelector('#point').title===n,name);
+    for(let i=0;i<2;i++) {
+      await inspectPoint(page);
+      await page.tap('#closer');
+    }
+    await page.waitForSelector('#zoom-hint');
+    assert.ok((await page.textContent('#zoom-hint')).startsWith(medium));
+    for(let i=0;i<3;i++) {
+      await inspectPoint(page);
+      await page.tap('#closer');
+    }
+    await page.waitForSelector('#zoom-hint',{state:'hidden'});
+  }
 });

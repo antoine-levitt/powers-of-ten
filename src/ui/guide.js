@@ -165,7 +165,7 @@ const fieldGuide=(()=>{
     'We turned this section so the upper face is towards the top of the screen. The numbers and sizes of tubes are illustrative.',veins);
   add('xylem','Water rises from the roots through hollow vessels. Each blue circle is a cut across one of them.',
     'As water evaporates from cell walls inside the leaf, it pulls on the water in the vessels. Their thick walls contain cellulose and lignin and resist collapse.',
-    'Follow a blue opening to water or the brown rim to a sample of the wall. We omit dissolved minerals.',veins);
+    'The blue interior contains water. Keep zooming to see individual water molecules. The brown rim shows the vessel wall. We omit dissolved minerals.',veins);
   add('phloem','A sieve tube carries sugars from a leaf to places where the plant uses or stores them.',
     'Living cells join end to end to make the tube. Sap passes through pores in the plates between them. The cells lose their nuclei as they mature.',
     'We cut across the tubes between the plates. Zoom into the gold sap for sucrose in water. The smaller green cells alongside have nuclei. Fine speckles in the sap help you follow a point as you zoom.',transport,veins);
@@ -570,6 +570,12 @@ function fieldArticle(hit) {
   if(anatomySections.topics.has(hit.hostTopic))
     return {...fieldGuide.get(hit.hostTopic),short:hit.title.split(' · ')[0]+' in the '+hit.host.toLowerCase()+' sample.'};
   const entry=fieldGuide.get(hit.topic);
+  if(hit.title==='Gallbladder wall')
+    return {...entry,short:'The folded lining absorbs water from the bile. Muscle in the outer wall squeezes bile into a duct.'};
+  if(hit.topic==='sea' && hit.title==='Seawater')
+    return {...entry,short:'Seawater contains dissolved salts. Zoom in to see the water molecules. This drawing leaves out the salt ions.'};
+  if(hit.topic==='atomicNucleus' && hit.hydrogen)
+    return {...entry,short:'The nucleus of hydrogen-1 consists of a single proton. It has no neutrons.'};
   if(hit.hostTopic==='thinFilament') return {...fieldGuide.get('thinFilament'),short:hit.title.split(' · ')[0]+' is one of the elements in the actin sample.'};
   if(hit.hostTopic==='haem' || hit.hostTopic==='haemoglobin') {
     const parent=fieldGuide.get(hit.hostTopic);
@@ -579,7 +585,8 @@ function fieldArticle(hit) {
   }
   if(hit.gasTopic==='alveolus') {
     const sac=fieldGuide.get('alveolus');
-    return {...entry,more:sac.more,model:sac.model,sources:sac.sources};
+    const short=hit.topic==='gasO'?'Oxygen molecules (O₂) pass from the air in this sac into the blood across its thin wall.':entry.short;
+    return {...entry,short,more:sac.more,model:sac.model,sources:sac.sources};
   }
   if(hit.topic==='atomO' && hit.hostTopic==='ironOxide') return {
     ...fieldGuide.get('ironOxide'),

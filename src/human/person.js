@@ -26,7 +26,8 @@ const chestViews=[
   ...[...anatomyViews,...boneViews,...renalViews,...sectionViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
   ['chest','Chest',onPicnic(-35,-485),.44,'thorax lungs heart anatomy'],
   ['lung','Lung',lungPoint,.32,'lungs respiratory system chest breathing'],
-  ['trachea','Trachea',onPicnic(-33,-568),.14,'windpipe airway bronchus'],
+  ['trachea','Trachea',onPicnic(-33,-568),.14,'windpipe airway'],
+  ['mainBronchus','Main bronchus',onPicnic(-78,-497),.12,'bronchi airway lung'],
   ['heart','Heart',coronaryPoint,.21,'cardiac circulation chest'],
   ['coronary','Coronary artery',coronaryPoint,.021,'heart blood vessel'],
   ['rightAtrium','Right atrium',onPicnic(-49,-485),.058,'heart chamber body'],
@@ -392,17 +393,17 @@ function picnicScene(leaf) {
   }
   // Show the next recognisable feature without pointing through the
   // subject at distant vegetation or clothing.
-  const organsOnly=['heart','lung','trachea','coronary','capillary','alveolus'];
+  const organsOnly=['heart','lung','trachea','mainBronchus','coronary','capillary','alveolus'];
   const allowed=new Map([
-    ...anatomyViews.map(([,title])=>[title,[...bodyKeys,'heart','lung','trachea'].filter(k=>k!=='anatomy')]),
+    ...anatomyViews.map(([,title])=>[title,[...bodyKeys,'heart','lung','trachea','mainBronchus'].filter(k=>k!=='anatomy')]),
     ['Human anatomy',['brain','lung','heart','liver','bladder','armArtery','quadriceps','femur','knee','smallIntestine']],
     ['Kidney',['stomach','colon','ureter',...renalKeys]],
     ...renalViews.map(([,title])=>[title,['ureter',...renalKeys,'redCell','plasma','water']]),
     ['Femur',['knee','tibia',...boneKeys]],
     ...boneViews.map(([,title])=>[title,['femur',...boneKeys,'redCell','plasma']]),
-    ['Chest',['heart','lung','trachea',...vesselKeys]],
+    ['Chest',['heart','lung','trachea','mainBronchus',...vesselKeys]],
     ['Heart',[...chamberKeys,'coronary','myocardium']],
-    ['Lung',[...organsOnly,'pulmonaryArtery','pulmonaryVein']],['Trachea',organsOnly],
+    ['Lung',[...organsOnly,'pulmonaryArtery','pulmonaryVein']],['Trachea',organsOnly],['Main bronchus',organsOnly],
     ...[...chamberKeys,...vesselKeys,...valveKeys,'myocardium'].map(key=>[
       chestViews.find(row=>row[0]===key)[1],
       [...chamberKeys,...vesselKeys,...valveKeys,'coronary','myocardium','cardiomyocyte','redCell','plasma']

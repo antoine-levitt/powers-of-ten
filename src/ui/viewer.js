@@ -228,6 +228,7 @@ function start() {
       $('#pin').hidden = outside;
       if (outside) clearPoint();
       else {
+        inspector.classList.toggle('above',y>camera.h*.57);
         const diameter=pinRadius ? 2*pinRadius/camera.pixel+8 : 26;
         $('#pin').style.setProperty('--diameter',Math.max(26,diameter)+'px');
         $('#pin').classList.toggle('ring',!!pinRadius);
@@ -256,6 +257,15 @@ function start() {
     }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
+    // A view filled with air or sap can look empty before molecules resolve.
+    const medium=['alveolus','pore','leafAir'].includes(sample.gasTopic??sample.topic)?'Air':
+      sample.topic==='xylem'?'Water':sample.topic==='phloem'?'Sap':'';
+    const hint=$('#zoom-hint');
+    hint.hidden=!(medium && camera.pixel<25e-9 && camera.pixel>.12e-9);
+    if(!hint.hidden && hint.dataset.medium!==medium) {
+      hint.dataset.medium=medium;
+      hint.textContent=medium+' · Zoom in to see molecules';
+    }
     const trail=context.note ? [context.caption,context.note].filter(Boolean).join(' · ') : context.caption;
     if($('#ancestry').textContent!==trail) $('#ancestry').textContent=trail;
     if($('#stage span').textContent!==context.title) $('#stage span').textContent=context.title;
@@ -290,7 +300,16 @@ function start() {
     describe(scene.stage?.(camera.pixel,selected) ?? 0,label?.detail);
     redraw();
   }
+  function showSectionLink(container,result) {
+    const link=$(container+' .leaf-section');
+    const blade=result.topic==='blade';
+    link.hidden=!blade && result.topic!=='vein' && result.topic!=='midrib';
+    if(link.hidden) return;
+    link.href=blade?'#leaf/locate-mesophyll':'#leaf/locate-vascularBundle';
+    link.textContent=blade?'See cells inside the leaf →':'See vessels in the midrib →';
+  }
   function read(result,location=false) {
+    showSectionLink('#reading',result);
     pointButton.hidden=!location;
     const entry=fieldArticle(result);
     $('#reading h2').textContent=result.title;
@@ -312,6 +331,7 @@ function start() {
     inspectedLevel = level;
     const result = detail ?? scene.inspect(selected,level);
     inspectedDetail=result;
+    showSectionLink('#inspect',result);
     const entry=fieldArticle(result);
     $('#description').textContent=entry.short;
     $('#read-more').onclick=()=>read(result);
@@ -328,7 +348,7 @@ function start() {
       const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
       $('#position').textContent=result.illustration?(result.observation ?? 'Illustrative sample'):angle(lat,'N','S')+'  '+angle(lon,'E','W');
     } else if(places>5) $('#position').textContent='Molecular scale';
-    else $('#position').textContent = (selected.x/unit).toFixed(places)+' × '+(selected.y/unit).toFixed(places)+' '+label;
+    else $('#position').textContent = 'x '+(selected.x/unit).toFixed(places)+', y '+(selected.y/unit).toFixed(places)+' '+label;
     $('#material').textContent = result.title;
     $('#todo').hidden=!result.todo;
     $('#todo span').textContent=result.todo?.note ?? '';
@@ -343,16 +363,20 @@ function start() {
   function interrupt() {
     animation = null;
   }
-  function zoom(z, pointer = selected && !$('#pin').hidden ? camera.screen(selected) : camera.middle, duration = 350, home = false) {
+  function zoom(z, pointer = selected && !$('#pin').hidden ? camera.screen(selected) : camera.middle, duration = 350, {home=false,focus} = {}) {
     interrupt();
     const start = performance.now(), from = camera.z;
     const to = Math.max(camera.minZoom, Math.min(camera.maxZoom,z));
-    const fixed = camera.world(pointer);
+    const fixed = focus ?? camera.world(pointer);
+    const destination = focus ? camera.middle : pointer;
     const anchor = home && fixed.site ? scene.globe.absolute(fixed) : fixed;
     const target = home ? (wideHome==='earth'?scene.globe.start:camera.home) : anchor;
     function move(t) {
       const next = from+(to-from)*t;
-      if(!home) return camera.move(fixed,pointer,next);
+      if(!home) return camera.move(fixed,{
+        x:pointer.x+(destination.x-pointer.x)*t,
+        y:pointer.y+(destination.y-pointer.y)*t
+      },next);
       if(fixed.site?.atom && next>scene.maxZoom) return camera.place(fixed,pointer,next);
       const progress = from-to>.01 ? (10**(-next)-10**(-from))/(10**(-to)-10**(-from)) : t;
       if(t===1) return camera.place(target,pointer,to);
@@ -383,7 +407,7 @@ function start() {
       camera.place(scene.globe.start,camera.middle,camera.earthZoom);
     }
     const goal=wideHome==='earth' ? camera.earthZoom : wideHome ? camera.forestZoom : 0;
-    zoom(goal,camera.middle,480+Math.max(0,Math.abs(camera.z-goal)-3)*115,true);
+    zoom(goal,camera.middle,480+Math.max(0,Math.abs(camera.z-goal)-3)*115,{home:true});
   }
   function step(direction) {
     const z=animation?.goal ?? camera.z,goal=z+direction*Math.log10(2);
@@ -444,8 +468,16 @@ function start() {
   }
   $('#closer').onclick = () => {
     if(compact.matches) inspector.hidden=true;
+    // An explicit exploration follows the object, even for an edge hit.
+    // Wheel and pinch gestures still follow the pointer.
+    let focus=compact.matches?selected:undefined;
+    if(camera.z>=scene.maxZoom-.001 && selected && !$('#pin').hidden) {
+      if(!selected.site?.atom) focus=scene.atomic.target(selected);
+      else if(inspectedDetail.focus) focus={...inspectedDetail.focus,site:selected.site};
+      if(focus) selected=focus;
+    }
     const distance=Math.min(1,nextStop()-camera.z);
-    zoom(camera.z+distance,undefined,620*distance);
+    zoom(camera.z+distance,undefined,620*distance,{focus});
   };
   const pos = e => ({x:e.clientX,y:e.clientY});
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);

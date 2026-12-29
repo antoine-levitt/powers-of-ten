@@ -107,7 +107,8 @@ function withAtoms(parent) {
     }
     // A pointer can land between atoms. Open the field if a nearby
     // centre is visible, without placing an invented nucleus at the pin.
-    let original=probe(0,0);
+    const picked=probe(0,0);
+    let original=picked;
     if(!original) {
       for(let i=0;i<12 && !original;i++) {
         const r=i<4?50e-12:115e-12,t=i*Math.PI/(i<4?2:4);
@@ -138,7 +139,10 @@ function withAtoms(parent) {
       const c=Math.floor((centre.y-h/2-margin)/pitch),d=Math.floor((centre.y+h/2+margin)/pitch);
       const key=[a,b,c,d].join();
       if(site.key!==key) {
-        const points=[];
+        // A visible rim is enough to select an atom even if another
+        // hides its centre. Keep that site when restoring a shared view.
+        const points=picked && picked.x>=a*pitch && picked.x<(b+1)*pitch &&
+          picked.y>=c*pitch && picked.y<(d+1)*pitch ? [picked] : [];
         for(let i=a;i<=b;i++) for(let j=c;j<=d;j++)
           for(const p of tile(i,j)) if(!points.some(other=>sameAtom(other,p))) points.push(p);
         site.points=points;
@@ -148,6 +152,10 @@ function withAtoms(parent) {
       site.atom=site.focus.atom;
     };
     return site;
+  }
+  function target(q) {
+    const site=neighbourhood(q);
+    if(site) return {x:site.focus.x,y:site.focus.y,site};
   }
   function navigation(c) {
     const nav=parent.navigation(c);
@@ -213,13 +221,16 @@ function withAtoms(parent) {
     const centre=nearestAtom(p),a=centre.atom,px=level;
     const x=p.x-centre.x,y=p.y-centre.y,d=Math.hypot(x,y);
     const near=(q,r)=>Math.hypot(q.x-x,q.y-y)<=r;
-    let topic=a.electrons.some(q=>near(q,10*px))?'electron':'atom';
+    const electron=a.electrons.find(q=>near(q,10*px));
+    let topic=electron?'electron':'atom';
     if(d<=Math.max(7,nucleusMarker(a.radius/px))*px) topic='atomicNucleus';
     if(a.radius/px>22) topic=a.nucleons.findLast(q=>near(q,a.size))?.topic??topic;
     const title=atomViews.find(row=>row[0]===topic)[1];
     const pinRadius=topic==='proton' || topic==='neutron' ? a.size :
       topic==='electron' || topic==='atomicNucleus' ? 8*px : undefined;
-    return {topic,title,pinRadius,layers:[],observation:a.name+' · '+(a.ion??'isolated atom')};
+    const focus=topic==='electron'?{x:centre.x+electron.x,y:centre.y+electron.y}:
+      topic==='atom' || topic==='atomicNucleus'?{x:centre.x,y:centre.y}:undefined;
+    return {topic,title,pinRadius,focus,hydrogen:a.symbol==='H',layers:[],observation:a.name+' · '+(a.ion??'isolated atom')};
   }
   function context(c,hit,p=c.centre) {
     if(!p.site?.atom) return parent.context(c,hit,p);
@@ -274,7 +285,7 @@ function withAtoms(parent) {
     }
   };
   return {...parent,address,globe:{...parent.globe,relative,absolute:p=>parent.globe.absolute(source(p))},
-    navigation,stage,inspect,context,labelPoints,labelAt,atomic:{view,paint:paintAtom}};
+    navigation,stage,inspect,context,labelPoints,labelAt,atomic:{view,target,paint:paintAtom}};
 }
 
 function paintAtom(g,v,dpr,moving,draw) {

@@ -14,9 +14,16 @@ when adding a route. The build gives the links the current bundle version.
 ## Where we left off · 29 December 2026
 
 For v1 keep the present scope and concentrate on human and leaf biology.
-New terrestrial and space routes are for v2. The next review should explore
-the atlas by looking at the screen, choosing targets and zooming in and
-out like a visitor. Discuss that with Antoine before starting. See the [biology review](docs/anatomy-review.md) for the reasoning behind the branches.
+New terrestrial and space routes are for v2. See the [biology review](docs/anatomy-review.md) for the reasoning behind the branches.
+
+Screen-only visits in Chrome covered the heart, airways, leaf transport,
+epidermis, seawater and quartz. The phone visits used touch emulation.
+The next useful check is on a real phone with a first-time visitor.
+Try finding water from the leaf without typing “xylem”, then returning
+to the surface. The vein and midrib cards link to a cross-section.
+On phones, card zoom centres the pin. Pinches and wheel zoom stay
+anchored to the gesture. Explore atom follows the visible part selected
+even when another atom covers its centre.
 
 - [Garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person) → [anatomy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy) → [heart muscle](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-myocardium).
   Everyone on the blanket changes representation together. Follow the
@@ -36,8 +43,9 @@ out like a visitor. Discuss that with Antoine before starting. See the [biology 
   fill the entire cavity. Zoom anywhere in an orange droplet for repeated
   triglycerides. Dark flattened nuclei lead to DNA and the rest of the cavity to water. Try [a droplet away from the centre](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000055,-1.9627886,-5.901/block,-5651614.548672442,858424.8644153004).
   Its centre of view leads to carbon.
-- All 72 routes in the anatomy index now keep a nucleus in view on a
-  straight zoom, including the left ventricle. The [red pulp](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-redPulp)
+- All 73 routes in the anatomy index now keep a nucleus in view on a
+  straight zoom, including the left ventricle. The [main bronchus](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-mainBronchus)
+  and trachea share the ciliated lining example. The [red pulp](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-redPulp)
   and [thyroid capillary](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroidCapillary)
   lead to iron. [Dentine](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-dentine)
   leads to oxygen in tubule fluid.

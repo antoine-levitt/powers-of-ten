@@ -196,6 +196,12 @@ function neighbourhoodBlock(land,city,tree,crop,leaf,absolute) {
   const labelAt=(p,px,gaps,anchor)=>{
     const hit=inspect(p,px,leaf.stage(px));
     if(!visitor.labelVisible(anchor?.context,hit)) return;
+    // Keep the entire lung label dot clear of the vessels crossing it.
+    if(hit.topic==='lung') {
+      const r=5*px;
+      for(const [x,y] of [[r,0],[-r,0],[0,r],[0,-r]])
+        if(inspect({...p,x:p.x+x,y:p.y+y},px,leaf.stage(px)).topic!=='lung') return;
+    }
     if(hit.title===anchor?.context) return;
     if(anchor) anchor.detail=hit;
     return hit.title;

@@ -41,8 +41,8 @@ function chestSample() {
     if(x< -175 || x>105 || y< -621 || y> -360) return body.at(x,y);
     const key=heart.at(x,y,span);
     if(key) return key;
-    pen.lineWidth=15;pen.lineCap='round';
-    if(pen.isPointInStroke(airway,x,y)) return 'trachea';
+    pen.lineWidth=19;pen.lineCap='round';
+    if(pen.isPointInStroke(airway,x,y)) return y< -530?'trachea':'mainBronchus';
     if(pen.isPointInPath(lungs,x,y)) return 'lung';
     return body.at(x,y)??'chest';
   }
@@ -229,6 +229,9 @@ function chestGuide(add) {
   add('lung','The lungs bring air close to the blood. Oxygen moves into the blood and carbon dioxide moves out.',
     'When the diaphragm contracts, the space inside the chest expands. Pressure inside the lungs falls and air flows in. As the diaphragm relaxes, the lungs recoil and air flows out.',
     'The chest is seen from the front. We omit the ribs and most of the branches between the main airways and the air sacs. The close view shows an example of lung tissue.',breathing,exchange);
+  add('mainBronchus','The trachea divides into two main bronchi. Each carries air to one lung.',
+    'Inside the lung, each bronchus divides into smaller airways. The smallest branches lead to clusters of air sacs.',
+    'Only the two main bronchi are individually selectable. We show a few of the smaller branches.',breathing);
   add('trachea','The trachea, or windpipe, carries air between the throat and the two main airways of the lungs.',
     'Rings of cartilage help hold the trachea open. Mucus traps dust and other particles. Tiny moving hairs called cilia sweep this mucus towards the throat.',
     'The trachea and the two main branches are drawn together. Only a few generations of smaller airways are shown.',breathing);

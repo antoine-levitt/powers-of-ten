@@ -43,7 +43,7 @@ const atlasBranches=[
       rightAtrium:'venaCava tricuspid',rightVentricle:'pulmonaryValve pulmonaryArtery',
       leftAtrium:'pulmonaryVein mitral',leftVentricle:'aorticValve aorta',
       pulmonaryArtery:'@capillary',pulmonaryVein:'@capillary',aorta:'@coronary',
-      coronary:'redCell plasma',plasma:'@water',lung:'alveolus',trachea:'@lung',
+      coronary:'redCell plasma',plasma:'@water',lung:'alveolus',trachea:'mainBronchus',mainBronchus:'@bronchus @lung',
       alveolus:'capillary @gasO @gasCO2',capillary:'@redCell @plasma',
       redCell:'haemoglobin',haemoglobin:'haem',haem:'@atom @gasO',
       handBack:'fingernail @skin',hand:'fingerprint @skin',

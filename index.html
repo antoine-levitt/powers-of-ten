@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Powers of Ten</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='5' fill='%23122630'/%3E%3Cpath fill='none' stroke='ivory' stroke-width='3' d='M7 7h22v22H7z'/%3E%3Cpath fill='%23ec531c' d='M14 14h8v8h-8z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/ui/style.css?v=ec907bac9175">
+  <link rel="stylesheet" href="src/ui/style.css?v=8168a6ef95bc">
   <script defer src="src/engine/interactive.js?v=d5d6b4b63040"></script>
   <script defer src="src/engine/camera.js?v=c7f6a0728196"></script>
   <script defer src="src/engine/location.js?v=539c1e090dba"></script>
@@ -52,7 +52,7 @@
   <script defer src="assets/molecules/haemoglobin-data.js?v=fb87d56a47aa"></script>
   <script defer src="src/human/blood.js?v=4065cd2bffd8"></script>
   <script defer src="src/human/lung.js?v=1c69fe338420"></script>
-  <script defer src="src/human/heart.js?v=deeb09cda60f"></script>
+  <script defer src="src/human/heart.js?v=5757d8c5e16b"></script>
   <script defer src="src/human/muscle.js?v=ae32061ca249"></script>
   <script defer src="src/human/kidney.js?v=837279447ad3"></script>
   <script defer src="src/human/bone.js?v=0e93776be3af"></script>
@@ -66,18 +66,18 @@
   <script defer src="src/human/gland-fields.js?v=666688ca37cb"></script>
   <script defer src="src/human/tissue.js?v=810b8ef43f1d"></script>
   <script defer src="src/human/organ-art.js?v=7ee4ccd2ffe1"></script>
-  <script defer src="src/human/sections.js?v=e5df793fb4a5"></script>
-  <script defer src="src/human/chest.js?v=06935b2fc6b0"></script>
-  <script defer src="src/human/person.js?v=6df3771c48c2"></script>
-  <script defer src="src/earth/house.js?v=4a5b6bb33c87"></script>
+  <script defer src="src/human/sections.js?v=cc28004cffd4"></script>
+  <script defer src="src/human/chest.js?v=5510bc6857bb"></script>
+  <script defer src="src/human/person.js?v=5a0bbd8a8c09"></script>
+  <script defer src="src/earth/house.js?v=a5955f19ee6d"></script>
   <script defer src="src/earth/earth.js?v=a3687e15177f"></script>
   <script defer src="src/earth/refinement.js?v=50d30998b143"></script>
   <script defer src="src/earth/globe.js?v=e66b1d878bd6"></script>
   <script defer src="src/forest/woodland.js?v=80497ffaf4df"></script>
   <script defer src="src/leaf/epidermis.js?v=011a47295aa0"></script>
-  <script defer src="src/ui/labels.js?v=6eebcbd1a62b"></script>
+  <script defer src="src/ui/labels.js?v=db2027c7d330"></script>
   <script defer src="src/forest/forest-guide.js?v=9f8d7bcc44d5"></script>
-  <script defer src="src/molecular/atoms.js?v=241d5a718df1"></script>
+  <script defer src="src/molecular/atoms.js?v=8feff643a118"></script>
   <script defer src="src/space/bodies.js?v=d29fd3967dd4"></script>
   <script defer src="src/space/rings.js?v=03d286945c92"></script>
   <script defer src="src/space/interiors.js?v=819b8aa3f890"></script>
@@ -86,12 +86,12 @@
   <script defer src="src/space/system.js?v=c0a4a4a7c199"></script>
   <script defer src="src/space/discs.js?v=1c4dd674da25"></script>
   <script defer src="src/space/draw.js?v=bd230d2103d9"></script>
-  <script defer src="src/ui/guide.js?v=59a556e79c17"></script>
+  <script defer src="src/ui/guide.js?v=52d5a8104827"></script>
   <script defer src="src/ui/search.js?v=7f5fb1145a20"></script>
-  <script defer src="src/ui/map.js?v=3b9cabbebdce"></script>
+  <script defer src="src/ui/map.js?v=d0d30ae16865"></script>
   <script defer src="src/engine/renderer.js?v=cf97cc93cc09"></script>
   <script defer src="src/engine/atlas.js?v=ec9afad67b11"></script>
-  <script defer src="src/ui/viewer.js?v=8e9146d88319"></script>
+  <script defer src="src/ui/viewer.js?v=e9c3ca0fe7f1"></script>
   <script defer src="src/engine/continuity.js?v=c18a767e4559"></script>
 </head>
 <body>
@@ -120,7 +120,7 @@
     <button id="copy-location" class="surface" aria-label="Copy link to this view" title="Copy link to this view">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.8a4.8 4.8 0 0 0 6.8 0l3.2-3.2a4.8 4.8 0 0 0-6.8-6.8L11.4 5.6M14 10.2a4.8 4.8 0 0 0-6.8 0L4 13.4a4.8 4.8 0 0 0 6.8 6.8l1.8-1.8"/></svg>
     </button>
-    <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 10V4m0 6h6M3.3 10a9 9 0 1 1 2.4 8"/></svg></button>
+    <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
     <button class="surface" id="help" aria-label="What does the atlas show?" title="What does the atlas show?">
       <svg viewBox="0 0 24 24"><path d="M8.2 8a3.9 3.9 0 0 1 7.7.7c0 3-3.9 3-3.9 5.3M12 18v.1"/></svg>
     </button>
@@ -142,6 +142,7 @@
     <button data-areas="cosmos" data-target="universe">Universe</button>
   </nav>
   <button id="centre-nucleus" class="surface" hidden>Centre nucleus</button>
+  <div id="zoom-hint" class="surface" hidden></div>
   <div id="pin" hidden></div>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>
@@ -149,6 +150,7 @@
     <h2 id="material"></h2>
     <div id="layers"></div>
     <p id="description"></p>
+    <a class="leaf-section" hidden></a>
     <div id="todo" hidden><strong>Unfinished detail</strong> <span></span></div>
     <div class="inspect-actions">
       <button id="read-more" aria-haspopup="dialog">Read more</button>
@@ -180,6 +182,7 @@
     <section id="reading" hidden>
       <h2 id="reading-title"></h2>
       <p id="intro"></p>
+      <a class="leaf-section" hidden></a>
       <button id="point" hidden><b hidden class="swatch" title="Unfinished detail"></b><span></span> →</button>
       <p id="explanation"></p>
       <div class="model-note">

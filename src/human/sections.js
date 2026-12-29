@@ -138,13 +138,15 @@ const anatomySections=(()=>{
   route('leftAtrium',15,-481,'lipid',[
     [1.6,'platelet','Platelet','platelet','Platelets are small cell fragments that help stop bleeding. They have granules but no nucleus.',
       'Platelets come from large cells in bone marrow. Here we look at the surface of one resting platelet.'],membrane],84,-4);
-  route('trachea',-33,-568,'tubulin',[
+  const airwayLining=[
     [53,'airwayLining','Airway lining','cilia','Moving hairs called cilia sweep mucus towards the throat.',
-      'The drawing cuts through the wall of the windpipe. The cells rest on a thin basement membrane.'],
+      'The drawing cuts through the wall of the airway. The cells rest on a thin basement membrane.'],
     [.46,'motileCilium','Motile cilium','ciliaCross','A section across a typical motile cilium shows nine outer pairs of microtubules and two in the centre.',
       'Molecular motors slide adjacent pairs past each other and bend the cilium.'],
     [.042,'microtubule','Microtubule','tubule','Tubulin proteins form the wall of a hollow tube about 25 nanometres across.',
-      'The section follows the wall rather than the hollow centre.']]);
+      'The section follows the wall rather than the hollow centre.']];
+  route('trachea',-33,-568,'tubulin',airwayLining);
+  route('mainBronchus',-78,-497,'tubulin',airwayLining);
   route('alveolus',-123,-476,'lipid',[
     [2,'airBarrier','Air–blood barrier','barrier','Oxygen crosses a thin lung cell, a shared basement membrane and a capillary lining cell before reaching blood.',
       'This cut across the thin part of an air sac shows only a short stretch of the wall.'],membrane],5);
@@ -343,7 +345,10 @@ function bodySections(scenes,muscle,blood,matter) {
   }
   // At the annotated scale keep the section intact. An unresolved
   // patch can then open into a representative sample of that tissue.
-  const detail=(span,radius)=>1-refinement(span,radius*.32,radius*.78);
+  // Keep the air sac drawing intact until its small lumens fill the view.
+  const detail=(span,{art,radius})=>art==='airSpaces'
+    ? 1-refinement(span,radius*.16,radius*.32)
+    : 1-refinement(span,radius*.32,radius*.78);
   function inspect(p,px,context) {
     const sample=locate(p,p.site.span*1e6,context);
     if(!sample) return;
@@ -352,8 +357,10 @@ function bodySections(scenes,muscle,blood,matter) {
     if(route.field) return route.field.inspect(sample,px,context);
     if(route.material==='blood')
       return context ? blood.context(q,p.site.span,host) : blood.inspect(q,px,host);
+    if(!context && level.art==='bile' && detail(p.site.span*1e6,level)<.5 && region(level,q)!=='CLR')
+      return {...scenes.gallbladder,title:'Gallbladder wall'};
     if(level!==route.levels.at(-1)) {
-      if(detail(p.site.span*1e6,level.radius)<.5) return host;
+      if(detail(p.site.span*1e6,level)<.5) return host;
       const material=level.art==='follicles' ? 'follicles' : region(level,q);
       return tissue.inspect(host,q,px,context,level.radius,p.site.span,material);
     }
@@ -462,7 +469,7 @@ function bodySections(scenes,muscle,blood,matter) {
       const inner=level===route.levels.at(-1),material=route.material;
       const atomic=inner && material!=='striated' && material!=='blood';
       const alpha=route.field ? 0 : art==='ligand' ? 1 : atomic ? refinement(1e-9/px,Math.min(30,1/radius),Math.min(95,16/radius)) :
-        inner ? 0 : detail(span,radius);
+        inner ? 0 : detail(span,level);
       c.save();c.resetTransform();
       c.translate(w/2-q.x*1e6*k,h/2-q.y*1e6*k);
       c.scale(k*radius/100,k*radius/100);

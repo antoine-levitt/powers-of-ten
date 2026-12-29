@@ -66,8 +66,12 @@ function heartPlate() {
         if(pen.isPointInPath(inside[i][2],x,y)) return inside[i][0];
       return 'myocardium';
     }
-    for(let i=behind.length-1;i>=0;i--)
-      if(pen.isPointInPath(behind[i][2],x,y)) return behind[i][0];
+    // Match the outline painted by cavity, including thin branch tips.
+    pen.lineWidth=2.2;
+    for(let i=behind.length-1;i>=0;i--) {
+      const [key,,path]=behind[i];
+      if(pen.isPointInPath(path,x,y) || pen.isPointInStroke(path,x,y)) return key;
+    }
   }
   const arrows=[
     [-51,-85,90],[-54,12,-86],[-38,-18,68],[-22,-31,-98],
