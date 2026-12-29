@@ -3759,6 +3759,39 @@ test('a saved off-centre kidney capillary stays visible through red-cell zoom',
   await page.waitForSelector('#stage span:text-is("Haemoglobin")',{timeout:4000});
 });
 
+test('panning over hair keeps the cutaway and airway gas stays inside the lumen',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
+  const hash='#view/1/0.24651301619905694,7.0938216636939115,5.1076024532062485/block,241075.45132755768,229484.86441530043';
+  await page.goto(atlasURL+hash);
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(hash=>{
+    const {scene,draw}=liveAtlas;
+    const c=atlasLocation.restore(scene,1366,768,atlasLocation.parse(hash,scene));
+    for(const dy of [0,.03,-.08]) {
+      c.move({...c.centre,y:c.centre.y+dy},c.middle,c.z);
+      if(c.centre.site.anatomy!==1) throw Error('Clothed figure over anatomy');
+    }
+    const block=scene.globe.models.block;
+    const site=block.frame(.25);
+    for(const point of [tracheaPoint,bronchusPoint]) {
+      const hit=block.inspect({...point,site:block.frame(1e-9,site)},1e-12);
+      if(hit.topic!=='gasO') throw Error('Lost oxygen '+hit.topic);
+    }
+    const wall=onPicnic(-29,-568);
+    c.place({...wall,site},c.middle,Math.log10(c.base*c.w/2e-6));
+    const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    draw.drawTo(g,c.viewport,1);
+    const red=x=>g.getImageData(x,c.middle.y,1,1).data[0];
+    if(red(160)>100 || red(1200)<180) throw Error('Air crosses wall '+[red(160),red(1200)]);
+    for(const key of ['bronchus','bronchiole','surfactant','airBarrier','airwayLining'])
+      if(anatomySections.topics.has(key)) throw Error('Detached airway section '+key);
+  },hash);
+});
+
 test('human sections keep their position through the molecular example and back',
   {skip:!chromium && 'requires playwright-core',timeout:22000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
@@ -3791,7 +3824,7 @@ test('human sections keep their position through the molecular example and back'
       if(!el || !fieldArticle(hit)?.short) throw Error('Missing atom '+[material,x,y,hit.topic]);
       if(material==='T44' && el!=='I') throw Error('Missed iodine');
       if(material==='apatite' && el!=='Ca') throw Error('Missed calcium');
-      if(material==='lipid' && el!=='P') throw Error('Missed phosphate');
+      if((material==='lipid' || material==='dna') && el!=='P') throw Error('Missed phosphate');
       draw.drawTo(g,c.viewport,1);
       const rgba=g.getImageData(195,383,1,1).data;
       if(rgba[0]+rgba[1]+rgba[2]<160) throw Error('Blank atomic projection '+[material,x,y]);

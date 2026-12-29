@@ -22,12 +22,16 @@ const chamberKeys=['rightAtrium','leftAtrium','rightVentricle','leftVentricle'];
 const vesselKeys=['venaCava','pulmonaryArtery','pulmonaryVein','aorta'];
 const valveKeys=['tricuspid','mitral','pulmonaryValve','aorticValve'];
 const microKeys=['arteriole','venule','cardiacCapillary'];
+// Both bookmarks use one continuous air field. Choose the closest
+// repeat of the same oxygen molecule inside the main bronchus.
+const tracheaPoint=onPicnic(-33,-568);
+const bronchusPoint=onPicnic(-78,-497.000032); // 32 nm to the nearest 96 nm repeat
 const chestViews=[
   ...[...anatomyViews,...boneViews,...renalViews,...sectionViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
   ['chest','Chest',onPicnic(-35,-485),.44,'thorax lungs heart anatomy'],
   ['lung','Lung',lungPoint,.32,'lungs respiratory system chest breathing'],
-  ['trachea','Trachea',onPicnic(-33,-568),.14,'windpipe airway'],
-  ['mainBronchus','Main bronchus',onPicnic(-78,-497),.12,'bronchi airway lung'],
+  ['trachea','Trachea',tracheaPoint,.14,'windpipe airway'],
+  ['mainBronchus','Main bronchus',bronchusPoint,.12,'bronchi airway lung'],
   ['heart','Heart',coronaryPoint,.21,'cardiac circulation chest'],
   ['coronary','Coronary artery',coronaryPoint,.021,'heart blood vessel'],
   ['rightAtrium','Right atrium',onPicnic(-49,-485),.058,'heart chamber body'],
@@ -70,10 +74,10 @@ const humanViews=[
   ['fabric','Woven fabric',onPicnic(-489.65,200.55),.008,'cloth weave cotton blanket thread yarn warp weft'],
   ['cotton','Cotton fibre',onPicnic(-489.65,200.55),.000088,'cellulose cotton fiber yarn weave'],
   ['denim','Denim',onPicnic(-123,634.2),.006,'jeans trousers cloth twill fabric'],
-  ['hair','Hair',onPicnic(-51,-838),.0014,'head hair strands cuticle keratin'],
+  ['hair','Hair',onPicnic(-129,-780.4),.0014,'head hair strands cuticle keratin'],
   ['skin','Skin',onForearm(-15,-304),.008,'epidermis face hand'],
   ['nailCell','Nail plate cells',onForearm(68,-327),.00014,'fingernail keratin'],
-  ['cortex','Hair cortex',onPicnic(-51,-838),.000024,'shaft hair keratin bundles'],
+  ['cortex','Hair cortex',onPicnic(-129,-780.4),.000024,'shaft hair keratin bundles'],
   ['filament','Keratin filament',onForearm(-15,-304),.00000012,'skin intermediate filaments'],
   ['keratin','Keratin',onForearm(-15,-304),13e-9,'protein coiled coil keratin 1 10'],
   ['handBack','Back of hand',onForearm(-15,-304),.225,'fingers nails knuckles right hand'],
@@ -83,15 +87,14 @@ const humanViews=[
   ['corneocyte','Corneocyte',{x:fingertip.x+.00014,y:fingertip.y},.000125,'dead skin cell keratin'],
   ['sweatPore','Sweat pore',fingertip,.00039,'skin perspiration sweat water']
 ];
-// The same threshold applies to everyone. At close range the hands,
-// hair and trouser cuff also have their own surface samples.
-function anatomyOpacity(span,focus) {
-  if(focus && span<.37) {
-    const {xMM:x,yMM:y}=focus;
-    if(y< -824 || Math.abs(x)>236 && y> -144 && y<131 || x< -42 && y>606)
-      return refinement(span,.23,.37);
-  }
-  return 1-refinement(span,2.24,2.66);
+// Panning cannot change the layer seen at another point. The wrists
+// and trouser cuff stay on the surface throughout the cutaway.
+const surfaceRects=[[-500,-126,255,262],[295,-99,205,235],[-275,600,260,350]];
+function onSurface({xMM:x,yMM:y}) {
+  return surfaceRects.some(([u,v,w,h])=>x>=u && x<u+w && y>=v && y<v+h);
+}
+function anatomyOpacity(span) {
+  return span<2.45?1:0;
 }
 function picnicScene(leaf) {
   const detail=leaf.floor?.detail;
@@ -127,12 +130,12 @@ function picnicScene(leaf) {
     const yMM=((p.y-picnic.y)*1000-body.y)/body.scale;
     return {...p,body,xMM,yMM};
   }
-  // Only the blend belongs to the camera. Each point still belongs to
+  // Only the scale belongs to the camera. Each point still belongs to
   // the person, cloth or patch of grass at its actual position.
   function select(p) {
     const {site}=p;
     if(site.span>=2.66 || !site.occupied || site.plan.hall) return p;
-    const anatomy=anatomyOpacity(site.span,site.span<.37 && inside(p) && chestPoint(p));
+    const anatomy=anatomyOpacity(site.span);
     if(anatomy===site.anatomy) return p;
     return {...p,site:{...site,anatomy}};
   }
@@ -170,7 +173,7 @@ function picnicScene(leaf) {
     }
   }
   function part(p) {
-    const exposed=p.site.anatomy>=.5;
+    const exposed=p.site.anatomy>=.5 && !onSurface(chestPoint(p));
     const tip=!exposed && finger(p);
     if(tip) return tip.opening?'sweatPore':'fingerprint';
     const {x,y}=mm(p,picnic);
@@ -302,7 +305,7 @@ function picnicScene(leaf) {
     // the specimen or pick textile atoms through an organ.
     if(opacity===1 && r<60) {
       const q=chestPoint(p),reach=r/q.body.scale;
-      if(chest().section(q) || (Math.abs(q.xMM+35)+reach<132 && Math.abs(q.yMM+488)+reach<112) ||
+      if((!onSurface(q) && chest().section(q)) || (Math.abs(q.xMM+35)+reach<132 && Math.abs(q.yMM+488)+reach<112) ||
          Math.hypot(q.xMM-134,q.yMM-149)+reach<40 ||
          kidneys.some(k=>Math.hypot(q.xMM-k.x,q.yMM-k.y)+reach<38))
         return chest().paint(c,q,px,dpr);
@@ -327,17 +330,11 @@ function picnicScene(leaf) {
     c.save();
     c.lineJoin=c.lineCap='round';
     c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
-    let shadow=true,diagram=c;
-    // During the handoff, compose a complete second image over the same
-    // bedding. The clothes disappear at the same rate the anatomy appears.
+    let shadow=true;
     for(let i=0;i<art.layers.length;i++) {
       const layer=art.layers[i];
-      if(i===art.clothes && opacity>0 && opacity<1) {
-        diagram=chest().scratch(w,h);
-        diagram.clearRect(0,0,w,h);
-        diagram.drawImage(c.canvas,0,0);
-      }
-      if(opacity===1 && i>=art.clothes && layer.topic!=='hair') continue;
+      const exterior=i>=art.clothes && layer.topic!=='hair';
+      if(opacity===1 && exterior && !['hand','handBack','fingernail','denim','fabric'].includes(layer.topic)) continue;
       // Skip the grass under an opaque blanket even after translation.
       if(layer.topic==='grass' && r<580 && a.x-r>art.people[0].x-650 &&
           a.x+r<art.people.at(-1).x+650 && Math.abs(a.y-art.people[0].y)+r<1060) continue;
@@ -354,17 +351,20 @@ function picnicScene(leaf) {
         }
       }
       if(layer.body && Math.abs(a.x-layer.body.x)>r+540*layer.body.scale) continue;
+      if(exterior && opacity===1) {
+        c.save();c.beginPath();
+        const {x,y,scale:s}=layer.body;
+        for(const [u,v,w,h] of surfaceRects) c.rect(x+s*u,y+s*v,s*w,s*h);
+        c.clip();
+      }
       const tone=skinTones[layer.body?.tone??0];
       if(layer.fill) {c.fillStyle=tone[layer.fill]??layer.fill;c.fill(layer.path);}
       if(layer.stroke) {c.strokeStyle=tone[layer.stroke]??layer.stroke;c.lineWidth=layer.width;c.stroke(layer.path);}
       material(c,layer,k,a,r);
-      if(diagram!==c && layer.topic==='hair' && layer.fill) {
-        diagram.save();diagram.setTransform(c.getTransform());
-        diagram.fillStyle=layer.fill;diagram.fill(layer.path);diagram.restore();
-      }
+      if(exterior && opacity===1) c.restore();
     }
     if(k>16 && keratin && cloth!=='fingerprint' && cloth!=='hair') surfaceRelief(c,k,cloth);
-    if(k>3 && opacity<1) {
+    if(k>3) {
       for(const member of art.people) {
         const s=member.scale;
         if(Math.abs(a.x-member.x-410*s)>r+100*s) continue;
@@ -379,10 +379,14 @@ function picnicScene(leaf) {
     c.restore();
     if(opacity) for(const body of art.people) {
       if(Math.abs(a.x-body.x)>r+495*body.scale || Math.abs(a.y-body.y)>r+886*body.scale) continue;
-      chest().paint(diagram,chestPoint(p,body),px,dpr);
-    }
-    if(diagram!==c) {
-      c.save();c.resetTransform();c.globalAlpha=opacity;c.drawImage(diagram.canvas,0,0);c.restore();
+      const q=chestPoint(p,body),z=k*body.scale;
+      c.save();c.resetTransform();c.beginPath();
+      c.rect(0,0,w,h);
+      for(const [x,y,b,d] of surfaceRects)
+        c.rect(w/2+(x-q.xMM)*z,h/2+(y-q.yMM)*z,b*z,d*z);
+      c.clip('evenodd');
+      chest().paint(c,q,px,dpr);
+      c.restore();
     }
     if(grass) {
       c.save();cells();c.restore();

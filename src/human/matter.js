@@ -102,7 +102,23 @@ function anatomyMatter() {
     cache.set(key,data);
     return data;
   }
-  function inspect(key,q,host) {
+  // Centre the lymphocyte bookmark on a phosphate in the first
+  // nucleosome. Keep this origin fixed across the entire nuclear field.
+  const nuclearPoint=q=>({x:q.x-4.97612140217e-9,y:q.y-1.19634768812e-9});
+  function inspect(key,q,host,px=0) {
+    if(key==='dna') {
+      if(px>1.3e-9) return host;
+      const p=nuclearPoint(q),level=px>air.pickPixel?3:px>water.pickPixel?4:5;
+      const hit=nuclearChromatin().hit(p.x*1e9,p.y*1e9,level);
+      if(!hit) return level===5 ? water.inspect(p,5,terrain.scene('water','Water · H₂O',host.title,'Nucleoplasm')) :
+        {...host,title:'Nucleoplasm'};
+      const [title,topic]=chromatinLabel(hit);
+      const part={...host,title,article:fieldGuide.get(topic)};
+      if(!hit.el) return part;
+      const atom=chemistry.identify(hit.el,part,hit.offsetAtom);
+      delete atom.article;
+      return atom;
+    }
     let hit;
     model(key).visit(q.x*1e9,q.y*1e9,0,0,({el,r,solvent},dx,dy)=>{
       if(dx*dx+dy*dy>r*r) return;
@@ -115,10 +131,19 @@ function anatomyMatter() {
     });
     return hit??host;
   }
-  function paint(c,key,q,px,dpr,alpha=refinement(1e-9/px,1,16)) {
+  function paint(c,key,q,px,dpr,alpha=key==='dna'?refinement(1e-6/px,110,430):refinement(1e-9/px,1,16)) {
     const {width:w,height:h}=c.canvas,res=1e-9/px,k=res*dpr;
-    const x=q.x*1e9,y=q.y*1e9;
-    const sample=model(key);
+    if(key==='dna') {
+      if(!alpha) return;
+      const p=nuclearPoint(q),z=k*1000;
+      c.save();c.resetTransform();c.globalAlpha=alpha;
+      c.fillStyle='#49345c';c.fillRect(0,0,w,h);
+      if(res>1) drawWater(c,{pixel:px,min:{x:p.x-w*px/(2*dpr),y:p.y-h*px/(2*dpr)}},dpr);
+      c.setTransform(z,0,0,z,w/2-p.x*1e6*z,h/2-p.y*1e6*z);
+      nuclearChromatin().paint(c,p.x*1e6,p.y*1e6,Math.hypot(w,h)/(2*z),res*1000,dpr);
+      c.restore();return;
+    }
+    const x=q.x*1e9,y=q.y*1e9,sample=model(key);
     c.save();c.resetTransform();
     c.globalAlpha=alpha;
     c.fillStyle='#192e42';c.fillRect(0,0,w,h);

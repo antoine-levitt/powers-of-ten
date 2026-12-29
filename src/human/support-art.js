@@ -220,8 +220,8 @@ function supportArt(art,g) {
       c.closePath();c.strokeStyle=wine;c.lineWidth=6;c.stroke();c.fillStyle=cream;c.fill();
       break;
     case 'white':
-      base('#f8c580');
-      oval(2,2,89,85,plum);oval(2,2,85,81,'#ada8cf');
+      base(plum);
+      oval(2,2,85,81,'#ada8cf');
       for(let i=0;i<60;i++) disc(rand()*140-70,rand()*106-53,rand()*2,'#745688');
       oval(-5,-6,72,66,'#55375e');zone('dna',-5,-6,72,66);oval(-5,-6,67,61,'#78517f');
       for(let i=0;i<60;i++) {
@@ -229,35 +229,9 @@ function supportArt(art,g) {
         disc(-5+57*Math.cos(a),-6+51*Math.sin(a),rand()*6+2,'#542c56');
       }
       break;
-    case 'nucleus':
-      base('#805586');
-      for(let i=0;i<49;i++) {
-        c.save();c.rotate(i*.68);
-        stroke(waves((i%13)*15-90,44),i%2?'#a8789a':'#5f3868',3);c.restore();
-      }
-      for(let i=-4;i<=4;i++) {
-        const x=i*21,y=12*Math.sin(i);
-        disc(x,y,12,'#563362');disc(x,y,9.5,'#d19bb1');disc(x-1,y-2,7,'#8f5c99');
-      }
-      break;
-    case 'helix':
-      base('#49345c');
-      // A strand of nucleosomes, with a linker crossing the centre.
-      for(const s of [-1,1]) for(let i=0;i<4;i++) {
-        const x=s*(23+24*i),y=i%2?17:-6;
-        line(x,y,x-s*24,i%2?-6:17,'#7acabc',3);
-        disc(x,y,11,'#443152');disc(x,y,9,'#d07aa1');
-        for(const dy of [-3,3]) oval(x,y+dy,10,1.9,'#ffe194',-.31);
-      }
-      for(let i=-14;i<=14;i++) {
-        const y=1.8*Math.sin(i);
-        line(i,y,i+1,1.8*Math.sin(i+1),'#79cece',1.4);
-        line(i,-y,i+1,-1.8*Math.sin(i+1),cream,1.4);
-      }
-      break;
     case 'platelet':
-      base('#edb37c');
-      oval(0,0,94,83,'#71374d',-.44);oval(0,0,90,79,'#be8394',-.44);
+      base('#71374d');
+      oval(0,0,90,79,'#be8394',-.44);
       oval(0,0,82,71,'#dda8a3',-.44);oval(0,0,76,65,'#bf8190',-.44);
       for(let i=0;i<48;i++) {
         const a=rand()*tau,r=17+44*rand(),x=r*Math.cos(a),y=r*Math.sin(a);

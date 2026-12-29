@@ -114,7 +114,11 @@ function chromatinLayer(sites) {
     });
     return core || link;
   }
-  return {size,visit,hit,cores,radius};
+  let renderer;
+  const layer={size,visit,hit,cores,radius,
+    paint(...args){(renderer??=chromatinRenderer(layer))(...args);}
+  };
+  return layer;
 }
 
 function chromatinRenderer(layer) {
@@ -224,4 +228,17 @@ function chromatinRenderer(layer) {
     } else draw(ctx,x-d,y-d,2*d,2*d,k,dpr);
     ctx.restore();
   };
+}
+
+// Both tissues use the same positions, atom projection and sprite cache.
+let nuclearField;
+function nuclearChromatin() {
+  return nuclearField??=chromatinLayer(nucleosomeSites);
+}
+
+function chromatinLabel(hit) {
+  if(hit.kind==='nucleosome' || hit.el) return ['Nucleosome','nucleosome'];
+  if(hit.kind==='linker') return ['Linker DNA','linker'];
+  if(hit.kind==='histone') return ['Histone · '+['H3','H4','H2A','H2B'][hit.index],'histone'];
+  return hit.kind==='pair'?['Base pair','pair']:['DNA backbone','dna'];
 }

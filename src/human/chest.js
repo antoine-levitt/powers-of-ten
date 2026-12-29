@@ -41,17 +41,25 @@ function chestSample() {
     if(x< -175 || x>105 || y< -621 || y> -360) return body.at(x,y);
     const key=heart.at(x,y,span);
     if(key) return key;
-    pen.lineWidth=19;pen.lineCap='round';
-    if(pen.isPointInStroke(airway,x,y)) return y< -530?'trachea':'mainBronchus';
+    if(inAirway(p,19)) return y< -530?'trachea':'mainBronchus';
     if(pen.isPointInPath(lungs,x,y)) return 'lung';
     return body.at(x,y)??'chest';
   }
-  const visible=p=>(p.site.anatomy??anatomyOpacity(p.site.span,p))>=.5;
-  // Only after the organ drawing runs out of detail. Keep native
-  // vessels, muscle, air spaces and named sections in front.
+  const visible=p=>(p.site.anatomy??anatomyOpacity(p.site.span))>=.5;
+  const drawAir=airRenderer();
+  const airwayWidth=8;
+  function inAirway(p,width) {
+    pen.lineWidth=width;pen.lineCap='round';
+    return pen.isPointInStroke(airway,p.xMM,p.yMM);
+  }
+  const airOxygen=air.molecules.find(m=>m.gas.symbol==='O').atoms[0];
   function sample(p,key) {
     if(!key || p.site.span>.002 || bloodKeys.has(key) || key==='myocardium' || key==='lung') return;
     let host=scenes[key],limit=.001;
+    if(key==='trachea' || key==='mainBronchus') {
+      const q=rel(p,tracheaPoint);
+      return {host,q:{x:q.x+airOxygen.x*1e-9,y:q.y+airOxygen.y*1e-9},alpha:1-refinement(p.site.span,3e-6,9e-6),material:'air'};
+    }
     if(key==='kidney') {
       host=kidney.inspect(p,false);
       if(host.topic!=='renalPelvis' && host.topic!=='renalPyramid') limit=12e-6;
@@ -71,7 +79,7 @@ function chestSample() {
   }
   function inspect(p,px,context=false) {
     const span=p.site.span/p.body.scale;
-    if(p.site.span>3.7) return;
+    if(p.site.span>3.7 || onSurface(p)) return;
     if(!visible(p)) {
       if(!context && span>.69 && Math.hypot(p.xMM+35,p.yMM+485)<115)
         return scenes.chest;
@@ -90,6 +98,7 @@ function chestSample() {
       return context ? liquid : water.inspect(molecule(f),px<water.pickPixel?5:4,liquid);
     }
     const patch=!f && sample(p,key);
+    if(patch?.material==='air') return !context && px<air.pickPixel && inAirway(p,airwayWidth) ? air.inspect(patch.q,4,patch.host.title,key) : patch.host;
     if(patch && patch.alpha>=.5) return sections.tissue.inspect(patch.host,patch.q,px,context,Infinity,p.site.span,patch.material);
     if(key==='kidney') return kidney.inspect(p,context);
     if(key==='femur') return bone.inspect(p,context);
@@ -109,18 +118,6 @@ function chestSample() {
     }
     return scenes[key];
   }
-  // Fine branches are illustrative. The two main bronchi and the
-  // exposed coronary vessel use their actual paths for inspection.
-  const branches=[];
-  function branch(x,y,angle,length,r,n) {
-    const u=x+Math.cos(angle)*length,v=y+Math.sin(angle)*length;
-    const path=new Path2D();
-    path.moveTo(x,y);path.quadraticCurveTo(x+.34*(u-x),y+.65*(v-y),u,v);
-    branches.push({path,r});
-    if(n>0) for(const side of [-1,1]) branch(u,v,angle+side*(.42+.19*Math.sin(u*v)),length*.72,r*.64,n-1);
-  }
-  for(const [x,y,a] of [[-89,-490,2],[-89,-490,-2],[27,-500,1.1],[27,-500,-1.1]])
-    branch(x,y,a,39,7,5);
   function illustration(c,span,centre,section,detail,view) {
     const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
     const line=(path,col,width)=>{c.lineWidth=width;c.strokeStyle=col;c.stroke(path);};
@@ -137,12 +134,9 @@ function chestSample() {
       c.fillRect(x<0?-180:-33,-610,147,250);
     }
     line(shape('M-161 -490 Q-116 -475 -78 -480 M-85 -489 Q-131 -442 -164 -415 M31 -492 Q32 -457 101 -417'),'#994356',2.2);
-    for(const {path,r} of branches) {
-      line(path,'#983c5180',r+1.6);line(path,'#f8cb9f',r);
-    }
     if(detail) detail('lung');
     c.restore();
-    line(airway,'#6e3d3f',19);line(airway,'#e2af83',15);line(airway,'#f8d7b6',8);
+    line(airway,'#6e3d3f',19);line(airway,'#e2af83',15);line(airway,'#f8d7b6',airwayWidth);
     for(let i=0;i<11;i++) line(shape('M-40 '+(-606+i*7)+' q7 3 14 0'),'#926456',1.8);
     heart.paint(c,span,detail,view);
   }
@@ -150,8 +144,29 @@ function chestSample() {
     sections.paint(c,p,px,dpr,()=>{
       const key=region(p);
       const patch=p.site.span<.002 && !fluid(key,p) && sample(p,key);
+      if(patch?.material==='air' && patch.alpha) {
+        const {width:w,height:h}=c.canvas,z=.001*p.body.scale*dpr/px;
+        const diameter=Math.hypot(w,h)/z;
+        const full=inAirway(p,airwayWidth-diameter);
+        if(!full || patch.alpha<1) plate(c,p,px,dpr);
+        if(!full && !inAirway(p,airwayWidth+diameter)) return;
+        // Only at an edge do we need a second canvas. Mask the gas
+        // with exactly the stroke that defines the pale lumen above.
+        const g=full?c:scratch(w,h);
+        g.save();g.resetTransform();
+        g.globalAlpha=full?patch.alpha:1;
+        g.fillStyle='#29304c';g.fillRect(0,0,w,h);
+        drawAir(g,{pixel:px,min:{x:patch.q.x-w*px/(2*dpr),y:patch.q.y-h*px/(2*dpr)}},dpr);
+        if(!full) {
+          g.globalCompositeOperation='destination-in';
+          g.setTransform(z,0,0,z,w/2-p.xMM*z,h/2-p.yMM*z);
+          g.lineCap='round';g.lineWidth=airwayWidth;g.stroke(airway);
+          c.save();c.resetTransform();c.globalAlpha=patch.alpha;c.drawImage(g.canvas,0,0);c.restore();
+        }
+        g.restore();return;
+      }
       if(!patch || patch.alpha<1) plate(c,p,px,dpr);
-      if(patch) sections.tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,Infinity,patch.material);
+      if(patch?.alpha) sections.tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,Infinity,patch.material);
     });
   }
   function plate(c,p,px,dpr) {
@@ -209,7 +224,7 @@ function chestSample() {
     if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
     return layer.getContext('2d');
   }
-  return {inspect,paint,scratch,section:p=>sections.locate(p) || p.site.span<.002 && region(p)};
+  return {inspect,paint,section:p=>sections.locate(p) || p.site.span<.002 && region(p)};
 }
 
 function chestGuide(add) {
@@ -228,13 +243,13 @@ function chestGuide(add) {
     'The drawing shows the chest from the front. We leave out the ribs and show the same arrangement of organs for each person.',anatomy,breathing);
   add('lung','The lungs bring air close to the blood. Oxygen moves into the blood and carbon dioxide moves out.',
     'When the diaphragm contracts, the space inside the chest expands. Pressure inside the lungs falls and air flows in. As the diaphragm relaxes, the lungs recoil and air flows out.',
-    'The chest is seen from the front. We omit the ribs and most of the branches between the main airways and the air sacs. The close view shows an example of lung tissue.',breathing,exchange);
+    'The chest is seen from the front. We omit the ribs and the branches between the main airways and the air sacs. The close view shows an example of lung tissue.',breathing,exchange);
   add('mainBronchus','The trachea divides into two main bronchi. Each carries air to one lung.',
     'Inside the lung, each bronchus divides into smaller airways. The smallest branches lead to clusters of air sacs.',
-    'Only the two main bronchi are individually selectable. We show a few of the smaller branches.',breathing);
+    'The drawing ends at the two main bronchi. The pale centre shows the air passage. Smaller branches are omitted.',breathing);
   add('trachea','The trachea, or windpipe, carries air between the throat and the two main airways of the lungs.',
     'Rings of cartilage help hold the trachea open. Mucus traps dust and other particles. Tiny moving hairs called cilia sweep this mucus towards the throat.',
-    'The trachea and the two main branches are drawn together. Only a few generations of smaller airways are shown.',breathing);
+    'The trachea and the two main branches are drawn together. The pale centre shows the air passage. We omit the smaller branches and the microscopic structure of the wall.',breathing);
   add('heart','The right side of the heart pumps blood to the lungs. The left side pumps oxygen-rich blood to the rest of the body.',
     'Each side has two chambers. An atrium receives blood and a ventricle pumps it out. Valves open and close as pressures change, keeping the blood moving in one direction.',
     'The cutaway leaves one coronary artery on the surface. The arrows show the direction of flow over a complete heartbeat. '+chambers,circulation,anatomy);

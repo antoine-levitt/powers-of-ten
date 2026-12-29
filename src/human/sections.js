@@ -81,12 +81,12 @@ const anatomySections=(()=>{
   const lymphocyte=[
     [6,'lymphocyte','Lymphocyte','white','A lymphocyte is a white blood cell with a large nucleus. This example sits in a field of blood.',
       'Unlike a mature human red blood cell, it retains its chromosomes. We single out one cell rather than showing the usual proportions.'],
-    [3.7,'lymphNucleus','Lymphocyte nucleus','nucleus','Chromatin fills much of the nucleus. It consists of DNA and proteins.',
+    [3.7,'lymphNucleus','Lymphocyte nucleus','chromatin','Chromatin fills much of the nucleus. It consists of DNA and proteins.',
       'Follow one thread to a short segment of the DNA double helix.'],
-    [.4,'chromatinThread','Chromatin thread','thread','When the cell is not dividing, its chromosomes occupy regions of the nucleus as folded chromatin.',
+    [.4,'chromatinThread','Chromatin thread','chromatin','When the cell is not dividing, its chromosomes occupy regions of the nucleus as folded chromatin.',
       'The fibres bend in three dimensions. We follow one short stretch.'],
-    [.054,'lymphChromatin','Nuclear DNA','helix','DNA wraps around small groups of proteins in the nucleus.',
-      'The atomic view uses a fragment of DNA from a nucleosome.']];
+    [.054,'lymphChromatin','Nuclear DNA','chromatin','DNA wraps around small groups of proteins in the nucleus.',
+      'We use a nucleosome measured with Arabidopsis histones to illustrate the shared structure in human and leaf nuclei. The blue strands are DNA. The orange and pink proteins are histones. The arrangement of nucleosomes is illustrative.']];
   route('rightAtrium',-49,-485,'dna',lymphocyte,115);
   route('spleen',105,-345,'dna',[
     [2800,'splenicPulp','Red and white pulp','spleen','The pale islands are white pulp. The red pulp between them is full of blood.',
@@ -138,18 +138,6 @@ const anatomySections=(()=>{
   route('leftAtrium',15,-481,'lipid',[
     [1.6,'platelet','Platelet','platelet','Platelets are small cell fragments that help stop bleeding. They have granules but no nucleus.',
       'Platelets come from large cells in bone marrow. Here we look at the surface of one resting platelet.'],membrane],84,-4);
-  const airwayLining=[
-    [53,'airwayLining','Airway lining','cilia','Moving hairs called cilia sweep mucus towards the throat.',
-      'The drawing cuts through the wall of the airway. The cells rest on a thin basement membrane.'],
-    [.46,'motileCilium','Motile cilium','ciliaCross','A section across a typical motile cilium shows nine outer pairs of microtubules and two in the centre.',
-      'Molecular motors slide adjacent pairs past each other and bend the cilium.'],
-    [.042,'microtubule','Microtubule','tubule','Tubulin proteins form the wall of a hollow tube about 25 nanometres across.',
-      'The section follows the wall rather than the hollow centre.']];
-  route('trachea',-33,-568,'tubulin',airwayLining);
-  route('mainBronchus',-78,-497,'tubulin',airwayLining);
-  route('alveolus',-123,-476,'lipid',[
-    [2,'airBarrier','Air–blood barrier','barrier','Oxygen crosses a thin lung cell, a shared basement membrane and a capillary lining cell before reaching blood.',
-      'This cut across the thin part of an air sac shows only a short stretch of the wall.'],membrane],5);
   route('glomerulus',118,-270,'lipid',[
     [1.3,'filterBarrier','Glomerular filter','filter','Fluid crosses a perforated lining, a basement membrane and gaps between the feet of podocytes.',
       'A thin diaphragm spans each gap. Blood cells stay in the capillary and very little albumin normally crosses. We follow the membrane of one foot.'],membrane],0,7);
@@ -270,13 +258,6 @@ const anatomySections=(()=>{
   route('skinSection',-287,-221,'lipid',[
     [140,'skinNerve','Sensory ending','ending','Fine branches of sensory nerve fibres reach into the epidermis. Some respond to temperature or potentially damaging stimuli.',
       'A free nerve ending has no myelin sheath at its tip. We follow the membrane of one terminal branch.'],membrane],-460,-690);
-  route('lung',-89,-490,'lipid',[
-    [8300,'bronchus','Bronchial branches','bronchus','Each main bronchus divides repeatedly inside a lung. Smaller branches eventually give way to bronchioles.',
-      'The section skips several generations of branches. The terminal region contains air sacs.'],
-    [760,'bronchiole','Respiratory bronchiole','airSpaces','Air sacs open off the walls of respiratory bronchioles. Oxygen can pass into blood here.',
-      'We cut across a small group of air sacs and follow their moist lining.'],
-    [.023,'surfactant','Lung surfactant','surfactant','A film on the liquid lining of the air sacs lowers surface tension. It helps keep the sacs open.',
-      'The heads of the phospholipids face the liquid and their tails face air. The close view shows an idealised patch of head groups.']]);
   return {routes,topics};
 })();
 const sectionViews=Array.from(anatomySections.topics.values(),s=>
@@ -288,11 +269,19 @@ function bodySections(scenes,muscle,blood,matter) {
   const {routes}=anatomySections;
   const tau=2*Math.PI;
   const roots=new Map();
+  // A blood cell replaces only its own footprint. Keep the underlying
+  // blood or splenic tissue visible and selectable around it.
+  const outlines={};
+  for(const [art,x,y,a,b,t] of [['white',2,2,89,85,0],['platelet',0,0,94,83,-.44]]) {
+    const path=new Path2D();
+    path.ellipse(x,y,a,b,t,0,tau);
+    outlines[art]={path,inner:(b-Math.hypot(x,y))/100};
+  }
   let marrow;
   // Some final windows are composites too. The surrounding membrane,
   // solvent or protein remains selectable beside the named molecule.
   const backgroundMaterial={synapse:'water',actin:'water',motor:'myosin',channel:'lipid',pump:'lipid',opsin:'lipid',
-    granule:'water',tubule:'water'};
+    granule:'water'};
   for(const spec of routes) {
     // Shared tissues inherit the trail of the organ being visited.
     let parent=scenes[spec.root];
@@ -303,7 +292,7 @@ function bodySections(scenes,muscle,blood,matter) {
       parent=host;
       return {...level,host};
     });
-    const route={...spec,levels};
+    const route={...spec,levels,cell:levels.find(l=>l.art==='white')};
     if(route.root==='marrow') route.field=marrow=marrowField(levels,matter);
     const x=Math.floor(route.x/40),y=Math.floor(route.y/40);
     for(let i=x-1;i<=x+1;i++) for(let j=y-1;j<=y+1;j++) {
@@ -339,21 +328,27 @@ function bodySections(scenes,muscle,blood,matter) {
         // The colloid view also frames the lining. Only the interior
         // belongs to the store of protein.
         if(level.key==='colloid' && q.d>=65) continue;
-        if(span<=(context?level.radius*4:level.show) && q.d<level.radius) return {level,q,route};
+        if(span>(context?level.radius*4:level.show)) continue;
+        if(level.art==='chromatin') {
+          if(region(route.cell,q)!=='dna') continue;
+        } else {
+          if(q.d>=level.radius) continue;
+          const outline=outlines[level.art],scale=1e8/level.radius;
+          if(outline && !pen.isPointInPath(outline.path,q.x*scale,q.y*scale)) continue;
+        }
+        return {level,q,route};
       }
     }
   }
   // At the annotated scale keep the section intact. An unresolved
   // patch can then open into a representative sample of that tissue.
-  // Keep the air sac drawing intact until its small lumens fill the view.
-  const detail=(span,{art,radius})=>art==='airSpaces'
-    ? 1-refinement(span,radius*.16,radius*.32)
-    : 1-refinement(span,radius*.32,radius*.78);
+  const detail=(span,{radius})=>1-refinement(span,radius*.32,radius*.78);
   function inspect(p,px,context) {
     const sample=locate(p,p.site.span*1e6,context);
     if(!sample) return;
     const {level,q,route}=sample,host=level.host;
     if(level.art==='landmark') return host;
+    if(level.art==='chromatin') return context ? host : matter.inspect('dna',q,host,px);
     if(route.field) return route.field.inspect(sample,px,context);
     if(route.material==='blood')
       return context ? blood.context(q,p.site.span,host) : blood.inspect(q,px,host);
@@ -457,8 +452,9 @@ function bodySections(scenes,muscle,blood,matter) {
         const {show,radius}=level;
         if(span>=show*1.25 || q.d>radius+reach) break;
         // Colloid and its surrounding cells share one continuous drawing.
-        if(level.key==='colloid') continue;
-        windows.push({level,route,q,full:q.d+reach<radius && span<=show*.8});
+        if(level.key==='colloid' || level.art==='chromatin') continue;
+        const inner=outlines[level.art]?.inner??1;
+        windows.push({level,route,q,full:q.d+reach<radius*inner && span<=show*.8});
       }
     }
     windows.sort((a,b)=>b.level.radius-a.level.radius);
@@ -473,7 +469,8 @@ function bodySections(scenes,muscle,blood,matter) {
       c.save();c.resetTransform();
       c.translate(w/2-q.x*1e6*k,h/2-q.y*1e6*k);
       c.scale(k*radius/100,k*radius/100);
-      if(!full) {c.beginPath();c.arc(0,0,100,0,tau);c.clip();}
+      if(!full && outlines[art]) c.clip(outlines[art].path);
+      else if(!full) {c.beginPath();c.arc(0,0,100,0,tau);c.clip();}
       c.globalAlpha=1-refinement(span,show*.8,show*1.25);
       if(route.field) route.field.paint(c,q,px,dpr);
       else if(art==='follicles') tissue.paint(c,level.host,q,px,dpr,c.globalAlpha,radius,art);
@@ -507,7 +504,7 @@ function bodySections(scenes,muscle,blood,matter) {
         }
         if(inner && material==='striated') muscle.paintSkeletal(c,q,px,dpr);
       }
-      if(!full && !route.field && !alpha && radius*k<2000 && !(art==='follicles' && span<1500)) {
+      if(!full && !outlines[art] && !route.field && !alpha && radius*k<2000 && !(art==='follicles' && span<1500)) {
         c.beginPath();c.arc(0,0,100,0,tau);c.lineWidth=2;c.strokeStyle='#572d43';c.stroke();
       }
       c.restore();
@@ -542,8 +539,6 @@ function sectionGuide(add) {
     ['skeletalFibre fascicle myosinHead','Skeletal muscle','https://pmc.ncbi.nlm.nih.gov/articles/PMC4520247/'],
     ['intestinalVillus enterocyte microvillus colonLining','Intestinal lining','https://www.ncbi.nlm.nih.gov/books/NBK279025/'],
     ['lobule hepatocyte glycogen','Glycogen','https://pmc.ncbi.nlm.nih.gov/articles/PMC3113368/'],
-    ['airBarrier','Blood–gas barrier','https://pmc.ncbi.nlm.nih.gov/articles/PMC7366783/'],
-    ['bronchus bronchiole surfactant','Airway lining','https://pmc.ncbi.nlm.nih.gov/articles/PMC9143813/'],
     ['kidneyBrush kidneyMicrovillus','Kidney microvilli','https://pmc.ncbi.nlm.nih.gov/articles/PMC2793055/'],
     ['skinSection sweatGland skinNerve','Skin','https://www.ncbi.nlm.nih.gov/books/NBK470464/']
   ];
@@ -554,7 +549,7 @@ function sectionGuide(add) {
     if(id) links.push(['Molecular example · PDB '+id,'https://www.rcsb.org/structure/'+id]);
     if(['URE','GLU','ATP','GLC','TGL','T44','CLR'].includes(s.material))
       links.push(['Molecular example · '+s.material,'https://www.rcsb.org/ligand/'+s.material]);
-    const note=s.material==='TGL'?'The cells are illustrative.':'The centre follows the named example. Elsewhere we show representative samples. Molecular views repeat small projections.';
+    const note=s.material==='dna'?'The drawing repeats short chains of nucleosomes. Their positions and the linking DNA are illustrative.':s.material==='TGL'?'The cells are illustrative.':'The centre follows the named example. Elsewhere we show representative samples. Molecular views repeat small projections.';
     const model=id?' The fragment omits hydrogen.':
       s.material==='lipid'?' Lipid heads are schematic.':'';
     add(s.key,s.short,s.more,note+model,...links);

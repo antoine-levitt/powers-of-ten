@@ -45,88 +45,21 @@ function visceralArt(art,g) {
       stroke('M-3 -1.5l.8 2.4 1.4 -1.8 1.5 2.4 1.3 -2.3 1.2 1.8 1.1 -2',wine,.6);
     });
   }
-  if(art==='cilia'||art==='brush') {
-    const airway=art==='cilia',pitch=airway?15:41;
-    const top=airway?6:2.4,bottom=airway?84:105;
+  if(art==='brush') {
+    const pitch=41,top=2.4,bottom=105;
     base(ivory);
-    if(airway) {
-      shape('M-110 -19 C-40 -32 18 -10 110 -26V7H-110Z','#92cfc6','#65ada7',1.2);
-      for(let i=0;i<42;i++) disc(rand()*200-100,-12-rand()*6,rand()*1.5,'#488b8a');
-    }
     for(let j=-Math.ceil(100/pitch);j<=Math.ceil(100/pitch);j++) {
       const x=j*pitch,l=x-pitch/2,r=x+pitch/2;
-      const mucus=airway && (j===-2||j===3);
       shape(`M${l} ${bottom}Q${l+4} 48 ${l} ${top}H${r}Q${r+4} 48 ${r} ${bottom}Z`,
         j%2?pink:peach,wine,.9);
-      if(mucus) {
-        oval(x,23,9,21,'#61a9a0');
-        granules(x,20,7,18,ivory,1.6);
-      } else if(airway) {
-        for(let i=-3;i<=3;i++) {
-          const u=x+i*1.94;
-          stroke(`M${u} 6q-1 -5 1 -8t1 -5`,deep,.7);
-          oval(u,6,.68,1.4,ink);
-          zone('tubulin',u+.7,-.5,1.1,7,0,true);
-        }
-      } else {
-        for(let i=-17;i<=17;i++) {
-          const u=x+i*1.16;
-          line(u,top,u,-2.5+.45*Math.sin(i),teal,.86);
-          line(u,top,u,5,wine,.45);
-          zone('actin',u,0,.43,2.5,0,true);
-        }
-        for(let i=0;i<16;i++) mitochondrion(x+rand()*28-12,11+rand()*44,rand()*tau);
+      for(let i=-17;i<=17;i++) {
+        const u=x+i*1.16;
+        line(u,top,u,-2.5+.45*Math.sin(i),teal,.86);
+        line(u,top,u,5,wine,.45);
+        zone('actin',u,0,.43,2.5,0,true);
       }
-      eye(x+2,airway?43+rand()*26:75,airway?4.7:10,airway?10:17);
-    }
-    if(airway) {
-      for(let i=-65;i<=65;i+=16) oval(i,bottom-4,6,4,ink);
-      line(-100,bottom,100,bottom,wine,3);
-    }
-  } else if(art==='ciliaCross'||art==='tubule') {
-    base('#f4d0a2');
-    // At 460 nm radius each 25 nm microtubule is 5.4 units across.
-    // Aim at the wall of one of the central pair, not the lumen.
-    if(art==='ciliaCross') {
-      function axoneme(x,y) {
-        ring(x,y,25,deep,'#9bccc1',1.4);
-        for(let j=0;j<9;j++) around(x,y,j*tau/9,()=>{
-          line(6,0,17,0,'#468282',1);
-          ring(18,3,2.6,deep,light,1.2);
-          ring(17,-1,2.75,teal,ivory,1.2);
-          stroke('M18 -3l3 -2 -1 -2',wine,1.1);
-        });
-        ring(x-4,y,2.75,deep,ivory,1.1);
-        ring(x+4,y,2.75,deep,ivory,1.1);
-      }
-      for(let j=-2;j<=2;j++) for(let i=-2;i<=2;i++)
-        axoneme(1.8+58*i+29*(j&1),j*52);
-    } else {
-      base('#abd7c9');
-      for(const x of [-24.5,65]) {
-        ring(x,0,30,deep,'#c4ead6',10);
-        zone('tubulin',x,0,30);zone('water',x,0,19);
-        for(let j=0;j<13;j++) around(x,0,tau*j/13,()=>{
-          oval(24.5,0,6,5.65,deep);
-          oval(24.5,0,5.2,4.7,j%2?'#e79c50':'#f3bf75');
-          oval(23,-1,1.8,2.4,ivory);
-        });
-      }
-    }
-  } else if(art==='barrier') {
-    // At 2 µm radius, 20 units represent 400 nm.
-    base('#c3e2d6');
-    zone('gas',0,-57,110,45,0,true);zone('water',0,60,110,46,0,true);
-    shape('M-110 0 Q0 -3 110 0V110H-110Z','#edb278');
-    const seam='M-110 3 Q-45 0 0 3T110 3';
-    stroke(seam,ink,21);stroke(seam,pink,19);stroke(seam,wine,6);stroke(seam,light,4);
-    stroke('M-110 -10 Q-45 -13 0 -10T110 -10',teal,2);
-    shape('M-110 87Q-11 -29 110 65V110H-110Z','#ba343d','#85203b',2);
-    stroke('M-110 92Q-11 -19 110 70','#ec6452',5);
-    for(let j=-5;j<=5;j++) {
-      const x=j*18;
-      disc(x,-20+Math.sin(j)*4,1.45,deep);
-      disc(x+2,-19+Math.sin(j)*4,1.45,teal);
+      for(let i=0;i<16;i++) mitochondrion(x+rand()*28-12,11+rand()*44,rand()*tau);
+      eye(x+2,75,10,17);
     }
   } else if(art==='filter') {
     // Blood below, filtrate above. The feet rest on the basement membrane.
@@ -456,16 +389,6 @@ function visceralArt(art,g) {
     }
     for(let j=0;j<17;j++) mitochondrion(rand()*200-100,32+rand()*74,rand()*tau);
     eye(18,96,44,37);
-  } else if(art==='thread') {
-    base('#704567');
-    for(let j=-6;j<=6;j++) {
-      const path=`M-120 ${j*20} q32 -32 60 0t60 0 60 0 60 0`;
-      stroke(path,ink,3.6);stroke(path,'#e1a1b4',2.2);
-      for(let i=-13;i<=13;i++) {
-        const x=i*9,y=j*20+15*Math.sin(x*Math.PI/60);
-        disc(x,y,1.7,'#ffc586');
-      }
-    }
   } else if(art==='gland') {
     base('#db9576');
     for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++) {
@@ -521,40 +444,6 @@ function visceralArt(art,g) {
     stroke(branches,deep,2);stroke(branches,'#ffd678',.95);
     stroke('M-14 120 Q-26 69 13 41',deep,6);
     stroke('M-14 120 Q-26 69 13 41',teal,4);
-  } else if(art==='bronchus') {
-    base('#b34f51');
-    for(let i=0;i<2600;i++) disc(rand()*200-100,rand()*200-100,1.1,'#e98872');
-    function branch(x,y,a,l,w,n) {
-      const u=x+l*Math.cos(a),v=y+l*Math.sin(a);
-      line(x,y,u,v,ink,w+1);line(x,y,u,v,ivory,w);
-      g.segment('gas',x,y,u,v,w);
-      if(n) for(const sign of [-1,1]) branch(u,v,a+sign*(.44+rand()*.32),l*.65,w*.59,n-1);
-    }
-    branch(0,0,-1.7,30,7,5);branch(0,0,1.3,70,12,4);branch(0,0,-.27,54,10,5);
-    line(-108,-54,0,0,ink,30);line(-108,-54,0,0,ivory,25);g.segment('gas',-108,-54,0,0,25);
-  } else if(art==='airSpaces') {
-    base('#a24651');
-    for(let j=-5;j<=5;j++) for(let i=-5;i<=5;i++) {
-      const x=24*i+12*(j&1),y=21*j;
-      oval(x,y,11.8,11.6,pink);oval(x,y,10.6,10.4,ivory);zone('gas',x,y,10.6,10.4);
-    }
-    stroke('M-104 22Q-42 -32 0 0T93 -22',pink,33);
-    stroke('M-104 22Q-42 -32 0 0T93 -22',ivory,29);
-    for(let i=-3;i<=3;i++) {
-      const x=i*23,y=23*Math.sin(i*.66);
-      line(x,y,x+12,y+23,ivory,15);
-      line(x,y,x-12,y-23,ivory,15);
-    }
-    shape('M-54 -93Q-7 -29 -22 -12 Q-12 0 0 0 T23 -14 Q14 -31 45 -101Z',pink);
-    zone('water',0,-42,25,40);zone('gas',0,14,54,12,0,true);
-    stroke('M-22 -12Q-12 0 0 0T23 -14',teal,1.6);
-  } else if(art==='surfactant') {
-    base('#d6ede3');c.fillStyle='#205870';c.fillRect(-101,0,202,101);
-    for(let i=-32;i<=32;i++) {
-      const x=i*3.4;
-      for(const d of [-.7,.7]) line(x+d,0,x+d,-8+rand(),peach,.92);
-      disc(x,0,1.6,'#68ccba');
-    }
   } else return false;
   return true;
 }

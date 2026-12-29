@@ -28,7 +28,6 @@ const tissueGrain=(()=>{
 // Show a labelled, representative field. Lengths in the field are µm.
 // The same shape list drives the overview, molecular masks and picker.
 function tissueSamples(matter,muscle,blood,marrow) {
-  const gas=makeAir(true),drawGas=airRenderer(gas);
   const kinds=new Map();
   function use(kind,keys) {
     for(const key of keys.split(' ')) kinds.set(key,kind);
@@ -51,19 +50,18 @@ function tissueSamples(matter,muscle,blood,marrow) {
   use('fibres','centralCanal knee cartilage cartilageMatrix valveTissue dermis skinSection armVein veinValve quadricepsTendon mitral tricuspid pulmonaryValve aorticValve');
   use('collagen','collagenBundle');
   use('apatite','incisor toothSection enamel enamelCrystal bonePlatelet');
-  use('lipid','myelin airBarrier filterBarrier platelet osteocyte');
+  use('lipid','myelin filterBarrier platelet osteocyte');
   use('dna','lymphNucleus chromatinThread');
   use('GLU','synapse');
   use('URE','urine renalPelvis');
   use('actin','smoothCell');
   use('marrow','hipTrabeculae spongyBone');
-  use('tubulin','motileCilium');
-  use('water','rodDiscs ductCell lymphocyte neuron parietalCell betaCell hepatocyte gutMicrobe rodLayer enterocyte kidneyBrush hairCell airwayLining collectingDuct sweatGland nerveFibre whiteMatter');
+  use('water','rodDiscs ductCell lymphocyte neuron parietalCell betaCell hepatocyte gutMicrobe rodLayer enterocyte kidneyBrush hairCell collectingDuct sweatGland nerveFibre whiteMatter');
   const descriptions={
     CLR:['Cholesterol in bile','We isolate one molecule in water and omit the other components of bile.'],
     T44:['Thyroxine','This molecular example shows the hormone after release from its storage protein.'],
     water:['Water','Water fills much of the space in and around cells. We leave out the other substances dissolved in it.'],
-    dna:['Nuclear DNA','We follow a fragment of DNA from the chromosomes inside the nucleus.'],
+    dna:['Nuclear DNA','DNA wraps around histone proteins to form nucleosomes. Blue strands connect adjacent nucleosomes.'],
     protonPump:['Gastric proton pump','This protein helps make the liquid in the stomach acidic.'],
     bacterialRna:['Ribosomal RNA','Part of the ribosome that helps a bacterium make proteins.'],
     GLC:['Glucose','We use a free glucose molecule to show the atoms in a sugar unit of glycogen.'],
@@ -71,7 +69,6 @@ function tissueSamples(matter,muscle,blood,marrow) {
     insulin:['Insulin','Inside a storage granule we follow part of the hormone insulin.'],
     aquaporin:['Water channel','This membrane protein lets water into the cell.'],
     retinal:['Retinal','Retinal absorbs light inside the protein rhodopsin.'],
-    gas:['Air space','These gas molecules illustrate the mixture inside an air sac.'],
     lipid:['Membrane lipids','Here we look down on a patch of the lipid heads in a membrane. The outlines in the wider view are thickened so you can see them.'],
     collagen:['Collagen','Collagen helps tissue resist a pull. The close view follows a short piece of a triple helix.'],
     actin:['Actin','These protein filaments help cells change shape and exert force.'],
@@ -83,7 +80,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
   const names={redPulp:'Red pulp',dentine:'Dentine tubules',follicles:'Thyroid follicles',cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
     gut:'Intestinal lining',gastric:'Gastric glands',crypt:'Colonic crypts',nerve:'Nerve fibres',duct:'Ducts',smooth:'Smooth muscle',bone:'Mineralised fibres',
     fibres:'Collagen fibres',cells:'Tissue cells',muscle:'Skeletal muscle'};
-  const refs={redPulp:'redPulp',dentine:'dentine',follicles:'thyroidFollicles',T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',gas:'alveolus',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
+  const refs={redPulp:'redPulp',dentine:'dentine',follicles:'thyroidFollicles',T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
     lipid:'cellBilayer',dna:'lymphChromatin',URE:'urea',GLU:'synapse',water:'water'};
   const generic='The positions of the cells and molecules are illustrative. Fine speckles help you follow a point as you zoom. The atomic view repeats a small sample.';
   function sample(host,key) {
@@ -169,7 +166,6 @@ function tissueSamples(matter,muscle,blood,marrow) {
   function inspect(host,q,px,context,radius,span,k=kind(host,radius)) {
     if(k==='marrow') return marrow.inspect(marrow.locate(q,span*1e6,context),px,context);
     if(k==='blood') return context ? blood.context(q,span,host) : blood.inspect(q,px,host);
-    if(k==='gas' && !context && px<gas.pickPixel) return gas.inspect(q,4,'Air space','alveolus');
     if(k==='muscle') return span>40e-6 ? sample(host,k) : muscle.skeletal(q,span,px,context);
     let key,local;
     shapes(k,q.x*1e6,q.y*1e6,0,0,(name,col,x,y,a,b,rect,t)=>{
@@ -187,12 +183,13 @@ function tissueSamples(matter,muscle,blood,marrow) {
     if(key==='bone' && px<2e-9) return inspect(host,q,px,context,radius,span,'bone');
     if(key==='bone') key='collagen';
     const scene=sample(host,context && px>1e-8 ? k : key);
-    if(context || px>9e-12 || key==='gas') return scene;
+    if(key==='dna' && !context) return matter.inspect(key,q,scene,px);
+    if(context || px>9e-12) return scene;
     if(key==='water') return water.inspect(q,px<water.pickPixel?5:4,scene);
     return matter.inspect(key,q,scene);
   }
   const colours={T44:'#e4a494',CLR:'#9fa548',water:'#76adae',lipid:'#457b82',dna:'#7c486e',insulin:'#398d8a',actin:'#b3474c',
-    apatite:'#5c969f',GLC:'#d08d62',URE:'#edb851',GLU:'#97bda2',gas:'#29304c',tubulin:'#528a86'};
+    apatite:'#5c969f',GLC:'#d08d62',URE:'#edb851',GLU:'#97bda2',tubulin:'#528a86'};
   const tiles=new Map();
   function paint(c,host,q,px,dpr,alpha,radius,k=kind(host,radius)) {
     const {width:w,height:h}=c.canvas,z=dpr*1e-6/px,x=q.x*1e6,y=q.y*1e6;
@@ -241,7 +238,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
           if(px<2e-9) paint(g,host,q,px,dpr,alpha,radius,'bone');
           return;
         }
-        if(!atomic || key==='gas') return;
+        if(!atomic && (key!=='dna' || px>=9e-9)) return;
         g.save();
         if(!base) g.clip();
         if(key==='water' || key==='tubuleFluid') {
@@ -265,10 +262,6 @@ function tissueSamples(matter,muscle,blood,marrow) {
       c.fillStyle=pattern;c.fillRect(0,0,w,h);
     } else draw(c,x,y,w,h,z,px<1e-9);
     if(px>1e-9/16) tissueGrain(c,x,y,z,w,h,alpha*refinement(px,1e-9/16,1e-9));
-    if(k==='gas') {
-      c.resetTransform();
-      drawGas(c,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
-    }
     c.restore();
   }
   return {paint,inspect};

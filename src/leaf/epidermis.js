@@ -11,7 +11,6 @@ function leafArtwork(scene,invalidate) {
   const tau=Math.PI*2;
   const foldColor='#b3511f',rimColor='#984c22';
   const cytoplasmField=lazy(cytoplasmRenderer);
-  const drawChromatin=lazy(()=>chromatinRenderer(scene.chromatin));
   const drawAntenna=lazy(()=>antennaRenderer(scene.antenna));
   const ellipse=(x,y,a,b=a,angle=0)=>{
     const shape=new Path2D();
@@ -500,7 +499,7 @@ function leafArtwork(scene,invalidate) {
         if(res>1000) drawWater(ctx,viewport,dpr);
         ctx.globalAlpha=fade(110,430);
         ctx.translate(scene.nuclearOrigin,0);
-        drawChromatin(ctx,u-scene.nuclearOrigin,v,radius,res,dpr);
+        scene.chromatin.paint(ctx,u-scene.nuclearOrigin,v,radius,res,dpr);
         ctx.restore();
       }
       if(distance-radius/ry<=1.10) {

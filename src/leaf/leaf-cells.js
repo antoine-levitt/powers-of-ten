@@ -105,7 +105,7 @@ function leafCells() {
   const stage=pixel=>pixel>8e-6?-3:pixel>1.3e-6?-2:pixel>.22e-6?-1:pixel>45e-9?0:pixel>9e-9?1:pixel>1.3e-9?2:pixel>air.pickPixel?3:pixel>water.pickPixel?4:5;
   const fluids=Object.fromEntries(['stroma','vacuole','matrix','nucleolus'].map(name=>[name,cellFluid(name)]));
   const wall=celluloseModel();
-  const chromatin=chromatinLayer(nucleosomeSites);
+  const chromatin=nuclearChromatin();
   const nuclearOrigin=-.26;
   // The nucleolus has no membrane. Give its boundary a few gentle
   // undulations and use the exact same contour for clipping and picking.
@@ -177,13 +177,12 @@ function leafCells() {
         const hit=chromatin.hit(nx,ny,level);
         if(!hit) return water.inspect(point,level,info('Nucleoplasm','nucleoplasm'));
         const molecule=(title,topic)=>({...info(title,topic),core:hit.kind!=='linker'});
-        if(hit.kind==='nucleosome') return molecule('Nucleosome','nucleosome');
-        if(hit.kind==='linker') return molecule('Linker DNA','linker');
+        const [title,topic]=chromatinLabel(hit);
+        if(topic==='linker' || hit.kind==='nucleosome') return molecule(title,topic);
         layers.shift();
         layers.push({name:'Nucleosome',color:'#c76e32'});
-        if(hit.el) return rotateHit(chemistry.identify(hit.el,molecule('Nucleosome','nucleosome'),hit.offsetAtom),o);
-        if(hit.kind==='histone') return molecule('Histone · '+['H3','H4','H2A','H2B'][hit.index],'histone');
-        return hit.kind==='pair'?molecule('Base pair','pair'):molecule('DNA backbone','dna');
+        const host=molecule(title,topic);
+        return hit.el?rotateHit(chemistry.identify(hit.el,host,hit.offsetAtom),o):host;
       }
       if(level<2) return info('Chloroplast','chloroplast');
       prepare(o);

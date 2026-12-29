@@ -43,7 +43,7 @@ const atlasBranches=[
       rightAtrium:'venaCava tricuspid',rightVentricle:'pulmonaryValve pulmonaryArtery',
       leftAtrium:'pulmonaryVein mitral',leftVentricle:'aorticValve aorta',
       pulmonaryArtery:'@capillary',pulmonaryVein:'@capillary',aorta:'@coronary',
-      coronary:'redCell plasma',plasma:'@water',lung:'alveolus',trachea:'mainBronchus',mainBronchus:'@bronchus @lung',
+      coronary:'redCell plasma',plasma:'@water',lung:'alveolus',trachea:'mainBronchus @gasO',mainBronchus:'@lung @gasO',
       alveolus:'capillary @gasO @gasCO2',capillary:'@redCell @plasma',
       redCell:'haemoglobin',haemoglobin:'haem',haem:'@atom @gasO',
       handBack:'fingernail @skin',hand:'fingerprint @skin',
@@ -138,7 +138,7 @@ const atlasBranches=[
       const current=levels[i].key,last=i?levels[i-1].key:root;
       if(anatomySections.topics.get(current).parent!==last) child(last,'@'+current);
     }
-    child(levels.at(-1).key,material==='striated'?'@myofibril':material==='blood'?'@redCell':material==='water'?'@water':'@atom');
+    child(levels.at(-1).key,material==='dna'?'@nucleosome':material==='striated'?'@myofibril':material==='blood'?'@redCell':material==='water'?'@water':'@atom');
   }
 }
 // @ marks a cross-reference. The target lives elsewhere in the diagram.

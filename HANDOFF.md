@@ -43,9 +43,15 @@ even when another atom covers its centre.
   fill the entire cavity. Zoom anywhere in an orange droplet for repeated
   triglycerides. Dark flattened nuclei lead to DNA and the rest of the cavity to water. Try [a droplet away from the centre](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000055,-1.9627886,-5.901/block,-5651614.548672442,858424.8644153004).
   Its centre of view leads to carbon.
-- All 73 routes in the anatomy index now keep a nucleus in view on a
+- All 71 routes in the anatomy index now keep a nucleus in view on a
   straight zoom, including the left ventricle. The [main bronchus](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-mainBronchus)
-  and trachea share the ciliated lining example. The [red pulp](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-redPulp)
+  and trachea share a continuous air field inside the drawn lumen.
+  Smaller airway generations and microscopic wall structure are omitted.
+  Keep new detail attached to the geometry being explored. Avoid adding
+  circular specimens. Several older organ routes still use them.
+  Human and leaf nuclei share [chromatin](src/molecular/chromatin.js),
+  including the illustrative linkers and the Arabidopsis nucleosome model.
+  The [red pulp](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-redPulp)
   and [thyroid capillary](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroidCapillary)
   lead to iron. [Dentine](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-dentine)
   leads to oxygen in tubule fluid.

@@ -154,7 +154,7 @@ function marrowField(levels,matter) {
     return point ? {level:drop,q:point} : {level:fat,q};
   }
   function inspect({level,q,nuclear},px,context) {
-    if(nuclear) return context || px>9e-12 ? nucleus : matter.inspect('dna',q,nucleus);
+    if(nuclear) return context ? nucleus : matter.inspect('dna',q,nucleus,px);
     if(level===drop) return context || px>9e-12 ? drop.host : matter.inspect('TGL',q,drop.host);
     if(px>=1e-9) return fat.host;
     return context ? liquid : water.inspect(q,px<water.pickPixel?5:4,liquid);
