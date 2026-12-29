@@ -4,6 +4,18 @@ function repeatOffset(x,size) {
   return x-size*Math.floor(x/size);
 }
 
+// Enumerate grid centres inside a local rectangle, in paint order.
+// Expand rx and ry by the largest object radius and displacement.
+// Stagger is the offset of odd rows in units of dx. Integer indices
+// are stable across pans and allow each model to seed its own shapes.
+function visitGrid({x,y,rx,ry,dx,dy,stagger=.5},visit) {
+  for(let j=Math.ceil((y-ry)/dy);j<=(y+ry)/dy;j++) {
+    const shift=(j&1)*stagger;
+    for(let i=Math.ceil((x-rx)/dx-shift);i<=(x+rx)/dx-shift;i++)
+      visit((i+shift)*dx,j*dy,i,j);
+  }
+}
+
 // A refinement is specified in CSS pixels per physical unit. A phone
 // and a laptop at the same field width see the same anatomy. Only the
 // choice of raster samples below depends on the backing buffer.

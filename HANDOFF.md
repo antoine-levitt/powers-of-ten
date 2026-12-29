@@ -56,12 +56,13 @@ The offsets between rows also drive inspection and the overview.
 Air sacs use seeded geometry. Check the capillary and oxygen bookmarks
 after changing those seeds.
 
-The body plate uses ordered paths for both picking and drawing. The
-viewport fits in a disc. A reverse scan of the paths finds the tissues
-that can intersect that disc and stops when a layer covers it. The
-“a tissue tip” browser test compares overlapping pixels after a pan
-past the pancreas, an artery fork and the quadriceps. The heart, lung
-and kidney still have their own internal geometry.
+For overlapping shapes, start with the [region stack](ENGINE.md#regions-inside-a-scene).
+The body plate, heart, kidney, forest floor and forest tiles share it.
+The lung uses the same path test for its capillary mesh. Keep anatomical
+paths and cell arrangements in the model. The engine handles occlusion,
+point queries and grid traversal. The kidney uses the same grid on both
+sides of the body. The browser checks include a tubule across a row
+boundary and pans across chambers, vessel walls and renal pyramids.
 
 For further performance work, start with [cellulose](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cellulose).
 Skipping covered layers helped redraws, but the 90th percentile frame still took 33 ms in software Chrome with preview reuse. The last pass improved continuous
@@ -110,7 +111,7 @@ need Chrome and [playwright-core](docs/development.md#tests). Check the pass and
 skip counts. For a focused pass after bundling, try
 
 ```sh
-node --test --test-name-pattern='former specimen|table grain|each search result|atlas tree|location links|front view|panning over hair|anatomy plan|off-centre|slow desktop zoom' tests/browser.test.cjs
+node --test --test-name-pattern='region stack|organ boundaries|a tissue tip|former specimen|table grain|each search result|atlas tree|location links|front view|panning over hair|anatomy plan|off-centre|slow desktop zoom' tests/browser.test.cjs
 ```
 
 For visual work, capture [the same journey before and after](ENGINE.md#comparing-two-builds).

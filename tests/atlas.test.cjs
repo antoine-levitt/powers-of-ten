@@ -778,3 +778,16 @@ test('each tissue tile repeats the same materials across negative and positive s
     }
   }
 });
+
+test('grid queries include every centre at negative coordinates and on row boundaries',()=>{
+  const visitGrid=vm.runInNewContext(source+'\n;visitGrid');
+  for(const stagger of [0,.5]) for(const x of [-9,-3,0,9]) for(const y of [-7,0,7]) {
+    const grid={x,y,rx:9,ry:7,dx:6,dy:7,stagger},got=[],expected=[];
+    visitGrid(grid,(...point)=>got.push(point.map(n=>n||0)));
+    for(let j=-3;j<=3;j++) for(let i=-5;i<=5;i++) {
+      const u=i*6+(j&1)*stagger*6,v=j*7;
+      if(Math.abs(x-u)<=9 && Math.abs(y-v)<=7) expected.push([u,v,i,j]);
+    }
+    assert.deepEqual(got,expected);
+  }
+});

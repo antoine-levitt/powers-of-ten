@@ -74,6 +74,52 @@ can vary from point to point. Usually the hard part is deciding which
 physical features have to survive a transition. A photograph can supply
 colour and light. A boundary that must stay measurable needs geometry.
 
+## Regions inside a scene
+
+Suppose a vessel passes in front of muscle. The model supplies the
+centreline, width, material and local origin. The engine can answer
+both “what did I touch?” and “which layers might enter this view?”
+The same questions arise on the forest floor with a twig over soil.
+
+[regionStack](src/engine/regions.js) takes opaque layers in paint order.
+A layer has a filled Canvas `path`, optionally an even-odd `rule`, or a
+round stroke with full width `extent`. An optional `clip` restricts it to
+a parent outline in the same frame. A layer without a path fills the frame.
+Other properties belong to the model.
+
+```js
+const stack = regionStack([
+  {material: muscle},
+  {material: blood, path: vessel, extent: diameter}
+]);
+const selected = stack.at(x, y)?.material;
+const view = stack.visible(x, y, Math.hypot(width, height) / 2);
+```
+
+All lengths here use the same local unit. The returned `view.layers`
+are in paint order. Only `view.base` has been proved to cover the disc.
+Layers behind it can be skipped. With no base the parent remains visible.
+A single partial layer still needs its mask. For patterns already rendered
+in device pixels, `paintField` transforms the mask into the pattern's frame.
+The model still controls shading, transitions and which child gets drawn.
+
+For a custom shape, `regionStack(layers, coverage)` calls
+`coverage(layer, x, y, radius)`. Return −1 for a miss, 1 for full coverage
+and 0 for uncertain or partial overlap. A zero radius is a point query
+and needs a definite answer. [Forest fields](src/forest/fields.js)
+use this to avoid expensive stroke tests on large views.
+
+For repeated objects, [visitGrid](src/engine/detail.js) visits centres
+in a rectangle, in row order. Its half-extents include the maximum
+radius and displacement of a cell. Seed variation from the grid indices.
+Use the same visit for inspection with a zero-size viewport and the same
+margin. See [kidney](src/human/kidney.js) for the reflected case.
+
+The browser tests named `region stack`, `organ boundaries` and `a tissue tip`
+check point selection, occlusion and pixels shared by overlapping views.
+The comparison routes `heartWalk lungWalk kidneyWalk leafWalk` exercise
+off-centre zooms through these models.
+
 ## Adding a scene
 
 Start with `city.js`. Its block geometry determines the visible surface,

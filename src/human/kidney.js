@@ -41,14 +41,8 @@ function kidneySection(scenes) {
   // Cell coordinates are in µm. Both queries and drawing visit the
   // staggered lattice in paint order, including jitter at row seams.
   function lattice(dx,dy,margin,make) {
-    return (a,r,visit)=>{
-      const reach=r+margin;
-      for(let j=Math.ceil((a.y-reach)/dy);j<=Math.floor((a.y+reach)/dy);j++) {
-        const shift=(j&1)*dx/2;
-        for(let i=Math.ceil((a.x-reach-shift)/dx);i<=Math.floor((a.x+reach-shift)/dx);i++)
-          visit(make(i*dx+shift,j*dy,terrain.hash(i,j)));
-      }
-    };
+    return ({x,y},r,visit)=>visitGrid({x,y,dx,dy,rx:r+margin,ry:r+margin},
+      (u,v,i,j)=>visit(make(u,v,terrain.hash(i,j))));
   }
   const tuft=94,capsule=115,rim=121,fineSpan=.0018;
   const loopWidth=14,wallWidth=20,crossingWidth=3;
