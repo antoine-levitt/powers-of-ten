@@ -19,6 +19,13 @@ function femurSection(scenes) {
       y:j*218+(fixed?0:((h>>5)&31)-16),r:fixed?110:88+((h>>10)&15),
       canal:30+((h>>14)&7),phase:(h>>>17)/5000};
   }
+  function vessel(p) {
+    const q=point(p),j=Math.round(q.y/218);
+    const u=unit(Math.round((q.x-(j&1)*125)/250),j);
+    const x=q.x-u.x,y=q.y-u.y;
+    if(distance(p)<=radius && distance(p)>marrow+.25 && Math.hypot(x,y)<10)
+      return {x:x*1e-6,y:y*1e-6,host:scenes.centralCanal};
+  }
   function inspect(p,context) {
     const span=p.site.span/p.body.scale,d=distance(p);
     if(d>radius || opacity(span)<.5) return scenes.femur;
@@ -43,7 +50,7 @@ function femurSection(scenes) {
     const d=distance(p);
     return d>radius ? .065*p.body.scale : d<marrow ? .006*p.body.scale : 65e-6;
   }
-  function paint(c,p,reach) {
+  function paint(c,p,reach,fillBlood) {
     const scale=p.body.scale,alpha=opacity(p.site.span/scale),d=distance(p);
     if(!alpha || d>reach+radius) return;
     function disc(x,y,r,col) {
@@ -90,9 +97,12 @@ function femurSection(scenes) {
           disc(u.x,u.y,u.canal,'#89423d');
           disc(u.x,u.y,u.canal-3,'#f3a481');
           if(p.site.span<.0016) {
-            const x=u.x+6*Math.cos(u.phase),y=u.y+6*Math.sin(u.phase);
-            disc(x,y,13,'#8e2d38');disc(x,y,10,'#ee5d48');
-            disc(x-2,y-2,4,'#b43838');
+            disc(u.x,u.y,13,'#8e2d38');disc(u.x,u.y,10,'#ee5d48');
+            if(p.site.span<.00016) {
+              c.save();c.clip();
+              fillBlood({x:(q.x-u.x)*1e-6,y:(q.y-u.y)*1e-6});
+              c.restore();
+            }
           }
         }
       if(pores) {c.fillStyle='#b57352';c.fill();}
@@ -108,5 +118,5 @@ function femurSection(scenes) {
     }
     c.restore();
   }
-  return {inspect,minSpan,paint};
+  return {inspect,minSpan,paint,vessel};
 }

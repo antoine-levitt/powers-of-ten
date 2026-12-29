@@ -25,14 +25,14 @@ const atlasBranches=[
   {
     title:'Human body & textiles',colour:'#963d4b',
     roots:'person blanket',
-    limits:'The front view combines several depths. Most organs stop at the whole organ. The heart wall, blood and air sacs have microscopic samples.',
+    limits:'The front view combines several depths. Most organs stop at the whole organ. Try the heart wall, air sacs, kidney filters and compact bone for microscopic samples.',
     children:{
       blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       person:'anatomy hand handBack hair skin denim @fabric',
       anatomy:'brain spinalCord chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps femur knee tibia',
       kidney:'renalCortex renalPyramid renalPelvis',renalCortex:'glomerulus renalTubule',
-      glomerulus:'bowmanCapsule',bowmanCapsule:'@renalTubule',renalPelvis:'ureter',ureter:'@bladder',
-      femur:'compactBone marrow',compactBone:'osteon',osteon:'centralCanal',
+      glomerulus:'bowmanCapsule @redCell',bowmanCapsule:'@renalTubule @water',renalTubule:'@water',renalPelvis:'ureter',ureter:'@bladder',
+      femur:'compactBone marrow',compactBone:'osteon',osteon:'centralCanal',centralCanal:'@redCell',
       chest:'heart lung trachea',
       heart:'rightAtrium rightVentricle leftAtrium leftVentricle myocardium coronary',
       myocardium:'cardiomyocyte arteriole cardiacCapillary venule',

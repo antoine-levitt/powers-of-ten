@@ -213,13 +213,13 @@ function anatomyGuide(add) {
     'The drawing combines several branches in one plane.',renal);
   add('glomerulus','A glomerulus is a tuft of tiny blood vessels. Blood pressure pushes water and small dissolved molecules through the vessel walls.',
     'Blood cells and most proteins stay in the vessels. The filtered fluid still contains useful substances such as glucose. The tubule recovers much of what passes through the filter.',
-    'The red loops show the path of blood schematically. We omit most branches and the cells that form the filtration barrier.',filter,corpuscle);
+    'The red loops show the path of blood schematically. Zoom into the central vessel to follow a red cell. We omit most branches and the cells that form the filtration barrier.',filter,corpuscle);
   add('bowmanCapsule','Bowman’s capsule surrounds the glomerulus. The pale space between them collects fluid filtered from the blood.',
     'The capsule opens into the first part of the tubule. Blood leaves by a different route, through a small artery next to the one that brought it in.',
-    'We show the capsule and the space it encloses together.',filter,corpuscle);
+    'Zoom into the pale space to see water molecules. We leave out the dissolved substances.',filter,corpuscle);
   add('renalTubule','The renal tubule carries fluid away from the filter. Its lining returns water and useful substances to the blood.',
     'Different parts of the tube do different jobs. The first part normally recovers nearly all the glucose. Further along, the kidney adjusts how much salt and water to keep.',
-    'The light centre of each cross section is the channel for fluid. Dark dots represent nuclei of the cells lining it. We omit the blood vessels between the tubes.',filter);
+    'The light centre of each cross section is the channel for fluid. Dark dots represent nuclei of the cells lining it. The close view of the fluid shows only water. We omit the blood vessels between the tubes.',filter);
   add('ureter','A ureter carries urine from a kidney to the bladder.',
     'Waves of muscle contraction squeeze the urine along. This works even when you are lying down.',
     'The ureters pass behind the intestines. We widen them to make them easier to follow.',urine);
@@ -245,7 +245,7 @@ function anatomyGuide(add) {
     'Osteons are roughly a fifth of a millimetre across. We draw regular rings and leave out the fine channels connecting the cells.',osteons,structure);
   add('centralCanal','A blood vessel runs along the centre of the osteon. It brings oxygen and nutrients to living cells in the bone.',
     'Tiny channels link the spaces that house these cells. The cells extend slender processes through the channels to reach their neighbours.',
-    'The central canal is also called a Haversian canal. We show one vessel in red and omit nerves and side branches.',structure,osteons);
+    'The central canal is also called a Haversian canal. Zoom into the red vessel to see the iron in a red blood cell. We omit nerves and side branches.',structure,osteons);
   add('knee','The knee joins the thigh bone to the shin bone. The kneecap helps the thigh muscles straighten the leg.',
     'Smooth cartilage covers the ends of the bones. Two pads of cartilage called menisci help distribute the load. Ligaments limit unwanted movement.',
     'We show the joint from the front and omit most of the ligaments and cartilage. '+sides,leg,knee);

@@ -3,7 +3,8 @@
 [Open the atlas](https://antoine-levitt.github.io/powers-of-ten/) · [Browse the topic tree](https://antoine-levitt.github.io/powers-of-ten/#map) · [Scientific references](docs/references.md)
 
 This is a teaching tool. Follow a point from the observable universe down
-to an atomic nucleus. The most useful question when reviewing a transition
+to an atomic nucleus. The long-term goal is to reach atoms from every
+subject. Placeholders are fine while the atlas grows. The most useful question when reviewing a transition
 is “Would a student think the next thing really is inside the previous one?”
 
 ## Where we left off · 29 December 2026
@@ -21,7 +22,11 @@ implementation. Ask what to work on next if the new chat has no goal.
   Pan towards the middle of the shaft for marrow.
   At the [kidney](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-kidney),
   follow the cortex into a [glomerulus](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-glomerulus)
-  or follow the pelvis towards the bladder. Most other organs
+  or follow the pelvis towards the bladder. Zoom straight in from either
+  the femur or kidney bookmark to reach iron in haemoglobin. The pale
+  space in [Bowman’s capsule](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-bowmanCapsule)
+  and the centre of a renal tubule lead to oxygen in water. Marrow and
+  the mineral layers of bone still stop short of atoms. Most other organs
   currently stop at the whole-body diagram.
 - [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) → [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast) → [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
   The leaf also supplies microscopic structures to other plants. Check

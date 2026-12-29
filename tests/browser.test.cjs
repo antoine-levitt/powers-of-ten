@@ -3649,6 +3649,18 @@ test('front view follows one sleeper and separates heart capillaries from muscle
       throw Error('Wrong osteon diameter');
     c.move(c.centre,c.middle,zoom(.42));
     if(current().topic!=='femur') throw Error('Lost shaft on zoom out');
+    for(const [key,atom] of [['kidney','atomFe'],['femur','atomFe'],['bowmanCapsule','waterO'],['renalTubule','waterO']]) {
+      const water=atom==='waterO';
+      c.place(start(key),c.middle,zoom(.00042));
+      for(const [span,topic] of [[22e-6,water?key:'redCell'],[13e-9,water?'water':'haemoglobin'],[1e-9,atom]]) {
+        c.move(c.centre,c.middle,zoom(span));
+        const hit=current(),actual=span===13e-9?scene.context(c,hit).topic:hit.topic;
+        if(actual!==topic) throw Error('Wrong sample '+[key,span,actual,topic,c.pixel*c.w]);
+        draw.drawTo(g,c.viewport,1);
+        const [r,green,b,a]=g.getImageData(195,383,1,1).data;
+        if(!a || r+green+b===0) throw Error('Missing sample '+[key,span]);
+      }
+    }
     for(const key of microKeys) {
       c.place(start(key),c.middle,zoom(.00012));
       const host=scene.context(c,current()).topic;

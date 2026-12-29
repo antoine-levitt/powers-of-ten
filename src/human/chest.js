@@ -30,6 +30,9 @@ function chestSample() {
     const centre=p.body.point(anchor);
     return {x:p.x-centre.x,y:p.y-centre.y};
   }
+  const fluid=(key,p)=>key==='kidney'?kidney.fluid(p):key==='femur'?bone.vessel(p):undefined;
+  const oxygen=water.molecules[0];
+  const molecule=f=>({x:f.x+oxygen.x*1e-9,y:f.y+oxygen.y*1e-9});
   const mm=p=>({x:p.xMM,y:p.yMM});
   function region(p,span=p.site.span/p.body.scale) {
     const {x,y}=mm(p);
@@ -55,6 +58,12 @@ function chestSample() {
     if(!key) return;
     if(context && span>.78) return scenes.anatomy;
     if(!context && span>.78 && key==='coronary') return scenes.heart;
+    const f=p.site.span<65e-6 && fluid(key,p);
+    if(f && !f.water) return context ? blood.context(f,p.site.span,f.host,f.visit) : blood.inspect(f,px,f.host,f.visit);
+    if(f && px<1e-9) {
+      const liquid=terrain.scene('water','Water · H₂O','Kidney',f.host.title);
+      return context ? liquid : water.inspect(molecule(f),px<water.pickPixel?5:4,liquid);
+    }
     if(key==='kidney') return kidney.inspect(p,context);
     if(key==='femur') return bone.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
@@ -77,6 +86,8 @@ function chestSample() {
     if(!visible(p)) return 0;
     const key=region(p,0);
     if(!key) return 0;
+    const f=fluid(key,p);
+    if(f) return f.water || blood.inside(f,f.visit) ? 0 : 6e-6;
     if(key==='kidney') return kidney.minSpan(p);
     if(key==='femur') return bone.minSpan(p);
     if(key==='chest' || bodyKeys.has(key)) return .065*p.body.scale;
@@ -129,6 +140,13 @@ function chestSample() {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
     const k=.001*p.body.scale*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
     const key=region(p);
+    const f=px<1e-9 && fluid(key,p);
+    if(f) {
+      if(!f.water) return blood.paint(c,f,px,dpr,f.visit);
+      const q=molecule(f);
+      c.save();c.resetTransform();c.fillStyle='#ffe8b6';c.fillRect(0,0,w,h);c.restore();
+      return drawWater(c,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
+    }
     if(r<.5 && bloodKeys.has(key)) return blood.paint(c,rel(p,coronaryPoint),px,dpr);
     if(r<.5 && key==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
     if(r<.5 && key==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
@@ -152,7 +170,8 @@ function chestSample() {
       }
       c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
-    const section=(k,path)=>kidney.paint(c,p,k,path,r);
+    const fillBlood=q=>blood.paint(c,q,px,dpr,q.visit);
+    const section=(k,path)=>kidney.paint(c,p,k,path,r,fillBlood);
     if(a.y-r> -360) body.paint(c,section);
     else if(px<50e-6) {
       const view={...a,r:r+.1};
@@ -160,7 +179,7 @@ function chestSample() {
       if(view.inside) heart.paint(c,span,detail,view);
       else illustration(c,span,key,section,detail,view);
     } else illustration(c,span,key,section);
-    bone.paint(c,p,r);
+    bone.paint(c,p,r,fillBlood);
     c.restore();
   }
   let layer;

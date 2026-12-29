@@ -43,6 +43,29 @@ function kidneySection(scenes,pen) {
     const h=terrain.hash(i,j);
     return {x:i*62+(j&1)*31+(h%7)-3,y:j*54+((h>>5)&7)-3,r:25+((h>>9)&3),h};
   }
+  // One short capillary crosses the centre of each tuft. Positions in
+  // the blood sample are in screen axes, even in the reflected kidney.
+  const crossing=new Path2D('M-29 -6 Q-36 0 -29 6 H29 Q36 0 29 -6Z');
+  function singleFile(q,r,visit) {
+    for(let i=-2;i<=2;i++)
+      visit({x:11*i,y:1.1*Math.sin(i*7),r:3.85,b:3.4,a:0});
+  }
+  function fluid(p) {
+    const q=local(p);
+    if(region(q)!=='renalCortex') return;
+    const a=micro(q,p.body.scale),j=Math.round(a.y/590);
+    const u=centre(Math.round((a.x-(j&1)*340)/680),j);
+    const x=a.x-u.x,y=a.y-u.y,r=Math.hypot(x,y),s=p.xMM<0?-1:1;
+    if(pen.isPointInPath(crossing,x,y))
+      return {x:s*x*1e-6,y:y*1e-6,host:scenes.glomerulus,visit:singleFile};
+    if(r>94 && r<115 && !(x<0 && Math.abs(y)<28) && !(x>100 && Math.abs(y)<18))
+      return {x:s*x*1e-6,y:(y-106)*1e-6,host:scenes.bowmanCapsule,water:true};
+    if(r<121 || x<155 && Math.abs(y)<27 && x> -155) return;
+    const row=Math.round(a.y/54),col=Math.round((a.x-(row&1)*31)/62);
+    const t=tubule(col,row);
+    if(Math.hypot(a.x-t.x,a.y-t.y)<8+t.h%8)
+      return {x:s*(a.x-col*62-(row&1)*31)*1e-6,y:(a.y-row*54)*1e-6,host:scenes.renalTubule,water:true};
+  }
   function inspect(p,context) {
     const span=p.site.span/p.body.scale;
     if(opacity(span)<.5 || context && span>.081) return scenes.kidney;
@@ -79,7 +102,7 @@ function kidneySection(scenes,pen) {
     M-6 -20 C-21 25 64 6 56 -32 M-52 -48 Q-77 -16 -53 4`);
   const outlet=new Path2D('M109 0 L151 0');
   const lumen=new Path2D('M103 0 L151 0');
-  function cortex(c,q,scale,reach,span) {
+  function cortex(c,q,scale,reach,span,side,fillBlood) {
     if(span>=.011) return;
     const a=micro(q,scale),r=reach*1000*scale;
     c.save();c.translate(25,0);c.scale(.001/scale,.001/scale);
@@ -108,17 +131,24 @@ function kidneySection(scenes,pen) {
           stroke(c,outlet,'#ee997e',34);stroke(c,lumen,'#ffe8b6',18);
           stroke(c,loops,'#712038',20);stroke(c,loops,'#e95253',14);
           stroke(c,loops,'#ff9b78',4);
+          stroke(c,crossing,'#712038',3);
+          c.fillStyle='#e95253';c.fill(crossing);
+          if(span<.00016) {
+            c.save();c.clip(crossing);
+            fillBlood({x:side*(a.x-u.x)*1e-6,y:(a.y-u.y)*1e-6,visit:singleFile});
+            c.restore();
+          }
         }
         c.restore();
       }
     c.restore();
   }
-  function paint(c,p,k,path,reach) {
+  function paint(c,p,k,path,reach,fillBlood) {
     const scale=p.body.scale,alpha=opacity(p.site.span/scale),q=local(p,k);
     if(!alpha || Math.abs(q.x)>reach+35 || Math.abs(q.y)>reach+52) return;
     c.save();c.lineCap='round';c.clip(path);c.translate(k.x,k.y);c.scale(k.s,1);
     c.globalAlpha*=alpha;c.fillStyle='#bc5961';c.fillRect(-35,-52,70,104);
-    cortex(c,q,scale,reach,p.site.span);
+    cortex(c,q,scale,reach,p.site.span,k.s,fillBlood);
     for(const {path,rays} of pyramids) {
       c.fillStyle='#f29976';c.fill(path);stroke(c,path,'#84344b',.65);
       stroke(c,rays,'#ffe5ab',.55);
@@ -126,5 +156,5 @@ function kidneySection(scenes,pen) {
     stroke(c,pelvis,'#933d41',6);stroke(c,pelvis,'#ffda91',5);stroke(c,pelvis,'#fff0bf',2);
     c.restore();
   }
-  return {inspect,minSpan,paint};
+  return {inspect,minSpan,paint,fluid};
 }
