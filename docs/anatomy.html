@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Human anatomy · Powers of Ten</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:2rem 5% 5rem;max-width:68rem;background:#fffaf0;color:#142e40;font:16px/1.5 system-ui}
+a{color:#145575;text-underline-offset:.18em}
+h1,summary{font-family:Georgia,serif;font-weight:normal}
+h1{font-size:clamp(2rem,6vw,3rem);margin:.6rem 0 0}
+p{max-width:74ch;margin:.5rem 0 1rem}
+nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:1.6rem 0 1rem}
+button{color:inherit;background:transparent;border:1px solid #93a6a8;border-radius:1.5rem;padding:.45rem .9rem;cursor:pointer;font:inherit;font-size:.92rem}
+button[aria-pressed=true]{color:white;background:#19374a;border-color:#19374a}
+details{border-top:1px solid #aeb8b5;padding-bottom:.4rem}
+summary{cursor:pointer;font-size:1.4rem;padding:.7rem 0 .4rem}
+summary small{float:right;font:14px/2.5 system-ui;color:#506572}
+h2{font-size:.87rem;letter-spacing:.04em;text-transform:uppercase;margin:1.2rem 0 .2rem;color:#536571}
+article{display:grid;grid-template-columns:7rem minmax(10rem,1fr) 2fr;gap:1rem;padding:.7rem 0;border-top:1px solid #deddd3}
+strong{font-weight:600}
+em{font:600 .85rem/1.5 system-ui;color:#85501a}
+.atoms{color:#096853}.planned{color:#606075}.plate{color:#923e44}
+footer{padding-top:1rem;border-top:1px solid #aeb8b5;font-size:.9rem}
+@media(max-width:640px){article{grid-template-columns:6rem 1fr;gap:.3rem}article span{grid-column:1/-1}summary small{float:none;display:block;margin-left:1.3rem;line-height:1.5}}
+</style>
+<a id="atlas" href="../#leaf/locate-anatomy">Powers of Ten · Open the body</a>
+<h1>Human anatomy</h1>
+<p>How far can you zoom? Each row follows one example. Open a link and press <kbd>+</kbd> to keep the centre fixed. Some paths only work on a small part of the drawing.</p>
+<p><b>Atoms</b> means at least one path reaches atoms. <b>Partial</b> ends at an intermediate structure. <b>Outline</b> has a label on the body diagram. <b>Planned</b> has no drawing yet.</p>
+<p><b>Proposed next steps</b> &nbsp; 1. Follow the mineral in an osteon. &nbsp; 2. Compare thigh muscle with heart muscle. &nbsp; 3. Follow a nerve from the spinal cord into an axon.</p>
+<nav aria-label="Filter by progress"></nav>
+<main></main>
+<footer>Counts refer to routes, including those that share a molecular example. A link opens the current starting point. The text after “Next” describes proposed work.</footer>
+<script>
+// One row per route. The third field is a live atlas topic, or null.
+// Keep future work separate from what can be seen today.
+const systems=[
+['Heart and circulation',[
+ ['Blood',[
+  ['atoms','Red blood cell','redCell','Haemoglobin → haem → iron.'],
+  ['atoms','Plasma','plasma','Water between red cells → oxygen. Next, add a dissolved substance.'],
+  ['planned','White blood cell',null,'Next, show a cell nucleus → chromatin → DNA.'],
+  ['planned','Platelet',null,'Next, show a platelet in plasma → membrane → lipid.']]],
+ ['Heart',[
+  ['atoms','Chambers and great vessels','heart','Follow the blood through the coronary artery → red cell → iron. Next, distinguish the vessel wall from the blood inside.'],
+  ['atoms','Heart muscle','myocardium','Muscle cell → myofibril → sarcomere → thin filament → actin. The atomic example uses rabbit muscle.'],
+  ['atoms','Heart capillary','cardiacCapillary','Between muscle cells → red cell → haemoglobin → iron.'],
+  ['partial','Thick filament','myosin','Stops at the filament. Next, show a myosin head beside actin → ATP binding site.'],
+  ['partial','Heart valves','mitral','Four valve leaflets are drawn schematically. Next, follow connective tissue → collagen.']]],
+ ['Arm',[
+  ['plate','Brachial artery','armArtery','Next, cut across the wall → smooth muscle cell → actin. Follow blood separately.'],
+  ['plate','Arm vein','armVein','Next, compare the wall and lumen with the artery → valve → collagen.']]]
+]],
+['Lungs and breathing',[
+ ['Air and blood',[
+  ['atoms','Air space','alveolus','Alveolus → gas mixture → oxygen molecule → oxygen atom.'],
+  ['atoms','Lung capillary','capillary','Vessel beside the air space → red cell → haemoglobin → iron.'],
+  ['planned','Air–blood barrier',null,'Next, compare the lining of an air sac with the vessel wall → cell membrane → lipid.']]],
+ ['Moving air',[
+  ['plate','Trachea','trachea','Next, draw bronchi → bronchioles → air sacs. On the wall, follow a cilium → microtubule → tubulin.'],
+  ['plate','Diaphragm','diaphragm','Next, follow a skeletal muscle fibre → sarcomere → actin.']]]
+]],
+['Kidneys and urinary tract',[
+ ['Filtration',[
+  ['atoms','Kidney','kidney','Cortex → glomerulus → central capillary → red cell → haemoglobin → iron. Other capillary loops are schematic.'],
+  ['atoms','Bowman’s capsule','bowmanCapsule','Pale space around the tuft → filtered fluid → water → oxygen.'],
+  ['atoms','Renal tubule','renalTubule','Centre of a tubule → water → oxygen. Next, show the lining → brush border → membrane.'],
+  ['planned','Filtration barrier',null,'Next, show the two sides of the capillary wall → podocyte foot processes → slit diaphragm.']]],
+ ['Drainage',[
+  ['partial','Renal pyramid','renalPyramid','Stripes indicate the direction of the tubes. Next, separate collecting ducts from nephron loops → water.'],
+  ['partial','Renal pelvis','renalPelvis','The branches meet at the outlet. Next, follow urine → urea.'],
+  ['plate','Ureter','ureter','Next, compare the urine channel with the muscular wall → smooth muscle.'],
+  ['plate','Bladder','bladder','Next, show the folded lining → surface cell → membrane.']]]
+]],
+['Bones, joints and skeletal muscle',[
+ ['Thigh bone',[
+  ['atoms','Blood in bone','femur','Compact bone → osteon → central canal → red cell → iron.'],
+  ['partial','Mineral in bone','osteon','The rings are visible. Next, follow a layer between canals → mineral platelet → apatite lattice → calcium or phosphorus.'],
+  ['partial','Bone cells','compactBone','Dark spots indicate cell spaces. Next, show an osteocyte and its processes → cell membrane.'],
+  ['partial','Yellow marrow','marrow','Patches represent groups of fat cells. Next, show an individual cell → lipid droplet → triglyceride.']]],
+ ['Leg and knee',[
+  ['plate','Quadriceps','quadriceps','Next, separate muscle bundles → fibres → myofibrils → sarcomeres → actin. Compare with heart muscle.'],
+  ['plate','Knee','knee','Next, expose cartilage → collagen fibres. Follow a tendon separately.'],
+  ['plate','Tibia','tibia','Next, compare the shaft with spongy bone near the knee → trabecula → mineral.']]]
+]],
+['Brain, spinal cord and senses',[
+ ['Nervous tissue',[
+  ['plate','Brain','brain','Next, cut across a fold → grey matter → neuron → synapse → neurotransmitter.'],
+  ['plate','Spinal cord','spinalCord','Next, show a cross section → white matter → axon → myelin → lipid.'],
+  ['planned','Peripheral nerve',null,'Next, trace an arm nerve → bundle of axons → ending in the skin.']]],
+ ['Senses',[
+  ['planned','Eye',null,'Next, follow the retina → rod → disc → rhodopsin → retinal.'],
+  ['planned','Ear',null,'Next, show the cochlea → hair cell → stereocilium → actin.']]]
+]],
+['Digestion',[
+ ['Food and absorption',[
+  ['plate','Oesophagus','oesophagus','Next, compare the lining with the muscle layers → muscle proteins.'],
+  ['plate','Stomach','stomach','Next, show folds → gastric pit → gland → acid-secreting cell → proton pump.'],
+  ['plate','Small intestine','smallIntestine','Next, follow a fold → villus → absorptive cell → microvillus → actin.'],
+  ['plate','Large intestine','colon','Next, distinguish the lining from the contents → gut bacterium → ribosome → RNA.']]],
+ ['Liver and glands',[
+  ['plate','Liver','liver','Next, show a lobule → liver cell → glycogen granule → glucose units.'],
+  ['planned','Pancreas',null,'Next, compare a digestive gland with an islet → beta cell → insulin.']]]
+]],
+['Skin, hair and nails',[
+ ['Fingertip and skin',[
+  ['atoms','Sweat pore','sweatPore','Opening on a ridge → water → oxygen. Next, follow the duct to the sweat gland.'],
+  ['atoms','Skin surface','corneocyte','Corneocyte → keratin filament → coiled protein chains → atoms.'],
+  ['planned','Deeper skin',null,'Next, expose living epidermis and dermis → collagen or a sensory nerve ending.']]],
+ ['Keratin',[
+  ['atoms','Hair','hair','Hair shaft → cortex → keratin. The molecular example uses skin keratin.'],
+  ['atoms','Fingernail','fingernail','Nail plate cells → keratin. The molecular example uses skin keratin.']]]
+]]
+];
+const labels={all:'All',atoms:'Atoms',partial:'Partial',plate:'Outline',planned:'Planned'};
+const atlas=location.pathname.endsWith('/docs/anatomy.html')?'../':'./';
+const link=key=>atlas+'?v=ATLAS_VERSION#leaf/locate-'+key;
+document.getElementById('atlas').href=link('anatomy');
+function add(parent,tag,text){
+  const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+}
+const nav=document.querySelector('nav'),main=document.querySelector('main');
+const rows=systems.flatMap(([,groups])=>groups.flatMap(([,items])=>items));
+function display(filter){
+  main.replaceChildren();
+  for(const button of nav.children) button.setAttribute('aria-pressed',button.value===filter);
+  for(const [name,groups] of systems){
+    const block=document.createElement('details'),title=add(block,'summary',name);
+    let count=0,atoms=0;
+    for(const [branch,items] of groups){
+      const visible=items.filter(([state])=>filter==='all'||filter===state);
+      if(!visible.length) continue;
+      add(block,'h2',branch);
+      for(const [state,label,key,note] of visible){
+        count++;if(state==='atoms') atoms++;
+        const row=add(block,'article','');
+        add(row,'em',labels[state]).className=state;
+        const item=add(row,key?'a':'strong',label);
+        if(key) item.href=link(key);
+        add(row,'span',note);
+      }
+    }
+    if(!count) continue;
+    add(title,'small',filter==='all'?atoms+' of '+count+' reach atoms':count+(count===1?' route':' routes'));
+    block.open=true;main.append(block);
+  }
+}
+for(const [state,label] of Object.entries(labels)){
+  const count=rows.filter(([s])=>state==='all'||s===state).length;
+  const button=add(nav,'button',label+' · '+count);
+  button.value=state;button.onclick=()=>display(state);
+}
+display('all');
+</script>
+</html>

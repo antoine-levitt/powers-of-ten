@@ -3649,7 +3649,7 @@ test('front view follows one sleeper and separates heart capillaries from muscle
       throw Error('Wrong osteon diameter');
     c.move(c.centre,c.middle,zoom(.42));
     if(current().topic!=='femur') throw Error('Lost shaft on zoom out');
-    for(const [key,atom] of [['kidney','atomFe'],['femur','atomFe'],['bowmanCapsule','waterO'],['renalTubule','waterO']]) {
+    for(const [key,atom] of [['kidney','atomFe'],['femur','atomFe'],['bowmanCapsule','waterO'],['renalTubule','waterO'],['plasma','waterO']]) {
       const water=atom==='waterO';
       c.place(start(key),c.middle,zoom(.00042));
       for(const [span,topic] of [[22e-6,water?key:'redCell'],[13e-9,water?'water':'haemoglobin'],[1e-9,atom]]) {
@@ -3730,4 +3730,23 @@ test('slow desktop zoom keeps fine detail in motion and fast zoom uses a draft',
   assert.ok(result.smallest>1490,JSON.stringify(result));
   assert.ok(result.fast<800,JSON.stringify(result));
   assert.ok(result.next<result.fast*.95,JSON.stringify(result));
+});
+
+test('a saved off-centre kidney capillary stays visible through red-cell zoom',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1600,height:900},reducedMotion:'reduce'});
+  const hash='#view/1/0.000010154026949416917,-1.9820013117348119,-6.32000157667071/block,-5651614.548672442,858424.8644153004';
+  await page.goto(atlasURL+hash);
+  await page.waitForSelector('#stage span:text-is("Red blood cell")',{timeout:4000});
+  const colours=await page.evaluate(()=>{
+    const g=view.getContext('2d');
+    return [400,1100].map(x=>[...g.getImageData(x,590,1,1).data]);
+  });
+  const [[r,g,b],[red,green,blue]]=colours;
+  assert.ok(r>210 && g>140 && b<160 && red>150 && green<g-40 && blue<b,JSON.stringify(colours));
+  await page.mouse.move(800,450);
+  for(let i=0;i<5;i++) await page.mouse.wheel(0,-240);
+  await page.waitForSelector('#stage span:text-is("Haemoglobin")',{timeout:4000});
 });

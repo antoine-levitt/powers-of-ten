@@ -218,9 +218,7 @@ function cardiacMuscle(scenes,blood) {
     c.restore();
   }
   function minSpan(q) {
-    const key=vessel(q);
-    if(key==='cardiacCapillary') return blood.inside(capPoint(q),file)?0:6e-6;
-    if(key) return blood.inside(trunkPoint(q))?0:6e-6;
+    if(vessel(q)) return 0;
     return filament(q)==='thinFilament'?0:5e-8;
   }
   return {paint,inspect,minSpan};

@@ -101,6 +101,8 @@ def build(site=None):
         # Generated map tables change much less often than the viewer.
         tables = [p for p in scripts if p.parent == root / 'assets/earth']
         paths = [emit('land', combine(tables)), emit('atlas', combine(p for p in scripts if p not in tables))]
+        plan = (root / 'docs/anatomy.html').read_text()
+        (site / 'anatomy.html').write_text(plan.replace('ATLAS_VERSION', paths[1][6:-3]))
         tags = ''.join(f'  <script defer src="{p}"></script>\n' for p in paths)
         (site / 'index.html').write_text(html.replace('</head>', tags + '</head>'))
     else:

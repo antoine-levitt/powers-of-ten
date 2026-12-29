@@ -7,11 +7,14 @@ to an atomic nucleus. The long-term goal is to reach atoms from every
 subject. Placeholders are fine while the atlas grows. The most useful question when reviewing a transition
 is “Would a student think the next thing really is inside the previous one?”
 
+[Anatomy plan and progress](https://antoine-levitt.github.io/powers-of-ten/anatomy.html)
+lists routes by system. Update the rows in [docs/anatomy.html](docs/anatomy.html)
+when adding a route. The build gives the links the current bundle version.
+
 ## Where we left off · 29 December 2026
 
 The main scale range is in place. The latest work covered city layouts,
-people, anatomy and zoom performance. No feature is queued for immediate
-implementation. Ask what to work on next if the new chat has no goal.
+people, anatomy and zoom performance. The anatomy plan suggests next steps.
 
 - [Garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person) → [anatomy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy) → [heart muscle](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-myocardium).
   Everyone on the blanket changes representation together. Follow the

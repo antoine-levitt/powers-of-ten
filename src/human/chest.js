@@ -86,17 +86,14 @@ function chestSample() {
     if(!visible(p)) return 0;
     const key=region(p,0);
     if(!key) return 0;
-    const f=fluid(key,p);
-    if(f) return f.water || blood.inside(f,f.visit) ? 0 : 6e-6;
+    if(fluid(key,p)) return 0;
     if(key==='kidney') return kidney.minSpan(p);
     if(key==='femur') return bone.minSpan(p);
     if(key==='chest' || bodyKeys.has(key)) return .065*p.body.scale;
     if(key==='trachea') return .046*p.body.scale;
     if(valves.has(key)) return .011*p.body.scale;
     if(key==='myocardium') return muscle.minSpan(rel(p,cardiacPoint));
-    const q=rel(p,key==='lung'?lungPoint:coronaryPoint);
-    if(key==='lung') return !lung().capillary(q) || lung().inside(q)?0:6e-6;
-    return blood.inside(q)?0:6e-6;
+    return 0;
   }
 
   // Fine branches are illustrative. The two main bronchi and the
@@ -140,13 +137,17 @@ function chestSample() {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
     const k=.001*p.body.scale*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
     const key=region(p);
-    const f=px<1e-9 && fluid(key,p);
-    if(f) {
+    const f=r<.03 && fluid(key,p);
+    if(f && f.marginX>w*px/(2*dpr) && f.marginY>h*px/(2*dpr))
+      return blood.paint(c,f,px,dpr,f.visit);
+    if(f && px<1e-9) {
       if(!f.water) return blood.paint(c,f,px,dpr,f.visit);
       const q=molecule(f);
       c.save();c.resetTransform();c.fillStyle='#ffe8b6';c.fillRect(0,0,w,h);c.restore();
       return drawWater(c,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
     }
+    const fillBlood=q=>blood.paint(c,q,px,dpr,q.visit);
+    if(key==='kidney' && kidney.closeup(c,p,r,px,dpr,fillBlood)) return;
     if(r<.5 && bloodKeys.has(key)) return blood.paint(c,rel(p,coronaryPoint),px,dpr);
     if(r<.5 && key==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
     if(r<.5 && key==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
@@ -170,7 +171,6 @@ function chestSample() {
       }
       c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
-    const fillBlood=q=>blood.paint(c,q,px,dpr,q.visit);
     const section=(k,path)=>kidney.paint(c,p,k,path,r,fillBlood);
     if(a.y-r> -360) body.paint(c,section);
     else if(px<50e-6) {
@@ -283,7 +283,7 @@ function chestGuide(add) {
     'We draw one capillary along each shared edge to keep the air spaces visible. Real capillaries also cover the curved faces of the sacs. The red cells are shown face-on.',exchange,cells);
   add('plasma','Plasma is the liquid part of blood. It carries blood cells, dissolved salts, nutrients and proteins.',
     'Most of the carbon dioxide released by cells travels in the blood as bicarbonate ions. In the lungs the reaction reverses and carbon dioxide passes into the air sacs.',
-    'The pale background between blood cells represents plasma. We omit its dissolved molecules, white blood cells and platelets.',
+    'Zoom between the red cells to see the water in plasma. We omit dissolved substances, white blood cells and platelets.',
     ['Blood composition · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood']);
   add('redCell','Red blood cells carry oxygen from the lungs to tissues throughout the body. Each cell is about 7–8 micrometres across.',
     'A mature human red blood cell has no nucleus or mitochondria. Much of its interior is occupied by haemoglobin. A hollow on each face gives the cell a thin centre and a thick rim.',

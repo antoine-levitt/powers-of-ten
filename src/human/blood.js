@@ -6,6 +6,10 @@ function bloodSample() {
   const hb=terrain.scene('haemoglobin','Haemoglobin','Blood','Red blood cell');
   const haem=terrain.scene('haem','Haem','Red blood cell','Haemoglobin');
   const plasma=terrain.scene('plasma','Blood plasma','Blood');
+  // The plasma bookmark is 4 µm below and to the left of the first
+  // red cell. Put a water oxygen there and keep the field fixed on pan.
+  const liquid=terrain.scene('water','Water · H₂O','Blood','Blood plasma');
+  const solvent=p=>({x:p.x+4e-6+water.molecules[0].x*1e-9,y:p.y-4e-6+water.molecules[0].y*1e-9});
   // Keep the search point fixed. Pack neighbours across the seam
   // so a pan into the next repeat never cuts a cell or a protein.
   function packing(size,gap,count,seed,origin) {
@@ -41,7 +45,7 @@ function bloodSample() {
     return found;
   }
   function paintDisc(c,d) {
-    c.save();c.translate(d.x,d.y);c.rotate(d.a);c.scale(d.r,d.b);
+    c.save();c.translate(d.x,d.y);c.rotate(d.a);c.scale(d.r,d.b);c.lineCap='round';
     const g=c.createRadialGradient(-.06,-.07,0,0,0,1);
     for(const [t,col] of [[0,'#ffb188'],[.32,'#ef8966'],[.58,'#b32833'],[.8,'#de4240'],[.94,'#ce2928'],[1,'#771e32']])
       g.addColorStop(t,col);
@@ -51,7 +55,7 @@ function bloodSample() {
   }
   // Capillary cells have individual positions, but the same profile.
   // Paint it once while the whole disc is only a few pixels across.
-  const disc=sampledDrawing(96,(c,n)=>paintDisc(c,{x:n/2,y:n/2,a:0,r:n/2,b:n/2}),96);
+  const disc=sampledDrawing(1024,(c,n)=>paintDisc(c,{x:n/2,y:n/2,a:0,r:n/2,b:n/2}),96);
   const cells=sampledDrawing(768,(c,n)=>{
     c.scale(n/80,n/80);nearby({x:40,y:40},40,d=>paintDisc(c,d));
   });
@@ -101,7 +105,8 @@ function bloodSample() {
   const point=(p,scale)=>({x:p.x*scale,y:p.y*scale});
   function inspect(p,px,host,visit) {
     if(px>1.8e-6 || (visit && px>.68e-6)) return host;
-    if(!inside(point(p,1e6),visit)) return plasma;
+    if(!inside(point(p,1e6),visit))
+      return px<1e-9 ? water.inspect(solvent(p),px<water.pickPixel?5:4,liquid) : plasma;
     if(px>3e-9) return cell;
     if(px>48e-12) return hb;
     prepare();
@@ -123,7 +128,7 @@ function bloodSample() {
   }
   function context(p,span,host,visit) {
     if(span>.000065) return host;
-    if(!inside(point(p,1e6),visit)) return plasma;
+    if(!inside(point(p,1e6),visit)) return span<.3e-6 ? liquid : plasma;
     if(span>5.5e-7) return {...cell,trail:[host.title,'Blood']};
     if(span<3.6e-9 && inspect(p,6e-12,host,visit)===haem) return haem;
     return hb;
@@ -139,15 +144,19 @@ function bloodSample() {
       tissuePattern(c,cells,80,k,q);c.restore();return;
     }
     c.globalAlpha=opacity;
+    if(px<1e-9) {
+      const a=solvent(p);
+      drawWater(c,{pixel:px,min:{x:a.x-w*px/(2*dpr),y:a.y-h*px/(2*dpr)}},dpr);
+    }
     c.setTransform(k,0,0,k,w/2-q.x*k,h/2-q.y*k);
     const rx=w/(2*k),ry=h/(2*k);
-    const sprite=k<10 && disc(k*8);
+    const sprite=k<200 && disc(k*8);
     visit(q,radius,d=>{
       if(Math.abs(q.x-d.x)>rx+d.r || Math.abs(q.y-d.y)>ry+d.r) return;
       if(sprite && !d.a) c.drawImage(sprite,d.x-d.r,d.y-d.b,2*d.r,2*d.b);
       else paintDisc(c,d);
     });
-    if(px<12e-9) {
+    if(px<1e-9/.085) {
       const path=new Path2D();
       visit(q,radius,d=>{
         const ring=new Path2D();ring.ellipse(d.x,d.y,d.r,d.b,d.a,0,tau);

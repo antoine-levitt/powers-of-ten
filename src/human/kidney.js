@@ -57,7 +57,8 @@ function kidneySection(scenes,pen) {
     const u=centre(Math.round((a.x-(j&1)*340)/680),j);
     const x=a.x-u.x,y=a.y-u.y,r=Math.hypot(x,y),s=p.xMM<0?-1:1;
     if(pen.isPointInPath(crossing,x,y))
-      return {x:s*x*1e-6,y:y*1e-6,host:scenes.glomerulus,visit:singleFile};
+      return {x:s*x*1e-6,y:y*1e-6,host:scenes.glomerulus,visit:singleFile,
+        marginX:(29-Math.abs(x))*1e-6,marginY:(6-Math.abs(y))*1e-6};
     if(r>94 && r<115 && !(x<0 && Math.abs(y)<28) && !(x>100 && Math.abs(y)<18))
       return {x:s*x*1e-6,y:(y-106)*1e-6,host:scenes.bowmanCapsule,water:true};
     if(r<121 || x<155 && Math.abs(y)<27 && x> -155) return;
@@ -143,6 +144,20 @@ function kidneySection(scenes,pen) {
       }
     c.restore();
   }
+  // The named filter sits well inside the exposed strip of cortex on
+  // either kidney. At cell scale, distant millimetre outlines can span
+  // millions of pixels and cover the sample on some canvas backends.
+  function closeup(c,p,reach,px,dpr,fillBlood) {
+    const q=local(p),s=p.xMM<0?-1:1,scale=p.body.scale;
+    if(Math.hypot(q.x-25,q.y)+reach>.45) return false;
+    const k=.001*scale*dpr/px,{width:w,height:h}=c.canvas;
+    c.save();c.resetTransform();c.fillStyle='#bc5961';c.fillRect(0,0,w,h);
+    c.setTransform(s*k,0,0,k,w/2-q.x*s*k,h/2-q.y*k);
+    c.lineCap=c.lineJoin='round';
+    cortex(c,q,scale,reach,p.site.span,s,fillBlood);
+    c.restore();
+    return true;
+  }
   function paint(c,p,k,path,reach,fillBlood) {
     const scale=p.body.scale,alpha=opacity(p.site.span/scale),q=local(p,k);
     if(!alpha || Math.abs(q.x)>reach+35 || Math.abs(q.y)>reach+52) return;
@@ -156,5 +171,5 @@ function kidneySection(scenes,pen) {
     stroke(c,pelvis,'#933d41',6);stroke(c,pelvis,'#ffda91',5);stroke(c,pelvis,'#fff0bf',2);
     c.restore();
   }
-  return {inspect,minSpan,paint,fluid};
+  return {inspect,minSpan,paint,fluid,closeup};
 }
