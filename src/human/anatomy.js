@@ -83,7 +83,6 @@ function anatomyPlate() {
   tube('biceps','M-180 -579 Q-232 -483 -274 -286','#ffdc9d',10,bone);
   add('biceps','M-181 -561 Q-257 -515 -270 -317 Q-189 -395 -181 -561Z','#b34046',ink,3);
   for(let i=0;i<6;i++) mark(`M-190 -535 Q${-243+i*8} -443 -262 -340`,i%2?'#8c3741':'#ed8c68',2);
-  const vessels=new Set(['armArtery','armVein']);
   const red='#bb3440',blue='#356c98';
   tube('aorta','M9 -536 Q28 -492 -5 -384 L-12 -144 M-12 -144 Q21 -61 91 -12 M-12 -144 L-111 -10',red,12);
   tube('venaCava','M-52 -494 Q-44 -423 -39 -140 L-109 -37 M-39 -140 L83 -24',blue,10);
@@ -216,25 +215,48 @@ function anatomyPlate() {
     tube('footBones',`M${x+6} ${y+27} l1 2`,ivory,w,bone);
   }
   pen.lineCap=pen.lineJoin='round';
-  // Diagram strokes have a minimum pick width. Use that same region
-  // for the resolved tissue, with the narrower blood paths on top.
-  function coverage(layer) {
-    return layer.blood ? layer.width : Math.max(layer.width,11);
+  // Each material has one identity, even when several paths make up
+  // its outline. The lumen and wall share a label but differ in material.
+  const surfaces=new Map(),lumens=new Map();
+  for(const layer of layers) {
+    if(!layer.topic) continue;
+    const table=layer.blood?lumens:surfaces;
+    if(!table.has(layer.topic)) table.set(layer.topic,{topic:layer.topic,blood:!!layer.blood});
+    layer.region=table.get(layer.topic);
+    // Fine diagram lines have a minimum selectable width in mm.
+    layer.extent=layer.fill ? 0 : layer.blood ? layer.width : Math.max(layer.width,11);
   }
-  function hit(layer,x,y) {
-    if(layer.fill) return pen.isPointInPath(layer.path,x,y);
-    pen.lineWidth=coverage(layer);
-    return pen.isPointInStroke(layer.path,x,y);
+  const front=layers.filter(layer=>layer.region).reverse();
+  function stroke(path,x,y,width) {
+    pen.lineWidth=width;
+    return pen.isPointInStroke(path,x,y);
+  }
+  function contains(layer,x,y) {
+    return layer.fill ? pen.isPointInPath(layer.path,x,y) : stroke(layer.path,x,y,layer.extent);
   }
   function at(x,y) {
-    for(let i=layers.length-1;i>=0;i--) {
-      const layer=layers[i];
-      if(layer.topic && hit(layer,x,y)) return layer.topic;
-    }
+    return front.find(layer=>contains(layer,x,y))?.region;
   }
-  function lumen(key,x,y) {
-    return vessels.has(key) && layers.some(layer=>
-      layer.blood && layer.topic===key && hit(layer,x,y));
+  // The disc enclosing the viewport can meet a curve between any two
+  // corners. Dilate each round stroke by the disc radius to rule out
+  // misses, and erode it by the same amount to prove full coverage.
+  // A filled outline can change sides only if its edge meets the disc.
+  function visibleRegions(x,y,radius) {
+    const diameter=2*radius,regions=new Set();
+    for(const layer of front) {
+      const {path,extent,region}=layer;
+      let full;
+      if(layer.fill) {
+        full=!stroke(path,x,y,diameter);
+        if(full && !contains(layer,x,y)) continue;
+      } else {
+        if(!stroke(path,x,y,extent+diameter)) continue;
+        full=extent>diameter && stroke(path,x,y,extent-diameter);
+      }
+      regions.add(region);
+      if(full) return {regions,covered:true};
+    }
+    return {regions,covered:false};
   }
   // A soft highlight on the organs, fixed to the plate while panning.
   const light={
@@ -247,7 +269,7 @@ function anatomyPlate() {
   function paint(c,section,fields) {
     c.lineCap=c.lineJoin='round';
     for(const layer of layers) {
-      const {topic,path,fill,stroke,width,section:cut,blood}=layer;
+      const {topic,path,fill,stroke,width,section:cut}=layer;
       if(fields && !topic && !cut) continue;
       if(fill) {
         const shade=light[topic];
@@ -261,17 +283,17 @@ function anatomyPlate() {
       }
       if(stroke && !(fields && fill)) {c.strokeStyle=stroke;c.lineWidth=width;c.stroke(path);}
       if(cut && section) section(cut.k,cut.outline);
-      const pattern=fields?.get(topic)?.[blood?'blood':'surface'];
+      const pattern=fields?.get(layer.region);
       if(!pattern) continue;
       const m=c.getTransform(),device=new Path2D();
       device.addPath(path,m);
       c.save();c.resetTransform();
       if(fill) {c.fillStyle=pattern;c.fill(device);}
-      else {c.strokeStyle=pattern;c.lineWidth=coverage(layer)*m.a;c.stroke(device);}
+      else {c.strokeStyle=pattern;c.lineWidth=layer.extent*m.a;c.stroke(device);}
       c.restore();
     }
   }
-  return {at,lumen,paint,hasLumen:key=>vessels.has(key)};
+  return {at,visibleRegions,paint};
 }
 
 function anatomyGuide(add) {

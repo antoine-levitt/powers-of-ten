@@ -30,7 +30,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/atlas/node_modules"
           export CHROME="$(command -v google-chrome)"
           node -e "require('playwright-core')"
-          node --test --test-name-pattern='Earth zooms through|each search result|location links|rotated tree leaves|former specimen|anatomy plan|off-centre renal|panning across a vessel|nuclear envelope is selectable|pin reopens' tests/browser.test.cjs
+          node --test --test-name-pattern='Earth zooms through|each search result|location links|rotated tree leaves|former specimen|anatomy plan|off-centre renal|panning across a vessel|a tissue tip|nuclear envelope is selectable|pin reopens' tests/browser.test.cjs
       - run: python3 bundle.py --site _site
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -4089,3 +4089,46 @@ test('the leaf nuclear envelope is selectable beside a pore',
   await page.mouse.click(39,138);
   assert.equal(await page.textContent('#material'),'Nuclear envelope');
 });
+
+test('a tissue tip entering between corners stays in place during a pan',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf/locate-anatomy');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  const comparisons=await page.evaluate(()=>{
+    const chest=chestSample(),body=anatomyPlate(),canvas=document.createElement('canvas');
+    const w=canvas.width=640,h=canvas.height=400;
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    const px=1e-6,shift=160;
+    const point=(xMM,yMM)=>({xMM,yMM,body:{scale:1},site:{span:h*px}});
+    function frame(p,top) {
+      c.clearRect(0,0,w,h);
+      chest.paint(c,p,px,1);
+      return c.getImageData(0,top,w,h-shift).data;
+    }
+    function compare(x,y) {
+      const first=point(x,y-shift*px*1000),last=point(x,y);
+      const a=frame(first,shift),b=frame(last,0);
+      // Ignore small differences in filtering and antialiasing.
+      let changed=0;
+      for(let i=0;i<a.length;i+=4)
+        if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>36) changed++;
+      const region=p=>{
+        const {topic,blood}=body.at(p.xMM,p.yMM);
+        return blood ? 'blood' : topic;
+      };
+      return [region(first),region(last),changed/(a.length/4)];
+    }
+    // The pancreas, the gap at the artery fork and the muscle tip initially
+    // fall inside the lower edge, clear of the corners.
+    return [compare(54,-321.97),compare(-269.925,-291.94),compare(-112,-46.90)];
+  });
+  assert.deepEqual(comparisons.map(([from,to])=>[from,to]),[
+    ['stomach','pancreas'],['blood','armArtery'],['anatomy','quadriceps']
+  ]);
+  for(const [from,to,fraction] of comparisons) {
+    assert.ok(fraction<.005,`${from} to ${to} changed ${(fraction*100).toFixed(2)}% of the overlap`);
+  }
+});

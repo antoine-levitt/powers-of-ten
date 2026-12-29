@@ -40,10 +40,10 @@ function chestSample() {
     if(Math.abs(x)>500 || Math.abs(y)>880) return;
     if(x< -175 || x>105 || y< -621 || y> -360) return body.at(x,y);
     const key=heart.at(x,y,span);
-    if(key) return key;
-    if(inAirway(p,19)) return y< -530?'trachea':'mainBronchus';
-    if(pen.isPointInPath(lungs,x,y)) return 'lung';
-    return body.at(x,y)??'chest';
+    if(key) return scenes[key];
+    if(inAirway(p,19)) return y< -530?scenes.trachea:scenes.mainBronchus;
+    if(pen.isPointInPath(lungs,x,y)) return scenes.lung;
+    return body.at(x,y)??scenes.chest;
   }
   const visible=p=>(p.site.anatomy??anatomyOpacity(p.site.span))>=.5;
   const drawAir=airRenderer();
@@ -53,7 +53,8 @@ function chestSample() {
     return pen.isPointInStroke(airway,p.xMM,p.yMM);
   }
   const airOxygen=air.molecules.find(m=>m.gas.symbol==='O').atoms[0];
-  function sample(p,key) {
+  function sample(p,part) {
+    const key=part?.topic;
     if(!key || p.site.span>.002 || bloodKeys.has(key) || key==='myocardium' || key==='lung') return;
     let host=scenes[key],limit=.001;
     if(key==='trachea' || key==='mainBronchus') {
@@ -70,8 +71,7 @@ function chestSample() {
     if(!alpha) return;
     const origin=origins.get(host.topic)??origins.get(key);
     const q={x:(p.xMM-origin.x)*p.body.scale*.001,y:(p.yMM-origin.y)*p.body.scale*.001};
-    const lumen=body.lumen(key,p.xMM,p.yMM);
-    return {host,q,alpha,material:lumen?'blood':material};
+    return {host,q,alpha,material:part.blood?'blood':material};
   }
   function inspect(p,px,context=false) {
     const span=p.site.span/p.body.scale;
@@ -83,8 +83,9 @@ function chestSample() {
     }
     const specimen=cells.inspect(p,px,context);
     if(specimen) return specimen;
-    const key=region(p);
-    if(!key) return;
+    const part=region(p);
+    if(!part) return;
+    const key=part.topic;
     if(context && span>.78) return scenes.anatomy;
     if(!context && span>.78 && key==='coronary') return scenes.heart;
     const f=p.site.span<65e-6 && fluid(key,p);
@@ -93,7 +94,7 @@ function chestSample() {
       const liquid=terrain.scene('water','Water · H₂O','Kidney',f.host.title);
       return context ? liquid : water.inspect(molecule(f),px<water.pickPixel?5:4,liquid);
     }
-    const patch=!f && sample(p,key);
+    const patch=!f && sample(p,part);
     if(patch?.material==='air') return !context && px<air.pickPixel && inAirway(p,airwayWidth) ? air.inspect(patch.q,4,patch.host.title,key) : patch.host;
     if(patch && patch.alpha>=.5) return tissue.inspect(patch.host,patch.q,px,context,p.site.span,patch.material);
     if(key==='kidney') return kidney.inspect(p,context);
@@ -135,47 +136,34 @@ function chestSample() {
     for(let i=0;i<11;i++) line(shape('M-40 '+(-606+i*7)+' q7 3 14 0'),'#926456',1.8);
     heart.paint(c,span,detail,view);
   }
-  // At an organ edge the centre alone cannot determine what fills
-  // the frame. Resolve neighbouring fields at the same camera origin,
-  // then apply them to their original paths in plate order.
-  function edgeFields(c,p,px,dpr,key) {
-    const {width:w,height:h}=c.canvas,k=.001*p.body.scale*dpr/px;
-    const hosts=new Set([key]);
-    const lumen=body.lumen(key,p.xMM,p.yMM);
-    let edge=false;
-    for(const i of [-1,1]) for(const j of [-1,1]) {
-      const xMM=p.xMM+i*w/(2*k),yMM=p.yMM+j*h/(2*k);
-      hosts.add(region({...p,xMM,yMM}));
-      if(body.lumen(key,xMM,yMM)!==lumen) edge=true;
-    }
-    if(hosts.size===1 && !edge) return;
+  // Resolve each visible tissue once at the same camera origin.
+  // The plate applies these textures in the same order used for picking.
+  function edgeFields(c,p,px,dpr,centre) {
+    const {width:w,height:h}=c.canvas;
+    const radius=Math.hypot(w,h)*px/(2*dpr*.001*p.body.scale);
+    const {regions,covered}=body.visibleRegions(p.xMM,p.yMM,radius);
+    if(covered && regions.size===1 && regions.has(centre)) return;
     const fields=new Map();
-    function texture(patch,material) {
+    for(const part of regions) {
+      if(part.topic==='kidney') continue; // the renal section has its own renderer
+      const patch=sample(p,part);
+      if(!patch) continue;
       const g=scratch(w,h);
       g.clearRect(0,0,w,h);
-      tissue.paint(g,patch.host,patch.q,px,dpr,patch.alpha,material);
-      return c.createPattern(g.canvas,'no-repeat');
+      tissue.paint(g,patch.host,patch.q,px,dpr,patch.alpha,patch.material);
+      fields.set(part,c.createPattern(g.canvas,'no-repeat'));
     }
-    for(const name of hosts) {
-      if(!bodyKeys.has(name) || name==='kidney') continue;
-      const patch=sample(p,name);
-      if(!patch) continue;
-      fields.set(name,{
-        surface:texture(patch,tissue.kind(patch.host)),
-        blood:body.hasLumen(name) && texture(patch,'blood')
-      });
-    }
-    return fields.size ? fields : undefined;
+    return fields;
   }
   function paint(c,p,px,dpr) {
     cells.paint(c,p,px,dpr,()=>{
-      const key=region(p);
-      const patch=p.site.span<.002 && !fluid(key,p) && sample(p,key);
+      const part=region(p),key=part?.topic;
+      const patch=p.site.span<.002 && !fluid(key,p) && sample(p,part);
       if(patch?.material==='air' && patch.alpha) {
         const {width:w,height:h}=c.canvas,z=.001*p.body.scale*dpr/px;
         const diameter=Math.hypot(w,h)/z;
         const full=inAirway(p,airwayWidth-diameter);
-        if(!full || patch.alpha<1) plate(c,p,px,dpr);
+        if(!full || patch.alpha<1) plate(c,p,px,dpr,key);
         if(!full && !inAirway(p,airwayWidth+diameter)) return;
         // Only at an edge do we need a second canvas. Mask the gas
         // with exactly the stroke that defines the pale lumen above.
@@ -193,17 +181,16 @@ function chestSample() {
         g.restore();return;
       }
       if(p.site.span<.0015 && key!=='kidney' && bodyKeys.has(key)) {
-        const fields=edgeFields(c,p,px,dpr,key);
-        if(fields) return plate(c,p,px,dpr,fields);
+        const fields=edgeFields(c,p,px,dpr,part);
+        if(fields) return plate(c,p,px,dpr,key,fields);
       }
-      if(!patch || patch.alpha<1) plate(c,p,px,dpr);
+      if(!patch || patch.alpha<1) plate(c,p,px,dpr,key);
       if(patch?.alpha) tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,patch.material);
     });
   }
-  function plate(c,p,px,dpr,fields) {
+  function plate(c,p,px,dpr,key,fields) {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
     const k=.001*p.body.scale*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
-    const key=region(p);
     const f=r<.03 && fluid(key,p);
     if(f && f.marginX>w*px/(2*dpr) && f.marginY>h*px/(2*dpr))
       return blood.paint(c,f,px,dpr,f.visit);
@@ -258,7 +245,7 @@ function chestSample() {
   // the viewport. This limit only applies while zooming in.
   function minSpan(p) {
     if(onSurface(p)) return 0;
-    const key=region(p);
+    const key=region(p)?.topic;
     if(key==='eye' || key==='ear') return .025;
     if(key==='anatomy' || key==='chest') return .032;
     if(key==='trachea' || key==='mainBronchus') return inAirway(p,airwayWidth)?0:.006;
@@ -268,7 +255,7 @@ function chestSample() {
     }
     return 0;
   }
-  return {inspect,paint,minSpan,section:p=>cells.locate(p) || p.site.span<.002 && region(p)};
+  return {inspect,paint,minSpan,section:p=>cells.locate(p) || p.site.span<.002 && region(p)?.topic};
 }
 
 function chestGuide(add) {

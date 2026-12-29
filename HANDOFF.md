@@ -56,11 +56,12 @@ The offsets between rows also drive inspection and the overview.
 Air sacs use seeded geometry. Check the capillary and oxygen bookmarks
 after changing those seeds.
 
-At arm vessel forks the same paths define the blood for drawing and picking.
-The tissue renderer checks the centre and corners to detect neighbouring
-regions before clipping to the anatomy paths. It can miss a narrow feature
-between probes. Start here if improving boundary handling. Test by panning
-across a boundary at fixed scale and comparing the overlapping pixels.
+The body plate uses ordered paths for both picking and drawing. The
+viewport fits in a disc. A reverse scan of the paths finds the tissues
+that can intersect that disc and stops when a layer covers it. The
+“a tissue tip” browser test compares overlapping pixels after a pan
+past the pancreas, an artery fork and the quadriceps. The heart, lung
+and kidney still have their own internal geometry.
 
 For further performance work, start with [cellulose](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cellulose).
 Skipping covered layers helped redraws, but the 90th percentile frame still took 33 ms in software Chrome with preview reuse. The last pass improved continuous
