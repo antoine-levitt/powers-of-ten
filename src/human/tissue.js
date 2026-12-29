@@ -41,7 +41,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
   use('gut','smallIntestine intestinalVillus');
   use('gastric','stomach gastricPit');
   use('crypt','colon colonLining');
-  use('T44','thyroid thyroidFollicles colloid');
+  use('follicles','thyroid thyroidFollicles colloid');
   use('CLR','gallbladder bile');
   use('blood','spleen splenicPulp');
   use('water','whitePulp splenicCell');
@@ -80,10 +80,10 @@ function tissueSamples(matter,muscle,blood,marrow) {
     URE:['Urea in water','Water carries dissolved urea out of the body in urine.'],
     GLU:['Glutamate in water','A nerve ending can release glutamate into the gap between cells.']
   };
-  const names={cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
+  const names={follicles:'Thyroid follicles',cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
     gut:'Intestinal lining',gastric:'Gastric glands',crypt:'Colonic crypts',nerve:'Nerve fibres',duct:'Ducts',smooth:'Smooth muscle',bone:'Mineralised fibres',
     fibres:'Collagen fibres',cells:'Tissue cells',muscle:'Skeletal muscle'};
-  const refs={T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',gas:'alveolus',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
+  const refs={follicles:'thyroidFollicles',T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',gas:'alveolus',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
     lipid:'cellBilayer',dna:'lymphChromatin',URE:'urea',GLU:'synapse',water:'water'};
   const generic='The positions of the cells and molecules are illustrative. Fine speckles help you follow a point as you zoom. The atomic view repeats a small sample.';
   function sample(host,key) {

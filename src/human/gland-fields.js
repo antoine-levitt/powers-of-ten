@@ -1,11 +1,12 @@
 // Representative cuts in µm. In the islet section, the acini and
 // their nuclei stay in place as their finer contents come into view.
-const glandPitch={hepatic:24,acini:74.8,gut:32,gastric:72,crypt:64};
+const glandPitch={follicles:186,hepatic:24,acini:74.8,gut:32,gastric:72,crypt:64};
 function glandShapes(k,x,y,w,h,add) {
   const pitch=glandPitch[k];
-  const step=pitch*.875,acinus=k==='acini',reach=acinus?.57:.5;
+  const step=pitch*.875,acinus=k==='acini',reach=acinus || k==='follicles'?.57:.5;
   const ink='#653450',wine='#9d4656',light='#ffdea2',ivory='#fff1ca';
-  add('water',k==='gut'?ivory:k==='hepatic'?'#ad4851':'#c96e6c');
+  if(k==='follicles') add('collagen','#ad5860');
+  else add('water',k==='gut'?ivory:k==='hepatic'?'#ad4851':'#c96e6c');
   for(let j=Math.ceil((y-h)/step-reach);j<=(y+h)/step+reach;j++) {
     const shift=k==='gut'?0:(j&1)*.5;
     for(let i=Math.ceil((x-w)/pitch-shift-.5);i<=(x+w)/pitch-shift+.5;i++) {
@@ -15,7 +16,30 @@ function glandShapes(k,x,y,w,h,add) {
         add('dna','#a75b78',x,y,a*.8,b*.8,false,t);
         add('dna','#572e4b',x-.15*a,y-.13*b,.23*a,.22*b);
       }
-      if(k==='hepatic') {
+      if(k==='follicles') {
+        // The bookmarked follicle has a nucleus 72 µm to its right.
+        // Leave enough room between neighbours for connective tissue.
+        const fixed=!(i&7) && !(j&7);
+        const cx=u+(fixed?0:(seed&15)-7.5),cy=v+(fixed?0:(seed>>4&15)-7.5);
+        const r=fixed?80:60+(seed>>8&31)*.65;
+        const ring=r-8,n=Math.round(2*Math.PI*ring/12);
+        add('collagen','#ffd3a0',cx,cy,r+2,r+2);
+        add('lipid',ink,cx,cy,r,r);
+        for(let l=0;l<n;l++) {
+          const t=2*Math.PI*l/n,cs=Math.cos(t),sn=Math.sin(t);
+          const a=cx+ring*cs,b=cy+ring*sn;
+          if(Math.abs(a)>w+10 || Math.abs(b)>h+10) continue;
+          add('water',l%2?'#ee9780':'#ffb88d',a,b,7.6,6.1,false,t);
+          nucleus(a,b,3.8,3.3,t);
+          add('lipid',wine,a-5*cs,b-5*sn,.65,1.35,false,t);
+        }
+        add('lipid',wine,cx,cy,r-14,r-14);
+        add('T44',seed&256?'#f7b478':'#ffcb8b',cx,cy,r-15,r-15);
+        for(let l=0;l<60;l++) {
+          const t=l*2.4+seed%17,d=(r-17)*Math.sqrt((l+.5)/60);
+          add('T44',l%3?'#ffe1a6':'#e99a69',cx+d*Math.cos(t),cy+d*Math.sin(t),1.2,.8,false,t);
+        }
+      } else if(k==='hepatic') {
         add('lipid',wine,u,v,11.9,10.4);
         add('water',seed&8?'#ef9b73':'#e7866d',u,v,11.6,10.1);
         // Follow a cluster of glycogen granules to its sugar units.

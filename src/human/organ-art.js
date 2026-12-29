@@ -40,24 +40,6 @@ function organArt(art,g) {
       line(x-4,-105,x-4,105,'#d7f0cc',1.7);
       for(let j=-16;j<=16;j++) line(x-1,j*7,x+4,j*7+2,'#549ea4',1);
     }
-  } else if(art==='follicles' || art==='follicle') {
-    base('#b76970');zone('cells',0,0,150);
-    const single=art==='follicle';
-    for(let j=single?0:-3;j<=(single?0:3);j++) for(let i=single?0:-3;i<=(single?0:3);i++) {
-      const x=49*i+(j&1)*24.5,y=43*j,r=single?95:i||j?18+6*rand():22;
-      const n=Math.round(2*tau*r/(single?17:4));
-      disc(x,y,r,'#6c364d');zone('water',x,y,r);
-      for(let k=0;k<n;k++) {
-        const a=tau*k/n,u=x+.88*r*Math.cos(a),v=y+.88*r*Math.sin(a);
-        oval(u,v,.107*r,3.1*r/n,k%2?'#e59288':'#f3b49b',a);
-        disc(u,v,.058*r,'#653856');zone('dna',u,v,.058*r);
-      }
-      disc(x,y,.79*r,'#f0ab90');zone('T44',x,y,.79*r);
-      for(let k=0;k<65;k++) {
-        const a=tau*rand(),d=.74*r*Math.sqrt(rand());
-        disc(x+d*Math.cos(a),y+d*Math.sin(a),.018*r,k%2?'#ffdab3':'#d7837f');
-      }
-    }
   } else if(art==='bile') {
     base('#9c424c');zone('smooth',0,0,150);
     for(const [r,col,key] of [[94,'#e99168','cells'],[85,'#f6c486','cells'],[81,'#7f963c','CLR']]) {

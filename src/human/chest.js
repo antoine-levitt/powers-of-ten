@@ -63,7 +63,9 @@ function chestSample() {
     }
     const alpha=1-refinement(p.site.span,limit*.5,limit*1.5);
     if(!alpha) return;
-    const q={x:p.xMM*p.body.scale*.001,y:p.yMM*p.body.scale*.001};
+    // Continue the same follicles across the edge of the named section.
+    const origin=key==='thyroid' ? anatomySections.topics.get('thyroidFollicles') : {x:0,y:0};
+    const q={x:(p.xMM-origin.x)*p.body.scale*.001,y:(p.yMM-origin.y)*p.body.scale*.001};
     const lumen=(key==='armArtery' || key==='armVein') && body.lumen(key,p.xMM,p.yMM);
     return {host,q,alpha,material:lumen?'blood':undefined};
   }

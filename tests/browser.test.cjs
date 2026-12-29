@@ -3943,6 +3943,16 @@ test('off-centre tissue in every section and anatomy route resolves nearby atoms
       const lumen=block.inspect({...q,site:block.frame(22e-6,site)},60e-9);
       if(!['redCell','plasma'].includes(lumen.topic)) throw Error('Missed arm blood '+[x,lumen.topic]);
     }
+    // The same thyroid section continues past the 380 µm window.
+    // Probe the bookmarked follicle and one full repeat away.
+    for(const x of [0,8*186]) for(const [dx,expected] of [
+      [55,'thyroxine'],[65.5,'cellBilayer'],[72,'lymphChromatin'],[77,'water'],[90,'collagenFibril']
+    ]) {
+      const q=onPicnic(-11+(x+dx)/1000,-628);
+      const hit=block.inspect({...q,site:block.frame(4e-9,site)},12e-12);
+      if(hit.topic!==expected) throw Error('Wrong follicle material '+[x,dx,expected,hit.topic]);
+      if(x) check('thyroid/'+dx,{...q,site},240e-6);
+    }
     // Points in the original drawing units. Check both sides of
     // boundaries independently of the molecular density test.
     for(const [name,x,y,expected] of [

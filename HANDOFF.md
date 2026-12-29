@@ -46,6 +46,11 @@ people, anatomy and zoom performance. See the [biology review](docs/anatomy-revi
   or the [beta-cell nucleus](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000008,-2.11599712,-6.35299982/block,-5651614.548672442,858424.8644153004).
   Within a section, `zone`, `boundary` and `segment` attach materials to drawn
   features. Unspecified areas open into [representative tissue](src/human/tissue.js).
+  The [thyroid follicles](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroidFollicles)
+  continue across the gland. Try a [lining cell outside the original section](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000034,-2.10944,-6.678/block,-5651614.548672442,858424.8644153004).
+  Its purple nucleus leads to DNA. Pan towards the golden centre for
+  thyroxine or between follicles for collagen. The field repeats every
+  eight rows and columns and omits the capillaries.
   Several organs still share the same illustrative cells. The atomic
   views repeat small projections. Water fills gaps between haemoglobin
   molecules and between filaments. Thick filaments use a myosin sample.

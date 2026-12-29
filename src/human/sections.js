@@ -97,8 +97,8 @@ const anatomySections=(()=>{
       'We isolate a lymphocyte from the cluster and follow its DNA.'],...lymphocyte.slice(1)]);
   route('thyroid',-11,-628,'T44',[
     [380,'thyroidFollicles','Thyroid follicles','follicles','A ring of cells surrounds a store of protein called colloid in each follicle.',
-      'The cells make thyroglobulin. Iodine attaches to parts of this protein in the colloid.'],
-    [86,'colloid','Thyroid colloid','follicle','The follicle stores thyroid hormones as part of thyroglobulin.',
+      'Zoom into a purple nucleus for DNA, or into the golden centre for thyroxine. The cells make thyroglobulin. Iodine attaches to parts of this protein in the colloid.'],
+    [86,'colloid','Thyroid colloid','follicles','The follicle stores thyroid hormones as part of thyroglobulin.',
       'The lining cells take up the protein and break it down to release hormones into the blood.'],
     [.002,'thyroxine','Thyroxine','ligand','Each molecule of thyroxine contains four iodine atoms, shown in purple. This gives the hormone its other name, T4.',
       'We isolate a molecule in water to show its structure. The spacing does not represent a concentration in the gland.']]);
@@ -319,6 +319,9 @@ function bodySections(scenes,muscle,blood,matter) {
       }
       for(let j=route.levels.length-1;j>=0;j--) {
         const level=route.levels[j];
+        // The colloid view also frames the lining. Only the interior
+        // belongs to the store of protein.
+        if(level.key==='colloid' && q.d>=65) continue;
         if(span<=(context?level.radius*4:level.show) && q.d<level.radius) return {level,q,route};
       }
     }
@@ -335,7 +338,8 @@ function bodySections(scenes,muscle,blood,matter) {
       return context ? blood.context(q,p.site.span,host) : blood.inspect(q,px,host);
     if(level!==route.levels.at(-1)) {
       if(detail(p.site.span*1e6,level.radius)<.5) return host;
-      return tissue.inspect(host,q,px,context,level.radius,p.site.span,region(level,q));
+      const material=level.art==='follicles' ? 'follicles' : region(level,q);
+      return tissue.inspect(host,q,px,context,level.radius,p.site.span,material);
     }
     if(route.material==='striated')
       return p.site.span<20e-6 ? muscle.skeletal(q,p.site.span,px,context) : host;
@@ -429,6 +433,8 @@ function bodySections(scenes,muscle,blood,matter) {
       for(const level of route.levels) {
         const {show,radius}=level;
         if(span>=show*1.25 || q.d>radius+reach) break;
+        // Colloid and its surrounding cells share one continuous drawing.
+        if(level.key==='colloid') continue;
         windows.push({level,route,q,full:q.d+reach<radius && span<=show*.8});
       }
     }
@@ -447,6 +453,7 @@ function bodySections(scenes,muscle,blood,matter) {
       if(!full) {c.beginPath();c.arc(0,0,100,0,tau);c.clip();}
       c.globalAlpha=1-refinement(span,show*.8,show*1.25);
       if(route.field) route.field.paint(c,q,px,dpr);
+      else if(art==='follicles') tissue.paint(c,level.host,q,px,dpr,c.globalAlpha,radius,art);
       else if(art==='blood') {
         c.fillStyle='#7f2138';c.fillRect(-101,-101,202,202);
         if(px<4e-6) blood.paint(c,q,px,dpr);
@@ -477,7 +484,7 @@ function bodySections(scenes,muscle,blood,matter) {
         }
         if(inner && material==='striated') muscle.paintSkeletal(c,q,px,dpr);
       }
-      if(!full && !route.field && !alpha && radius*k<2000) {
+      if(!full && !route.field && !alpha && radius*k<2000 && !(art==='follicles' && span<1500)) {
         c.beginPath();c.arc(0,0,100,0,tau);c.lineWidth=2;c.strokeStyle='#572d43';c.stroke();
       }
       c.restore();
@@ -492,6 +499,7 @@ function sectionGuide(add) {
   const sources=[
     ['toothSection enamel enamelCrystal','Enamel structure','https://pmc.ncbi.nlm.nih.gov/articles/PMC2885799/'],
     ['thyroidFollicles colloid thyroxine','Thyroid follicles','https://www.ncbi.nlm.nih.gov/books/NBK551659/'],
+    ['thyroidFollicles colloid','Thyroid histology · Duke','https://histology.oit.duke.edu/NormalBody/Endocrine/Endocrine_2024.html'],
     ['bile cholesterol','Bile composition','https://www.ncbi.nlm.nih.gov/books/NBK279386/'],
     ['splenicPulp whitePulp splenicCell','Spleen','https://www.ncbi.nlm.nih.gov/books/NBK537307/'],
     ['clavicleWall humerusWall ulnaWall radiusWall hipTrabeculae fibulaWall metatarsal bonePlatelet boneLamella apatite tibiaWall osteocyte','Bone mineral','https://pmc.ncbi.nlm.nih.gov/articles/PMC11469168/'],
@@ -512,8 +520,7 @@ function sectionGuide(add) {
   ];
   for(const s of anatomySections.topics.values()) {
     const links=[],id=structures[s.material];
-    const ref=sources.find(([keys])=>keys.split(' ').includes(s.key));
-    if(ref) links.push(ref.slice(1));
+    for(const [keys,title,url] of sources) if(keys.split(' ').includes(s.key)) links.push([title,url]);
     if(s.key==='thyroxine') links.push(['Iodine · RSC','https://periodic-table.rsc.org/element/53/Iodine']);
     if(id) links.push(['Molecular example · PDB '+id,'https://www.rcsb.org/structure/'+id]);
     if(['URE','GLU','ATP','GLC','TGL','T44','CLR'].includes(s.material))
