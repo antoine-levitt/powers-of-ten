@@ -3,7 +3,7 @@
 const anatomyViews=[
   ['anatomy','Human anatomy',-25,-18,1.14,'person organ systems human body'],
   ['brain','Brain',-67,-808,.25,'nervous system cerebral cortex'],
-  ['eye','Eye',-86,-734,.088,'visual system sight retina'],
+  ['eye','Eye',-70,-734,.088,'visual system sight retina'],
   ['ear','Ear',46,-736,.078,'hearing inner ear'],
   ['incisor','Front tooth',-40,-689,.053,'incisor enamel dentine mouth teeth'],
   ['thyroid','Thyroid gland',-11,-628,.094,'hormones iodine neck'],
@@ -114,14 +114,19 @@ function anatomyPlate() {
   line('clavicle','M-58 -594 Q-121 -625 -184 -592 M-12 -594 Q57 -626 134 -596','#9b9479',12);
   line('clavicle','M-58 -594 Q-121 -625 -184 -592 M-12 -594 Q57 -626 134 -596',ivory,8);
   // Head, two cerebral hemispheres and suggested surface folds.
-  add('anatomy','M-117 -745 Q-138 -861 -47 -871 Q61 -881 48 -741 Q39 -704 0 -675 Q-41 -646 -93 -700Z','#ebdfc8',edge);
-  mark('M-38 -735 q-1 10 -7 21 q4 4 11 2','#a67560',2);
-  mark('M-61 -692 Q-40 -683 -18 -692','#b57365',5);
-  add('incisor','M-59 -692 Q-40 -689 -20 -692 Q-39 -674 -59 -692Z','#7e4145',ink,1);
-  for(let j=-2;j<=2;j++) {
-    const x=-40+j*7,y=-692-.42*j*j;
-    add('incisor',`M${x-3.5} ${y} q3 -1 7 0 v6 q-3 1 -7 0Z`,ivory,'#bc8967',.5);
+  add('anatomy','M-117 -745 Q-138 -861 -47 -871 Q61 -881 48 -741 C43 -716 30 -691 16 -680 L-14 -660 Q-22 -655 -37 -655 Q-52 -655 -60 -660 L-90 -680 C-104 -691 -114 -716 -117 -745Z','#ebdfc8',edge);
+  add(null,'M-40 -740 Q-41 -722 -49 -714 Q-55 -708 -44 -708 L-37 -705 L-30 -708 Q-20 -709 -27 -714 Q-30 -715 -32 -719 Q-32 -712 -41 -712Z','#d4b69c');
+  mark('M-51 -714 Q-54 -708 -48 -708 M-46 -709 Q-42 -709 -40 -707 Q-37 -705 -34 -707 Q-31 -709 -28 -709 M-26 -708 Q-20 -708 -23 -714','#a67560',1.3);
+  // Parted lips leave the cutting edges of the incisors visible.
+  add('anatomy','M-62 -689 Q-51 -692 -43 -695 L-37 -694 L-31 -695 Q-23 -692 -12 -689 Q-25 -678 -37 -679 Q-50 -678 -62 -689Z','#c88376');
+  add('incisor','M-60 -689 Q-37 -693 -14 -689 Q-37 -681 -60 -689Z','#753e41');
+  for(const side of [-1,1]) {
+    const x=-37;
+    add('incisor',`M${x} -691 h${8*side} v4.5 q${-4*side} 1 ${-8*side} 0Z`,ivory,'#bc8967',.5);
+    add('incisor',`M${x+8*side} -691 l${6*side} .7 v2.4 l${-6*side} 1Z`,ivory,'#bc8967',.5);
   }
+  mark('M-61 -689 Q-37 -693 -13 -689','#944d50',1.4);
+  mark('M-46 -675 Q-37 -673 -28 -675','#d0ad93',1.6);
   for(const s of [-1,1]) {
     const d='M-38 -764 C-55 -753 -89 -761 -104 -776 Q-121 -786 -110 -808 Q-112 -839 -84 -843 Q-70 -866 -49 -857 C-29 -856 -43 -796 -38 -764Z';
     const base=layers.length;
@@ -133,11 +138,14 @@ function anatomyPlate() {
     }
   }
   for(const side of [-1,1]) {
-    const x=-37+49*side;
-    mark(`M${x-15} -747 q13 -6 28 -1`,'#855345',2.8);
-    add('eye',`M${x-15} -734 q14 -14 30 0 q-15 13 -30 0Z`,'#fffae6',ink,1.3);
+    const x=-37+33*side;
+    add(null,`M${x-21*side} -748 q${26*side} -7 ${43*side} 3 q${-16*side} -6 ${-40*side} 0Z`,'#81584a');
+    mark(`M${x-13*side} -738 q${13*side} -10 ${29*side} -1`,'#c29b80',1.2);
+    const lid=`M${x-15*side} -733 q${13*side} -12 ${30*side} -2`;
+    add('eye',lid+` q${-12*side} 9 ${-30*side} 2Z`,'#fff9e9','#ac7664',1);
     const dot=(u,v,col,r)=>mark(`M${x+u} ${-734+v} h.01`,col,r);
-    dot(0,0,'#2a494e',12);dot(0,0,'#518787',10);dot(0,0,'#282535',6);dot(-2,-2,'white',2.6);
+    dot(0,-.7,'#344442',10);dot(0,-.7,'#577875',8);dot(0,-.7,'#282535',5);dot(-1.6,-2,'white',1.6);
+    mark(lid,'#533738',1.8);
     add('ear',`M${-37+77*side} -750 c${26*side} -16 ${26*side} 33 ${3*side} 31 q${-5*side} -2 ${-3*side} -31Z`,'#edb992',ink,2);
     mark(`M${-37+84*side} -726 q${11*side} -14 ${side} -17 q${-4*side} -1 ${-3*side} 5`,'#9f5552',2);
   }
