@@ -19,6 +19,9 @@ function wander(topic,pixel,seed) {
   return steps;
 }
 const routes={
+  heartWalk:wander('myocardium',2e-6,256),
+  lungWalk:wander('capillary',4e-7,313),
+  kidneyWalk:wander('glomerulus',9e-7,804),
   skin:['handBack',.00021,.000013,1e-6,1.3e-7,1e-8,6e-10,7e-11,1e-11,1e-12],
   hair:['hair',2e-6,5e-7,1.3e-7,1e-8,6e-10,7e-11,1e-11,1e-12],
   nail:['fingernail',4e-5,1.6e-6,2.4e-7,1.5e-8,2e-10,3e-11,1e-12],

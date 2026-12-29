@@ -4155,7 +4155,7 @@ test('a tissue tip entering between corners stays in place during a pan',
   }
 });
 
-test('chest boundaries keep both materials in view when the centre changes sides',
+test('organ boundaries keep both materials in view when the centre changes sides',
   {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -4183,6 +4183,24 @@ test('chest boundaries keep both materials in view when the centre changes sides
         if(heart.at(u,y,site.span)!==key || heart.at(u,y,site.span,.145)!==null)
           throw Error('Wrong heart coverage at '+[u,y,key]);
       }
+      compare(x,y);
+    }
+    const scenes=Object.fromEntries(chestViews.map(([topic])=>[topic,{topic}]));
+    const kidney=kidneySection(scenes);
+    for(const side of [-1,1]) {
+      const centre=side===1?93:-150,yMM=side===1?-270:-258;
+      const at=(x,y)=>({xMM:centre+side*x,yMM:yMM+y,site,body});
+      for(const [x,y,layer] of [[24.5,.25,'renalCortex'],[10.5,0,'renalPelvis']]) {
+        const layers=kidney.visible(at(x,y),.145);
+        if(!layers.has(scenes[layer]) || !layers.has(scenes.renalPyramid))
+          throw Error('Missing renal boundary '+[side,layer]);
+        compare(centre+side*x,yMM+y);
+      }
+      // A tubule from the next staggered row protrudes into this row.
+      if(kidney.at(at(25.214,.1345)).host.topic!=='renalTubule')
+        throw Error('Lost tubule across a row boundary');
+    }
+    function compare(x,y) {
       const a=frame(x-.04,y),b=frame(x+.04,y);
       let changed=0;
       for(let j=0;j<h;j++) for(let i=0;i<w-shift;i++) {

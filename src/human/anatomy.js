@@ -264,14 +264,7 @@ function anatomyPlate() {
       }
       if(stroke && !(fields && fill)) {c.strokeStyle=stroke;c.lineWidth=width;c.stroke(path);}
       if(cut && section) section(cut.k,cut.outline);
-      const pattern=fields?.get(layer.region);
-      if(!pattern) continue;
-      const m=c.getTransform(),device=new Path2D();
-      device.addPath(path,m);
-      c.save();c.resetTransform();
-      if(fill) {c.fillStyle=pattern;c.fill(device);}
-      else {c.strokeStyle=pattern;c.lineWidth=layer.extent*m.a;c.stroke(device);}
-      c.restore();
+      if(fields) paintField(c,path,fields.get(layer.region),layer.extent);
     }
   }
   return {at,visibleRegions,paint};

@@ -19,3 +19,18 @@ function sectionProbe() {
     return 0;
   };
 }
+
+// Tissue patterns are sampled in device pixels. Transform the outline
+// instead of the pattern, including when a section is reflected.
+function paintField(c,path,pattern,width=0) {
+  if(!pattern) return;
+  const m=c.getTransform(),device=new Path2D();
+  device.addPath(path,m);
+  c.save();c.resetTransform();
+  if(width) {
+    c.strokeStyle=pattern;c.lineWidth=width*Math.hypot(m.a,m.b);c.stroke(device);
+  } else {
+    c.fillStyle=pattern;c.fill(device);
+  }
+  c.restore();
+}
