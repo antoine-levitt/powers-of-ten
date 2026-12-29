@@ -4,6 +4,20 @@ The unit of progress is a route through one example. A drop of blood
 inside a bone does not account for the bone itself. A side branch
 deserves a separate entry if it leads to a different material.
 
+## Panning away from a bookmark
+
+The named route follows one selected point. In a section, a dark nucleus
+can lead to DNA and a neighbouring storage granule to insulin. Where the
+drawing has no such detail, a view marked “sample” illustrates one
+constituent. For instance, the sample can show water in cytoplasm. The
+same small field of cells serves several organs. It cannot tell us the
+type or position of a real cell at that point.
+
+A protein view repeats a small projected fragment. The arrangement
+does not give the shape of the whole protein. Likewise, the spacing
+between solute molecules does not give a concentration. The apatite
+view is different. Its repeat is part of the crystal model.
+
 ## Changes to the plan
 
 * **Blood and heart.** The coronary artery supplies the heart wall. It is not a chamber. Separate it from the route through a ventricular cavity. The heart has four valves, each with several leaflets or cusps. Use one mitral leaflet as a connective tissue example. Show a nucleated white cell and a platelet fragment in separate fields of blood. Do not put nuclear DNA inside a mature human red cell or platelet. [Blood cells](https://www.ncbi.nlm.nih.gov/books/NBK2263/) · [Valve tissue](https://pmc.ncbi.nlm.nih.gov/articles/PMC6496809/)

@@ -2,6 +2,7 @@
 // shading and picking are shared between the different compartments.
 const chemistry=(()=>{
   const palette={
+    H:['Hydrogen','#edf4ed','#598aa1'],
     Ca:['Calcium ion','#a284de','#50326e'],
     C:['Carbon','#748d99','#142639'],N:['Nitrogen','#5298eb','#1e3171'],
     O:['Oxygen','#f15b42','#821728'],P:['Phosphorus','#ff933d','#922c00'],

@@ -27,7 +27,7 @@ footer{padding-top:1rem;border-top:1px solid #aeb8b5;font-size:.9rem}
 <a id="atlas" href="../#leaf/locate-anatomy">Powers of Ten · Open the body</a>
 <h1>Human anatomy</h1>
 <p>Open a route and press <kbd>+</kbd> to keep the centre fixed. Each circle is a section through a selected example. A section can expose a deeper layer or turn a specimen to show a cross section.</p>
-<p>The progress count covers one path to atoms per example. Other points can stop earlier. The views use idealised tissue and selected molecular structures, often shared between organs.</p>
+<p>You can also pan. Try the dark nucleus of a beta cell or the pale centre of a nerve fibre. A view marked “sample” shows one possible tissue or material at that scale. If you land between atoms, pan to one of them to continue.</p>
 <p><a href="https://github.com/antoine-levitt/powers-of-ten/blob/main/docs/anatomy-review.md">Biology review and sources</a> · <a href="https://github.com/antoine-levitt/powers-of-ten/blob/main/docs/references.md">Model notes</a></p>
 <nav aria-label="Anatomy routes"></nav>
 <main></main>
@@ -48,8 +48,8 @@ const systems=[
   ['atoms','Coronary artery','coronary','Blood supplying the muscle wall → red cell → iron.'],
   ['atoms','Heart muscle','myocardium','Muscle cell → myofibril → sarcomere → thin filament → actin.'],
   ['atoms','Heart capillary','cardiacCapillary','Between muscle cells → red cell → iron.'],
-  ['atoms','Myosin head','myosinHead','Motor projecting from a thick filament → ATP in the binding pocket.'],
-  ['atoms','Heart valve','mitral','Mitral leaflet → connective tissue → collagen fibril → model peptide.']]],
+  ['atoms','Myosin head','myosinHead','ATP in the binding pocket. Elsewhere in the thick filament → myosin.'],
+  ['atoms','Heart valve','mitral','Valve leaflet → connective tissue → collagen. Try any of the four valves.']]],
  ['Arm',[
   ['atoms','Arm artery','armArtery','Artery wall → smooth muscle cell → actin.'],
   ['atoms','Inside the artery','armBlood','Lumen → red cell → haemoglobin → iron.'],
@@ -88,7 +88,7 @@ const systems=[
   ['atoms','Quadriceps','quadriceps','Fascicle → skeletal muscle fibre → myofibril → sarcomere → actin.'],
   ['atoms','Knee','knee','Back of the kneecap → cartilage → collagen → model peptide.'],
   ['atoms','Quadriceps tendon','quadricepsTendon','Tendon above the kneecap → collagen bundle → fibril.'],
-  ['atoms','Spongy bone','spongyBone','Near the knee → trabecula → mineral platelet → calcium ion.'],
+  ['atoms','Spongy bone','spongyBone','Strut → mineral and collagen. Between struts → marrow.'],
   ['atoms','Tibia','tibia','Shaft wall → mineralised layer → apatite → calcium ion.']]]
 ]],
 ['Brain, spinal cord and senses',[

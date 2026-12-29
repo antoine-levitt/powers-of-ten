@@ -202,7 +202,7 @@ const anatomySections=(()=>{
       'Cells in its wall move salts into the fluid. Water follows. A duct carries the sweat to a pore at the surface.'],membrane],390,455);
   route('plasma',1,-449,'GLC',[
     [.014,'bloodGlucose','Glucose in plasma','solute','Glucose circulates dissolved in the water of plasma. Cells can take it up and use it as fuel.',
-      'We isolate one glucose molecule. The dots around it indicate water, without specifying the concentration.']],-4,84);
+      'The spacing of the glucose molecules in water is illustrative.']],-4,84);
   route('knee',-137,312,'collagen',[
     [4500,'quadricepsTendon','Quadriceps tendon','tendon','A tendon carries the pull of the thigh muscles to the kneecap.',
       'Strong bundles run along the direction of pull. The band below the kneecap continues to the tibia.'],fibres,collagen]);
@@ -231,10 +231,15 @@ const sectionViews=Array.from(anatomySections.topics.values(),s=>
 
 // A specimen is a labelled circular window, not a texture stretched over
 // the organ. Reveal each smaller window at its actual position and size.
-function bodySections(scenes,muscle,blood) {
+function bodySections(scenes,muscle,blood,matter) {
   const {routes}=anatomySections;
-  const matter=anatomyMatter(),tau=2*Math.PI;
+  const tau=2*Math.PI;
   const roots=new Map();
+  let marrow;
+  // Some final windows are composites too. The surrounding membrane,
+  // solvent or protein remains selectable beside the named molecule.
+  const backgroundMaterial={motor:'myosin',channel:'lipid',pump:'lipid',opsin:'lipid',
+    granule:'water',tubule:'water'};
   for(const spec of routes) {
     // Shared tissues inherit the trail of the organ being visited.
     let parent=scenes[spec.root];
@@ -243,8 +248,8 @@ function bodySections(scenes,muscle,blood) {
       parent=host;
       return {...level,host};
     });
-    const route={...spec,levels,bulk:['lipid','apatite'].includes(spec.material)};
-    if(route.root==='marrow') route.field=marrowField(levels,matter);
+    const route={...spec,levels};
+    if(route.root==='marrow') route.field=marrow=marrowField(levels,matter);
     const x=Math.floor(route.x/40),y=Math.floor(route.y/40);
     for(let i=x-1;i<=x+1;i++) for(let j=y-1;j<=y+1;j++) {
       const cell=i*100+j;
@@ -252,6 +257,7 @@ function bodySections(scenes,muscle,blood) {
       roots.get(cell).push(route);
     }
   }
+  const tissue=tissueSamples(matter,muscle,blood,marrow);
   for(const list of roots.values()) list.sort((a,b)=>a.levels[0].radius-b.levels[0].radius);
   function nearby(p) {
     return roots.get(Math.floor(p.xMM/40)*100+Math.floor(p.yMM/40))??[];
@@ -277,6 +283,9 @@ function bodySections(scenes,muscle,blood) {
       }
     }
   }
+  // At the annotated scale keep the section intact. An unresolved
+  // patch can then open into a representative sample of that tissue.
+  const detail=(span,radius)=>1-refinement(span,radius*.32,radius*.78);
   function inspect(p,px,context) {
     const sample=locate(p,p.site.span*1e6,context);
     if(!sample) return;
@@ -284,29 +293,64 @@ function bodySections(scenes,muscle,blood) {
     if(route.field) return route.field.inspect(sample,px,context);
     if(route.material==='blood')
       return context ? blood.context(q,p.site.span,host) : blood.inspect(q,px,host);
-    if(route.material==='striated' && p.site.span<20e-6)
-      return muscle.skeletal(q,p.site.span,px,context);
-    if(context || px>9e-12 || level!==route.levels.at(-1)) return host;
+    if(level!==route.levels.at(-1)) {
+      if(detail(p.site.span*1e6,level.radius)<.5) return host;
+      return tissue.inspect(host,q,px,context,level.radius,p.site.span,region(level,q));
+    }
+    if(route.material==='striated')
+      return p.site.span<20e-6 ? muscle.skeletal(q,p.site.span,px,context) : host;
+    if(backgroundMaterial[level.art] && px<1e-9/30 && (!context || p.site.span<level.radius*1e-6)) {
+      const key=region(level,q)??backgroundMaterial[level.art];
+      if(key!==route.material) return tissue.inspect(host,q,px,context,level.radius,p.site.span,key);
+    }
+    if(context || px>9e-12) return host;
     return matter.inspect(route.material,q,host);
   }
-  function minSpan(p) {
-    const sample=locate(p,0);
-    if(!sample) return;
-    const {level,q,route}=sample;
-    if(route.field) return 0;
-    if(level!==route.levels.at(-1)) return level.radius*.45e-6;
-    if(route.bulk || route.material==='blood') return 0;
-    if(route.material==='striated') return muscle.skeletalStop(q);
-    return q.d<.002 ? 0 : Math.min(level.radius*.3e-6,5e-9);
+  // Run the same seeded drawing once to record material boundaries in
+  // section coordinates. Use vector paths so zoom and device resolution
+  // cannot move a nucleus, lumen or granule.
+  const masks=new Map(),pen=document.createElement('canvas').getContext('2d');
+  pen.canvas.width=pen.canvas.height=1;
+  function regions(level) {
+    if(!masks.has(level.art)) {
+      const paths=[];
+      pen.save();illustration(pen,level.art,paths);pen.restore();
+      masks.set(level.art,paths);
+    }
+    return masks.get(level.art);
   }
-  function illustration(c,art) {
+  function region(level,q) {
+    const k=1e8/level.radius,x=q.x*k,y=q.y*k;
+    return regions(level).findLast(p=>Math.abs(p.x-x)<=p.r && Math.abs(p.y-y)<=p.r &&
+      pen.isPointInPath(p.path,x,y))?.key;
+  }
+  function illustration(c,art,paths) {
+    function zone(key,x,y,a,b=a,angle=0,rect=false) {
+      if(!paths) return;
+      const m=c.getTransform().translate(x,y).rotate(angle*180/Math.PI);
+      const path=new Path2D(),shape=new Path2D();
+      if(rect) shape.rect(-a,-b,2*a,2*b);
+      else shape.ellipse(0,0,a,b,0,0,tau);
+      path.addPath(shape,m);
+      paths.push({key,path,x:m.e,y:m.f,r:Math.hypot(a,b)*Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d))});
+    }
+
     const oval=(x,y,r,s,col,a=0)=>{
       c.beginPath();c.ellipse(x,y,r,s,a,0,tau);c.fillStyle=col;c.fill();
     };
     const stroke=(path,col,w)=>{
       c.strokeStyle=col;c.lineWidth=w;c.stroke(new Path2D(path));
     };
-    const g={c,oval,stroke,rand:sampleRandom(74),
+    const g={c,oval,stroke,zone,rand:sampleRandom(74),
+      segment(key,x,y,u,v,w) {
+        if(!paths) return;
+        const length=Math.hypot(u-x,v-y);
+        const m=c.getTransform().translate((x+u)/2,(y+v)/2).rotate(Math.atan2(v-y,u-x)*180/Math.PI);
+        const path=new Path2D(),shape=new Path2D();
+        shape.roundRect(-(length+w)/2,-w/2,length+w,w,w/2);
+        path.addPath(shape,m);
+        paths.push({key,path,x:m.e,y:m.f,r:(length+w)/2});
+      },
       base(col){c.fillStyle=col;c.fillRect(-101,-101,202,202);},
       disc(x,y,r,col){oval(x,y,r,r,col);},
       line(x,y,u,v,col,w){
@@ -347,12 +391,10 @@ function bodySections(scenes,muscle,blood) {
     if(start<0) background();
     for(let i=Math.max(start,0);i<windows.length;i++) {
       const {level,route,q,full,radius=level.radius}=windows[i],{art,show}=level;
-      const inner=(full || route.bulk) && level===route.levels.at(-1);
-      const atomic=inner && route.material!=='striated' && route.material!=='blood' && px<1e-9/30;
-      if(full && atomic && px<=1e-9/95) {
-        matter.paint(c,route.material,q,px,dpr);
-        continue;
-      }
+      const inner=level===route.levels.at(-1),material=route.material;
+      const atomic=inner && material!=='striated' && material!=='blood';
+      const alpha=route.field ? 0 : atomic ? refinement(1e-9/px,Math.min(30,1/radius),Math.min(95,16/radius)) :
+        inner ? 0 : detail(span,radius);
       c.save();c.resetTransform();
       c.translate(w/2-q.x*1e6*k,h/2-q.y*1e6*k);
       c.scale(k*radius/100,k*radius/100);
@@ -362,18 +404,40 @@ function bodySections(scenes,muscle,blood) {
       else if(art==='blood') {
         c.fillStyle='#7f2138';c.fillRect(-101,-101,202,202);
         if(px<4e-6) blood.paint(c,q,px,dpr);
-      } else illustration(c,art);
-      // Preserve the window clip even if the pointer is over an atom
-      // and the opposite corner still shows the surrounding tissue.
-      if(atomic) matter.paint(c,route.material,q,px,dpr);
-      if(!full && !route.field && !atomic) {
+      } else {
+        if(alpha<1) illustration(c,art);
+        if(alpha) {
+          const layer=key=>{
+            if(atomic && key!=='water') matter.paint(c,key,q,px,dpr,alpha);
+            else tissue.paint(c,level.host,q,px,dpr,alpha,radius,key);
+          };
+          layer(atomic ? backgroundMaterial[art]??material : undefined);
+          if(!atomic || backgroundMaterial[art]) {
+            // Combine adjacent masks of the same material. A whole
+            // network of struts or vessels needs only one texture pass.
+            const scale=100/radius;
+            let name,mask;
+            const flush=()=>{
+              if(!mask) return;
+              c.save();c.clip(mask);layer(name);c.restore();
+            };
+            for(const {key,path,x,y,r} of regions(level)) {
+              if(Math.hypot(x-q.x*1e6*scale,y-q.y*1e6*scale)>r+reach*scale) continue;
+              if(key!==name) {flush();name=key;mask=new Path2D();}
+              mask.addPath(path);
+            }
+            flush();
+          }
+        }
+        if(inner && material==='striated') muscle.paintSkeletal(c,q,px,dpr);
+      }
+      if(!full && !route.field && !alpha && radius*k<2000) {
         c.beginPath();c.arc(0,0,100,0,tau);c.lineWidth=2;c.strokeStyle='#572d43';c.stroke();
       }
       c.restore();
-      if(inner && route.material==='striated') muscle.paintSkeletal(c,q,px,dpr);
     }
   }
-  return {inspect,minSpan,paint,locate};
+  return {inspect,paint,locate,tissue};
 }
 
 function sectionGuide(add) {
@@ -403,8 +467,8 @@ function sectionGuide(add) {
     if(id) links.push(['Molecular example · PDB '+id,'https://www.rcsb.org/structure/'+id]);
     if(['URE','GLU','ATP','GLC','TGL'].includes(s.material))
       links.push(['Molecular example · '+s.material,'https://www.rcsb.org/ligand/'+s.material]);
-    const note=s.material==='TGL'?'The cells are illustrative.':'The circle marks an illustrative section. Each closer view follows a selected example near its centre.';
-    const model=id?' The atomic view uses a projected fragment. Hydrogen atoms are omitted.':
+    const note=s.material==='TGL'?'The cells are illustrative.':'The centre follows the named example. Elsewhere we show representative samples. Molecular views repeat small projections.';
+    const model=id?' The fragment omits hydrogen.':
       s.material==='lipid'?' Lipid heads are schematic.':'';
     add(s.key,s.short,s.more,note+model,...links);
   }

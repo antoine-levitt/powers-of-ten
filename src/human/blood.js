@@ -93,6 +93,24 @@ function bloodSample() {
     for(const a of atoms) chemistry.atom(g,a.x,a.y,a.el,0);
     return filteredImage(canvas);
   }
+  // Reserve space around each projected protein atom for the oxygen
+  // and both hydrogens. Index the one source projection in 0.1 nm bins.
+  const occupied=new Set();
+  function solventMask(p,r) {
+    if(!occupied.size) for(const {x,y} of atoms)
+      for(let i=Math.round(10*x)-3;i<=Math.round(10*x)+3;i++)
+        for(let j=Math.round(10*y)-3;j<=Math.round(10*y)+3;j++)
+          if((i-10*x)**2+(j-10*y)**2<9) occupied.add(i*256+j);
+    const around=[];
+    proteins(p,r+.2,d=>around.push({...d,cs:Math.cos(d.a),sn:Math.sin(d.a)}));
+    return (x,y)=>!around.some(d=>{
+      const u=x*1e9-d.x,v=y*1e9-d.y;
+      if(Math.abs(u)>4 || Math.abs(v)>4) return false;
+      const i=Math.round(10*(u*d.cs+v*d.sn+centre.x)),j=Math.round(10*(v*d.cs-u*d.sn+centre.y));
+      return occupied.has(i*256+j);
+    });
+  }
+  const cellWater=terrain.scene('water','Water inside a red cell','Red blood cell','Haemoglobin');
   const field=8*period,proteins=packing(field,6.35,57,38,centre);
   const tile=sampledDrawing(768,(c,n)=>{
     const size=field;
@@ -124,6 +142,10 @@ function bloodSample() {
         break;
       }
     });
+    if(hit===hb && px<water.pickPixel) {
+      const wet=water.inspect(p,5,cellWater,solventMask(q,0));
+      if(wet.offsetAtom) return wet;
+    }
     return hit;
   }
   function context(p,span,host,visit) {
@@ -169,6 +191,8 @@ function bloodSample() {
       if(s<22) tissuePattern(c,tile,field,s,a);
       else {
         const r=Math.hypot(w,h)/(2*s)+.07,alpha=refinement(1e-9/px,32,140);
+        if(px<12e-12)
+          drawWater(c,{pixel:px,min:{x:p.x-w*px/(2*dpr),y:p.y-h*px/(2*dpr)},acceptWater:solventMask(a,r)},dpr);
         proteins(a,r,d=>{
           c.save();c.translate(w/2+(d.x-a.x)*s,h/2+(d.y-a.y)*s);
           c.scale(s,s);c.rotate(d.a);

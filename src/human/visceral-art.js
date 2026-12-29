@@ -1,10 +1,11 @@
 // Sections through epithelia and glands. The pale side of a lining is
 // the lumen. Keep the point being followed on the appropriate surface.
 function visceralArt(art,g) {
-  const {c,disc,oval,stroke,shape,line,base,rand}=g;
+  const {c,disc,oval,stroke,shape,line,base,rand,zone}=g;
   const tau=Math.PI*2,ink='#673247',wine='#993e51',rose='#d77269',pink='#ee9479';
   const peach='#ffbc8f',light='#ffdda5',ivory='#fff1ca',teal='#388b89',deep='#245665';
   function eye(x,y,r,b=r,tilt=0) {
+    zone('dna',x,y,r,b,tilt);
     oval(x,y,r,b,ink,tilt);
     oval(x-.12*r,y-.12*b,.73*r,.69*b,'#995773',tilt);
     disc(x-.15*r,y-.2*b,.31*Math.min(r,b),'#542847');
@@ -23,7 +24,7 @@ function visceralArt(art,g) {
   }
   function mitochondrion(x,y,a) {
     around(x,y,a,()=>{
-      oval(0,0,6,2.4,wine);oval(0,0,5.3,1.8,'#f9ba62');
+      oval(0,0,6,2.4,wine);zone('lipid',0,0,6,2.4);oval(0,0,5.3,1.8,'#f9ba62');
       stroke('M-3 -1.5l.8 2.4 1.4 -1.8 1.5 2.4 1.3 -2.3 1.2 1.8 1.1 -2',wine,.6);
     });
   }
@@ -48,12 +49,14 @@ function visceralArt(art,g) {
           const u=x+i*1.94;
           stroke(`M${u} 6q-1 -5 1 -8t1 -5`,deep,.7);
           oval(u,6,.68,1.4,ink);
+          zone('tubulin',u+.7,-.5,1.1,7,0,true);
         }
       } else {
         for(let i=-17;i<=17;i++) {
           const u=x+i*1.16;
           line(u,top,u,-2.5+.45*Math.sin(i),teal,.86);
           line(u,top,u,5,wine,.45);
+          zone('actin',u,0,.43,2.5,0,true);
         }
         for(let i=0;i<16;i++) mitochondrion(x+rand()*28-12,11+rand()*44,rand()*tau);
       }
@@ -85,6 +88,7 @@ function visceralArt(art,g) {
       base('#abd7c9');
       for(const x of [-24.5,65]) {
         ring(x,0,30,deep,'#c4ead6',10);
+        zone('tubulin',x,0,30);zone('water',x,0,19);
         for(let j=0;j<13;j++) around(x,0,tau*j/13,()=>{
           oval(24.5,0,6,5.65,deep);
           oval(24.5,0,5.2,4.7,j%2?'#e79c50':'#f3bf75');
@@ -95,6 +99,7 @@ function visceralArt(art,g) {
   } else if(art==='barrier') {
     // At 2 µm radius, 20 units represent 400 nm.
     base('#c3e2d6');
+    zone('gas',0,-57,110,45,0,true);zone('water',0,60,110,46,0,true);
     shape('M-110 0 Q0 -3 110 0V110H-110Z','#edb278');
     const seam='M-110 3 Q-45 0 0 3T110 3';
     stroke(seam,ink,21);stroke(seam,pink,19);stroke(seam,wine,6);stroke(seam,light,4);
@@ -110,6 +115,7 @@ function visceralArt(art,g) {
     // Blood below, filtrate above. The feet rest on the basement membrane.
     base(ivory);
     shape('M-110 0H110V110H-110Z','#edaa71');
+    zone('water',0,-78,110,20,0,true);zone('water',0,62,110,42,0,true);
     for(let j=-8;j<=8;j++) {
       const x=14*j;
       line(x-2,15,x+2,15,ink,7);line(x-2,15,x+2,15,rose,5);
@@ -131,10 +137,11 @@ function visceralArt(art,g) {
     for(let j=-3;j<=3;j++) {
       const x=36*j-7;
       line(x,-110,x,110,ink,25);line(x,-110,x,110,ivory,22);
+      zone('URE',x,0,6,110,0,true);
       for(const sign of [-1,1]) for(let i=-15;i<=15;i++) {
         const y=i*7;
         oval(x+sign*9,y,2.8,4,peach);
-        disc(x+sign*10,y,1.25,ink);
+        disc(x+sign*10,y,1.25,ink);zone('dna',x+sign*10,y,1.25);
       }
       line(x+18,-110,x+18,110,pink,6);line(x+18,-110,x+18,110,light,3);
     }
@@ -150,6 +157,8 @@ function visceralArt(art,g) {
     }
     c.fillStyle='#619d91';c.fill(heads[0]);c.fillStyle='#70ac9d';c.fill(heads[1]);
     function protein(x,y,n,r,pore) {
+      zone(art==='channel'?'aquaporin':art==='pump'?'protonPump':'retinal',x,y,r);
+      if(pore) zone('water',x,y,.23*r);
       ring(x,y,r,ink,wine,1.1);
       for(let i=0;i<n;i++) around(x,y,i*tau/n,()=>{
         oval(.58*r,0,r*.39,r*.27,i%2?pink:peach);
@@ -246,11 +255,12 @@ function visceralArt(art,g) {
       eye(0,87,11);
     });
     ring(0,0,66,wine,beta?light:peach,1.9);
+    zone('lipid',0,0,66);zone('water',0,0,64.1);
     if(beta) {
       for(let i=0;i<340;i++) {
         const x=rand()*122-61,y=rand()*122-61;
         if(x*x+y*y>3600 || Math.hypot(x-32,y-2)<29) continue;
-        ring(x,y,2.6,rose,ivory,.4);disc(x,y,1.65,teal);
+        ring(x,y,2.6,rose,ivory,.4);disc(x,y,1.65,teal);zone('insulin',x,y,1.65);
       }
       ring(0,0,2.8,rose,ivory,.4);disc(0,0,1.7,teal);
       eye(32,2,27,25);
@@ -270,6 +280,7 @@ function visceralArt(art,g) {
         for(let j=0;j<9;j++) {
           const x=j?rand()*80-40:0,y=j?rand()*60-36:0;
           if(Math.hypot(x+28,y-18)>23) granules(x,y,7,70,'#865568',.51);
+          if(Math.hypot(x+28,y-18)>23) zone('GLC',x,y,7);
         }
         disc(0,0,.3,ink);
       }
@@ -307,7 +318,7 @@ function visceralArt(art,g) {
           stroke('M0 0Q15 -4 23 0T32 1','#f5a28a',.6);
           for(let t=7;t<31;t+=1.65) disc(t,t*.17-.8,.38,ink);
         });
-        ring(0,0,4,wine,light,1.2);
+        ring(0,0,4,wine,light,1.2);zone('blood',0,0,2.8);
         ring(0,34,2,ink,light,.6);disc(-3.2,32,1.3,wine);disc(3,32,1.2,teal);
       });
     }
@@ -340,13 +351,14 @@ function visceralArt(art,g) {
     for(let j=-6;j<=6;j++) for(let i=-7;i<=7;i++) {
       const x=i*4.7+2.35*(j&1),y=j*4.4;
       if(x*x+y*y*1.3<970) {
-        disc(x,y,2.5,rand()<.7?'#ffc68f':'#e79b78');disc(x-.4,y,1,ink);
+        disc(x,y,2.5,rand()<.7?'#ffc68f':'#e79b78');disc(x-.4,y,1,ink);zone('dna',x-.4,y,1);
       }
     }
     for(const s of [-1,1]) stroke(`M${s*14} -26q${s*11} 9 0 17t0 19t0 16`,wine,2.1);
   } else if(art==='granule') {
     base(light);
     ring(0,0,75,deep,'#f8eaca',2.3);
+    zone('lipid',0,0,75);zone('water',0,0,71);zone('insulin',0,0,38);
     ring(0,0,71,teal,ivory,1.1);
     shape('M-36 -18L-6 -44L37 -21L43 14L10 42L-31 31Z','#42989b',deep,1.4);
     for(let j=-7;j<=7;j++) for(let i=-7;i<=7;i++) {
@@ -372,10 +384,11 @@ function visceralArt(art,g) {
     for(let i=-21;i<=21;i++) {
       const x=i*5,y=rand()*6-5;
       line(x,-98,x,99,'#2c5b62',.7);
-      oval(x,y+47,2,7,deep);
+      oval(x,y+47,2,7,deep);zone('dna',x,y+47,2,7);
       if(i%7===2) shape(`M${x-2} ${y+12}l2 -33 2 33Z`,peach);
       else {
         line(x,y-23,x,y+21,deep,3.8);line(x,y-23,x,y+21,'#ffd37b',2.7);
+        zone('retinal',x,y-1,1.35,22,0,true);
         for(let j=0;j<20;j++) line(x-1,y+j*2-21,x+1,y+j*2-21,wine,.45);
       }
     }
@@ -395,7 +408,7 @@ function visceralArt(art,g) {
     shape('M-110 -1H110V110H-110Z',peach);
     line(-110,0,110,0,deep,1);
     for(let i=-8;i<=8;i++) {
-      line(i*15,0,i*15,1,teal,1.7);
+      line(i*15,0,i*15,1,teal,1.7);zone('aquaporin',i*15,.5,.85,1.35);
       ring(i*15,13+7*Math.sin(i),4,deep,ivory,.6);
     }
     for(let j=0;j<17;j++) mitochondrion(rand()*200-100,32+rand()*74,rand()*tau);
@@ -416,7 +429,7 @@ function visceralArt(art,g) {
       const x=i*56-14+24*(j&1),y=j*50;
       ring(x,y,26,wine,ivory,2);
       for(let n=0;n<16;n++) around(x,y,tau*n/16,()=>{
-        oval(16,0,8.5,3.7,n%3?teal:'#72bbac');disc(19,0,2,deep);
+        oval(16,0,8.5,3.7,n%3?teal:'#72bbac');disc(19,0,2,deep);zone('dna',19,0,2);
       });
     }
   } else if(art==='solute') {
@@ -437,6 +450,7 @@ function visceralArt(art,g) {
       for(const [u,v] of [[i+1,j],[i,j+1],[i+1,j-1]]) {
         if((i||j) && rand()<.4) continue;
         net.moveTo(x,y);net.lineTo(...point(u,v));
+        g.segment('bone',x,y,...point(u,v),2.9);
       }
     }
     for(const [w,col] of [[2.9,'#a55645'],[2.2,'#efca8d'],[1.2,'#fff0c1']]) {
@@ -448,6 +462,7 @@ function visceralArt(art,g) {
     for(let j=-40;j<=40;j++) {
       const x=j*2.7;
       line(x,9,x,-10+4*Math.sin(j),teal,2.1);line(x,13,x,-9+4*Math.sin(j),deep,.75);
+      zone('actin',x,-.5+2*Math.sin(j),1.05,9.5-2*Math.sin(j),0,true);
     }
     for(let j=0;j<20;j++) mitochondrion(rand()*200-100,26+rand()*74,rand()*tau);
     eye(18,107,39,33);
@@ -469,15 +484,16 @@ function visceralArt(art,g) {
     function branch(x,y,a,l,w,n) {
       const u=x+l*Math.cos(a),v=y+l*Math.sin(a);
       line(x,y,u,v,ink,w+1);line(x,y,u,v,ivory,w);
+      g.segment('gas',x,y,u,v,w);
       if(n) for(const sign of [-1,1]) branch(u,v,a+sign*(.44+rand()*.32),l*.65,w*.59,n-1);
     }
     branch(0,0,-1.7,30,7,5);branch(0,0,1.3,70,12,4);branch(0,0,-.27,54,10,5);
-    line(-108,-54,0,0,ink,30);line(-108,-54,0,0,ivory,25);
+    line(-108,-54,0,0,ink,30);line(-108,-54,0,0,ivory,25);g.segment('gas',-108,-54,0,0,25);
   } else if(art==='airSpaces') {
     base('#a24651');
     for(let j=-5;j<=5;j++) for(let i=-5;i<=5;i++) {
       const x=24*i+12*(j&1),y=21*j;
-      oval(x,y,11.8,11.6,pink);oval(x,y,10.6,10.4,ivory);
+      oval(x,y,11.8,11.6,pink);oval(x,y,10.6,10.4,ivory);zone('gas',x,y,10.6,10.4);
     }
     stroke('M-104 22Q-42 -32 0 0T93 -22',pink,33);
     stroke('M-104 22Q-42 -32 0 0T93 -22',ivory,29);
@@ -487,6 +503,7 @@ function visceralArt(art,g) {
       line(x,y,x-12,y-23,ivory,15);
     }
     shape('M-54 -93Q-7 -29 -22 -12 Q-12 0 0 0 T23 -14 Q14 -31 45 -101Z',pink);
+    zone('water',0,-42,25,40);zone('gas',0,14,54,12,0,true);
     stroke('M-22 -12Q-12 0 0 0T23 -14',teal,1.6);
   } else if(art==='surfactant') {
     base('#d6ede3');c.fillStyle='#205870';c.fillRect(-101,0,202,101);

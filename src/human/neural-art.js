@@ -1,10 +1,11 @@
 // Circular fields in section coordinates. The next cut lies at (0,0).
 function neuralArt(art,g) {
-  const {c,disc,oval,stroke,shape,line,base,rand}=g;
+  const {c,disc,oval,stroke,shape,line,base,rand,zone}=g;
   const ink='#493453',plum='#824164',rose='#cb7175',salmon='#ee9578',
         cream='#ffe3ad',ivory='#fff4d4',gold='#ecb34f',teal='#397576',
         aqua='#85c5b2',marine='#234955',tau=2*Math.PI;
   function fibre(x,y,r) {
+    zone('lipid',x,y,r);zone('water',x,y,.6*r);
     disc(x,y,r,marine);
     disc(x,y,.91*r,teal);
     disc(x,y,.77*r,aqua);
@@ -78,6 +79,7 @@ function neuralArt(art,g) {
         fibre(x,y,r);
       // The right side of the wrap, not the axoplasm, is under the pin.
       const x=-40;
+      zone('lipid',x,0,53);zone('water',x,0,29);
       disc(x,0,53,marine);disc(x,0,51,aqua);
       for(let j=0;j<20;j++) disc(x,0,50-j,j%2?'#69a09b':'#325f6a');
       disc(x,0,31,marine);disc(x,0,29,cream);
@@ -149,7 +151,7 @@ function neuralArt(art,g) {
       stroke('M-17 38 Q-13 10 0 0 T10 -44',ink,2.3);
       branch(10,-44,-1.7,20,4);branch(5,-9,-.6,24,3);
       shape('M-27 44 Q-22 35 -16 21 Q-16 34 -6 44 Q-18 40 -27 44Z',rose,ink,1.2);
-      disc(-17,37,4.2,ink);disc(-18,36,2,plum);
+      disc(-17,37,4.2,ink);zone('dna',-17,37,4.2);disc(-18,36,2,plum);
       stroke('M104 -57 C55 -49 69 37 2 3',teal,1.4);
       oval(1.3,1.8,2.8,1.9,marine,-.59);disc(1.4,1.8,1.1,aqua);
       break;
@@ -220,10 +222,11 @@ function neuralArt(art,g) {
         c.save();c.translate(i*46,0);
         shape('M-15 9 H15 Q14 26 19 43 C24 68 13 81 0 81 C-18 81 -22 60 -17 40Z',
           '#efac77',ink,1.7);
-        oval(0,57,11,13,plum);oval(-2,55,7,9,rose);
+        oval(0,57,11,13,plum);zone('dna',0,57,11,13);oval(-2,55,7,9,rose);
         for(let j=-3;j<=3;j++) {
           const x=j*3.2,y=-9+j*2;
           line(x,9,x,y,marine,3.1);line(x,7,x,y,aqua,2.2);line(x,6,x,y,ivory,.63);
+          zone('actin',x,(9+y)/2,1.55,(9-y)/2,0,true);
           if(j<3) line(x,y,x+3.2,y+4,cream,.47);
         }
         line(-14,10,14,10,plum,3);

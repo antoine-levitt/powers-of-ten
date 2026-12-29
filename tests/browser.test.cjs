@@ -3542,7 +3542,11 @@ test('street layouts, household anatomy and muscle samples agree across scales',
         if(key==='mitral') {
           const leaflet={...point,site:block.frame(.001,point.site)};
           if(block.inspect(leaflet,1e-6).topic!=='valveTissue') throw Error('Missing mitral leaflet');
-        } else if(block.minSpan(point)<.01) throw Error('Valve opens into blood');
+        } else {
+          const leaflet={...point,site:block.frame(8e-6,point.site)};
+          if(block.minSpan(point) || block.inspect(leaflet,2e-8).topic!=='collagenFibril')
+            throw Error('Missing valve collagen at '+key);
+        }
       } else {
         const cell={...point,site:block.frame(.000022,point.site)};
         if(block.inspect(cell,5e-8).topic!=='redCell') throw Error('No blood at '+key);
@@ -3872,4 +3876,75 @@ test('off-centre marrow droplets, water and repeated membrane heads survive zoom
       }
     }
   });
+});
+
+
+test('off-centre tissue in every section and anatomy route resolves nearby atoms',
+  {skip:!chromium && 'requires playwright-core',timeout:30000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  await page.goto(pathToFileURL(__dirname+'/../docs/anatomy.html').href);
+  const routes=await page.locator('article:has(.atoms)').evaluateAll(rows=>
+    rows.map(row=>row.querySelector('a').hash.split('locate-')[1]));
+  assert.ok(routes.length);
+  await page.goto(atlasURL+'#leaf/locate-anatomy');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(keys=>{
+    const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(320,480);
+    const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const block=scene.globe.models.block,site=block.frame(.25);
+    const zoom=s=>Math.log10(c.base*c.w/s);
+    const hit=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    function check(name,point,span) {
+      c.place(point,c.middle,zoom(span));
+      for(let w=span/7;w>5e-9;w/=7) c.move(c.centre,c.middle,zoom(w));
+      c.move(c.centre,c.middle,zoom(5e-9));
+      if(c.pixel*c.w>5.01e-9) throw Error('Stopped early at '+name);
+      draw.drawTo(g,c.viewport,1);
+      const bytes=g.getImageData(0,0,c.w,c.h).data;
+      let min=255,max=0;
+      for(let i=0;i<bytes.length;i+=516) {min=Math.min(min,bytes[i]);max=Math.max(max,bytes[i]);}
+      if(max-min<15) throw Error('Blank molecular field at '+name);
+      // The exact centre may be between molecules. Look within 1.56 nm
+      // for an exposed atom, then follow that atom without snapping.
+      for(let n=0;n<800;n++) {
+        const angle=n*2.4,r=Math.sqrt(n)*.055e-9;
+        const q={...c.centre,x:c.centre.x+r*Math.cos(angle),y:c.centre.y+r*Math.sin(angle)};
+        const d=block.inspect(q,1e-12).offsetAtom;
+        if(!d) continue;
+        c.move({...q,x:q.x+d.x,y:q.y+d.y},c.middle,zoom(1e-9));
+        const el=atomSymbol(hit());
+        c.move(c.centre,c.middle,zoom(1e-13));
+        if(!el || c.centre.site.atom?.symbol!==el) throw Error('Lost atom at '+name);
+        return;
+      }
+      throw Error('No atom near '+name+' in '+hit().topic);
+    }
+    // Points in the original drawing units. Check both sides of
+    // boundaries independently of the molecular density test.
+    for(const [name,x,y,expected] of [
+      ['betaCell',32,2,'lymphChromatin'],['betaCell',64.8,0,'cellBilayer'],
+      ['nerveFibre',-40,0,'water'],['nerveFibre',-40,43,'cellBilayer'],
+      ['collectingDuct',29,0,'urea'],['collectingDuct',39,0,'lymphChromatin'],
+      ['aquaporin2',6,0,'water'],['aquaporin2',18,0,'cellBilayer'],
+      ['myosinHead',0,0,'myosinHead'],['myosinHead',45,0,'myosin'],
+      ['hairCell',46,57,'lymphChromatin'],['hairCell',46,0,'smoothActin']
+    ]) {
+      const t=anatomySections.topics.get(name);
+      const at=onPicnic(t.x+x*t.radius/1e5,t.y+y*t.radius/1e5);
+      const hit=block.inspect({...at,site:block.frame(4e-9,site)},12e-12);
+      if(hit.topic!==expected) throw Error('Wrong material '+[name,x,y,expected,hit.topic]);
+    }
+    for(const {root,x,y,dx,dy,levels} of anatomySections.routes) for(const {key,radius} of levels) {
+      const point=onPicnic(x+(dx+.55*radius)/1000,y+(dy-.28*radius)/1000);
+      check(root+'/'+key,{...point,site},radius*2.6e-6);
+    }
+    for(const key of keys) {
+      const {target,pixel}=atlasIndex.find(e=>e.topic===key).view(scene,c);
+      c.place(target,c.middle,Math.log10(c.base/pixel));
+      check(key,c.world({x:c.w*.57,y:c.h*.46}),c.pixel*c.w);
+    }
+  },routes);
 });

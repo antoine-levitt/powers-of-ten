@@ -22,10 +22,10 @@ function chestSample() {
   scenes.centralCanal.trail=['Compact bone','Osteon'];
   scenes.anatomy.trail=['Garden','Person'];
   scenes.chest.trail=['Person','Human anatomy'];
-  const blood=bloodSample(),muscle=cardiacMuscle(scenes,blood);
-  const sections=bodySections(scenes,muscle,blood);
-  let tissue;
-  const lung=()=>tissue??=lungSample(blood);
+  const blood=bloodSample(),matter=anatomyMatter(),muscle=cardiacMuscle(scenes,blood,matter);
+  const sections=bodySections(scenes,muscle,blood,matter);
+  let sacs;
+  const lung=()=>sacs??=lungSample(blood);
   // Scale anatomy with its owner but keep cells and molecules in metres.
   function rel(p,anchor) {
     const centre=p.body.point(anchor);
@@ -47,6 +47,25 @@ function chestSample() {
     return body.at(x,y)??'chest';
   }
   const visible=p=>(p.site.anatomy??anatomyOpacity(p.site.span,p))>=.5;
+  // Only after the organ drawing runs out of detail. Keep native
+  // vessels, muscle, air spaces and named sections in front.
+  function sample(p,key) {
+    if(!key || p.site.span>.002 || bloodKeys.has(key) || key==='myocardium' || key==='lung') return;
+    let host=scenes[key],limit=.001;
+    if(key==='kidney') {
+      host=kidney.inspect(p,false);
+      if(host.topic!=='renalPelvis' && host.topic!=='renalPyramid') limit=12e-6;
+    }
+    if(key==='femur') {
+      host=bone.inspect(p,false);
+      if(host.topic==='marrow') return;
+      if(host.topic!=='femur') limit=15e-6;
+    }
+    const alpha=1-refinement(p.site.span,limit*.5,limit*1.5);
+    if(!alpha) return;
+    const q={x:p.xMM*p.body.scale*.001,y:p.yMM*p.body.scale*.001};
+    return {host,q,alpha};
+  }
   function inspect(p,px,context=false) {
     const span=p.site.span/p.body.scale;
     if(p.site.span>3.7) return;
@@ -67,6 +86,8 @@ function chestSample() {
       const liquid=terrain.scene('water','Water · H₂O','Kidney',f.host.title);
       return context ? liquid : water.inspect(molecule(f),px<water.pickPixel?5:4,liquid);
     }
+    const patch=!f && sample(p,key);
+    if(patch && patch.alpha>=.5) return sections.tissue.inspect(patch.host,patch.q,px,context,Infinity,p.site.span);
     if(key==='kidney') return kidney.inspect(p,context);
     if(key==='femur') return bone.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
@@ -85,22 +106,6 @@ function chestSample() {
     }
     return scenes[key];
   }
-  function minSpan(p) {
-    if(!visible(p)) return 0;
-    const stop=sections.minSpan(p);
-    if(stop!==undefined) return stop;
-    const key=region(p,0);
-    if(!key) return 0;
-    if(fluid(key,p)) return 0;
-    if(key==='kidney') return kidney.minSpan(p);
-    if(key==='femur') return bone.minSpan(p);
-    if(key==='chest' || bodyKeys.has(key)) return .065*p.body.scale;
-    if(key==='trachea') return .046*p.body.scale;
-    if(valves.has(key)) return .011*p.body.scale;
-    if(key==='myocardium') return muscle.minSpan(rel(p,cardiacPoint));
-    return 0;
-  }
-
   // Fine branches are illustrative. The two main bronchi and the
   // exposed coronary vessel use their actual paths for inspection.
   const branches=[];
@@ -139,7 +144,12 @@ function chestSample() {
     heart.paint(c,span,detail,view);
   }
   function paint(c,p,px,dpr) {
-    sections.paint(c,p,px,dpr,()=>plate(c,p,px,dpr));
+    sections.paint(c,p,px,dpr,()=>{
+      const key=region(p);
+      const patch=p.site.span<.002 && !fluid(key,p) && sample(p,key);
+      if(!patch || patch.alpha<1) plate(c,p,px,dpr);
+      if(patch) sections.tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha);
+    });
   }
   function plate(c,p,px,dpr) {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
@@ -196,7 +206,7 @@ function chestSample() {
     if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
     return layer.getContext('2d');
   }
-  return {inspect,paint,minSpan,scratch,section:sections.locate};
+  return {inspect,paint,scratch,section:p=>sections.locate(p) || p.site.span<.002 && region(p)};
 }
 
 function chestGuide(add) {
@@ -274,7 +284,8 @@ function chestGuide(add) {
     'The discs are 2.2 micrometres apart in this resting example. We draw a few rows of the three-dimensional lattice and omit the elastic proteins that help restore its length.',mechanics);
   add('myosin','A thick filament contains many molecules of myosin. Each has heads that can attach to actin and pull it towards the centre of the sarcomere.',
     'When ATP binds to a myosin head, the head releases actin. Splitting ATP prepares it for another pull. The heads at opposite ends of a thick filament pull in opposite directions.',
-    'The projecting heads are enlarged and spaced regularly. We show a single arrangement and omit the steps of the cycle.',mechanics);
+    'The projecting heads are enlarged. We repeat a small fragment from a myosin head to illustrate the atoms throughout the thick filament.',mechanics,
+    ['Myosin · PDB 2MYS','https://www.rcsb.org/structure/2MYS']);
   add('thinFilament','A thin filament consists mainly of a chain of actin molecules. It connects a Z disc to the region where myosin can pull on it.',
     'When calcium levels rise inside the cell, calcium binds to a protein called troponin. Another protein, tropomyosin, changes position and exposes sites on actin where myosin can attach.',
     'We leave out the regulatory proteins and repeat a small sample of atomic positions from rabbit muscle actin to illustrate the scale of the atoms.',mechanics,
@@ -298,7 +309,7 @@ function chestGuide(add) {
     'The pale centre represents a thinner part of the cell. The close view passes through the membrane and shows a sample of the proteins inside. We omit cell motion and deformation.',cells);
   add('haemoglobin','Haemoglobin is the protein that carries oxygen inside red blood cells. Each molecule can bind up to four oxygen molecules.',
     'Binding one oxygen molecule changes the shape of the protein and makes it easier for the other sites to bind oxygen. This helps haemoglobin take up oxygen in the lungs and release it in tissues.',
-    'We project the four protein chains of oxygenated human haemoglobin onto a plane. The atomic positions come from a crystal structure. We use this same example throughout the circulation. In the body, the number of occupied oxygen sites varies.',cells,crystal);
+    'We project the four protein chains of oxygenated human haemoglobin onto a plane. The atomic positions come from a crystal structure. We use this same example throughout the circulation. At high magnification we show water between the proteins. In the body, the number of occupied oxygen sites varies.',cells,crystal);
   add('haem','Each of the four chains of haemoglobin holds a haem group. An iron atom at its centre binds one oxygen molecule reversibly.',
     'Four nitrogen atoms in the ring hold the iron in place. A fifth nitrogen belongs to the protein. Oxygen can bind on the other side of the ring and later detach without breaking up the protein.',
     'The projection brings the haem groups and their oxygen molecules to the foreground. We omit hydrogen atoms and chemical bonds. The deeper shell diagram shows an isolated neutral atom for comparison.',crystal,cells);

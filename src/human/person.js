@@ -426,6 +426,5 @@ function picnicScene(leaf) {
     if(anatomySections.topics.has(hit.topic)) return true;
     return !allowed.has(context) || allowed.get(context).includes(hit.topic);
   }
-  return {box,inside,inspect,context,paint,select,labelVisible,landmarks,
-    minSpan:p=>chest().minSpan(chestPoint(p))};
+  return {box,inside,inspect,context,paint,select,labelVisible,landmarks};
 }

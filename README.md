@@ -58,7 +58,11 @@ The diagram combines structures at different depths and omits the ribs.
 Choose an example from the [anatomy plan](https://antoine-levitt.github.io/powers-of-ten/anatomy.html)
 and press **+** to follow it to an atom. The circles show sections through
 selected tissues. Some turn the specimen or expose another layer. Several
-organs share the same molecular example. The [biology review](docs/anatomy-review.md)
+organs share the same molecular example. Try panning from the
+[centre of a beta cell](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-betaCell)
+to the large dark oval on its right. The granules lead to insulin and
+the nucleus to DNA. Views marked “sample” illustrate possible contents
+of the tissue. The [biology review](docs/anatomy-review.md)
 explains where the paths branch.
 
 Inside the [chest](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chest)

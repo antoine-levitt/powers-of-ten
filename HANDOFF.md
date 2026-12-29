@@ -35,15 +35,19 @@ people, anatomy and zoom performance. See the [biology review](docs/anatomy-revi
   triglycerides. Elsewhere in the cavity the molecular sample is water,
   even over a drawn nucleus. Try [a droplet away from the centre](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000055,-1.9627886,-5.901/block,-5651614.548672442,858424.8644153004).
   Its centre of view leads to carbon.
-- All 56 routes in the anatomy plan reach an atom when zooming down
-  the centre. This is coverage of selected examples. Try the
-  [eye](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-eye)
-  or [pancreas](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pancreas).
-  Membrane head groups and apatite can be explored across their final
-  windows. Many other tissue drawings still have one detailed spot.
-  For off-centre exploration see `marrowField` in [bone.js](src/human/bone.js).
-  It uses the same cells for drawing and picking. Finite molecular
-  fragments still need a decision about what surrounds them.
+- All 56 routes in the anatomy plan reach an atom down the centre.
+  You can now zoom off centre throughout the anatomy plate. Try the
+  [nerve fibres](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000065,-2.151,-6.696/block,-5651614.548672442,858424.8644153004)
+  or the [beta-cell nucleus](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000008,-2.11599712,-6.35299982/block,-5651614.548672442,858424.8644153004).
+  Within a section, `zone` and `segment` attach materials to drawn
+  features. Unspecified areas open into [representative tissue](src/human/tissue.js).
+  Several organs still share the same illustrative cells. The atomic
+  views repeat small projections. Water fills gaps between haemoglobin
+  molecules and between filaments. Thick filaments use a myosin sample.
+  The off-centre browser test visits every route and every section level.
+  It looks for an atom within 1.56 nm and follows it into the nucleus.
+  This checks coverage at sample points. Review the biology of each
+  transition separately, especially when adding a new material mask.
 - [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) → [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast) → [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
   The leaf also supplies microscopic structures to other plants. Check
   a rotated example after changing it.
@@ -99,7 +103,7 @@ need Chrome and [playwright-core](README.md#tests). Check the pass and
 skip counts. For a focused pass after bundling, try
 
 ```sh
-node --test --test-name-pattern='each search result|atlas tree|location links|front view|human sections|anatomy plan|saved off-centre|slow desktop zoom' tests/browser.test.cjs
+node --test --test-name-pattern='each search result|atlas tree|location links|front view|human sections|anatomy plan|off-centre|slow desktop zoom' tests/browser.test.cjs
 ```
 
 For visual work, capture [the same journey before and after](ENGINE.md#comparing-two-builds).

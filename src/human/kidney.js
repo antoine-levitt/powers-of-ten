@@ -84,9 +84,6 @@ function kidneySection(scenes,pen) {
     const t=tubule(col,row);
     return Math.hypot(a.x-t.x,a.y-t.y)<t.r ? scenes.renalTubule : scenes.renalCortex;
   }
-  function minSpan(p) {
-    return region(local(p))==='renalCortex' ? .00012 : .012*p.body.scale;
-  }
   function stroke(c,path,col,w) {
     c.strokeStyle=col;c.lineWidth=w;c.stroke(path);
   }
@@ -171,5 +168,5 @@ function kidneySection(scenes,pen) {
     stroke(c,pelvis,'#933d41',6);stroke(c,pelvis,'#ffda91',5);stroke(c,pelvis,'#fff0bf',2);
     c.restore();
   }
-  return {inspect,minSpan,paint,fluid,closeup};
+  return {inspect,paint,fluid,closeup};
 }

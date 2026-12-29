@@ -1,6 +1,6 @@
 // A longitudinal specimen from the ventricular wall. Use the same
 // 2.2 µm repeat for the bands, the Z discs and the filament ends.
-function cardiacMuscle(scenes,blood) {
+function cardiacMuscle(scenes,blood,matter) {
   for(const key of microKeys) scenes[key].trail=['Heart','Heart muscle'];
   scenes.cardiomyocyte.trail=['Heart','Heart muscle'];
   scenes.myofibril.trail=['Heart muscle','Cardiac muscle cell'];
@@ -120,11 +120,20 @@ function cardiacMuscle(scenes,blood) {
   }
   const wrap=(t,period)=>t-period*Math.round(t/period);
   const actinPoint=q=>({x:q.x+.082e-9,y:q.y+.928e-9});
-  function filament(q) {
-    const x=Math.abs(wrap(q.x*1e9-550,2200)),y=Math.abs(wrap(q.y*1e9,44));
-    if(y<3.6 && x>=100 && x<=1080) return 'thinFilament';
-    if(y>14 && x<=800) return 'myosin';
-    return 'sarcomere';
+  const liquid=terrain.scene('water','Water between filaments','Myofibril','Sarcomere');
+  function filament(q,px,context) {
+    const x=wrap(q.x*1e9-550,2200),y=wrap(q.y*1e9,44);
+    if(Math.abs(y)<3.6 && Math.abs(x)>=100 && Math.abs(x)<=1080)
+      return context || px>9e-12 ? scenes.thinFilament :
+        materials.inspect('actin',actinPoint(q),5,scenes.thinFilament);
+    const i=Math.round(x/14.5),u=x-i*14.5,v=y+(y<0?44:0);
+    const dx=Math.sign(i)*5,dy=i%2?-8:8,b=v-(i%2?16:28);
+    const t=Math.max(0,Math.min(1,(u*dx+b*dy)/89));
+    const head=Math.abs(i)>=7 && Math.abs(i)<=54 && Math.hypot(u-t*dx,b-t*dy)<=2.8;
+    if(head || Math.abs(y)>=15 && Math.abs(x)<=800)
+      return context || px>9e-12 ? scenes.myosin : matter.inspect('myosin',q,scenes.myosin);
+    if(px>=1e-9/30) return scenes.sarcomere;
+    return context ? liquid : water.inspect(q,px<water.pickPixel?5:4,liquid);
   }
   function inspect(q,span,px,context) {
     if(span>.0025 || px>4e-6) return scenes.myocardium;
@@ -139,9 +148,7 @@ function cardiacMuscle(scenes,blood) {
     if(span>(context?24e-6:63e-6)) return scenes.cardiomyocyte;
     if(span>(context?4e-6:12e-6)) return scenes.myofibril;
     if(span>(context?200e-9:1.55e-6)) return scenes.sarcomere;
-    const topic=filament(q),host=scenes[topic];
-    return context || topic!=='thinFilament' || px>9e-12 ? host :
-      materials.inspect('actin',actinPoint(q),5,host);
+    return filament(q,px,context);
   }
   // Draw only the rows intersecting the camera. The two halves of
   // a thick filament have opposite polarity about the central bare zone.
@@ -157,7 +164,7 @@ function cardiacMuscle(scenes,blood) {
       const x=2200*i-sx;
       c.fillStyle='#863452';c.fillRect(x-1130,-vertical,60,2*vertical);
       c.fillStyle='#b2575b';c.fillRect(x-12,-vertical,24,2*vertical);
-      for(let j=Math.ceil((sy-vertical-42)/44);j<=(sy+vertical+4)/44;j++) {
+      for(let j=Math.ceil((sy-vertical-47)/44);j<=(sy+vertical+4)/44;j++) {
         const y=44*j-sy;
         sticks.rect(x-800,y+15,1600,14);
         for(const sign of [-1,1]) {
@@ -175,14 +182,29 @@ function cardiacMuscle(scenes,blood) {
         if(k>.25) for(let u=Math.max(-54,Math.ceil((-reach-x-10)/14.5));u<=Math.min(54,(reach-x+10)/14.5);u++) {
           if(Math.abs(u)<7) continue;
           const a=x+14.5*u,b=y+(u%2?16:28),t=b+(u%2?-8:8);
-          motors.moveTo(a,b);motors.lineTo(a+Math.sign(u)*5,t);
+          const dx=Math.sign(u)*5,dy=t-b,n=-2.8/Math.hypot(dx,dy);
+          motors.moveTo(a-dy*n,b+dx*n);motors.lineTo(a+dx-dy*n,t+dx*n);
+          motors.lineTo(a+dx+dy*n,t-dx*n);motors.lineTo(a+dy*n,b-dx*n);motors.closePath();
+          for(const [x,y] of [[a,b],[a+dx,t]]) {
+            motors.moveTo(x+2.8,y);motors.arc(x,y,2.8,0,2*Math.PI);
+          }
         }
       }
     }
     c.fillStyle='#a62f49';c.fill(sticks);
-    c.strokeStyle='#cf4951';c.lineJoin=c.lineCap='round';c.lineWidth=5.6;c.stroke(motors);
+    c.fillStyle='#cf4951';c.fill(motors);
     c.globalAlpha*=1-beads;c.fillStyle='#26646c';c.fill(thin);
     c.restore();
+    if(px<1e-9/30) {
+      // The three masks share their origins with filament(). Water is
+      // the sample in the spaces and at the unresolved cross-links.
+      drawWater(c,{min:{x:q.x-reach*1e-9,y:q.y-vertical*1e-9},pixel:px},dpr);
+      sticks.addPath(motors);
+      c.save();c.setTransform(k,0,0,k,w/2,h/2);c.clip(sticks);
+      matter.paint(c,'myosin',q,px,dpr);c.restore();
+      c.save();c.setTransform(k,0,0,k,w/2,h/2);c.clip(thin);c.resetTransform();
+      c.fillStyle='#193c49';c.fillRect(0,0,w,h);c.restore();
+    }
     if(materials.atomOpacity(px)) {
       const a=actinPoint(q);
       c.save();c.setTransform(k,0,0,k,w/2,h/2);c.clip(thin);c.resetTransform();
@@ -224,9 +246,7 @@ function cardiacMuscle(scenes,blood) {
       return {...scenes.myofibril,trail:['Muscle fascicle','Skeletal muscle fibre']};
     if(span>(context?200e-9:1.55e-6))
       return {...scenes.sarcomere,trail:['Skeletal muscle fibre','Myofibril']};
-    const topic=filament(q),host=scenes[topic];
-    return context || topic!=='thinFilament' || px>9e-12 ? host :
-      materials.inspect('actin',actinPoint(q),5,host);
+    return filament(q,px,context);
   }
   function paintSkeletal(c,q,px,dpr) {
     const k=1e-6/px;
@@ -242,10 +262,5 @@ function cardiacMuscle(scenes,blood) {
     }
     c.restore();
   }
-  const skeletalStop=q=>filament(q)==='thinFilament'?0:5e-8;
-  function minSpan(q) {
-    if(vessel(q)) return 0;
-    return skeletalStop(q);
-  }
-  return {paint,inspect,minSpan,skeletal,paintSkeletal,skeletalStop};
+  return {paint,inspect,skeletal,paintSkeletal};
 }

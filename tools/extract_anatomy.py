@@ -12,7 +12,7 @@ from extract_sites import molecule, sample
 
 folder = Path(sys.argv[1])
 patches = {key: sample(folder/(code+'.pdb.gz')) for key, code in
-           [('collagen','1cag'), ('tubulin','1tub'), ('insulin','3i40'),
+           [('myosin','2mys'), ('collagen','1cag'), ('tubulin','1tub'), ('insulin','3i40'),
             ('protonPump','5ylv'), ('aquaporin','4nef')]}
 patches['bacterialRna'] = sample(folder/'4ybb.cif.gz',rna=True)
 for key in ('GLU', 'TGL'):

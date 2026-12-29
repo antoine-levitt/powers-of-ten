@@ -47,10 +47,6 @@ function femurSection(scenes) {
     }
     return scenes.compactBone;
   }
-  function minSpan(p) {
-    const d=distance(p);
-    return d>radius ? .065*p.body.scale : d<marrow ? .006*p.body.scale : 65e-6;
-  }
   function paint(c,p,reach,fillBlood) {
     const scale=p.body.scale,alpha=opacity(p.site.span/scale),d=distance(p);
     if(!alpha || d>reach+radius) return;
@@ -119,7 +115,7 @@ function femurSection(scenes) {
     }
     c.restore();
   }
-  return {inspect,minSpan,paint,vessel};
+  return {inspect,paint,vessel};
 }
 
 // A field of adipocytes across the shaft. Distances are µm relative
@@ -166,28 +162,6 @@ function marrowField(levels,matter) {
     });
   }
   const sheet=sampledDrawing(1024,(c,n)=>overview(c,sx*4,sy*4,sx*8,sy*8,n/(sx*8)),512,sy/sx);
-  // A fixed stipple gives the eye a reference for motion through
-  // otherwise uniform material. Fade it as molecules become visible.
-  const grain=sampledDrawing(512,(g,n)=>{
-    const rand=sampleRandom(74);
-    for(let i=0;i<1800;i++) {
-      const x=rand()*n,y=rand()*n;
-      g.fillStyle=i%2?'#fffbd8':'#743223';
-      g.beginPath();g.ellipse(x,y,1+rand()*3,1+rand(),rand()*Math.PI,0,2*Math.PI);g.fill();
-    }
-  },512);
-  function stipple(c,x,y,k,w,h) {
-    c.save();c.resetTransform();
-    for(const pitch of [36,4,.45,.05]) {
-      const size=pitch*k;
-      if(size<80 || size>5000) continue;
-      const tile=grain(size),s=size/tile.width,pattern=c.createPattern(tile,'repeat');
-      pattern.setTransform(new DOMMatrix([s,0,0,s,w/2-x%pitch*k,h/2-y%pitch*k]));
-      c.globalAlpha=.16*refinement(size,80,420)*(1-refinement(size,1100,5000));
-      c.fillStyle=pattern;c.fillRect(0,0,w,h);
-    }
-    c.restore();
-  }
   function paint(c,q,px,dpr) {
     const {width:w,height:h}=c.canvas,k=dpr*1e-6/px,x=q.x*1e6,y=q.y*1e6;
     c.resetTransform();
@@ -199,7 +173,7 @@ function marrowField(levels,matter) {
     }
     if(px>1e-9/16) {
       overview(c,x,y,w/k,h/k,k);
-      stipple(c,x,y,k,w,h);
+      tissueGrain(c,x,y,k,w,h);
       c.resetTransform();
     }
     if(px>=1e-9) return;

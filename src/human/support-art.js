@@ -1,9 +1,10 @@
 // Fields centred on the next sample. One field radius is 100 drawing
 // units. Keep the 67 nm collagen bands and 2.2 µm muscle repeat in scale.
 function supportArt(art,g) {
-  const {c,disc,oval,stroke,shape,line,base,rand}=g;
+  const {c,disc,oval,stroke,shape,line,base,rand,zone}=g;
   const tau=Math.PI*2,ink='#643447',wine='#822e46',cream='#ffedbb',plum='#58335a';
   function nucleus(x,y,r,b,angle=0) {
+    zone('dna',x,y,r,b,angle);
     oval(x,y,r,b,plum,angle);
     oval(x,y-b*.14,r*.81,b*.59,'#91516f',angle);
     disc(x,y,b*.35,'#d0818b');
@@ -107,7 +108,7 @@ function supportArt(art,g) {
       for(let j=-24;j<=24;j++) for(let i=-21;i<=21;i++) {
         const x=(i+.5*(j%2))*5.25+1.6+rand()*.45,y=j*4.62+rand()*.55;
         if(x*x+y*y>10609) continue;
-        disc(x,y,1.95+.56*rand(),i%3?'#f4cd8a':'#ffe6b1');disc(x,y,.76,'#92384a');
+        disc(x,y,1.95+.56*rand(),i%3?'#f4cd8a':'#ffe6b1');disc(x,y,.76,'#92384a');zone('blood',x,y,.5);
       }
       break;
     case 'cartilage':
@@ -172,7 +173,7 @@ function supportArt(art,g) {
         disc(x,y,r+2,wine);disc(x,y,r,'#c55153');disc(x-3,y-6,r*.73,'#ee8667');
         oval(x-8,y-11,r*.34,r*.19,'#ffb37d',-.35);
       }
-      oval(0,0,23,13,ink,-.43);
+      oval(0,0,23,13,ink,-.43);zone('ATP',0,0,23,13,-.43);
       for(let i=0;i<3;i++) disc(i*6-13,6-i*2.4,3.4,'#ffb628');
       oval(8,-4,9,5,'#81d1cb',-.4);
       break;
@@ -194,6 +195,7 @@ function supportArt(art,g) {
         line(x-6*side,-110,x-6*side,110,cream,4);
       }
       c.fillStyle='#5e3857';c.fillRect(-59,-105,118,210);
+      for(const sign of [-1,1]) zone('blood',sign*31,-66,26,34,0,true);
       for(const side of [-1,1]) {
         c.save();c.scale(side,1);
         const tip=side>0?-7:7;
@@ -208,7 +210,7 @@ function supportArt(art,g) {
         const a=tau*(i+j*.5)/20,r=53+j*8;
         oval(-70+r*Math.cos(a),r*Math.sin(a),14,3.6,j%2?'#b74646':'#e56354',a+Math.PI/2);
       }
-      disc(-70,0,48,'#ffcb8d');
+      disc(-70,0,48,'#ffcb8d');zone('URE',-70,0,11);
       c.beginPath();
       for(let i=0;i<16;i++) {
         const r=i%2?11:38;
@@ -220,7 +222,7 @@ function supportArt(art,g) {
       base('#f8c580');
       oval(2,2,89,85,plum);oval(2,2,85,81,'#ada8cf');
       for(let i=0;i<60;i++) disc(rand()*140-70,rand()*106-53,rand()*2,'#745688');
-      oval(-5,-6,72,66,'#55375e');oval(-5,-6,67,61,'#78517f');
+      oval(-5,-6,72,66,'#55375e');zone('dna',-5,-6,72,66);oval(-5,-6,67,61,'#78517f');
       for(let i=0;i<60;i++) {
         const a=rand()*tau;
         disc(-5+57*Math.cos(a),-6+51*Math.sin(a),rand()*6+2,'#542c56');
