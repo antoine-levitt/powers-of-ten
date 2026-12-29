@@ -4191,3 +4191,32 @@ test('vein links reveal transport tissue and empty air views explain how to cont
     await page.waitForSelector('#zoom-hint',{state:'hidden'});
   }
 });
+
+test('the shared quadriceps view draws many myosin heads without a giant path',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1366,height:768}});
+  const hash='#view/1/0.0000025240793327191404,7.028406799307547,5.764869555198679/block,241075.45132755768,229484.86441530043';
+  await page.goto(atlasURL+hash);
+  await page.waitForSelector('#stage span:text-is("Sarcomere")',{timeout:5000});
+  await page.evaluate(hash=>{
+    const {scene,draw}=liveAtlas;
+    const c=atlasLocation.restore(scene,innerWidth,innerHeight,atlasLocation.parse(hash,scene));
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+    const arc=Path2D.prototype.arc;
+    let count=0;
+    Path2D.prototype.arc=function(...args) {count++;return arc.apply(this,args);};
+    try {
+      for(const [dpr,pixel] of [[1,c.pixel],[2,7.9e-9],[1,3.94e-9]]) {
+        canvas.width=dpr*c.w;canvas.height=dpr*c.h;
+        c.move(c.centre,c.middle,Math.log10(c.base/pixel));
+        count=0;
+        draw.drawTo(g,c.viewport,dpr);
+        if(count>1000) throw Error('Rebuilt '+count+' arcs for repeating myosin heads');
+        const colors=new Set(g.getImageData(canvas.width/2,0,1,canvas.height).data);
+        if(colors.size<5) throw Error('Flat muscle drawing');
+      }
+    } finally {Path2D.prototype.arc=arc;}
+  },hash);
+});

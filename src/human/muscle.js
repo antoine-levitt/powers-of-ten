@@ -150,6 +150,28 @@ function cardiacMuscle(scenes,blood,matter) {
     if(span>(context?200e-9:1.55e-6)) return scenes.sarcomere;
     return filament(q,px,context);
   }
+  // At low magnification tens of thousands of heads share a single
+  // 2200 × 44 nm repeat. Use the same geometry for the close-up mask.
+  function motorRow(motors,x,y,reach) {
+    for(let u=Math.max(-54,Math.ceil((-reach-x-10)/14.5));u<=Math.min(54,(reach-x+10)/14.5);u++) {
+      if(Math.abs(u)<7) continue;
+      const a=x+14.5*u,b=y+(u%2?16:28),t=b+(u%2?-8:8);
+      const dx=Math.sign(u)*5,dy=t-b,n=-2.8/Math.hypot(dx,dy);
+      // Fill and clip close these subpaths implicitly. Explicit closePath
+      // can make Chrome rescan the growing path for every head.
+      motors.moveTo(a-dy*n,b+dx*n);motors.lineTo(a+dx-dy*n,t+dx*n);
+      motors.lineTo(a+dx+dy*n,t-dx*n);motors.lineTo(a+dy*n,b-dx*n);
+      for(const [x,y] of [[a,b],[a+dx,t]]) {
+        motors.moveTo(x+2.8,y);motors.arc(x,y,2.8,0,2*Math.PI);
+      }
+    }
+  }
+  const motorTile=sampledDrawing(4400,(g,n)=>{
+    g.scale(n/2200,n/2200);
+    const path=new Path2D();
+    motorRow(path,1100,0,2200);
+    g.fillStyle='#cf4951';g.fill(path);
+  },1100,44/2200);
   // Draw only the rows intersecting the camera. The two halves of
   // a thick filament have opposite polarity about the central bare zone.
   function filaments(c,q,px,dpr) {
@@ -179,20 +201,16 @@ function cardiacMuscle(scenes,blood,matter) {
             }
           }
         }
-        if(k>.25) for(let u=Math.max(-54,Math.ceil((-reach-x-10)/14.5));u<=Math.min(54,(reach-x+10)/14.5);u++) {
-          if(Math.abs(u)<7) continue;
-          const a=x+14.5*u,b=y+(u%2?16:28),t=b+(u%2?-8:8);
-          const dx=Math.sign(u)*5,dy=t-b,n=-2.8/Math.hypot(dx,dy);
-          motors.moveTo(a-dy*n,b+dx*n);motors.lineTo(a+dx-dy*n,t+dx*n);
-          motors.lineTo(a+dx+dy*n,t-dx*n);motors.lineTo(a+dy*n,b-dx*n);motors.closePath();
-          for(const [x,y] of [[a,b],[a+dx,t]]) {
-            motors.moveTo(x+2.8,y);motors.arc(x,y,2.8,0,2*Math.PI);
-          }
-        }
+        if(k>1) motorRow(motors,x,y,reach);
       }
     }
     c.fillStyle='#a62f49';c.fill(sticks);
-    c.fillStyle='#cf4951';c.fill(motors);
+    if(k>1) {c.fillStyle='#cf4951';c.fill(motors);}
+    else if(k>.25) {
+      c.save();c.resetTransform();
+      tissuePattern(c,motorTile,2200,k,{x:sx+1100,y:sy});
+      c.restore();
+    }
     c.globalAlpha*=1-beads;c.fillStyle='#26646c';c.fill(thin);
     c.restore();
     if(px<1e-9/30) {
