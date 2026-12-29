@@ -17,27 +17,33 @@ body {margin:0; overflow:hidden; user-select:none}
   padding:22px; text-align:center; font:26px Georgia,serif}
 #retry {background:var(--ink); color:var(--paper); padding:11px 16px; border-radius:12px;
   font:550 14px/1.5 system-ui}
-button {border:0; padding:0; background:none; cursor:pointer; color:inherit; font:inherit;
+button,aside a {border:0; padding:0; background:none; cursor:pointer; color:inherit; font:inherit;
   display:flex; align-items:center; justify-content:center; touch-action:manipulation}
-button:hover {color:#c63d0a}
-button:focus-visible {outline:3px solid var(--orange); outline-offset:2px}
+button:hover,aside a:hover {color:#c63d0a}
+button:focus-visible,aside a:focus-visible {outline:3px solid var(--orange); outline-offset:2px}
 button:disabled {opacity:.4; cursor:default}
-button svg {width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
+button svg,aside svg {width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
 .surface {box-shadow:0 3px 14px #081e2f26,0 1px 3px #081e2f1f; border-radius:14px}
 .surface {background:var(--paper); color:var(--ink)}
 aside,article,footer,#pin {position:fixed}
 aside {top:var(--top); display:flex; align-items:center}
 h2 {font:normal 28px Georgia,'Times New Roman',serif; letter-spacing:-1px; margin:0}
 aside {right:var(--edge); gap:10px}
-aside button,#stage,#centre-nucleus {width:46px; height:46px; border-radius:50%!important}
+aside > *,#centre-nucleus {width:46px; height:46px; border-radius:50%!important}
 footer {left:var(--edge); right:var(--edge); bottom:var(--bottom); pointer-events:none;
   display:flex; justify-content:space-between; gap:12px; align-items:center}
 #ruler {margin-right:auto; text-align:center;
   color:white; text-shadow:0 1px 3px #001c29,0 0 7px #001c29; font:600 14px system-ui}
 #ruler div {margin-top:5px; height:9px; border:solid 2px; border-top:none; filter:drop-shadow(0 1px 2px #001c29)}
 #ruler div:after {content:''; display:block; height:6px; border-right:2px solid; width:calc(50% - 1px); padding-top:2px}
-#stage {pointer-events:auto; background:var(--paper); box-shadow:0 2px 6px #091a2b38}
-.sr-only {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+#stage {pointer-events:auto; min-width:0; text-align:left; white-space:nowrap; padding:9px 14px; gap:14px;
+  font-size:14px; background:var(--paper); border-radius:14px; box-shadow:0 2px 6px #091a2b38}
+#stage div {min-width:0}
+#stage small,#stage span {display:block; overflow:hidden; text-overflow:ellipsis}
+#stage small {font:500 11px/1.35 system-ui; color:#4b655d; margin-bottom:2px}
+#stage small:empty {display:none}
+#stage span {font-weight:650}
+#stage svg {width:18px; height:18px; flex-shrink:0}
 #point {margin-top:14px; min-height:40px; font-weight:600; color:#155f50; gap:7px; text-align:left}
 #view.over-label:not(:active) {cursor:pointer}
 #labels .selected rect {fill:#ffe4b9; stroke:#824728; stroke-width:1}
@@ -85,7 +91,7 @@ dialog:has(#reading:not([hidden])) {width:min(475px,92vw)}
 @media(max-width:620px),(max-height:520px) {
   :root {--edge:12px}
   aside {gap:7px}
-  aside button,#stage,#centre-nucleus {width:40px; height:40px}
+  aside > *,#centre-nucleus {width:40px; height:40px}
   #ruler {font-size:12px}
   article {top:calc(var(--top) + 55px); width:235px; padding:13px; font-size:13px}
   article h2 {font-size:22px}
@@ -116,6 +122,7 @@ dialog:has(#compare:not([hidden])) {width:min(516px,94vw)}
 @media(pointer:coarse),(max-width:635px) {
   #view {-webkit-touch-callout:none; -webkit-user-select:none}
   footer {gap:8px}
+  #stage {min-height:42px; font-size:13px; padding:7px 12px; gap:9px}
   #inspect,#inspect.right {
     inset:auto auto var(--bottom) 50%; transform:translateX(-50%);
     width:min(390px,100% - 2 * var(--edge)); max-width:none;
@@ -163,9 +170,6 @@ dialog:has(#lookup:not([hidden])) {width:min(450px,94vw); margin: min(12dvh,100p
   gap:12px; text-align:left; font-weight:550; border-bottom:1px solid #1026331a}
 #matches button:is(:hover,:focus-visible) {background:#e6f0dc; color:inherit; outline-offset:-3px}
 @media(max-width:470px) {#full {display:none}}
-@media(max-width:370px) {
-  aside button {width:35px; height:40px}
-}
 
 #measure {position:fixed; inset:0; width:100%; height:100%; pointer-events:none;
   fill:none; stroke:#1c2333; stroke-width:3; stroke-linecap:round}

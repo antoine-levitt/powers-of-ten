@@ -20,7 +20,9 @@ Keep ordinary zoom in the same viewing plane. Depth is deferred for the
 atlas as a whole. Leave the [old inserts](archive/specimens/) out of
 the viewer, bookmarks and search. This includes the leaf mesophyll and
 vascular sections, transverse femur and organ cutouts. On the canvas
-keep only labels and the scale. Explanations open on request.
+keep labels, the scale and the bottom-right scene name and trail.
+Explanations open on request. The book opens the GitHub README and the
+branching icon opens the atlas tree.
 
 - The anatomy index lists 50 routes tested by zooming straight to atoms.
   Some other points, including the eyes and ears, stop at the surface.
@@ -103,7 +105,7 @@ Keep the updated cache keys in Git. Leave generated `atlas.html` and site
 output out of Git. Pushes to `main` trigger GitHub Pages.
 
 Run `node --test tests/atlas.test.cjs` for model checks. Browser tests
-need Chrome and [playwright-core](README.md#tests). Check the pass and
+need Chrome and [playwright-core](docs/development.md#tests). Check the pass and
 skip counts. For a focused pass after bundling, try
 
 ```sh

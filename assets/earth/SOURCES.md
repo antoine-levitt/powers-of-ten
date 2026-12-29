@@ -87,7 +87,7 @@ the latitude is within 55° of the equator. Other barren cells show
 This heuristic keeps isolated Alpine outcrops distinct from extensive desert
 terrain. It cannot determine rainfall, elevation or the composition of a rock.
 
-The [sandy shore](../../README.md#sandy-shore) takes its origin from
+The [sandy shore](../../docs/models.md#sandy-shore) takes its origin from
 the intersection of the Natural Earth land polygon with latitude
 25° S on the Atlantic coast of Namibia, near 14.8294° E. A local
 window extends 13.5 km north and south and 7.2 km to either side
@@ -98,7 +98,7 @@ the shading, foam or individual grains. Background on
 and [sea foam](https://oceanservice.noaa.gov/facts/seafoam.html) comes
 from NOAA.
 
-The [desert](../../README.md#procedural-desert) and town use procedural
+The [desert](../../docs/models.md#procedural-desert) and town use procedural
 geometry. Their earlier texture sheets and prompts are preserved in
 revision `e6a2b2d`.
 

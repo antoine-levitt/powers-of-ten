@@ -15,7 +15,7 @@ The original index covers the 244 searchable topics on 28 December 2026. **189 t
 
 I checked selected facts or specimen identities for 54 of the 119 references, sometimes via an abstract or an alternate record. The last column gives the scope of each check. “Guide link” means I carried over a reference without checking its scientific content in this pass. A check can cover one parameter in a much larger paper. No row certifies a whole illustration or every statement in an article.
 
-The [Earth data notes](../assets/earth/SOURCES.md) give the image credits, cloud composite, map processing and land-cover rules. The [molecular extraction scripts](../tools) distinguish measured structures from ideal chemical components. The [model notes](../README.md#what-is-measured) give the dimensions and projection choices for the leaf.
+The [Earth data notes](../assets/earth/SOURCES.md) give the image credits, cloud composite, map processing and land-cover rules. The [molecular extraction scripts](../tools) distinguish measured structures from ideal chemical components. The [model notes](models.md#what-is-measured) give the dimensions and projection choices for the leaf.
 
 ## Human anatomy
 

@@ -265,7 +265,7 @@ check both directions, including the special case of a one-proton nucleus.
 
 ## Comparing two builds
 
-Use the Chrome and Playwright setup in [the README](README.md).
+Use the Chrome and Playwright setup in [the development notes](docs/development.md#tests).
 Keep both directories outside the checkout. Run the first two commands
 before changing the renderer, then the last two after the change.
 

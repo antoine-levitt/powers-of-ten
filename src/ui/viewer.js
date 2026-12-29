@@ -754,12 +754,11 @@ function start() {
   }, {passive:false});
   const dialog = $('dialog');
   function openGuide(mode) {
-    for(const name of ['guide','compare','reading','lookup','atlas-map','copy-manually']) $('#'+name).hidden=mode!==name;
+    for(const name of ['compare','reading','lookup','atlas-map','copy-manually']) $('#'+name).hidden=mode!==name;
     if(mode==='atlas-map') dialog.setAttribute('aria-labelledby','map-title');
     else if(mode==='reading') dialog.setAttribute('aria-labelledby','reading-title');
     else if(mode==='copy-manually') dialog.setAttribute('aria-labelledby','copy-title');
     else if(mode==='lookup') dialog.setAttribute('aria-labelledby','lookup-title');
-    else if(mode==='guide') dialog.setAttribute('aria-labelledby','guide-title');
     else dialog.removeAttribute('aria-labelledby');
     if(!dialog.open) dialog.showModal();
     dialog.scrollTop=0;
@@ -820,7 +819,6 @@ function start() {
     if(location.hash==='#'+path) route();
     else location.hash=path;
   },text=>atlasLocation.parse(text,scene));
-  $('#help').onclick=()=>openGuide('guide');
   $('dialog .close').onclick = () => dialog.close();
   dialog.onclick = e => {
     if(e.target!==dialog) return;

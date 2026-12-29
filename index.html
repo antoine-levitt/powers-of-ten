@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Powers of Ten</title>
+  <meta name="description" content="Explore relative sizes from the observable universe to atomic nuclei by zooming in and out of an illustrated atlas.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='5' fill='%23122630'/%3E%3Cpath fill='none' stroke='ivory' stroke-width='3' d='M7 7h22v22H7z'/%3E%3Cpath fill='%23ec531c' d='M14 14h8v8h-8z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/ui/style.css?v=1122d516f5b5">
+  <link rel="stylesheet" href="src/ui/style.css?v=e31e64b5b58f">
   <script defer src="src/engine/interactive.js?v=d5d6b4b63040"></script>
   <script defer src="src/engine/camera.js?v=752fa2bdc1a8"></script>
   <script defer src="src/engine/location.js?v=539c1e090dba"></script>
@@ -85,7 +86,7 @@
   <script defer src="src/ui/map.js?v=625aaa496cb5"></script>
   <script defer src="src/engine/renderer.js?v=cf97cc93cc09"></script>
   <script defer src="src/engine/atlas.js?v=ec9afad67b11"></script>
-  <script defer src="src/ui/viewer.js?v=a4de8a28853c"></script>
+  <script defer src="src/ui/viewer.js?v=eb33c1e8261f"></script>
   <script defer src="src/engine/continuity.js?v=c18a767e4559"></script>
 </head>
 <body>
@@ -103,13 +104,16 @@
     <button id="search" class="surface" aria-label="Search the atlas" aria-keyshortcuts="/" title="Search the atlas (/)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.5 15.5L21 21"/></svg>
     </button>
+    <a class="surface" id="tree" href="#map" aria-label="Browse the atlas tree" aria-haspopup="dialog" title="Browse the atlas tree">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/></svg>
+    </a>
     <button id="copy-location" class="surface" aria-label="Copy link to this view" title="Copy link to this view">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.8a4.8 4.8 0 0 0 6.8 0l3.2-3.2a4.8 4.8 0 0 0-6.8-6.8L11.4 5.6M14 10.2a4.8 4.8 0 0 0-6.8 0L4 13.4a4.8 4.8 0 0 0 6.8 6.8l1.8-1.8"/></svg>
     </button>
     <button class="surface" id="home" aria-label="Reset view" title="Reset view (Home)"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg></button>
-    <button class="surface" id="help" aria-label="What does the atlas show?" title="What does the atlas show?">
-      <svg viewBox="0 0 24 24"><path d="M8.2 8a3.9 3.9 0 0 1 7.7.7c0 3-3.9 3-3.9 5.3M12 18v.1"/></svg>
-    </button>
+    <a class="surface" id="readme" href="https://github.com/antoine-levitt/powers-of-ten#readme" target="_blank" rel="noopener" aria-label="Project README on GitHub (opens in a new tab)" title="About Powers of Ten · GitHub README">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>
+    </a>
     <button class="surface" id="full" aria-label="Toggle fullscreen" title="Toggle fullscreen">
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
@@ -133,8 +137,8 @@
   <footer>
     <div id="ruler"><span></span><div></div></div>
     <button id="coverage-key" hidden aria-pressed="true" aria-label="Toggle unfinished detail" title="Toggle unfinished detail"><i class="swatch"></i></button>
-    <button id="stage" aria-haspopup="dialog">
-      <div class="sr-only">About this view <small id="ancestry"></small> <span></span></div>
+    <button id="stage" aria-haspopup="dialog" title="About this view">
+      <div><small id="ancestry"></small><span></span></div>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
   </footer>
@@ -178,31 +182,13 @@
     <section id="atlas-map" hidden>
       <small>Powers of Ten · <span class="total"></span></small>
       <h2 id="map-title">Atlas tree</h2>
-      <p>Open a branch with <strong>+</strong> or select a name to visit an example. <strong>↗</strong> leads to a shared branch. Some links switch to a different specimen or location. The notes explain what the models leave out.</p>
+      <p>Use <strong>+</strong> to expand a branch. Select a name to visit an example. <strong>↗</strong> takes you to a shared branch.</p>
       <div class="tree-tools">
         <button class="expand">Expand all</button>
         <select aria-label="Jump to an atlas branch"><option value="">Jump to…</option></select>
       </div>
       <div class="branches"></div>
-    </section>
-    <section id="guide" hidden>
-      <small>Powers of Ten</small>
-      <h2 id="guide-title">From the observable universe to atomic nuclei</h2>
-      <a class="open-map" href="#map">Browse the atlas tree</a>
-      <p>Imagine enlarging a leaf until a single cell, 30 micrometres across, fills a 10 cm screen. At that scale a 6 cm leaf would be 200 metres long.</p>
-      <p>The atlas helps you build a sense of size by following one place across many scales. Each time you zoom in tenfold, you see a tenth of the width and a hundredth of the area.</p>
-      <p>All contributions are welcome. Visit <a href="https://github.com/antoine-levitt/powers-of-ten" target="_blank" rel="noopener">Powers of Ten on GitHub</a> to share ideas, illustrations or code. You can also <a href="https://github.com/antoine-levitt/powers-of-ten/issues" target="_blank" rel="noopener">report a bug or suggest a correction</a>.</p>
-      <h3>How far apart are the planets?</h3>
-      <p>Zoom out from Earth to see the planets in their orbits. One astronomical unit (au) is about 150 million kilometres, roughly the average distance from Earth to the Sun. The coloured markers make tiny planets visible. Their discs appear at the same scale as the distances when you zoom in.</p>
-      <h3>Where does the map end?</h3>
-      <p>Satellite images and maps give way to invented landscapes. A tree can stand for a whole forest. Its position, the shapes of its leaves and the cells inside them are examples. You can compare their sizes, but you can’t use the atlas to identify a tree at a particular address.</p>
-      <h3>How can I explore the human body?</h3>
-      <p>Find an organ or a molecule in the <a href="https://antoine-levitt.github.io/powers-of-ten/anatomy.html" target="_blank" rel="noopener">anatomy index</a>. Zoom straight in to follow one example. Pan across a section to compare neighbouring tissues.</p>
-      <h3>What would a microscope see?</h3>
-      <p>Some views combine observations from different instruments and even different species. Colours distinguish materials, and outer layers turn transparent to reveal what lies underneath. Objects that appear to touch in a flat drawing may be separated in depth.</p>
-      <h3>How small is a nucleus?</h3>
-      <p>If a hydrogen atom were about 100 metres wide, its nucleus would be roughly 2 millimetres across. The atlas enlarges the nuclear marker until the nucleus is big enough to draw at scale. Electron rings count electrons. Their radii are schematic.</p>
-      <p>The notes under <em>In this model</em> explain which measurements the drawings use and what they leave out.</p>
+      <a href="https://antoine-levitt.github.io/powers-of-ten/anatomy.html" target="_blank" rel="noopener">Human anatomy index ↗</a>
     </section>
   </dialog>
   </main>

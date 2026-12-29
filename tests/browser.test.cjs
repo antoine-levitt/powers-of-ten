@@ -413,9 +413,8 @@ test('local touch zoom and bookmarked views work without a destination menu',
     assert.ok(await page.isHidden('#inspect'));
     assert.equal(await readZoom(page),i);
   }
-  await page.tap('#help');
-  // Help can open the atlas tree. It should not include a guided tour.
-  assert.deepEqual(await page.locator('#guide a[href^="#"]').evaluateAll(links=>links.map(a=>a.hash)),['#map']);
+  await page.tap('#tree');
+  await page.waitForSelector('#map-title');
   assert.equal(await page.locator('#find,#shortcuts,#edge-comparison').count(),0);
   await page.tap('dialog .close');
   await page.evaluate(()=>{ location.hash='leaf/wall' });
@@ -521,10 +520,10 @@ test('legacy links return to Earth and cloth search finds the current cotton exa
   }
   assert.equal(await page.locator('#specimen,#about,#aim,#label-toggle').count(),0);
   assert.equal(await page.locator('header,#space-nav,#zoom-hint').count(),0);
-  assert.ok(await page.getByRole('button',{name:/About this view.*Earth/}).isVisible());
-  await page.click('#help');
-  assert.match(await page.innerText('#guide'),/invented landscapes/);
-  await page.keyboard.press('Escape');
+  assert.ok(await page.getByRole('button',{name:/Earth/}).isVisible());
+  assert.equal(await page.locator('#help,#guide').count(),0);
+  assert.equal(await page.getAttribute('#readme','href'),'https://github.com/antoine-levitt/powers-of-ten#readme');
+  assert.equal(await page.getAttribute('#readme','target'),'_blank');
   await page.click('#stage');
   assert.match(await page.innerText('#simplification'),/MODIS/);
   assert.equal(await page.locator('#sources a').count(),2);
@@ -1035,12 +1034,17 @@ test('labels, phone rotation and reset work together',
   page.setDefaultTimeout(4500);
   await page.goto(atlasURL+'#leaf');
   await page.waitForSelector('#loading',{state:'hidden'});
-  await page.tap('#help');
+  await page.tap('#tree');
+  await page.waitForSelector('#map-title');
   await page.tap('dialog .close');
   await page.evaluate(()=>{ location.hash='leaf/nucleus' });
   await page.waitForSelector('#labels.visible text:text-is("Nucleolus")');
   assert.ok(await page.isHidden('#coverage-key'));
   assert.equal(await page.textContent('#stage span'),'Nucleus');
+  for(const id of ['#ancestry','#stage span']) {
+    const box=await page.locator(id).boundingBox();
+    assert.ok(box && box.width>50 && box.height>10 && box.x+box.width<=390);
+  }
   assert.ok(await page.locator('#labels text:text-is("Nucleolus")').isVisible());
   assert.equal(await page.textContent('#material'),'Nucleus');
   assert.equal(await page.locator('#labels g').first().evaluate(g=>g.getAnimations().length),0);
@@ -1057,7 +1061,8 @@ test('labels, phone rotation and reset work together',
   assert.ok(panel.x+panel.width<422 || panel.x>422);
   await page.tap('#inspect .close');
   assert.ok(Math.abs((await nmPerPixel())/pitch-1)<.0001);
-  await page.tap('#help');
+  await page.tap('#tree');
+  await page.waitForSelector('#map-title');
   await page.locator('dialog').evaluate(el=>el.scrollTop=el.scrollHeight);
   const close=await page.locator('dialog .close').boundingBox();
   assert.ok(close.y>0 && close.y+close.height<390);
@@ -2444,8 +2449,7 @@ test('atlas tree covers the search index once and follows shared branches',
   await page.tap('dialog .close');
   await page.waitForFunction(()=>location.hash==='#leaf/locate-water');
   assert.equal(await readZoom(page),zoom);
-  await page.tap('#help');
-  await page.tap('#guide .open-map');
+  await page.tap('#tree');
   await page.waitForSelector('#map-title');
   await page.setViewportSize({width:1200,height:850});
   await page.tap('.expand');
