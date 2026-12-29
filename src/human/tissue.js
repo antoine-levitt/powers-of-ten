@@ -34,24 +34,38 @@ function tissueSamples(matter,muscle,blood,marrow) {
     for(const key of keys.split(' ')) kinds.set(key,kind);
   }
   use('nerve','spinalCord peripheralNerve cordSection nerveBundle skinNerve');
-  use('duct','renalPyramid kidney colonLining gastricPit');
-  use('muscle','quadriceps diaphragm oesophagus fascicle');
+  use('duct','renalPyramid kidney');
+  use('cortex','brain greyMatter');
+  use('hepatic','liver lobule');
+  use('acini','pancreas islet');
+  use('gut','smallIntestine intestinalVillus');
+  use('gastric','stomach gastricPit');
+  use('crypt','colon colonLining');
+  use('T44','thyroid thyroidFollicles colloid');
+  use('CLR','gallbladder bile');
+  use('blood','spleen splenicPulp');
+  use('water','whitePulp splenicCell');
+  use('muscle','biceps shinMuscle quadriceps diaphragm oesophagus fascicle');
   use('smooth','armArtery arteryWall ureter ureterWall');
-  use('bone','femur tibia compactBone osteon tibiaWall boneLamella');
-  use('fibres','knee cartilage cartilageMatrix valveTissue dermis skinSection armVein veinValve quadricepsTendon mitral tricuspid pulmonaryValve aorticValve');
+  use('bone','hip clavicle humerus ulna radiusBone clavicleWall humerusWall ulnaWall radiusWall femur tibia fibula footBones fibulaWall metatarsal compactBone osteon tibiaWall boneLamella');
+  use('fibres','centralCanal knee cartilage cartilageMatrix valveTissue dermis skinSection armVein veinValve quadricepsTendon mitral tricuspid pulmonaryValve aorticValve');
   use('collagen','collagenBundle');
-  use('apatite','bonePlatelet');
-  use('lipid','myelin airBarrier filterBarrier rodDiscs platelet osteocyte');
+  use('apatite','incisor toothSection enamel enamelCrystal bonePlatelet');
+  use('lipid','myelin airBarrier filterBarrier platelet osteocyte');
   use('dna','lymphNucleus chromatinThread');
   use('GLU','synapse');
   use('URE','urine renalPelvis');
   use('actin','smoothCell');
-  use('marrow','spongyBone');
+  use('marrow','hipTrabeculae spongyBone');
   use('tubulin','motileCilium');
-  use('water','ductCell lymphocyte neuron parietalCell betaCell hepatocyte gutMicrobe rodLayer enterocyte kidneyBrush hairCell airwayLining collectingDuct sweatGland nerveFibre whiteMatter');
+  use('water','rodDiscs ductCell lymphocyte neuron parietalCell betaCell hepatocyte gutMicrobe rodLayer enterocyte kidneyBrush hairCell airwayLining collectingDuct sweatGland nerveFibre whiteMatter');
   const descriptions={
+    CLR:['Cholesterol in bile','We isolate one molecule in water and omit the other components of bile.'],
+    T44:['Thyroxine','This molecular example shows the hormone after release from its storage protein.'],
     water:['Water','Water fills much of the space in and around cells. We leave out the other substances dissolved in it.'],
     dna:['Nuclear DNA','We follow a fragment of DNA from the chromosomes inside the nucleus.'],
+    protonPump:['Gastric proton pump','This protein helps make the liquid in the stomach acidic.'],
+    bacterialRna:['Ribosomal RNA','Part of the ribosome that helps a bacterium make proteins.'],
     GLC:['Glucose','We use a free glucose molecule to show the atoms in a sugar unit of glycogen.'],
     myosin:['Myosin','A myosin head binds ATP in a pocket. The surrounding atoms belong to the protein.'],
     insulin:['Insulin','Inside a storage granule we follow part of the hormone insulin.'],
@@ -61,18 +75,19 @@ function tissueSamples(matter,muscle,blood,marrow) {
     lipid:['Membrane lipids','Here we look down on a patch of the lipid heads in a membrane. The outlines in the wider view are thickened so you can see them.'],
     collagen:['Collagen','Collagen helps tissue resist a pull. The close view follows a short piece of a triple helix.'],
     actin:['Actin','These protein filaments help cells change shape and exert force.'],
-    tubulin:['Tubulin','Tubulin forms the tiny tubes that support a cilium.'],
-    apatite:['Bone mineral','Calcium ions and phosphate groups form the repeating structure of this idealised mineral.'],
+    tubulin:['Tubulin','Tubulin forms tiny tubes that support cilia and provide tracks for cargo along nerve fibres.'],
+    apatite:['Apatite','Calcium ions and phosphate groups form the repeating structure of this idealised mineral.'],
     URE:['Urea in water','Water carries dissolved urea out of the body in urine.'],
     GLU:['Glutamate in water','A nerve ending can release glutamate into the gap between cells.']
   };
-  const names={nerve:'Nerve fibres',duct:'Ducts',smooth:'Smooth muscle',bone:'Mineralised fibres',
+  const names={cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
+    gut:'Intestinal lining',gastric:'Gastric glands',crypt:'Colonic crypts',nerve:'Nerve fibres',duct:'Ducts',smooth:'Smooth muscle',bone:'Mineralised fibres',
     fibres:'Collagen fibres',cells:'Tissue cells',muscle:'Skeletal muscle'};
-  const refs={myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',gas:'alveolus',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
+  const refs={T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',gas:'alveolus',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
     lipid:'cellBilayer',dna:'lymphChromatin',URE:'urea',GLU:'synapse',water:'water'};
   const generic='The positions of the cells and molecules are illustrative. Fine speckles help you follow a point as you zoom. The atomic view repeats a small sample.';
   function sample(host,key) {
-    const [title,short]=descriptions[key]??[names[key],'Zoom in on different parts of the drawing to compare their materials.'];
+    const [title,short]=descriptions[key]??[names[key],key==='cortex'?'Trace a branch to its microtubules or zoom into a purple nucleus to see DNA. The smaller blue nuclei belong to supporting cells.':'Zoom in on different parts of the drawing to compare their materials.'];
     const topic=refs[key]??host.topic;
     const source=fieldGuide.get(topic);
     return {...terrain.scene(topic,title+' · sample',host.trail.at(-1),host.title),
@@ -86,6 +101,8 @@ function tissueSamples(matter,muscle,blood,marrow) {
     return ({nerve:'lipid',bone:'apatite',fibres:'collagen',smooth:'actin'})[k]??'water';
   }
   function shapes(k,x,y,w,h,add) {
+    if(k==='cortex') return neuralShapes(k,x,y,w,h,add);
+    if(glandPitch[k]) return glandShapes(k,x,y,w,h,add);
     if(descriptions[k]) return add(k,'#cc8e70');
     if(k==='bone' || k==='fibres') {
       const mineral=k==='bone',step=mineral?.085:1.6;
@@ -149,7 +166,11 @@ function tissueSamples(matter,muscle,blood,marrow) {
     if(k==='gas' && !context && px<gas.pickPixel) return gas.inspect(q,4,'Air space','alveolus');
     if(k==='muscle') return span>40e-6 ? sample(host,k) : muscle.skeletal(q,span,px,context);
     let key;
-    shapes(k,q.x*1e6,q.y*1e6,0,0,(name,col,x,y,a,b,rect)=>{
+    shapes(k,q.x*1e6,q.y*1e6,0,0,(name,col,x,y,a,b,rect,t)=>{
+      if(t) {
+        const cs=Math.cos(t),sn=Math.sin(t);
+        [x,y]=[x*cs+y*sn,y*cs-x*sn];
+      }
       if(x===undefined || (rect ? Math.abs(x)<=a && Math.abs(y)<=b : (x/a)**2+(y/b)**2<=1)) key=name;
     });
     const scene=sample(host,context && px>1e-8 ? k : key);
@@ -157,7 +178,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
     if(key==='water') return water.inspect(q,px<water.pickPixel?5:4,scene);
     return matter.inspect(key,q,scene);
   }
-  const colours={water:'#76adae',lipid:'#457b82',dna:'#7c486e',insulin:'#398d8a',actin:'#b3474c',
+  const colours={T44:'#e4a494',CLR:'#9fa548',water:'#76adae',lipid:'#457b82',dna:'#7c486e',insulin:'#398d8a',actin:'#b3474c',
     apatite:'#5c969f',GLC:'#d08d62',URE:'#edb851',GLU:'#97bda2',gas:'#29304c',tubulin:'#528a86'};
   const tiles=new Map();
   function paint(c,host,q,px,dpr,alpha,radius,k=kind(host,radius)) {
@@ -183,13 +204,16 @@ function tissueSamples(matter,muscle,blood,marrow) {
     function draw(g,x,y,w,h,z,atomic) {
       const hw=w/(2*z),hh=h/(2*z);
       g.setTransform(z,0,0,z,w/2,h/2);
-      shapes(k,x,y,hw,hh,(key,col,u,v,a,b,rect)=>{
+      shapes(k,x,y,hw,hh,(key,col,u,v,a,b,rect,t=0)=>{
         const base=u===undefined;
         if(!base) {
-          if(Math.abs(u)>hw+a || Math.abs(v)>hh+b) return;
+          const r=t?Math.hypot(a,b):0;
+          if(Math.abs(u)>hw+(r||a) || Math.abs(v)>hh+(r||b)) return;
           g.beginPath();
-          if(rect) g.rect(u-a,v-b,2*a,2*b);
-          else g.ellipse(u,v,a,b,0,0,2*Math.PI);
+          if(rect && t) {
+            g.save();g.translate(u,v);g.rotate(t);g.rect(-a,-b,a*2,b*2);g.restore();
+          } else if(rect) g.rect(u-a,v-b,2*a,2*b);
+          else g.ellipse(u,v,a,b,t,0,2*Math.PI);
         }
         g.fillStyle=base && descriptions[k] ? (colours[key]??'#c48066') : col;
         if(base) g.fillRect(-hw,-hh,2*hw,2*hh);
@@ -203,9 +227,9 @@ function tissueSamples(matter,muscle,blood,marrow) {
       });
     }
     c.save();c.resetTransform();c.globalAlpha=alpha;
-    const sx=({nerve:9,duct:46,smooth:66,cells:19,bone:.056,fibres:1.6})[k];
-    const sy=k==='smooth'?7:k==='bone'?.085:k==='fibres'?sx:sx*.875;
-    if(sx && z*sy<28 && px>=1e-9) {
+    const sx=glandPitch[k]??({cortex:20,nerve:9,duct:46,smooth:66,cells:19,bone:.056,fibres:1.6})[k];
+    const sy=k==='cortex'?20:k==='smooth'?7:k==='bone'?.085:k==='fibres'?sx:sx*.875;
+    if(sx && z*sy<(k==='cortex'?80:60) && px>=1e-9) {
       const width=sx*8,height=sy*8;
       if(!tiles.has(k)) tiles.set(k,sampledDrawing(1024,(g,n)=>
         draw(g,width/2,height/2,n,g.canvas.height,n/width,false),1024,height/width));

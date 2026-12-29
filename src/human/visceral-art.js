@@ -1,7 +1,7 @@
 // Sections through epithelia and glands. The pale side of a lining is
 // the lumen. Keep the point being followed on the appropriate surface.
 function visceralArt(art,g) {
-  const {c,disc,oval,stroke,shape,line,base,rand,zone}=g;
+  const {c,disc,oval,stroke,shape,line,base,rand,zone,segment}=g;
   const tau=Math.PI*2,ink='#673247',wine='#993e51',rose='#d77269',pink='#ee9479';
   const peach='#ffbc8f',light='#ffdda5',ivory='#fff1ca',teal='#388b89',deep='#245665';
   function eye(x,y,r,b=r,tilt=0) {
@@ -15,6 +15,23 @@ function visceralArt(art,g) {
   }
   function around(x,y,a,fn) {
     c.save();c.translate(x,y);c.rotate(a);fn();c.restore();
+  }
+  // Use the same short segments for the painted bends and their masks.
+  function channel(key,colour,width,points) {
+    let path='';
+    for(let i=0;i<points.length;i++) {
+      const [x,y]=points[i];
+      path+=(i?'L':'M')+x+' '+y;
+      if(i) segment(key,...points[i-1],x,y,width);
+    }
+    stroke(path,colour,width);
+    return path;
+  }
+  function bend(x,y,u,v,a,b) {
+    return Array.from({length:9},(_,i)=>{
+      const t=i/8,s=1-t;
+      return [s*s*x+2*s*t*u+t*t*a,s*s*y+2*s*t*v+t*t*b];
+    });
   }
   function granules(x,y,r,n,col,size) {
     for(let i=0;i<n;i++) {
@@ -206,20 +223,28 @@ function visceralArt(art,g) {
     // colonic crypts and branched gastric glands beneath a shallow pit.
     base(ivory);
     if(art==='villi') {
+      zone('water',0,-24,102,78,0,true);
       shape('M-110 54H110V110H-110Z',rose);
       for(let j=-7;j<=7;j++) {
         const x=16*j+5.4,y=j?12+19*Math.sin(5*j):-8;
         const path=`M${x} 60V${y}`;
         stroke(path,wine,13);stroke(path,pink,11.7);stroke(path,light,9);
-        stroke(`M${x-2.8} 59V${y}q2.8 -4 5.6 0V59`,'#ba3547',1.25);
-        stroke(`M${x} 66V${y+4}`,teal,2.1);
-        for(let i=y;i<54;i+=1.3) for(const side of [-1,1]) oval(x+5.3*side,i,.35,.21,ink);
+        segment('gut',x,60,x,y,13);
+        segment('fibres',x,60,x,y,9);
+        channel('blood','#ba3547',1.25,[[x-2.8,59],...bend(x-2.8,y,x,y-4,x+2.8,y),[x+2.8,59]]);
+        channel('water',teal,2.1,[[x,66],[x,y+4]]);
+        for(let i=y;i<54;i+=1.3) for(const side of [-1,1]) {
+          oval(x+5.3*side,i,.35,.21,ink);
+          zone('dna',x+5.3*side,i,.35,.21);
+        }
       }
-      stroke('M-110 73Q-53 53 0 73T110 73',teal,3.8);
-      stroke('M-110 79Q-53 59 0 79T110 79','#ad2844',3.3);
+      const vessel=y=>[...bend(-110,y,-53,y-20,0,y),...bend(0,y,53,y+20,110,y).slice(1)];
+      channel('water',teal,3.8,vessel(73));
+      channel('blood','#ad2844',3.3,vessel(79));
     } else {
       const stomach=art==='pits',top=stomach?-32:11,bottom=stomach?31:83;
       const pitch=stomach?7:15;
+      zone('water',0,top-66,102,66,0,true);
       shape(`M-110 ${top}H110V110H-110Z`,pink);
       for(let j=-Math.ceil(100/pitch);j<=Math.ceil(100/pitch);j++) {
         const x=pitch*j+(stomach?2.3:0);
@@ -228,22 +253,28 @@ function visceralArt(art,g) {
         if(stomach) for(const sign of [-1,1]) {
           const u=x+sign*1.65;
           const path=`M${x} ${top+11}Q${u} ${top+15} ${u} ${top+20}V${y}`;
-          stroke(path,wine,3.2);stroke(path,rose,2.65);stroke(path,light,1.05);
+          stroke(path,wine,3.2);stroke(path,rose,2.65);
+          channel('water',light,1.05,[...bend(x,top+11,u,top+15,u,top+20),[u,y]]);
           for(let i=top+20;i<y;i+=1.7)
             disc(u+sign,i,.46,i>y-8?ink:peach);
         }
         stroke(groove,wine,pitch*.78);stroke(groove,peach,pitch*.64);
-        stroke(groove,ivory,pitch*.35);
+        channel('water',ivory,pitch*.35,[[x,top-1],[x,stomach?top+13:y]]);
         if(!stomach) for(let i=top+1;i<y;i+=3.1)
           for(const sign of [-1,1]) {
             disc(x+sign*3.7,i,1.1,rand()<.4?teal:light);
             disc(x+sign*4.8,i,.52,ink);
+            zone('dna',x+sign*4.8,i,.52);
           }
       }
       if(!stomach) {
-        for(let i=0;i<200;i++) oval(rand()*200-100,10-rand()*95,.35,.13,wine,rand()*tau);
+        for(let i=0;i<200;i++) {
+          const x=rand()*200-100,y=10-rand()*95,t=rand()*tau;
+          oval(x,y,.35,.13,wine,t);zone('bacterialRna',x,y,.35,.13,t);
+        }
         oval(0,0,.4,.14,wine,-.3);
       } else {
+        zone('smooth',0,68,102,33,0,true);
         for(let j=0;j<4;j++) stroke(`M-110 ${40+12*j}q53 -7 110 0t110 0`,j%2?rose:wine,10);
       }
     }
@@ -252,6 +283,7 @@ function visceralArt(art,g) {
     base('#ae495b');
     for(let i=0;i<7;i++) around(0,0,i*tau/7,()=>{
       ring(0,97,46,wine,pink,1.8);
+      zone('lipid',0,97,46);zone('water',0,97,44.2);
       eye(0,87,11);
     });
     ring(0,0,66,wine,beta?light:peach,1.9);
@@ -260,7 +292,8 @@ function visceralArt(art,g) {
       for(let i=0;i<340;i++) {
         const x=rand()*122-61,y=rand()*122-61;
         if(x*x+y*y>3600 || Math.hypot(x-32,y-2)<29) continue;
-        ring(x,y,2.6,rose,ivory,.4);disc(x,y,1.65,teal);zone('insulin',x,y,1.65);
+        ring(x,y,2.6,rose,ivory,.4);disc(x,y,1.65,teal);
+        zone('lipid',x,y,2.6);zone('water',x,y,2.2);zone('insulin',x,y,1.65);
       }
       ring(0,0,2.8,rose,ivory,.4);disc(0,0,1.7,teal);
       eye(32,2,27,25);
@@ -272,10 +305,13 @@ function visceralArt(art,g) {
       }
       eye(-28,18,gastric?15:19);
       if(gastric) {
-        for(const p of ['M4 -9Q32 -26 33 -44','M6 17Q-2 42 13 51','M8 16Q40 13 44 31','M-18 -26Q-30 -18 -46 -29','M-2 -67Q-11 -29 4 -14V21']){
-          stroke(p,wine,11);stroke(p,teal,9);stroke(p,ivory,6.5);
-        }
-        for(let j=-3;j<=4;j++) line(0,3*j,2.5,3*j,teal,.75);
+        const folds=[bend(4,-9,32,-26,33,-44),bend(6,17,-2,42,13,51),
+          bend(8,16,40,13,44,31),bend(-18,-26,-30,-18,-46,-29),
+          [...bend(-2,-67,-11,-29,4,-14),[4,21]]];
+        for(const path of folds) channel('lipid',wine,11,path);
+        for(const path of folds) channel('lipid',teal,9,path);
+        for(const path of folds) channel('water',ivory,6.5,path);
+        for(let j=-3;j<=4;j++) channel('protonPump',teal,.75,[[0,3*j],[2.5,3*j]]);
       } else {
         for(let j=0;j<9;j++) {
           const x=j?rand()*80-40:0,y=j?rand()*60-36:0;
@@ -290,8 +326,12 @@ function visceralArt(art,g) {
     function rod(x,y,a) {
       around(x,y,a,()=>{
         line(-17,0,17,0,deep,21);line(-17,0,17,0,teal,19.5);line(-17,0,17,0,'#a4d5ba',17);
+        segment('lipid',-17,0,17,0,21);segment('water',-17,0,17,0,17);
         stroke('M-18 2q-3 -7 5 -6t7 7t8 -2t7 2t7 -4q1 7 -6 5t-3 -6t-10 4t-4 -5t-9 5',deep,.55);
-        for(let i=0;i<135;i++) disc(rand()*41-20,rand()*13-6.5,.32,wine);
+        for(let i=0;i<135;i++) {
+          const x=rand()*41-20,y=rand()*13-6.5;
+          disc(x,y,.32,wine);zone('bacterialRna',x,y,.32);
+        }
         disc(0,0,.35,wine);
       });
     }
@@ -314,12 +354,13 @@ function visceralArt(art,g) {
       around(x,y,0,()=>{
         shape('M0 -36L31 -18V18L0 36L-31 18V-18Z',rand()<.5?pink:rose,wine,1.1);
         for(let k=0;k<18;k++) around(0,0,(k+.5)*tau/18,()=>{
-          stroke('M0 0Q15 -4 23 0T32 1',wine,1.7);
-          stroke('M0 0Q15 -4 23 0T32 1','#f5a28a',.6);
+          const sinusoid=[[0,0],[8,-.7],[15,-1.1],[23,0],[29,2],[32,1]];
+          stroke(channel('blood',wine,1.7,sinusoid),'#f5a28a',.6);
           for(let t=7;t<31;t+=1.65) disc(t,t*.17-.8,.38,ink);
         });
-        ring(0,0,4,wine,light,1.2);zone('blood',0,0,2.8);
+        ring(0,0,4,wine,light,1.2);zone('fibres',0,0,4);zone('blood',0,0,2.8);
         ring(0,34,2,ink,light,.6);disc(-3.2,32,1.3,wine);disc(3,32,1.2,teal);
+        zone('blood',0,34,1.4);zone('blood',-3.2,32,1.3);zone('water',3,32,1.2);
       });
     }
   } else if(art==='glycogen') {
@@ -337,24 +378,26 @@ function visceralArt(art,g) {
       disc(x,y,2.4,ink);
     }
   } else if(art==='islet') {
+    // The sample radius is 340 µm. Use the same section at both scales.
     base(wine);
-    for(let j=-6;j<=6;j++) for(let i=-5;i<=5;i++) {
-      const x=i*22+(j%2)*11,y=j*19;
-      if(Math.hypot(x,y)>112) continue;
-      ring(x,y,10.8,ink,rose,.65);
-      for(let n=0;n<9;n++) around(x,y,n*tau/9,()=>{
-        oval(6,0,4.2,1.9,pink);disc(8,0,1.05,ink);
-      });
-      disc(x,y,1.5,light);
-    }
-    oval(0,0,34,30,light);
+    glandShapes('acini',0,0,340,340,(key,col,x,y,a,b,rect,t)=>{
+      if(x!==undefined && a>2) oval(x/3.4,y/3.4,a/3.4,b/3.4,col,t);
+    });
+    oval(0,0,34,30,light);zone('water',0,0,34,30);
     for(let j=-6;j<=6;j++) for(let i=-7;i<=7;i++) {
       const x=i*4.7+2.35*(j&1),y=j*4.4;
       if(x*x+y*y*1.3<970) {
-        disc(x,y,2.5,rand()<.7?'#ffc68f':'#e79b78');disc(x-.4,y,1,ink);zone('dna',x-.4,y,1);
+        const beta=rand()<.7;
+        disc(x,y,2.5,beta?'#ffc68f':'#e79b78');zone('water',x,y,2.5);
+        if(beta) for(let n=0;n<8;n++) {
+          const u=x+1.75*Math.cos(n*tau/8),v=y+1.75*Math.sin(n*tau/8);
+          disc(u,v,.12,teal);zone('insulin',u,v,.12);
+        }
+        disc(x-.4,y,1,ink);zone('dna',x-.4,y,1);
       }
     }
-    for(const s of [-1,1]) stroke(`M${s*14} -26q${s*11} 9 0 17t0 19t0 16`,wine,2.1);
+    for(const s of [-1,1]) channel('blood',wine,2.1,[...bend(s*14,-26,s*25,-17,s*14,-9),
+      ...bend(s*14,-9,s*3,-1,s*14,10).slice(1),...bend(s*14,10,s*25,21,s*14,26).slice(1)]);
   } else if(art==='granule') {
     base(light);
     ring(0,0,75,deep,'#f8eaca',2.3);

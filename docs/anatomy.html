@@ -10,7 +10,8 @@ a{color:#145575;text-underline-offset:.18em}
 h1,summary{font-family:Georgia,serif;font-weight:normal}
 h1{font-size:clamp(2rem,6vw,3rem);margin:.6rem 0 0}
 p{max-width:74ch;margin:.5rem 0 1rem}
-nav b{margin-right:auto;align-self:center}nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:1.6rem 0 1rem}
+input{font:inherit;color:inherit;width:min(24rem,100%);background:white;border:1px solid #728982;border-radius:.5rem;padding:.65rem .85rem}
+nav output{margin-right:auto;align-self:center}nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:1.6rem 0 1rem}
 button{color:inherit;background:transparent;border:1px solid #93a6a8;border-radius:1.5rem;padding:.45rem .9rem;cursor:pointer;font:inherit;font-size:.92rem}
 button[aria-pressed=true]{color:white;background:#19374a;border-color:#19374a}
 details{border-top:1px solid #aeb8b5;padding-bottom:.4rem}
@@ -20,16 +21,21 @@ h2{font-size:.87rem;letter-spacing:.04em;text-transform:uppercase;margin:1.2rem 
 article{display:grid;grid-template-columns:7rem minmax(10rem,1fr) 2fr;gap:1rem;padding:.7rem 0;border-top:1px solid #deddd3}
 strong{font-weight:600}
 em{font:600 .85rem/1.5 system-ui;color:#85501a}
-.atoms{color:#096853}.planned{color:#606075}.plate{color:#923e44}
+.atoms{color:#096853}
 footer{padding-top:1rem;border-top:1px solid #aeb8b5;font-size:.9rem}
 @media(max-width:640px){article{grid-template-columns:6rem 1fr;gap:.3rem}article span{grid-column:1/-1}summary small{float:none;display:block;margin-left:1.3rem;line-height:1.5}}
 </style>
 <a id="atlas" href="../#leaf/locate-anatomy">Powers of Ten · Open the body</a>
 <h1>Human anatomy</h1>
-<p>Open a route and press <kbd>+</kbd> to keep the centre fixed. Each circle is a section through a selected example. A section can expose a deeper layer or turn a specimen to show a cross section.</p>
+<p>Choose an example and press <kbd>+</kbd> repeatedly to reach an atom. Each circle opens a section through a specimen. Some sections expose a deeper layer or turn the specimen sideways.</p>
 <p>You can also pan. Try the dark nucleus of a beta cell or the pale centre of a nerve fibre. A view marked “sample” shows one possible tissue or material at that scale. If you land between atoms, pan to one of them to continue.</p>
 <p><a href="https://github.com/antoine-levitt/powers-of-ten/blob/main/docs/anatomy-review.md">Biology review and sources</a> · <a href="https://github.com/antoine-levitt/powers-of-ten/blob/main/docs/references.md">Model notes</a></p>
-<nav aria-label="Anatomy routes"></nav>
+<input type="search" aria-label="Filter routes by organ or material" placeholder="Try muscle, DNA or iodine" autocomplete="off">
+<nav aria-label="Anatomy routes">
+  <output aria-live="polite"></output>
+  <button type="button">Collapse all</button>
+  <button type="button">Expand all</button>
+</nav>
 <main></main>
 <footer>The steps below each system name describe changes of scale. Arrows can also mark a change of section or the use of a representative molecule. They do not indicate flow.</footer>
 <script>
@@ -50,10 +56,19 @@ const systems=[
   ['atoms','Heart capillary','cardiacCapillary','Between muscle cells → red cell → iron.'],
   ['atoms','Myosin head','myosinHead','ATP in the binding pocket. Elsewhere in the thick filament → myosin.'],
   ['atoms','Heart valve','mitral','Valve leaflet → connective tissue → collagen. Try any of the four valves.']]],
+ ['Spleen',[
+  ['atoms','Spleen','spleen','White pulp → lymphocyte → nucleus → DNA. Red pulp → blood.']]],
  ['Arm',[
   ['atoms','Arm artery','armArtery','Artery wall → smooth muscle cell → actin.'],
   ['atoms','Inside the artery','armBlood','Lumen → red cell → haemoglobin → iron.'],
   ['atoms','Arm vein','armVein','Valve leaflet → collagen bundle → fibril → model peptide.']]]
+]],
+['Teeth, glands and bile',[
+ ['Mouth and neck',[
+  ['atoms','Front tooth','incisor','Incisor edge → enamel rod → crystal → calcium ion.'],
+  ['atoms','Thyroid','thyroid','Follicle → colloid → thyroxine (T4) → iodine.']]],
+ ['Under the liver',[
+  ['atoms','Gallbladder','gallbladder','Bile → cholesterol.']]]
 ]],
 ['Lungs and breathing',[
  ['Air and blood',[
@@ -79,16 +94,26 @@ const systems=[
   ['atoms','Bladder','bladder','Folded lining → surface cell → membrane lipid.']]]
 ]],
 ['Bones, joints and skeletal muscle',[
- ['Thigh bone',[
+ ['Shoulder and arm',[
+  ['atoms','Collarbone','clavicle','Compact bone → mineral platelet → calcium ion.'],
+  ['atoms','Biceps','biceps','Fascicle → muscle fibre → sarcomere → actin.'],
+  ['atoms','Humerus','humerus','Shaft wall → mineralised layer → apatite.'],
+  ['atoms','Radius','radiusBone','Thumb side of the forearm → compact bone → apatite.'],
+  ['atoms','Ulna','ulna','Little finger side of the forearm → compact bone → apatite.']]],
+ ['Hip and thigh bone',[
+  ['atoms','Hip bone','hip','Strut in spongy bone → mineralised layer → calcium ion.'],
   ['atoms','Blood in bone','femur','Compact bone → osteon → central canal → red cell → iron.'],
   ['atoms','Mineral in bone','boneLamella','Layer of an osteon → mineral platelet → ideal apatite → calcium ion.'],
   ['atoms','Bone cell','osteocyte','Cell in a lacuna → cell extension → membrane lipid.'],
-  ['atoms','Yellow marrow','marrow','Any orange droplet → example triglyceride. Between droplets → water.']]],
+  ['atoms','Yellow marrow','marrow','Orange droplet → triglyceride. Dark nucleus → DNA. Elsewhere → water.']]],
  ['Leg and knee',[
   ['atoms','Quadriceps','quadriceps','Fascicle → skeletal muscle fibre → myofibril → sarcomere → actin.'],
   ['atoms','Knee','knee','Back of the kneecap → cartilage → collagen → model peptide.'],
   ['atoms','Quadriceps tendon','quadricepsTendon','Tendon above the kneecap → collagen bundle → fibril.'],
   ['atoms','Spongy bone','spongyBone','Strut → mineral and collagen. Between struts → marrow.'],
+  ['atoms','Shin muscle','shinMuscle','Tibialis anterior → muscle fibre → sarcomere → actin.'],
+  ['atoms','Fibula','fibula','Shaft wall → mineralised layer → apatite → calcium ion.'],
+  ['atoms','Foot','footBones','Metatarsal → compact bone → apatite → calcium ion.'],
   ['atoms','Tibia','tibia','Shaft wall → mineralised layer → apatite → calcium ion.']]]
 ]],
 ['Brain, spinal cord and senses',[
@@ -122,53 +147,47 @@ const systems=[
   ['atoms','Fingernail','fingernail','Nail plate cells → keratin. The molecular example uses skin keratin.']]]
 ]]
 ];
-const labels={all:'All',atoms:'Atoms',partial:'Partial',plate:'Outline',planned:'Planned'};
 const atlas=location.pathname.endsWith('/docs/anatomy.html')?'../':'./';
 const link=key=>atlas+'?v=ATLAS_VERSION#leaf/locate-'+key;
 document.getElementById('atlas').href=link('anatomy');
 function add(parent,tag,text){
   const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
 }
-const nav=document.querySelector('nav'),main=document.querySelector('main');
-const rows=systems.flatMap(([,groups])=>groups.flatMap(([,items])=>items));
-function display(filter){
+const main=document.querySelector('main'),query=document.querySelector('input');
+const statusLine=document.querySelector('output');
+function display(){
+  const terms=query.value.trim().toLowerCase().split(/\s+/);
   main.replaceChildren();
-  for(const button of nav.querySelectorAll('button[value]')) button.setAttribute('aria-pressed',button.value===filter);
+  let total=0;
   for(const [name,groups] of systems){
     const block=document.createElement('details'),title=add(block,'summary',name);
-    let count=0,atoms=0;
+    let count=0;
     for(const [branch,items] of groups){
-      const visible=items.filter(([state])=>filter==='all'||filter===state);
+      const visible=items.filter(([,label,key,note])=>{
+        const text=[name,branch,label,key,note].join(' ').toLowerCase();
+        return terms.every(term=>text.includes(term));
+      });
       if(!visible.length) continue;
       add(block,'h2',branch);
       for(const [state,label,key,note] of visible){
-        count++;if(state==='atoms') atoms++;
+        count++;
         const row=add(block,'article','');
-        add(row,'em',labels[state]).className=state;
+        add(row,'em',state==='atoms'?'Atoms':'Outline').className=state;
         const item=add(row,key?'a':'strong',label);
         if(key) item.href=link(key);
         add(row,'span',note);
       }
     }
     if(!count) continue;
-    add(title,'small',filter==='all'?atoms+' of '+count+' reach atoms':count+(count===1?' route':' routes'));
+    total+=count;
+    add(title,'small',count+(count===1?' route':' routes'));
     block.open=true;main.append(block);
   }
+  statusLine.textContent=total?total+(total===1?' route':' routes'):'No matching routes';
 }
-for(const [state,label] of Object.entries(labels)){
-  const count=rows.filter(([s])=>state==='all'||s===state).length;
-  if(!count || state==='atoms' && count===rows.length) continue;
-  const button=add(nav,'button',label+' · '+count);
-  button.value=state;button.onclick=()=>display(state);
-}
-if(nav.childElementCount===1) {
-  nav.replaceChildren();
-  add(nav,'b',rows.length+' routes to atoms across '+systems.length+' systems');
-  for(const [text,open] of [['Collapse all',false],['Expand all',true]]) {
-    const button=add(nav,'button',text);
-    button.onclick=()=>main.querySelectorAll('details').forEach(group=>group.open=open);
-  }
-}
-display('all');
+for(const [i,button] of document.querySelectorAll('nav button').entries())
+  button.onclick=()=>main.querySelectorAll('details').forEach(group=>group.open=i===1);
+query.oninput=display;
+display();
 </script>
 </html>

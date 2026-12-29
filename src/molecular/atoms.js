@@ -1,7 +1,7 @@
 // A local coordinate frame for a reference atom. Positions stay in metres.
 // The molecular drawing need never handle a femtometre-sized pixel.
 const isotopes={
-  Ca:['Calcium',40,[2,8,8,2]],
+  I:['Iodine',127,[2,8,18,18,7]], Ca:['Calcium',40,[2,8,8,2]],
   H:['Hydrogen',1,[1]], C:['Carbon',12,[2,4]], N:['Nitrogen',14,[2,5]],
   O:['Oxygen',16,[2,6]], Mg:['Magnesium',24,[2,8,2]], Si:['Silicon',28,[2,8,4]],
   P:['Phosphorus',31,[2,8,5]], S:['Sulfur',32,[2,8,6]], Cl:['Chlorine',35,[2,8,7]],
@@ -34,7 +34,8 @@ function referenceAtom(symbol,space=Infinity,ion) {
   // Pack a flat counting diagram from the centre out. Keep the centre
   // of every marker pickable, including in the largest isotope.
   const cells=[];
-  for(let j=-5;j<=5;j++) for(let i=-5;i<=5;i++) {
+  const rings=Math.ceil(Math.sqrt(A/2));
+  for(let j=-rings;j<=rings;j++) for(let i=-rings;i<=rings;i++) {
     const x=i+.5*j,y=j*Math.sqrt(.75);
     cells.push({x,y,r:Math.hypot(x,y),angle:Math.atan2(y,x)});
   }

@@ -7,7 +7,7 @@ to an atomic nucleus. The long-term goal is to reach atoms from every
 subject. Placeholders are fine while the atlas grows. The most useful question when reviewing a transition
 is “Would a student think the next thing really is inside the previous one?”
 
-[Anatomy plan and progress](https://antoine-levitt.github.io/powers-of-ten/anatomy.html)
+[Searchable anatomy index](https://antoine-levitt.github.io/powers-of-ten/anatomy.html)
 lists routes by system. Update the rows in [docs/anatomy.html](docs/anatomy.html)
 when adding a route. The build gives the links the current bundle version.
 
@@ -32,14 +32,19 @@ people, anatomy and zoom performance. See the [biology review](docs/anatomy-revi
   to fat and the mineral layers to calcium.
   The [marrow fat cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-marrowFat)
   fill the entire cavity. Zoom anywhere in an orange droplet for repeated
-  triglycerides. Elsewhere in the cavity the molecular sample is water,
-  even over a drawn nucleus. Try [a droplet away from the centre](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000055,-1.9627886,-5.901/block,-5651614.548672442,858424.8644153004).
+  triglycerides. Dark flattened nuclei lead to DNA and the rest of the cavity to water. Try [a droplet away from the centre](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000055,-1.9627886,-5.901/block,-5651614.548672442,858424.8644153004).
   Its centre of view leads to carbon.
-- All 56 routes in the anatomy plan reach an atom down the centre.
+- All 69 routes in the anatomy index reach an atom down the centre.
+  Try the [thyroid](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroid) for iodine,
+  a [tooth](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-incisor) for calcium,
+  [spleen](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-spleen) for DNA
+  or [bile](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-bile) for cholesterol.
+  The two eyes and ears share routes. The arm and leg views expose muscle
+  on one side and bones on the other. Any glomerular loop leads to blood.
   You can now zoom off centre throughout the anatomy plate. Try the
   [nerve fibres](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000065,-2.151,-6.696/block,-5651614.548672442,858424.8644153004)
   or the [beta-cell nucleus](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000008,-2.11599712,-6.35299982/block,-5651614.548672442,858424.8644153004).
-  Within a section, `zone` and `segment` attach materials to drawn
+  Within a section, `zone`, `boundary` and `segment` attach materials to drawn
   features. Unspecified areas open into [representative tissue](src/human/tissue.js).
   Several organs still share the same illustrative cells. The atomic
   views repeat small projections. Water fills gaps between haemoglobin
@@ -86,7 +91,7 @@ The browser console exposes `liveAtlas.scene` and `liveAtlas.draw` after loading
 | Trace a pasted location | [viewer](src/ui/viewer.js) → [location](src/engine/location.js) → [camera](src/engine/camera.js). Keep `#view/1/…` and the historical `#leaf/locate-…` URLs working. |
 | Fix a scale transition | [renderer](src/engine/renderer.js), [gesture previews](src/engine/interactive.js), [Earth routing](src/earth/earth.js). Compare `inspect` for the point, `context` for the scene and `paint` for the image. |
 | Trace a person | [house](src/earth/house.js) → [person](src/human/person.js) → [chest](src/human/chest.js) → [heart](src/human/heart.js), [muscle](src/human/muscle.js) or [blood](src/human/blood.js). |
-| Add a tissue | [Sections](src/human/sections.js) defines bookmarks, windows and guide text. See the support, neural and visceral art files alongside it. [Matter](src/human/matter.js) projects and picks atoms in the final window. |
+| Add a tissue | [Sections](src/human/sections.js) defines bookmarks, windows and guide text. See the support, neural, visceral and organ art files alongside it. The cortical and digestive samples use [neural-fields](src/human/neural-fields.js) and [gland-fields](src/human/gland-fields.js). [Matter](src/human/matter.js) projects and picks atoms in the final window. |
 | Trace a kidney | [Anatomy](src/human/anatomy.js) draws the [section](src/human/kidney.js) behind the gut. The two sides share a reflected model. |
 | Trace the femur | [Anatomy](src/human/anatomy.js) → [bone](src/human/bone.js). The shaft scales with the person. The osteons keep their size in micrometres. |
 | Add a topic | Check [search](src/ui/search.js), [guide](src/ui/guide.js), [tree](src/ui/map.js) and [labels](src/ui/labels.js). Enter a topic once in the tree and use `@` for cross-links. |

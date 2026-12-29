@@ -29,7 +29,7 @@ const atlasBranches=[
     children:{
       blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       person:'anatomy hand handBack hair skin denim @fabric',
-      anatomy:'brain eye ear peripheralNerve dermis pancreas spinalCord chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps femur knee tibia',
+      anatomy:'brain eye ear incisor thyroid spleen gallbladder peripheralNerve dermis pancreas spinalCord clavicle humerus radiusBone ulna biceps hip chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps shinMuscle femur knee tibia fibula footBones',
       kidney:'renalCortex renalPyramid renalPelvis',renalCortex:'glomerulus renalTubule',
       glomerulus:'bowmanCapsule @redCell',bowmanCapsule:'@renalTubule @water',renalTubule:'@water',renalPelvis:'ureter',ureter:'@bladder',
       femur:'compactBone marrow',compactBone:'osteon',osteon:'centralCanal',centralCanal:'@redCell',

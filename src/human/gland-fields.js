@@ -1,0 +1,77 @@
+// Representative cuts in µm. In the islet section, the acini and
+// their nuclei stay in place as their finer contents come into view.
+const glandPitch={hepatic:24,acini:74.8,gut:32,gastric:72,crypt:64};
+function glandShapes(k,x,y,w,h,add) {
+  const pitch=glandPitch[k];
+  const step=pitch*.875,acinus=k==='acini',reach=acinus?.57:.5;
+  const ink='#653450',wine='#9d4656',light='#ffdea2',ivory='#fff1ca';
+  add('water',k==='gut'?ivory:k==='hepatic'?'#ad4851':'#c96e6c');
+  for(let j=Math.ceil((y-h)/step-reach);j<=(y+h)/step+reach;j++) {
+    const shift=k==='gut'?0:(j&1)*.5;
+    for(let i=Math.ceil((x-w)/pitch-shift-.5);i<=(x+w)/pitch-shift+.5;i++) {
+      const u=(i+shift)*pitch-x,v=j*step-y,seed=terrain.hash(i&7,j&7);
+      function nucleus(x,y,a,b,t=0) {
+        add('dna',ink,x,y,a,b,false,t);
+        add('dna','#a75b78',x,y,a*.8,b*.8,false,t);
+        add('dna','#572e4b',x-.15*a,y-.13*b,.23*a,.22*b);
+      }
+      if(k==='hepatic') {
+        add('lipid',wine,u,v,11.9,10.4);
+        add('water',seed&8?'#ef9b73':'#e7866d',u,v,11.6,10.1);
+        // Follow a cluster of glycogen granules to its sugar units.
+        for(let n=0;n<8;n++) {
+          const t=n*Math.PI/4+seed%17;
+          const cx=u+8*Math.cos(t),cy=v+7*Math.sin(t);
+          for(let m=-1;m<=1;m++) {
+            add('GLC','#995268',cx+m*.6,cy+m*.4,.47,.42);
+            add('GLC','#bd6554',cx+m*.6,cy+m*.4+.74,.38,.34);
+          }
+        }
+        nucleus(u,v,4.2,3.8);
+      } else if(k==='gut') {
+        // Longitudinal cut. Each repeat spans four absorptive cells.
+        for(let l=-3;l<=3;l+=2) {
+          const cx=u+4*l;
+          if(Math.abs(cx)>w+4) continue;
+          add('lipid',wine,cx,v,4,12,true);
+          add('water',l<0?'#ffbf90':'#efa07a',cx,v,3.86,11.82,true);
+          nucleus(cx,v+6,2.4,4);
+          if(Math.abs(v-12.4)>h+.8) continue;
+          for(let m=-15;m<=15;m++) {
+            const dx=cx+m*.25;
+            add('lipid','#27787d',dx,v-12.5,.094,.56,true);
+            add('actin','#ffdc91',dx,v-12.3,.049,.65,true);
+          }
+        }
+      } else {
+        // Transverse cuts. The centre of an acinus is much narrower
+        // than the lumen of a crypt. Nuclei lie towards the outside.
+        const crypt=k==='crypt';
+        const r=acinus?36:step*.48,core=acinus?5:crypt?10:7,count=acinus?9:crypt?16:13;
+        const a=(r-core)/2,b=(r+core)*1.6/count;
+        const centre=core+a,offset=acinus?0:(seed&15)/16;
+        add('lipid',wine,u,v,r,r);
+        add('water','#e58771',u,v,r-.4,r-.4);
+        for(let n=0;n<count;n++) {
+          const t=(n+offset)*2*Math.PI/count;
+          const dx=Math.cos(t),dy=Math.sin(t);
+          const cx=u+centre*dx,cy=v+centre*dy;
+          const goblet=crypt && (seed>>n&1);
+          add('lipid',wine,cx,cy,a,b,false,t);
+          add('water',n%2?'#f7b88c':'#f5997f',cx,cy,a-.24,b-.24,false,t);
+          nucleus(cx+a*.55*dx,cy+a*.55*dy,a*.32,b*.57,t);
+          if(goblet) add('water','#73beb0',cx-a*.36*dx,cy-a*.36*dy,a*.51,b*.73,false,t);
+          else if(acinus) for(let m=-1;m<=1;m++)
+            add('water','#c55046',cx-5*dx-m*dy,cy-5*dy+m*dx,.55,.55);
+          else if(!crypt && n%2) {
+            add('lipid','#368e89',cx-a*.54*dx,cy-a*.54*dy,a*.38,b*.24,false,t);
+            add('water',ivory,cx-a*.54*dx,cy-a*.54*dy,a*.36,b*.18,false,t);
+            add('protonPump',ink,cx-a*.54*dx-b*.21*dy,cy-a*.54*dy+b*.21*dx,.26,.26);
+          }
+        }
+        add('lipid',wine,u,v,core+.35,core+.35);
+        add('water',acinus?light:ivory,u,v,core,core);
+      }
+    }
+  }
+}

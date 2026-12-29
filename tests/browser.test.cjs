@@ -3788,6 +3788,7 @@ test('human sections keep their position through the molecular example and back'
       c.move(c.centre,c.middle,zoom(1e-9));
       const hit=current(),el=atomSymbol(hit);
       if(!el || !fieldArticle(hit)?.short) throw Error('Missing atom '+[material,x,y,hit.topic]);
+      if(material==='T44' && el!=='I') throw Error('Missed iodine');
       if(material==='apatite' && el!=='Ca') throw Error('Missed calcium');
       if(material==='lipid' && el!=='P') throw Error('Missed phosphate');
       draw.drawTo(g,c.viewport,1);
@@ -3813,6 +3814,14 @@ test('anatomy plan links marked Atoms reach an atom by centred zoom',
     rows.map(row=>row.querySelector('a').hash.split('locate-')[1]));
   assert.ok(routes.length);
   assert.equal(new Set(routes).size,routes.length);
+  const search=page.getByRole('searchbox');
+  await search.fill('thyroid iodine');
+  assert.equal(await page.locator('article a').innerText(),'Thyroid');
+  await search.fill('zzz');
+  assert.equal(await page.locator('article').count(),0);
+  await search.fill('');
+  assert.equal(await page.locator('article').count(),routes.length);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.goto(atlasURL+'#leaf/locate-anatomy');
   await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
   await page.evaluate(keys=>{
@@ -3852,6 +3861,13 @@ test('off-centre marrow droplets, water and repeated membrane heads survive zoom
       const start=(x,y)=>c.place({...onPicnic(x,y),site},c.middle,zoom(.02));
       const oxygen=water.molecules[0];
       const membrane=anatomySections.topics.get('cellBilayer');
+    const nucleusY=149+(31+((terrain.hash(0,0)>>6)&15)*.25)*.001;
+    start(134,nucleusY);approach(5e-9);
+    if(scene.context(c,hit()).topic!=='lymphChromatin') throw Error('Missed flattened marrow nucleus');
+    approach(1e-9);
+    const dna=atomSymbol(hit());
+    approach(1e-13);
+    if(!dna || c.centre.site.atom?.symbol!==dna) throw Error('Lost marrow DNA atom');
       // Five repeat tiles into the shaft, then 4000 molecular repeats
       // along the droplet. In the gap choose an exposed water oxygen.
       for(const [x,y,topic,el] of [
@@ -3922,9 +3938,29 @@ test('off-centre tissue in every section and anatomy route resolves nearby atoms
       }
       throw Error('No atom near '+name+' in '+hit().topic);
     }
+    for(const x of [-235,-226,248,254]) {
+      const q=onPicnic(x,-387);
+      const lumen=block.inspect({...q,site:block.frame(22e-6,site)},60e-9);
+      if(!['redCell','plasma'].includes(lumen.topic)) throw Error('Missed arm blood '+[x,lumen.topic]);
+    }
     // Points in the original drawing units. Check both sides of
     // boundaries independently of the molecular density test.
     for(const [name,x,y,expected] of [
+      ['veinValve',0,1,'collagenFibril'],['veinValve',0,60,'haemoglobin'],
+      ['rodLayer',0,15,'rhodopsin'],['colloid',83.6,0,'lymphChromatin'],
+      ['toothSection',0,6,'apatite'],['toothSection',0,50,'water'],
+      ['bile',30,0,'cholesterol'],['whitePulp',53,-26,'haemoglobin'],
+      ['greyMatter',-3,6,'water'],['greyMatter',-1,6,'microtubule'],
+      ['greyMatter',4,6.2,'cellBilayer'],['greyMatter',0,6.6,'lymphChromatin'],
+      ['neuron',-17,37,'lymphChromatin'],['neuron',11,-24,'microtubule'],
+      ['synapse',10,-1,'cellBilayer'],['synapse',0,27,'water'],
+      ['rodDiscs',10,7.6,'cellBilayer'],['rodDiscs',10,7.98,'water'],
+      ['stereocilium',3.74,30,'stereocilium'],['stereocilium',1.87,30,'water'],
+      ['intestinalVillus',5.4,32,'water'],['intestinalVillus',-32,-51,'water'],
+      ['intestinalVillus',10.7,5,'lymphChromatin'],['gastricPit',2.3,-24,'water'],
+      ['colonLining',15,30,'water'],['colonLining',19.8,12,'lymphChromatin'],
+      ['parietalCell',4,15,'water'],['parietalCell',1.25,9,'gastricPump'],
+      ['islet',44,0,'water'],['islet',52,0,'lymphChromatin'],
       ['betaCell',32,2,'lymphChromatin'],['betaCell',64.8,0,'cellBilayer'],
       ['nerveFibre',-40,0,'water'],['nerveFibre',-40,43,'cellBilayer'],
       ['collectingDuct',29,0,'urea'],['collectingDuct',39,0,'lymphChromatin'],
@@ -3947,4 +3983,54 @@ test('off-centre tissue in every section and anatomy route resolves nearby atoms
       check(key,c.world({x:c.w*.57,y:c.h*.46}),c.pixel*c.w);
     }
   },routes);
+});
+
+test('off-centre renal loops, filtrate and neighbouring bone canals keep their material',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  await page.goto(atlasURL+'#leaf/locate-kidney');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(()=>{
+    const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(320,480);
+    const canvas=document.createElement('canvas');canvas.width=c.w;canvas.height=c.h;
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const site=scene.globe.models.block.frame(.25),zoom=s=>Math.log10(c.base*c.w/s);
+    const hit=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    const at=(x,y)=>({...onPicnic(x,y),site});
+    function check(point,fluid) {
+      c.place(point,c.middle,zoom(390e-6));
+      c.move(c.centre,c.middle,zoom(22e-6));
+      const topic=hit().topic;
+      if(fluid==='blood' ? !['redCell','plasma'].includes(topic) : topic!==fluid)
+        throw Error('Wrong lumen '+[point.x,point.y,fluid,topic]);
+      draw.drawTo(g,c.viewport,1);
+      const [red,green]=g.getImageData(c.w/2,c.h/2,1,1).data;
+      if(fluid!=='blood' ? green<185 : topic==='redCell'?red<green+45:green<130)
+        throw Error('Lumen colour '+[point.x,point.y,topic,red,green]);
+      c.move(c.centre,c.middle,zoom(13e-9));
+      const material=scene.context(c,hit()).topic;
+      if(material!==(topic==='redCell'?'haemoglobin':'water'))
+        throw Error('Lost material '+[point.x,point.y,topic,material]);
+    }
+    // The projected loops must leave the pale capsule visible between
+    // blood and the adjacent tubules, even while the red cells resolve.
+    c.place(at(118,-269.936),c.middle,zoom(100e-6));
+    draw.drawTo(g,c.viewport,1);
+    const [red,green]=g.getImageData(c.w/2,c.h/2+134,1,1).data;
+    if(red<220 || green<210) throw Error('Blood outside the glomerulus');
+    for(const [x,y] of [[-56,-45],[38,-34],[52,21],[-145,16],[10,64],[-44,21]])
+      check(at(118+x*.001,-270+y*.001),'blood');
+    const shift=terrain.hash(1,0);
+    check(at(118+.001*(680+shift%119+38),-270+.001*((shift>>8)%117-34)),'blood');
+    check(at(-175-.038,-258-.034),'blood');
+    check(at(118.142,-270),'renalTubule');
+    check(at(118.157,-270),'renalTubule');
+    check(at(118-.105,-270),'bowmanCapsule');
+    for(const i of [-2,1,3]) {
+      const h=terrain.hash(i,0);
+      check(at(125+.001*(250*i+(h&31)-16),149+.001*(((h>>5)&31)-16)),'blood');
+    }
+  });
 });

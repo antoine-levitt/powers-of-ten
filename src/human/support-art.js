@@ -195,11 +195,12 @@ function supportArt(art,g) {
         line(x-6*side,-110,x-6*side,110,cream,4);
       }
       c.fillStyle='#5e3857';c.fillRect(-59,-105,118,210);
-      for(const sign of [-1,1]) zone('blood',sign*31,-66,26,34,0,true);
+      zone('blood',0,0,57,105,0,true);
       for(const side of [-1,1]) {
         c.save();c.scale(side,1);
-        const tip=side>0?-7:7;
-        shape(`M58 62 Q38 53 24 31 Q${5+tip} 1 ${tip} -49 Q${19+tip} 7 39 15 Q50 21 58 22Z`,'#ffc98e',ink,2);
+        const tip=side>0?-20:20;
+        const flap=`M58 62 Q38 53 24 31 Q${5+tip} 1 ${tip} -49 Q${19+tip} 7 39 15 Q50 21 58 22Z`;
+        shape(flap,'#ffc98e',ink,2);g.boundary('fibres',flap);
         stroke(`M55 48 Q${18+tip} 28 ${6+tip} -19`,cream,2.4);
         c.restore();
       }

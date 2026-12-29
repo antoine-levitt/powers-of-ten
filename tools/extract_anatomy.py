@@ -1,7 +1,7 @@
 """Generate small body examples from RCSB coordinates downloaded to argv[1].
 
 Use files.rcsb.org/download/{id}.pdb.gz (4ybb.cif.gz for RNA) and
-files.rcsb.org/ligands/download/{id}.cif for URE, GLU and TGL.
+files.rcsb.org/ligands/download/{id}.cif for URE, GLU, TGL, T44 and CLR.
 Run with python3 -B to leave the checkout clean.
 """
 import gzip
@@ -15,8 +15,17 @@ patches = {key: sample(folder/(code+'.pdb.gz')) for key, code in
            [('myosin','2mys'), ('collagen','1cag'), ('tubulin','1tub'), ('insulin','3i40'),
             ('protonPump','5ylv'), ('aquaporin','4nef')]}
 patches['bacterialRna'] = sample(folder/'4ybb.cif.gz',rna=True)
-for key in ('GLU', 'TGL'):
+for key in ('GLU', 'TGL', 'CLR'):
     patches[key] = molecule(folder/(key+'.cif'), key)['sites']
+# The long axis of L-thyroxine runs roughly along z. Choose an
+# oblique view to separate all four iodine atoms.
+patches['T44'] = []
+for line in (folder/'T44.cif').read_text().splitlines():
+    row = line.split()
+    if len(row)>18 and row[0]=='T44' and row[3] in ('I','C','O','N'):
+        x,y,z = map(float,row[-6:-3])
+        patches['T44'].append([row[3],round(z*100),round((.8*x+.6*y)*100)])
+assert sum(el=='I' for el,_,_ in patches['T44'])==4
 # The x,y projection of planar urea would hide the second nitrogen.
 patches['URE'] = []
 for line in (folder/'URE.cif').read_text().splitlines():

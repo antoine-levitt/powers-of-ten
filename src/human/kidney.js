@@ -43,12 +43,38 @@ function kidneySection(scenes,pen) {
     const h=terrain.hash(i,j);
     return {x:i*62+(j&1)*31+(h%7)-3,y:j*54+((h>>5)&7)-3,r:25+((h>>9)&3),h};
   }
-  // One short capillary crosses the centre of each tuft. Positions in
-  // the blood sample are in screen axes, even in the reflected kidney.
+  // The crossing passes in front of the loops. Place the other cells
+  // along their centreline, leaving room where the projections meet.
   const crossing=new Path2D('M-29 -6 Q-36 0 -29 6 H29 Q36 0 29 -6Z');
-  function singleFile(q,r,visit) {
+  let rows;
+  function bloodRows() {
+    const cells=[];
     for(let i=-2;i<=2;i++)
-      visit({x:11*i,y:1.1*Math.sin(i*7),r:3.85,b:3.4,a:0});
+      cells.push({x:11*i,y:1.1*Math.sin(i*7),r:3.85,b:3.4,a:0});
+    const line=document.createElementNS('http://www.w3.org/2000/svg','path');
+    line.setAttribute('d',trace);
+    const length=line.getTotalLength();
+    for(let d=3;d<length;d+=10.5) {
+      const {x,y}=line.getPointAtLength(d);
+      if(Math.abs(x)<38 && Math.abs(y)<12 || cells.some(u=>(u.x-x)**2+(u.y-y)**2<72)) continue;
+      cells.push({x,y,r:3.85,b:3.4,a:0});
+    }
+    // Blood is drawn in screen axes, including in the reflected kidney.
+    return [1,-1].map(side=>{
+      const list=cells.map(d=>({...d,x:d.x*side}));
+      return (q,r,visit)=>{
+        for(const d of list) if(Math.abs(q.x-d.x)<r+4 && Math.abs(q.y-d.y)<r+4) visit(d);
+      };
+    });
+  }
+  function bloodAt(x,y,side) {
+    rows??=bloodRows();
+    return {x:side*x*1e-6,y:y*1e-6,host:scenes.glomerulus,visit:rows[side===1?0:1],
+      marginX:(29-Math.abs(x))*1e-6,marginY:(6-Math.abs(y))*1e-6};
+  }
+  function on(path,x,y,width) {
+    pen.lineCap=pen.lineJoin='round';pen.lineWidth=width;
+    return pen.isPointInStroke(path,x,y);
   }
   function fluid(p) {
     const q=local(p);
@@ -56,12 +82,17 @@ function kidneySection(scenes,pen) {
     const a=micro(q,p.body.scale),j=Math.round(a.y/590);
     const u=centre(Math.round((a.x-(j&1)*340)/680),j);
     const x=a.x-u.x,y=a.y-u.y,r=Math.hypot(x,y),s=p.xMM<0?-1:1;
-    if(pen.isPointInPath(crossing,x,y))
-      return {x:s*x*1e-6,y:y*1e-6,host:scenes.glomerulus,visit:singleFile,
-        marginX:(29-Math.abs(x))*1e-6,marginY:(6-Math.abs(y))*1e-6};
-    if(r>94 && r<115 && !(x<0 && Math.abs(y)<28) && !(x>100 && Math.abs(y)<18))
-      return {x:s*x*1e-6,y:(y-106)*1e-6,host:scenes.bowmanCapsule,water:true};
-    if(r<121 || x<155 && Math.abs(y)<27 && x> -155) return;
+    if(Math.abs(x)<=168 && Math.abs(y)<=121) {
+      if(pen.isPointInPath(crossing,x,y)) return bloodAt(x,y,s);
+      if(on(crossing,x,y,3)) return;
+      if(on(loops,x,y,14)) return bloodAt(x,y,s);
+      if(on(loops,x,y,20)) return;
+      if(on(lumen,x,y,18)) return {x:s*x*1e-6,y:y*1e-6,host:scenes.renalTubule,water:true};
+      if(on(outlet,x,y,34)) return;
+      if(r>94 && r<115)
+        return {x:s*x*1e-6,y:(y-106)*1e-6,host:scenes.bowmanCapsule,water:true};
+      if(r<=121) return;
+    }
     const row=Math.round(a.y/54),col=Math.round((a.x-(row&1)*31)/62);
     const t=tubule(col,row);
     if(Math.hypot(a.x-t.x,a.y-t.y)<8+t.h%8)
@@ -74,10 +105,16 @@ function kidneySection(scenes,pen) {
     if(key!=='renalCortex' || p.site.span>(context ? .00065 : .005)) return scenes[key];
     const a=micro(q,p.body.scale),j=Math.round(a.y/590);
     const u=centre(Math.round((a.x-(j&1)*340)/680),j);
-    const r=Math.hypot(a.x-u.x,a.y-u.y);
-    if(r<=94) return {...scenes.glomerulus,observation:'Diameter · 188 µm',
-      measure:{axis:{x:1,y:0},start:(u.x-a.x-94)*1e-6,end:(u.x-a.x+94)*1e-6,offset:(u.y-a.y)*1e-6}};
-    if(p.site.span<.0018 && a.x-u.x>103 && a.x-u.x<154 && Math.abs(a.y-u.y)<17) return scenes.renalTubule;
+    const x=a.x-u.x,y=a.y-u.y,r=Math.hypot(x,y);
+    if(r<=94) {
+      const dx=p.xMM<0?x:-x;
+      return {...scenes.glomerulus,observation:'Diameter · 188 µm',
+        measure:{axis:{x:1,y:0},start:(dx-94)*1e-6,end:(dx+94)*1e-6,offset:-y*1e-6}};
+    }
+    if(p.site.span<.0018) {
+      if(on(loops,x,y,20)) return scenes.glomerulus;
+      if(on(outlet,x,y,34)) return scenes.renalTubule;
+    }
     if(r<=121) return scenes.bowmanCapsule;
     if(p.site.span>.0018) return scenes.renalCortex;
     const row=Math.round(a.y/54),col=Math.round((a.x-(row&1)*31)/62);
@@ -90,16 +127,31 @@ function kidneySection(scenes,pen) {
   function disc(c,x,y,r,col) {
     c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill();
   }
-  const loops=new Path2D(`M-145 -16 C-90 -17 -70 -6 -56 -45
+  const trace=`M-145 -16 C-90 -17 -70 -6 -56 -45
     C-36 -98 6 -74 -19 -49 C-53 -13 -14 1 4 -46
     C22 -96 71 -47 38 -34 C-12 -14 9 20 44 -6
     C92 -42 100 31 52 21 C3 10 5 41 39 45
     C76 50 31 99 10 64 C-8 29 -41 37 -27 63
     C-12 92 -71 75 -57 39 Q-47 16 -145 16
     M-70 -22 C-24 -38 -3 39 -44 21 C-107 -6 -70 60 -27 39
-    M-6 -20 C-21 25 64 6 56 -32 M-52 -48 Q-77 -16 -53 4`);
+    M-6 -20 C-21 25 64 6 56 -32 M-52 -48 Q-77 -16 -53 4`;
+  const loops=new Path2D(trace);
   const outlet=new Path2D('M109 0 L151 0');
   const lumen=new Path2D('M103 0 L151 0');
+  // Canvas clips to filled paths only. Stroke the same mask as the
+  // picker on a transparent blood layer, before painting the crossing.
+  let layer;
+  function loopBlood(c,q,fillBlood) {
+    const {width:w,height:h}=c.canvas;
+    layer??=document.createElement('canvas');
+    if(layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
+    const g=layer.getContext('2d');
+    g.clearRect(0,0,w,h);
+    fillBlood(q,g);
+    g.save();g.setTransform(c.getTransform());g.lineCap=g.lineJoin='round';
+    g.globalCompositeOperation='destination-in';stroke(g,loops,'black',14);g.restore();
+    c.save();c.resetTransform();c.drawImage(layer,0,0);c.restore();
+  }
   function cortex(c,q,scale,reach,span,side,fillBlood) {
     if(span>=.011) return;
     const a=micro(q,scale),r=reach*1000*scale;
@@ -121,7 +173,7 @@ function kidneySection(scenes,pen) {
     for(let j=Math.floor((a.y-r-270)/590);j<=Math.ceil((a.y+r+270)/590);j++)
       for(let i=Math.floor((a.x-r-620)/680);i<=Math.ceil((a.x+r+270)/680);i++) {
         const u=centre(i,j);
-        if(Math.abs(u.x-a.x)>r+150 || Math.abs(u.y-a.y)>r+125) continue;
+        if(Math.abs(u.x-a.x)>r+168 || Math.abs(u.y-a.y)>r+125) continue;
         c.save();c.translate(u.x,u.y);
         disc(c,0,0,121,'#85334b');disc(c,0,0,115,'#ffe8b6');
         disc(c,0,0,94,'#9b354b');
@@ -129,11 +181,13 @@ function kidneySection(scenes,pen) {
           stroke(c,outlet,'#ee997e',34);stroke(c,lumen,'#ffe8b6',18);
           stroke(c,loops,'#712038',20);stroke(c,loops,'#e95253',14);
           stroke(c,loops,'#ff9b78',4);
+          const blood=span<.00016 && a.x-u.x<r+94 && Math.abs(a.y-u.y)<r+94 && bloodAt(a.x-u.x,a.y-u.y,side);
+          if(blood) loopBlood(c,blood,fillBlood);
           stroke(c,crossing,'#712038',3);
           c.fillStyle='#e95253';c.fill(crossing);
-          if(span<.00016) {
+          if(blood && Math.abs(u.x-a.x)<r+33 && Math.abs(u.y-a.y)<r+6) {
             c.save();c.clip(crossing);
-            fillBlood({x:side*(a.x-u.x)*1e-6,y:(a.y-u.y)*1e-6,visit:singleFile});
+            fillBlood(blood);
             c.restore();
           }
         }

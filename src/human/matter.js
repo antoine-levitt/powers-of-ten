@@ -42,6 +42,7 @@ function anatomyMatter() {
       const cx=bounds(1),cy=bounds(2);
       let best=Infinity,anchor;
       for(const [i,p] of data.entries()) {
+        if(key==='T44' && p[0]!=='I') continue;
         const d=Math.hypot(p[1]-cx,p[2]-cy);
         if(d>=best || data.some((b,j)=>j>i && Math.hypot(b[1]-p[1],b[2]-p[2])<70)) continue;
         best=d;anchor=p;
@@ -56,7 +57,7 @@ function anatomyMatter() {
   // of the fragments illustrate scale, not intermolecular distances.
   const pitches={apatite:[a,2*h],lipid:[12,12],TGL:[2.85,1.7],
     collagen:[2.1,.85],insulin:[1.5,1.2],retinal:[1.55,1],ATP:[2,1.5]};
-  const dissolved=new Set(['URE','GLU','GLC']);
+  const dissolved=new Set(['URE','GLU','GLC','T44','CLR']);
   function model(key) {
     if(cache.has(key)) return cache.get(key);
     const solution=dissolved.has(key);
@@ -110,6 +111,7 @@ function anatomyMatter() {
         delete hit.article;
         Object.assign(hit,{topic:'water'+el,hostTopic:'water',host:'Water'});
       } else if(host.article) hit.article={...host.article,short:hit.title.split(' · ')[0]+' in the '+host.title.split(' · ')[0].toLowerCase()+' sample.'};
+      if(el==='I') hit.article={...fieldGuide.get(host.topic),short:'One of four iodine atoms in thyroxine. Its nucleus contains 53 protons.'};
       if(el==='Ca') hit.article={...fieldGuide.get(host.topic),short:'A calcium ion in the mineral carries two positive charges. Its nucleus contains 20 protons.'};
     });
     return hit??host;

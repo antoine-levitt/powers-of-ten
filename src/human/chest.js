@@ -64,7 +64,8 @@ function chestSample() {
     const alpha=1-refinement(p.site.span,limit*.5,limit*1.5);
     if(!alpha) return;
     const q={x:p.xMM*p.body.scale*.001,y:p.yMM*p.body.scale*.001};
-    return {host,q,alpha};
+    const lumen=(key==='armArtery' || key==='armVein') && body.lumen(key,p.xMM,p.yMM);
+    return {host,q,alpha,material:lumen?'blood':undefined};
   }
   function inspect(p,px,context=false) {
     const span=p.site.span/p.body.scale;
@@ -87,7 +88,7 @@ function chestSample() {
       return context ? liquid : water.inspect(molecule(f),px<water.pickPixel?5:4,liquid);
     }
     const patch=!f && sample(p,key);
-    if(patch && patch.alpha>=.5) return sections.tissue.inspect(patch.host,patch.q,px,context,Infinity,p.site.span);
+    if(patch && patch.alpha>=.5) return sections.tissue.inspect(patch.host,patch.q,px,context,Infinity,p.site.span,patch.material);
     if(key==='kidney') return kidney.inspect(p,context);
     if(key==='femur') return bone.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
@@ -148,7 +149,7 @@ function chestSample() {
       const key=region(p);
       const patch=p.site.span<.002 && !fluid(key,p) && sample(p,key);
       if(!patch || patch.alpha<1) plate(c,p,px,dpr);
-      if(patch) sections.tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha);
+      if(patch) sections.tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,Infinity,patch.material);
     });
   }
   function plate(c,p,px,dpr) {
@@ -164,7 +165,7 @@ function chestSample() {
       c.save();c.resetTransform();c.fillStyle='#ffe8b6';c.fillRect(0,0,w,h);c.restore();
       return drawWater(c,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
     }
-    const fillBlood=q=>blood.paint(c,q,px,dpr,q.visit);
+    const fillBlood=(q,target=c)=>blood.paint(target,q,px,dpr,q.visit);
     if(key==='kidney' && kidney.closeup(c,p,r,px,dpr,fillBlood)) return;
     if(r<.5 && bloodKeys.has(key)) return blood.paint(c,rel(p,coronaryPoint),px,dpr);
     if(r<.5 && key==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);

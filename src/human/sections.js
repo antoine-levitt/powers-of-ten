@@ -45,7 +45,7 @@ const anatomySections=(()=>{
       'These cells help sense loads on bone. The section follows the surface of an extension to its membrane.'],membrane],68,-.21);
   route('marrow',134,149,'TGL',[
     [440,'marrowFat','Marrow fat cells','fat','Many cells in yellow marrow each contain one large fat droplet. It pushes the nucleus against the edge of the cell.',
-      'The yellow patches in the wider view stand for groups of cells. Zoom into any orange droplet to see fat. The fine speckles help you track motion. Elsewhere we show a sample of water, leaving out proteins, DNA and other cell contents.'],
+      'The yellow patches in the wider view stand for groups of cells. Zoom into any orange droplet to see fat. The fine speckles help you track motion. The dark, flattened nuclei lead to DNA. In the remaining space we show water.'],
     [22,'fatDrop','Lipid droplet','droplet','A droplet stores fat as triglycerides. Each molecule has three fatty acids attached to glycerol.',
       'We repeat a view of one triglyceride, tristearin, so you can explore the whole droplet. The rows are a drawing convention. Hydrogen atoms are omitted.']]);
   route('tibia',229,518,'apatite',[
@@ -64,7 +64,7 @@ const anatomySections=(()=>{
     'Compare the shorter cells and central nuclei in heart muscle. At higher magnification both examples use the same resting sarcomere.'];
   const fascicle=[1500,'fascicle','Muscle fascicle','fascicle','Thin sheets of connective tissue separate the muscle into bundles called fascicles.',
     'Each bundle contains many fibres. The close view straightens them to show their stripes.'];
-  for(const [parent,x,y] of [['quadriceps',-131,152],['diaphragm',-119,-378],['oesophagus',-25,-639]])
+  for(const [parent,x,y] of [['quadriceps',-131,152],['shinMuscle',-125,500],['biceps',-247,-400],['diaphragm',-119,-378],['oesophagus',-25,-639]])
     route(parent,x,y,'striated',[fascicle,fibre]);
   route('myosin',46,-429,'ATP',[
     [.005,'myosinHead','Myosin head','motor','A myosin head binds ATP in a pocket separate from the surface that binds actin.',
@@ -78,7 +78,7 @@ const anatomySections=(()=>{
   route('armVein',291,-308,'collagen',[
     [3200,'veinValve','Vein valve','vein','A flap in the vein can close when blood starts to flow backwards.',
       'Many veins in the limbs have these valves. Each flap is a fold of lining supported by connective tissue.'],fibres,collagen]);
-  route('rightAtrium',-49,-485,'dna',[
+  const lymphocyte=[
     [6,'lymphocyte','Lymphocyte','white','A lymphocyte is a white blood cell with a large nucleus. This example sits in a field of blood.',
       'Unlike a mature human red blood cell, it retains its chromosomes. We single out one cell rather than showing the usual proportions.'],
     [3.7,'lymphNucleus','Lymphocyte nucleus','nucleus','Chromatin fills much of the nucleus. It consists of DNA and proteins.',
@@ -86,7 +86,44 @@ const anatomySections=(()=>{
     [.4,'chromatinThread','Chromatin thread','thread','When the cell is not dividing, its chromosomes occupy regions of the nucleus as folded chromatin.',
       'The fibres bend in three dimensions. We follow one short stretch.'],
     [.054,'lymphChromatin','Nuclear DNA','helix','DNA wraps around small groups of proteins in the nucleus.',
-      'The atomic view uses a fragment of DNA from a nucleosome.']],115);
+      'The atomic view uses a fragment of DNA from a nucleosome.']];
+  route('rightAtrium',-49,-485,'dna',lymphocyte,115);
+  route('spleen',105,-345,'dna',[
+    [2800,'splenicPulp','Red and white pulp','spleen','The pale islands are white pulp. The red pulp between them is full of blood.',
+      'Follow an island to a cluster of immune cells or zoom in between islands to see blood.'],
+    [270,'whitePulp','White pulp','lymphoid','Lymphocytes gather around small arteries in the spleen.',
+      'The pink circle is a small artery in cross section. The purple dots are cell nuclei.'],
+    [6,'splenicCell','Splenic lymphocyte','white','A thin rim of cytoplasm surrounds a large nucleus.',
+      'We isolate a lymphocyte from the cluster and follow its DNA.'],...lymphocyte.slice(1)]);
+  route('thyroid',-11,-628,'T44',[
+    [380,'thyroidFollicles','Thyroid follicles','follicles','A ring of cells surrounds a store of protein called colloid in each follicle.',
+      'The cells make thyroglobulin. Iodine attaches to parts of this protein in the colloid.'],
+    [86,'colloid','Thyroid colloid','follicle','The follicle stores thyroid hormones as part of thyroglobulin.',
+      'The lining cells take up the protein and break it down to release hormones into the blood.'],
+    [.002,'thyroxine','Thyroxine','ligand','Each molecule of thyroxine contains four iodine atoms, shown in purple. This gives the hormone its other name, T4.',
+      'We isolate a molecule in water to show its structure. The spacing does not represent a concentration in the gland.']]);
+  route('gallbladder',-91,-309,'CLR',[
+    [5600,'bile','Bile','bile','The gallbladder lining absorbs water, concentrating the bile inside.',
+      'The folds flatten as the sac fills. Zoom into the green liquid to see a molecule of cholesterol.'],
+    [.002,'cholesterol','Cholesterol','ligand','Bile carries cholesterol from the liver to the intestine.',
+      'Cholesterol mixes poorly with water. Bile salts and phospholipids help carry it in small aggregates. Here we isolate one molecule and omit hydrogen on the cholesterol.']]);
+  route('incisor',-40,-689,'apatite',[
+    [7200,'toothSection','Incisor in section','tooth','Enamel covers the crown. The yellow dentine inside it surrounds a cavity filled with soft pulp.',
+      'The tooth continues upwards into the jaw. The close view follows the enamel at the cutting edge.'],
+    [34,'enamel','Enamel rods','enamelRods','Enamel consists mostly of mineral. Bundles of crystals form rods a few micrometres wide.',
+      'We look across a group of rods, then along a bundle of crystals.'],
+    [.18,'enamelCrystal','Enamel crystals','crystallites','Long apatite crystals run side by side in an enamel rod.',
+      'We use the same ideal crystal as in the bone sample.'],lattice]);
+  for(const [parent,x,y,key,title] of [
+    ['clavicle',-145,-606,'clavicleWall','Collarbone wall'],
+    ['humerus',202,-432,'humerusWall','Humerus wall'],
+    ['ulna',296,-207,'ulnaWall','Ulna wall'],
+    ['radiusBone',355,-207,'radiusWall','Radius wall'],
+    ['fibula',245,518,'fibulaWall','Fibula wall'],
+    ['footBones',280,720,'metatarsal','Metatarsal wall']])
+    route(parent,x,y,'apatite',[
+      [1900,key,title,'compact','The shaft has a layer of compact bone. Look for rings around tiny canals.',
+        'Each ring is a layer of mineralised collagen.'],lamella,mineral,lattice]);
   route('leftAtrium',15,-481,'lipid',[
     [1.6,'platelet','Platelet','platelet','Platelets are small cell fragments that help stop bleeding. They have granules but no nucleus.',
       'Platelets come from large cells in bone marrow. Here we look at the surface of one resting platelet.'],membrane],84,-4);
@@ -141,7 +178,7 @@ const anatomySections=(()=>{
       'We follow a contact on one dendrite. The drawing leaves out many neighbouring cells.'],
     [1.5,'synapse','Excitatory synapse','synapse','Small vesicles release glutamate into the gap between two cells. It binds to receptors on the receiving cell.',
       'Glutamate is one of many neurotransmitters. We isolate its heavy atoms in the gap.']]);
-  route('eye',-86,-734,'retinal',[
+  for(const x of [-86,12]) route('eye',x,-734,'retinal',[
     [6700,'retina','Retina','retina','A layer at the back of the eye contains light-sensitive rods and cones. Rods help you see in dim light.',
       'The section passes through the eye to the retina and turns the layers sideways.'],
     [52,'rodLayer','Rods and cones','rods','Light reaches the long outer segments of rods and cones near the back of the retina.',
@@ -150,7 +187,7 @@ const anatomySections=(()=>{
       'Each disc provides a large surface for catching light.'],
     [.015,'rhodopsin','Rhodopsin','opsin','Light changes the shape of retinal inside rhodopsin. This starts a signal in the rod.',
       'The molecular view isolates the carbon skeleton of bound retinal in a dark-state example from cattle.']]);
-  route('ear',46,-736,'actin',[
+  for(const x of [46,-120]) route('ear',x,-736,'actin',[
     [5600,'cochlea','Cochlea','cochlea','The coiled tube of the inner ear contains a sensory strip. Different parts respond best to different frequencies.',
       'The section looks through the outer ear to the cochlea.'],
     [390,'organCorti','Organ of Corti','organ','The sensory strip runs along the cochlea. Its hair cells rest among supporting cells.',
@@ -206,6 +243,9 @@ const anatomySections=(()=>{
   route('knee',-137,312,'collagen',[
     [4500,'quadricepsTendon','Quadriceps tendon','tendon','A tendon carries the pull of the thigh muscles to the kneecap.',
       'Strong bundles run along the direction of pull. The band below the kneecap continues to the tibia.'],fibres,collagen]);
+  route('hip',106,-113,'apatite',[
+    [7800,'hipTrabeculae','Spongy bone in the pelvis','trabeculae','Thin struts of bone form a network between two layers of compact bone.',
+      'The spaces contain marrow. Here we use the same fat cells as in the thigh bone and omit the blood-forming cells.'],lamella,mineral,lattice]);
   route('tibia',176,368,'apatite',[
     [8200,'spongyBone','Spongy bone','trabeculae','Near the knee, a network of thin sheets and struts supports the surface of the tibia. Marrow fills the spaces.',
       'Each strut is called a trabecula. The central example leads to its solid layers.'],lamella,mineral,lattice]);
@@ -238,7 +278,7 @@ function bodySections(scenes,muscle,blood,matter) {
   let marrow;
   // Some final windows are composites too. The surrounding membrane,
   // solvent or protein remains selectable beside the named molecule.
-  const backgroundMaterial={motor:'myosin',channel:'lipid',pump:'lipid',opsin:'lipid',
+  const backgroundMaterial={synapse:'water',actin:'water',motor:'myosin',channel:'lipid',pump:'lipid',opsin:'lipid',
     granule:'water',tubule:'water'};
   for(const spec of routes) {
     // Shared tissues inherit the trail of the organ being visited.
@@ -342,6 +382,12 @@ function bodySections(scenes,muscle,blood,matter) {
       c.strokeStyle=col;c.lineWidth=w;c.stroke(new Path2D(path));
     };
     const g={c,oval,stroke,zone,rand:sampleRandom(74),
+      boundary(key,d) {
+        if(!paths) return;
+        const path=new Path2D();
+        path.addPath(new Path2D(d),c.getTransform());
+        paths.push({key,path,x:0,y:0,r:150});
+      },
       segment(key,x,y,u,v,w) {
         if(!paths) return;
         const length=Math.hypot(u-x,v-y);
@@ -362,7 +408,7 @@ function bodySections(scenes,muscle,blood,matter) {
         if(edge) {c.strokeStyle=edge;c.lineWidth=w;c.stroke(path);}
       }};
     c.lineJoin=c.lineCap='round';
-    if(!supportArt(art,g) && !neuralArt(art,g) && !visceralArt(art,g))
+    if(!organArt(art,g) && !supportArt(art,g) && !neuralArt(art,g) && !visceralArt(art,g))
       throw Error('Missing tissue illustration '+art);
   }
   // Render the visible windows in decreasing order of radius. A second
@@ -393,7 +439,7 @@ function bodySections(scenes,muscle,blood,matter) {
       const {level,route,q,full,radius=level.radius}=windows[i],{art,show}=level;
       const inner=level===route.levels.at(-1),material=route.material;
       const atomic=inner && material!=='striated' && material!=='blood';
-      const alpha=route.field ? 0 : atomic ? refinement(1e-9/px,Math.min(30,1/radius),Math.min(95,16/radius)) :
+      const alpha=route.field ? 0 : art==='ligand' ? 1 : atomic ? refinement(1e-9/px,Math.min(30,1/radius),Math.min(95,16/radius)) :
         inner ? 0 : detail(span,radius);
       c.save();c.resetTransform();
       c.translate(w/2-q.x*1e6*k,h/2-q.y*1e6*k);
@@ -444,7 +490,11 @@ function sectionGuide(add) {
   const structures={collagen:'1CAG',insulin:'3I40',retinal:'1F88',protonPump:'5YLV',
     tubulin:'1TUB',aquaporin:'4NEF',bacterialRna:'4YBB',dna:'9K42',actin:'3J8A',striated:'3J8A'};
   const sources=[
-    ['bonePlatelet boneLamella apatite tibiaWall osteocyte','Bone mineral','https://pmc.ncbi.nlm.nih.gov/articles/PMC11469168/'],
+    ['toothSection enamel enamelCrystal','Enamel structure','https://pmc.ncbi.nlm.nih.gov/articles/PMC2885799/'],
+    ['thyroidFollicles colloid thyroxine','Thyroid follicles','https://www.ncbi.nlm.nih.gov/books/NBK551659/'],
+    ['bile cholesterol','Bile composition','https://www.ncbi.nlm.nih.gov/books/NBK279386/'],
+    ['splenicPulp whitePulp splenicCell','Spleen','https://www.ncbi.nlm.nih.gov/books/NBK537307/'],
+    ['clavicleWall humerusWall ulnaWall radiusWall hipTrabeculae fibulaWall metatarsal bonePlatelet boneLamella apatite tibiaWall osteocyte','Bone mineral','https://pmc.ncbi.nlm.nih.gov/articles/PMC11469168/'],
     ['cordSection whiteMatter nerveBundle nerveFibre myelin','Myelin','https://pmc.ncbi.nlm.nih.gov/articles/PMC9989179/'],
     ['marrowFat fatDrop','Marrow fat','https://pmc.ncbi.nlm.nih.gov/articles/PMC6993042/'],
     ['filterBarrier collectingDuct aquaporin2 urine ureterWall urothelium','Kidney and glomerulus','https://www.ncbi.nlm.nih.gov/books/NBK554544/'],
@@ -464,8 +514,9 @@ function sectionGuide(add) {
     const links=[],id=structures[s.material];
     const ref=sources.find(([keys])=>keys.split(' ').includes(s.key));
     if(ref) links.push(ref.slice(1));
+    if(s.key==='thyroxine') links.push(['Iodine · RSC','https://periodic-table.rsc.org/element/53/Iodine']);
     if(id) links.push(['Molecular example · PDB '+id,'https://www.rcsb.org/structure/'+id]);
-    if(['URE','GLU','ATP','GLC','TGL'].includes(s.material))
+    if(['URE','GLU','ATP','GLC','TGL','T44','CLR'].includes(s.material))
       links.push(['Molecular example · '+s.material,'https://www.rcsb.org/ligand/'+s.material]);
     const note=s.material==='TGL'?'The cells are illustrative.':'The centre follows the named example. Elsewhere we show representative samples. Molecular views repeat small projections.';
     const model=id?' The fragment omits hydrogen.':

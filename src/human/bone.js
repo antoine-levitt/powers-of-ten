@@ -9,7 +9,8 @@ const boneViews=[
 const boneKeys=boneViews.map(row=>row[0]);
 const marrowRadiusMM=6.5;
 function femurSection(scenes) {
-  const radius=14,marrow=marrowRadiusMM;
+  const radius=14,marrow=marrowRadiusMM,rim=marrow+.25;
+  const lumen=10; // µm inside each vessel wall
   const distance=p=>Math.hypot(p.xMM-134,p.yMM-149);
   const opacity=span=>1-refinement(span,.09,.19);
   const point=p=>({x:(p.xMM-125)*1000*p.body.scale,y:(p.yMM-149)*1000*p.body.scale});
@@ -21,17 +22,22 @@ function femurSection(scenes) {
       canal:30+((h>>14)&7),phase:(h>>>17)/5000};
   }
   function vessel(p) {
+    const d=distance(p);
+    if(d>radius || d<=rim) return;
     const q=point(p),j=Math.round(q.y/218);
     const u=unit(Math.round((q.x-(j&1)*125)/250),j);
-    const x=q.x-u.x,y=q.y-u.y;
-    if(distance(p)<=radius && distance(p)>marrow+.25 && Math.hypot(x,y)<10)
-      return {x:x*1e-6,y:y*1e-6,host:scenes.centralCanal};
+    const x=q.x-u.x,y=q.y-u.y,clearance=lumen-Math.hypot(x,y);
+    if(clearance<=0) return;
+    // At high magnification avoid clipping to a millimetre-scale shaft
+    // when the viewport fits inside both the vessel and the bone wall.
+    const margin=Math.min(clearance,Math.min(radius-d,d-rim)*1000*p.body.scale)*1e-6/Math.SQRT2;
+    return {x:x*1e-6,y:y*1e-6,host:scenes.centralCanal,marginX:margin,marginY:margin};
   }
   function inspect(p,context) {
     const span=p.site.span/p.body.scale,d=distance(p);
     if(d>radius || opacity(span)<.5) return scenes.femur;
     if(d<marrow) return scenes.marrow;
-    if(p.site.span>(context ? .00055 : .005)) return scenes.compactBone;
+    if(d<=rim || p.site.span>(context ? .00055 : .005)) return scenes.compactBone;
     const q=point(p),row=Math.round(q.y/218);
     for(let j=row-1;j<=row+1;j++) {
       const col=Math.round((q.x-(j&1)*125)/250);
@@ -61,7 +67,7 @@ function femurSection(scenes) {
     for(let i=0;i<8;i++) disc(0,0,radius-.16*i,i%2?'#f2d198':'#ddb07a');
     // Even before the rings resolve, the canals are visible as pores.
     const detail=1-refinement(p.site.span,.009,.027);
-    if(detail && d+reach>marrow) {
+    if(detail && d+reach>rim) {
       c.save();c.translate(-9,0);c.scale(.001/scale,.001/scale);
       c.globalAlpha*=detail;
       const q=point(p),limit=reach*1000*scale+130;
@@ -94,7 +100,7 @@ function femurSection(scenes) {
           disc(u.x,u.y,u.canal,'#89423d');
           disc(u.x,u.y,u.canal-3,'#f3a481');
           if(p.site.span<.0016) {
-            disc(u.x,u.y,13,'#8e2d38');disc(u.x,u.y,10,'#ee5d48');
+            disc(u.x,u.y,lumen+3,'#8e2d38');disc(u.x,u.y,lumen,'#ee5d48');
             if(p.site.span<.00016) {
               c.save();c.clip();
               fillBlood({x:(q.x-u.x)*1e-6,y:(q.y-u.y)*1e-6});
@@ -105,8 +111,8 @@ function femurSection(scenes) {
       if(pores) {c.fillStyle='#b57352';c.fill();}
       c.restore();
     }
-    if(d-reach>marrow+.25) {c.restore();return;}
-    disc(0,0,marrow+.25,'#9b543a');
+    if(d-reach>rim) {c.restore();return;}
+    disc(0,0,rim,'#9b543a');
     disc(0,0,marrow,'#c87339');c.clip();
     for(let j=-9;j<=9;j++) for(let i=-9;i<=9;i++) {
       const h=terrain.hash(i,j);
@@ -123,6 +129,7 @@ function femurSection(scenes) {
 function marrowField(levels,matter) {
   const [fat,drop]=levels;
   const liquid=terrain.scene('water','Water · H₂O','Bone marrow',fat.host.title);
+  const nucleus=terrain.scene('lymphChromatin','Nuclear DNA · sample','Bone marrow',fat.host.title);
   const sx=80,sy=69;
   function cells(x,y,w,h,visit) {
     for(let j=Math.ceil((y-h-40)/sy);j<=(y+h+40)/sy;j++) {
@@ -136,14 +143,18 @@ function marrowField(levels,matter) {
     }
   }
   function locate(q,span,context) {
-    let point;
+    let point,nuclear;
     if(span<=(context ? 4*drop.radius : drop.show))
       cells(q.x*1e6,q.y*1e6,0,0,(x,y,r)=>{
+        const v=y+r+2;
+        if((x/10)**2+(v/2)**2<1) nuclear={x:-x*1e-6,y:-v*1e-6};
         if(x*x+y*y<r*r) point={x:-x*1e-6,y:-y*1e-6};
       });
+    if(nuclear) return {level:fat,q:nuclear,nuclear:true};
     return point ? {level:drop,q:point} : {level:fat,q};
   }
-  function inspect({level,q},px,context) {
+  function inspect({level,q,nuclear},px,context) {
+    if(nuclear) return context || px>9e-12 ? nucleus : matter.inspect('dna',q,nucleus);
     if(level===drop) return context || px>9e-12 ? drop.host : matter.inspect('TGL',q,drop.host);
     if(px>=1e-9) return fat.host;
     return context ? liquid : water.inspect(q,px<water.pickPixel?5:4,liquid);
@@ -179,8 +190,9 @@ function marrowField(levels,matter) {
     if(px>=1e-9) return;
     // Clip both samples at the same interface, including when a pan
     // puts the centre on the other side of the droplet.
-    const reach=.5*Math.hypot(w,h)/k,drops=[];
+    const reach=.5*Math.hypot(w,h)/k,drops=[],nuclei=[];
     cells(x,y,w/(2*k),h/(2*k),(u,v,r)=>{
+      if(Math.abs(u)<10+reach && Math.abs(v+r+2)<2+reach) nuclei.push({u,v:v+r+2});
       if(Math.hypot(u,v)<r+reach) drops.push({u,v,r});
     });
     const full=drops.some(({u,v,r})=>Math.hypot(u,v)+reach<r);
@@ -191,9 +203,17 @@ function marrowField(levels,matter) {
         c.moveTo(w/2+(u+r)*k,h/2+v*k);
         c.arc(w/2+u*k,h/2+v*k,r*k,0,2*Math.PI);
       }
+      for(const {u,v} of nuclei) {
+        c.moveTo(w/2+(u+10)*k,h/2+v*k);
+        c.ellipse(w/2+u*k,h/2+v*k,10*k,2*k,0,0,2*Math.PI);
+      }
       c.clip('evenodd');
       drawWater(c,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
       c.restore();
+    }
+    for(const {u,v} of nuclei) {
+      c.save();c.beginPath();c.ellipse(w/2+u*k,h/2+v*k,10*k,2*k,0,0,2*Math.PI);c.clip();
+      matter.paint(c,'dna',{x:-u*1e-6,y:-v*1e-6},px,dpr);c.restore();
     }
     for(const {u,v,r} of drops) {
       c.save();

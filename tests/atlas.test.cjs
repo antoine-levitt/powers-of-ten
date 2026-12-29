@@ -511,7 +511,7 @@ test('the ion model changes electron count without changing the isotope',()=>{
 test('neutral atoms preserve shell populations, charge and nucleon counts',()=>{
   const models=fs.readFileSync(__dirname+'/../src/molecular/atoms.js','utf8');
   const {referenceAtom,isotopes}=vm.runInNewContext(models+'\n;({referenceAtom,isotopes})');
-  for(const [symbol,Z] of Object.entries({H:1,C:6,N:7,O:8,Mg:12,Si:14,P:15,S:16,Cl:17,Ar:18,K:19,Ca:20,Fe:26})) {
+  for(const [symbol,Z] of Object.entries({H:1,C:6,N:7,O:8,Mg:12,Si:14,P:15,S:16,Cl:17,Ar:18,K:19,Ca:20,Fe:26,I:53})) {
     const atom=referenceAtom(symbol);
     assert.equal(atom.Z,Z);
     assert.equal(atom.electrons.length,Z);
