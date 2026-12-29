@@ -40,7 +40,7 @@ const anatomyViews=[
 ];
 const bodyKeys=new Set(anatomyViews.map(row=>row[0]));
 function anatomyPlate() {
-  const layers=[],pen=document.createElement('canvas').getContext('2d');
+  const layers=[],coverage=sectionProbe();
   const ink='#6d3940',edge='#779894',skin='#c8dbd2',ivory='#fff4d5',bone='#8d7059';
   const add=(topic,d,fill,stroke,width=3)=>layers.push({topic,path:new Path2D(d),fill,stroke,width});
   const line=(key,d,col,w)=>add(key,d,null,col,w);
@@ -214,7 +214,6 @@ function anatomyPlate() {
     tube('footBones',`M${x+2} ${y+12} l3 5`,ivory,w,bone);
     tube('footBones',`M${x+6} ${y+27} l1 2`,ivory,w,bone);
   }
-  pen.lineCap=pen.lineJoin='round';
   // Each material has one identity, even when several paths make up
   // its outline. The lumen and wall share a label but differ in material.
   const surfaces=new Map(),lumens=new Map();
@@ -227,34 +226,16 @@ function anatomyPlate() {
     layer.extent=layer.fill ? 0 : layer.blood ? layer.width : Math.max(layer.width,11);
   }
   const front=layers.filter(layer=>layer.region).reverse();
-  function stroke(path,x,y,width) {
-    pen.lineWidth=width;
-    return pen.isPointInStroke(path,x,y);
-  }
-  function contains(layer,x,y) {
-    return layer.fill ? pen.isPointInPath(layer.path,x,y) : stroke(layer.path,x,y,layer.extent);
-  }
   function at(x,y) {
-    return front.find(layer=>contains(layer,x,y))?.region;
+    return front.find(l=>coverage(l.path,x,y,0,l.extent)>0)?.region;
   }
-  // The disc enclosing the viewport can meet a curve between any two
-  // corners. Dilate each round stroke by the disc radius to rule out
-  // misses, and erode it by the same amount to prove full coverage.
-  // A filled outline can change sides only if its edge meets the disc.
   function visibleRegions(x,y,radius) {
-    const diameter=2*radius,regions=new Set();
-    for(const layer of front) {
-      const {path,extent,region}=layer;
-      let full;
-      if(layer.fill) {
-        full=!stroke(path,x,y,diameter);
-        if(full && !contains(layer,x,y)) continue;
-      } else {
-        if(!stroke(path,x,y,extent+diameter)) continue;
-        full=extent>diameter && stroke(path,x,y,extent-diameter);
-      }
+    const regions=new Set();
+    for(const {path,extent,region} of front) {
+      const hit=coverage(path,x,y,radius,extent);
+      if(hit<0) continue;
       regions.add(region);
-      if(full) return {regions,covered:true};
+      if(hit>0) return {regions,covered:true};
     }
     return {regions,covered:false};
   }

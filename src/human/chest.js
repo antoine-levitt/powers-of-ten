@@ -9,6 +9,7 @@ function chestSample() {
   const valves=new Set(valveKeys);
   const airway=shape('M-33 -610 L-33 -534 Q-33 -524 -44 -519 L-89 -490 M-33 -530 Q-28 -522 -15 -517 L27 -500');
   const pen=document.createElement('canvas').getContext('2d');
+  const probe=sectionProbe(),airwayWidth=8,airwayOuter=19;
   const scenes={};
   for(const [key,name] of chestViews) scenes[key]=terrain.scene(key,name,'Person','Chest');
   for(const key of [...bloodKeys,...valves,'myocardium']) scenes[key].trail=['Person','Heart'];
@@ -35,23 +36,22 @@ function chestSample() {
   const oxygen=water.molecules[0];
   const molecule=f=>({x:f.x+oxygen.x*1e-9,y:f.y+oxygen.y*1e-9});
   const mm=p=>({x:p.xMM,y:p.yMM});
-  function region(p,span=p.site.span/p.body.scale) {
+  function region(p,r=0) {
     const {x,y}=mm(p);
     if(Math.abs(x)>500 || Math.abs(y)>880) return;
     if(x< -175 || x>105 || y< -621 || y> -360) return body.at(x,y);
-    const key=heart.at(x,y,span);
+    const key=heart.at(x,y,p.site.span/p.body.scale,r);
+    if(key===null) return;
     if(key) return scenes[key];
-    if(inAirway(p,19)) return y< -530?scenes.trachea:scenes.mainBronchus;
-    if(pen.isPointInPath(lungs,x,y)) return scenes.lung;
+    const tube=probe(airway,x,y,r,airwayOuter);
+    if(!tube) return;
+    if(tube>0) return y< -530?scenes.trachea:scenes.mainBronchus;
+    if(probe(lungs,x,y,r)>0) return scenes.lung;
     return body.at(x,y)??scenes.chest;
   }
   const visible=p=>(p.site.anatomy??anatomyOpacity(p.site.span))>=.5;
   const drawAir=airRenderer();
-  const airwayWidth=8;
-  function inAirway(p,width) {
-    pen.lineWidth=width;pen.lineCap='round';
-    return pen.isPointInStroke(airway,p.xMM,p.yMM);
-  }
+  const inAirway=p=>probe(airway,p.xMM,p.yMM,0,airwayWidth)>0;
   const airOxygen=air.molecules.find(m=>m.gas.symbol==='O').atoms[0];
   function sample(p,part) {
     const key=part?.topic;
@@ -95,7 +95,7 @@ function chestSample() {
       return context ? liquid : water.inspect(molecule(f),px<water.pickPixel?5:4,liquid);
     }
     const patch=!f && sample(p,part);
-    if(patch?.material==='air') return !context && px<air.pickPixel && inAirway(p,airwayWidth) ? air.inspect(patch.q,4,patch.host.title,key) : patch.host;
+    if(patch?.material==='air') return !context && px<air.pickPixel && inAirway(p) ? air.inspect(patch.q,4,patch.host.title,key) : patch.host;
     if(patch && patch.alpha>=.5) return tissue.inspect(patch,px,context,p.site.span);
     if(key==='kidney') return kidney.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
@@ -114,7 +114,7 @@ function chestSample() {
     }
     return scenes[key];
   }
-  function illustration(c,span,centre,section,detail,view,fields) {
+  function illustration(c,span,section,detail,view,fields) {
     const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
     const line=(path,col,width)=>{c.lineWidth=width;c.strokeStyle=col;c.stroke(path);};
     const gradient=(x,y,r,a,b,d)=>{
@@ -122,8 +122,9 @@ function chestSample() {
       g.addColorStop(0,a);g.addColorStop(.75,b);g.addColorStop(1,d);return g;
     };
     c.lineJoin=c.lineCap='round';
-    if(fields || span>.015 || bodyKeys.has(centre)) body.paint(c,section,fields);
-    fill(lungs,'#f3bf97');line(lungs,'#633139',6);
+    if(!view || probe(lungs,view.x,view.y,view.r)<=0) body.paint(c,section,fields);
+    fill(lungs,'#f3bf97');
+    c.save();c.globalAlpha*=refinement(span,.002,.012);line(lungs,'#633139',6);c.restore();
     c.save();c.clip(lungs);
     for(const x of [-111,38]) {
       c.fillStyle=gradient(x,-496,131,'#ffd7a3','#e38778','#a34754');
@@ -132,7 +133,7 @@ function chestSample() {
     line(shape('M-161 -490 Q-116 -475 -78 -480 M-85 -489 Q-131 -442 -164 -415 M31 -492 Q32 -457 101 -417'),'#994356',2.2);
     if(detail) detail('lung');
     c.restore();
-    line(airway,'#6e3d3f',19);line(airway,'#e2af83',15);line(airway,'#f8d7b6',airwayWidth);
+    line(airway,'#6e3d3f',airwayOuter);line(airway,'#e2af83',15);line(airway,'#f8d7b6',airwayWidth);
     for(let i=0;i<11;i++) line(shape('M-40 '+(-606+i*7)+' q7 3 14 0'),'#926456',1.8);
     heart.paint(c,span,detail,view);
   }
@@ -161,10 +162,10 @@ function chestSample() {
       const patch=p.site.span<.002 && !fluid(key,p) && sample(p,part);
       if(patch?.material==='air' && patch.alpha) {
         const {width:w,height:h}=c.canvas,z=.001*p.body.scale*dpr/px;
-        const diameter=Math.hypot(w,h)/z;
-        const full=inAirway(p,airwayWidth-diameter);
+        const hit=probe(airway,p.xMM,p.yMM,Math.hypot(w,h)/(2*z),airwayWidth);
+        const full=hit>0;
         if(!full || patch.alpha<1) plate(c,p,px,dpr,key);
-        if(!full && !inAirway(p,airwayWidth+diameter)) return;
+        if(hit<0) return;
         // Only at an edge do we need a second canvas. Mask the gas
         // with exactly the stroke that defines the pale lumen above.
         const g=full?c:scratch(w,h);
@@ -202,15 +203,19 @@ function chestSample() {
     }
     const fillBlood=(q,target=c)=>blood.paint(target,q,px,dpr,q.visit);
     if(key==='kidney' && kidney.closeup(c,p,r,px,dpr,fillBlood)) return;
-    if(r<.5 && bloodKeys.has(key)) return blood.paint(c,rel(p,coronaryPoint),px,dpr);
-    if(r<.5 && key==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
-    if(r<.5 && key==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
+    // A close view may still cross a chamber wall or the edge of a
+    // lung. Bypass clipping only for a single material over the disc.
+    if(r<.5 && (bloodKeys.has(key) || key==='myocardium' || key==='lung') && region(p,r)?.topic===key) {
+      if(key==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
+      if(key==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
+      return blood.paint(c,rel(p,coronaryPoint),px,dpr);
+    }
     c.save();c.resetTransform();
     c.setTransform(k,0,0,k,w/2-a.x*k,h/2-a.y*k);
     let sample;
     // The cavities clip a single blood layer. Use it for the surface
     // artery last, when its stroke can safely mask the scratch image.
-    function detail(name,path) {
+    function detail(name,path,width) {
       if(name==='lung') return lung().paint(c,rel(p,lungPoint),px,dpr);
       if(px>=31e-6) return;
       if(name==='myocardium') return muscle.paint(c,rel(p,cardiacPoint),px,dpr);
@@ -221,7 +226,7 @@ function chestSample() {
       }
       if(path) {
         sample.save();sample.setTransform(c.getTransform());sample.globalCompositeOperation='destination-in';
-        sample.lineWidth=2.8;sample.lineCap=sample.lineJoin='round';sample.stroke(path);sample.restore();
+        sample.lineWidth=width;sample.lineCap=sample.lineJoin='round';sample.stroke(path);sample.restore();
       }
       c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
@@ -231,8 +236,8 @@ function chestSample() {
       const view={...a,r:r+.1};
       view.inside=heart.covers(view);
       if(view.inside) heart.paint(c,span,detail,view);
-      else illustration(c,span,key,section,detail,view,fields);
-    } else illustration(c,span,key,section);
+      else illustration(c,span,section,detail,view,fields);
+    } else illustration(c,span,section);
     c.restore();
   }
   let layer;
@@ -248,7 +253,7 @@ function chestSample() {
     const key=region(p)?.topic;
     if(key==='eye' || key==='ear') return .025;
     if(key==='anatomy' || key==='chest') return .032;
-    if(key==='trachea' || key==='mainBronchus') return inAirway(p,airwayWidth)?0:.006;
+    if(key==='trachea' || key==='mainBronchus') return inAirway(p)?0:.006;
     if(key==='kidney' && !kidney.fluid(p)) {
       const host=kidney.inspect({...p,site:{...p.site,span:1e-6}},false);
       if(!tissue.kind(host)) return 22e-6;

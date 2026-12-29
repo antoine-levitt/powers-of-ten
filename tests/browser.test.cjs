@@ -4154,3 +4154,43 @@ test('a tissue tip entering between corners stays in place during a pan',
     assert.ok(fraction<.005,`${from} to ${to} changed ${(fraction*100).toFixed(2)}% of the overlap`);
   }
 });
+
+test('chest boundaries keep both materials in view when the centre changes sides',
+  {skip:!chromium && 'requires playwright-core',timeout:15000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf/locate-heart');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(()=>{
+    const heart=heartPlate(),chest=chestSample();
+    const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+    const w=c.canvas.width=480,h=c.canvas.height=320,px=.5e-6,shift=160;
+    const site={span:h*px},body={scale:1,point:a=>a};
+    function frame(xMM,yMM) {
+      c.clearRect(0,0,w,h);
+      chest.paint(c,{...onPicnic(xMM,yMM),xMM,yMM,site,body},px,1);
+      return c.getImageData(0,0,w,h).data;
+    }
+    // A disc centred on either side must not be classified as fully
+    // inside one layer. Include vessels with lung and with body behind.
+    for(const [x,y,left,right] of [
+      [2.41,-449,'coronary','myocardium'],[39.81,-436,'leftVentricle','myocardium'],
+      [-104.25,-478,undefined,'pulmonaryVein'],[-59.66,-452,undefined,'venaCava'],
+      [-66.08,-490,undefined,'myocardium']
+    ]) {
+      for(const [u,key] of [[x-.04,left],[x+.04,right]]) {
+        if(heart.at(u,y,site.span)!==key || heart.at(u,y,site.span,.145)!==null)
+          throw Error('Wrong heart coverage at '+[u,y,key]);
+      }
+      const a=frame(x-.04,y),b=frame(x+.04,y);
+      let changed=0;
+      for(let j=0;j<h;j++) for(let i=0;i<w-shift;i++) {
+        const k=4*(j*w+i),u=k+4*shift;
+        if(!a[u+3] || !b[k+3]) throw Error('Missing layer at '+[x,y]);
+        if(Math.abs(a[u]-b[k])+Math.abs(a[u+1]-b[k+1])+Math.abs(a[u+2]-b[k+2])>80) changed++;
+      }
+      if(changed>.005*h*(w-shift)) throw Error('Moving boundary at '+[x,y,changed]);
+    }
+  });
+});

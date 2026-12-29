@@ -44,34 +44,41 @@ function heartPlate() {
     ['mitral','M10 -12 Q15 -8 16 -3 Q11 -5 8 -13Z M25 -17 Q21 -12 23 -6 Q25 -12 28 -15Z'],
     ['pulmonaryValve','M-27 -43 Q-23 -43 -24 -48 L-27 -47Z M-17 -45 Q-21 -43 -21 -50 L-17 -50Z'],
     ['aorticValve','M-8 -48 Q-4 -46 -4 -53 L-8 -55Z M2 -48 Q-1 -46 -1 -53 L3 -54Z']
-  ].map(([key,d])=>[key,shape(d)]);
-  const pen=document.createElement('canvas').getContext('2d');
-  pen.lineCap=pen.lineJoin='round';
+  ].map(([key,d])=>[key,null,shape(d)]);
+  const openings=[...necks,...leaves];
+  const probe=sectionProbe(),coronaryWidth=2.8,rimWidth=2.2;
+  // Diagram outlines recede before tissue becomes visible. They have
+  // no physical thickness at cellular scales.
+  const outline=span=>refinement(span,.002,.012);
   const open=span=>1-refinement(span,.254,.347);
-  function at(x,y,span) {
+  // Walk the painted layers from front to back. A disc crossing a
+  // boundary needs the composited view (null). A miss (undefined)
+  // lets the caller continue behind the heart into the lung.
+  function at(x,y,span,r=0) {
     y+=450;
-    if(x< -141 || x>92 || y< -112 || y>60) return;
-    const onHeart=pen.isPointInPath(wall,x,y);
+    const muscle=probe(wall,x,y,r);
+    if(muscle===0) return null;
+    if(muscle>0) {
+      // Chromium can miss the shared endpoint of two cubics. Their
+      // round join contains this disc at every magnification.
+      if(Math.hypot(x-join.x,y-join.y)+r<coronaryWidth/2) return 'coronary';
+      const artery=probe(coronary,x,y,r,coronaryWidth);
+      if(artery>=0) return artery?'coronary':null;
+    }
     if(open(span)>=.5) {
-      for(const [key,path] of leaves) if(pen.isPointInPath(path,x,y)) return key;
-      for(const [key,,path] of necks) if(pen.isPointInPath(path,x,y)) return key;
+      for(let i=openings.length-1;i>=0;i--) {
+        const [key,,path]=openings[i],hit=probe(path,x,y,r);
+        if(hit>=0) return hit?key:null;
+      }
     }
-    if(onHeart) {
-      pen.lineWidth=2.8;
-      // Chromium can miss a sub-nanometre strip across the shared
-      // endpoint of two cubics. The round join contains this disc.
-      if((x-join.x)**2+(y-join.y)**2<1.4**2 || pen.isPointInStroke(coronary,x,y)) return 'coronary';
-      if(open(span)<.5) return 'heart';
-      for(let i=inside.length-1;i>=0;i--)
-        if(pen.isPointInPath(inside[i][2],x,y)) return inside[i][0];
-      return 'myocardium';
+    if(muscle>0 && open(span)<.5) return 'heart';
+    const layers=muscle>0?inside:behind;
+    for(let i=layers.length-1;i>=0;i--) {
+      const [key,,path]=layers[i],hit=probe(path,x,y,r);
+      if(hit>=0) return hit?key:null;
+      if(muscle<0 && outline(span)>=.5 && probe(path,x,y,r,rimWidth)>=0) return r?null:key;
     }
-    // Match the outline painted by cavity, including thin branch tips.
-    pen.lineWidth=2.2;
-    for(let i=behind.length-1;i>=0;i--) {
-      const [key,,path]=behind[i];
-      if(pen.isPointInPath(path,x,y) || pen.isPointInStroke(path,x,y)) return key;
-    }
+    if(muscle>0) return 'myocardium';
   }
   const arrows=[
     [-51,-85,90],[-54,12,-86],[-38,-18,68],[-22,-31,-98],
@@ -81,22 +88,24 @@ function heartPlate() {
   const marker=shape('M-5 -.92 L.7 -.92 L.1 -3.2 L5 0 L.1 3.2 L.7 .92 L-5 .92Z');
   // At tissue scale reject entire layers in millimetres, before Canvas
   // clips them. A disc around the viewport includes its corners.
-  function coverage(path,{x,y,r},extra=0) {
-    pen.lineWidth=2*(r+extra);
-    if(pen.isPointInStroke(path,x,y+450)) return 0;
-    return pen.isPointInPath(path,x,y+450) ? 1 : -1;
-  }
+  const coverage=(path,{x,y,r},extra=0)=>probe(path,x,y+450,r+extra);
   function paint(c,span,detail,view) {
     c.save();c.translate(0,-450);
     c.lineJoin=c.lineCap='round';
-    const line=(path,tint,width)=>{c.lineWidth=width;c.strokeStyle=tint;c.stroke(path);};
+    const ink=outline(span);
+    function line(path,tint,width) {
+      if(!ink) return;
+      const alpha=c.globalAlpha;
+      c.globalAlpha=alpha*ink;c.lineWidth=width;c.strokeStyle=tint;c.stroke(path);
+      c.globalAlpha=alpha;
+    }
     const fill=(path,tint)=>{c.fillStyle=tint;c.fill(path);};
     const alpha=open(span);
     function cavity([key,col,path],rim=true) {
       if(view && coverage(path,view,1.2)<0) return;
       const g=c.createLinearGradient(-18,-45,10,37);
       g.addColorStop(0,col[1]);g.addColorStop(.58,col[2]);g.addColorStop(1,col[1]);
-      if(rim) line(path,col[0],2.2);
+      if(rim) line(path,col[0],rimWidth);
       fill(path,g);
       if(detail) {
         c.save();c.clip(path);detail(key);c.restore();
@@ -142,14 +151,15 @@ function heartPlate() {
     if(alpha) {
       c.save();c.globalAlpha*=alpha;
       for(const entry of necks) cavity(entry,false);
-      for(const [,path] of leaves) {
+      for(const [,,path] of leaves) {
         line(path,'#562639',1.2);fill(path,'#ffecbb');
       }
       c.restore();
     }
     c.save();c.clip(wall);
-    line(coronary,'#6e1730',6);line(coronary,'#ffba80',4.1);line(coronary,'#cc3c34',2.8);
-    if(detail && (!view || coverage(coronary,view,1.5)===0)) detail('coronary',coronary);
+    line(coronary,'#6e1730',6);line(coronary,'#ffba80',4.1);
+    c.lineWidth=coronaryWidth;c.strokeStyle='#cc3c34';c.stroke(coronary);
+    if(detail && (!view || probe(coronary,view.x,view.y+450,view.r,coronaryWidth)>=0)) detail('coronary',coronary,coronaryWidth);
     c.restore();
     // Direction symbols describe a full cardiac cycle. They disappear
     // before microscopic blood resolves, and never intercept a tap.

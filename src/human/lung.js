@@ -70,12 +70,9 @@ function lungSample(blood) {
   }
   // Even-odd fill leaves a vascular mesh around the air spaces.
   lumen.rect(-250,-250,size+500,size+500);
-  const pen=document.createElement('canvas').getContext('2d');
+  const probe=sectionProbe();
+  const mesh=(q,r=0)=>probe(lumen,q.x,q.y,r,0,'evenodd');
   const um=p=>({x:repeatOffset(p.x*1e6,size),y:repeatOffset(p.y*1e6,size)});
-  function capillary(p) {
-    const q=um(p);
-    return pen.isPointInPath(lumen,q.x,q.y,'evenodd');
-  }
   const sample=sampledDrawing(1200,(g,n)=>{
     g.scale(n/size,n/size);
     for(const {edge,x,y,t} of lobes) {
@@ -89,11 +86,11 @@ function lungSample(blood) {
   });
   const airPoint=p=>({x:p.x-.0001+oxygen.x*1e-9,y:p.y+oxygen.y*1e-9});
   function inspect(p,px) {
-    if(capillary(p)) return blood.inspect(p,px,vessel,nearby);
+    if(mesh(um(p))>0) return blood.inspect(p,px,vessel,nearby);
     return px<gas.pickPixel?gas.inspect(airPoint(p),4,sac.title,sac.topic):sac;
   }
   function context(p,span) {
-    if(capillary(p)) return blood.context(p,span,vessel,nearby);
+    if(mesh(um(p))>0) return blood.context(p,span,vessel,nearby);
     return span<4e-6 ? {...sac,note:'Air space'} : sac;
   }
   // A low-contrast wash breaks up regularity at the scale of several
@@ -114,6 +111,13 @@ function lungSample(blood) {
     c.save();c.resetTransform();
     const k=1e-6*dpr/px,q=um(p),{width:w,height:h}=c.canvas;
     const r=Math.hypot(w,h)/(2*k);
+    // At full opacity the same mesh can rule out a whole layer. Mixed
+    // views retain the clip, including across the periodic seam.
+    const hit=r<75 && px<.5e-6 ? mesh(q,r) : 0;
+    if(hit>0) {
+      blood.paint(c,p,px,dpr,nearby);
+      c.restore();return;
+    }
     if(px>1.2e-6) {
       c.globalAlpha=refinement(1e-6/px,.02,.07)*(1-refinement(1e-6/px,.23,.8));
       tissuePattern(c,wash,6600,k,{x:p.x*1e6,y:p.y*1e6});
@@ -127,7 +131,7 @@ function lungSample(blood) {
       }
       // The visible portion of a microscopic view fits inside the
       // margin around the repeat. Farther out use the full texture.
-      if(r<235) {
+      if(hit===0 && r<235) {
         c.globalAlpha=1-refinement(r,75,235);
         c.setTransform(k,0,0,k,w/2-q.x*k,h/2-q.y*k);
         c.clip(lumen,'evenodd');
@@ -136,5 +140,5 @@ function lungSample(blood) {
     }
     c.restore();
   }
-  return {inspect,context,paint,capillary,inside:p=>blood.inside(p,nearby)};
+  return {inspect,context,paint};
 }
