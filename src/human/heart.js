@@ -45,40 +45,34 @@ function heartPlate() {
     ['pulmonaryValve','M-27 -43 Q-23 -43 -24 -48 L-27 -47Z M-17 -45 Q-21 -43 -21 -50 L-17 -50Z'],
     ['aorticValve','M-8 -48 Q-4 -46 -4 -53 L-8 -55Z M2 -48 Q-1 -46 -1 -53 L3 -54Z']
   ].map(([key,d])=>[key,null,shape(d)]);
-  const openings=[...necks,...leaves];
-  const probe=sectionProbe(),coronaryWidth=2.8,rimWidth=2.2;
+  const coronaryWidth=2.8,rimWidth=2.2;
   // Diagram outlines recede before tissue becomes visible. They have
   // no physical thickness at cellular scales.
   const outline=span=>refinement(span,.002,.012);
   const open=span=>1-refinement(span,.254,.347);
-  // Walk the painted layers from front to back. A disc crossing a
-  // boundary needs the composited view (null). A miss (undefined)
-  // lets the caller continue behind the heart into the lung.
+  // The closed, open and microscopic views use the same paths. Only
+  // the diagram has selectable rims around the great vessels.
+  const artery={key:'coronary',path:coronary,clip:wall,extent:coronaryWidth};
+  const vessels=behind.map(([key,,path])=>({key,path}));
+  const outlined=vessels.flatMap(layer=>[{...layer,extent:rimWidth},layer]);
+  const interior=[
+    {key:'myocardium',path:wall},
+    ...inside.map(([key,,path])=>({key,path,clip:wall})),
+    ...[...necks,...leaves].map(([key,,path])=>({key,path})),
+    artery
+  ];
+  const closed=regionStack([...outlined,{key:'heart',path:wall},artery]);
+  const exposed=regionStack([...outlined,...interior]);
+  const tissue=regionStack([...vessels,...interior]);
   function at(x,y,span,r=0) {
     y+=450;
-    const muscle=probe(wall,x,y,r);
-    if(muscle===0) return null;
-    if(muscle>0) {
-      // Chromium can miss the shared endpoint of two cubics. Their
-      // round join contains this disc at every magnification.
-      if(Math.hypot(x-join.x,y-join.y)+r<coronaryWidth/2) return 'coronary';
-      const artery=probe(coronary,x,y,r,coronaryWidth);
-      if(artery>=0) return artery?'coronary':null;
-    }
-    if(open(span)>=.5) {
-      for(let i=openings.length-1;i>=0;i--) {
-        const [key,,path]=openings[i],hit=probe(path,x,y,r);
-        if(hit>=0) return hit?key:null;
-      }
-    }
-    if(muscle>0 && open(span)<.5) return 'heart';
-    const layers=muscle>0?inside:behind;
-    for(let i=layers.length-1;i>=0;i--) {
-      const [key,,path]=layers[i],hit=probe(path,x,y,r);
-      if(hit>=0) return hit?key:null;
-      if(muscle<0 && outline(span)>=.5 && probe(path,x,y,r,rimWidth)>=0) return r?null:key;
-    }
-    if(muscle>0) return 'myocardium';
+    // Chromium can miss the shared endpoint of two cubics. Their
+    // round join contains this disc at every magnification.
+    if(Math.hypot(x-join.x,y-join.y)+r<coronaryWidth/2) return 'coronary';
+    const stack=open(span)<.5 ? closed : outline(span)>=.5 ? exposed : tissue;
+    if(!r) return stack.at(x,y)?.key;
+    const {layers,base}=stack.visible(x,y,r);
+    if(layers.length) return layers.length===1 && base ? base.key : null;
   }
   const arrows=[
     [-51,-85,90],[-54,12,-86],[-38,-18,68],[-22,-31,-98],
@@ -88,7 +82,7 @@ function heartPlate() {
   const marker=shape('M-5 -.92 L.7 -.92 L.1 -3.2 L5 0 L.1 3.2 L.7 .92 L-5 .92Z');
   // At tissue scale reject entire layers in millimetres, before Canvas
   // clips them. A disc around the viewport includes its corners.
-  const coverage=(path,{x,y,r},extra=0)=>probe(path,x,y+450,r+extra);
+  const coverage=(path,{x,y,r},extra=0)=>pathCoverage(path,x,y+450,r+extra);
   function paint(c,span,detail,view) {
     c.save();c.translate(0,-450);
     c.lineJoin=c.lineCap='round';
@@ -159,7 +153,7 @@ function heartPlate() {
     c.save();c.clip(wall);
     line(coronary,'#6e1730',6);line(coronary,'#ffba80',4.1);
     c.lineWidth=coronaryWidth;c.strokeStyle='#cc3c34';c.stroke(coronary);
-    if(detail && (!view || probe(coronary,view.x,view.y+450,view.r,coronaryWidth)>=0)) detail('coronary',coronary,coronaryWidth);
+    if(detail && (!view || pathCoverage(coronary,view.x,view.y+450,view.r,coronaryWidth)>=0)) detail('coronary',coronary,coronaryWidth);
     c.restore();
     // Direction symbols describe a full cardiac cycle. They disappear
     // before microscopic blood resolves, and never intercept a tap.

@@ -39,23 +39,23 @@ function forestFloor(leaf) {
     mask.addPath(path,new DOMMatrix([cs*k,sn*k,-sn*k,cs*k,x,y]));
     const topic=field==='cup'?'acorn':field;
     return {topic,title:names.get(topic),field,path:mask};
-  }).reverse();
-  objects.push({topic:'soil',title:'Soil',path:null});
+  });
+  objects.unshift({topic:'soil',title:'Soil',path:null});
+  const floorLayers=regionStack(objects);
   const coverage=modelCoverage({});
   const detail=forestFields(leaf);
-  const test=document.createElement('canvas').getContext('2d');
   // At close range the model follows the air immediately around the
   // specimen. Elsewhere the ground remains the visible surface.
   const airPocket=new Path2D();
   airPocket.ellipse(768,512,151,226,0,0,2*Math.PI);
-  const inAir=(x,y)=>test.isPointInPath(airPocket,x,y);
+  const inAir=(x,y)=>pathCoverage(airPocket,x,y)>0;
   function inspect(point,level=0) {
     return blade.contains(point) ? leaf.inspect(point,level) : outside(point,level);
   }
   function outside(point,level) {
     const {x,y}=local(point);
     if(level>=-3 && inAir(x,y)) return leaf.inspect(point,level);
-    const {topic,title,field}=objects.find(o=>!o.path || test.isPointInPath(o.path,x,y));
+    const {topic,title,field}=floorLayers.at(x,y);
     const root={topic,title,ground:true,layers:[]};
     return detail.inspect(field??topic,point,level,root);
   }
@@ -107,13 +107,12 @@ function forestFloor(leaf) {
     if(detail.accelerated(pixel) && inspect(point,-4).topic==='soil') return 1680000;
   }
   return {...leaf,extent,overview,stage,coverage,inspect,labelAt,labelPoints,context,previewBudget,
-    floor:{art,items,local,unit,airPocket,detail,objects,anchors}};
+    floor:{art,items,local,unit,airPocket,detail,objects,floorLayers,anchors}};
 }
 
 function forestRenderer(scene,section) {
-  const {art,items,local,unit,airPocket,detail,objects}=scene.floor;
+  const {art,items,local,unit,airPocket,detail,floorLayers}=scene.floor;
   const {blade}=scene;
-  const probe=document.createElement('canvas').getContext('2d');
   const earth=art.groundPattern();
   const plate=document.createElement('canvas');
   plate.width=2304;plate.height=1792;
@@ -173,22 +172,14 @@ function forestRenderer(scene,section) {
     if(pixel<80e-6 && !inside) {
       // Only a narrow strip at a boundary needs two or more fields.
       // Keep mask coordinates local when a single object fills the view.
-      probe.lineWidth=2*r+.01;
-      const visible=[];
-      for(const o of objects) {
-        if(o.path && probe.isPointInStroke(o.path,u,v)) visible.push(o);
-        else if(!o.path || probe.isPointInPath(o.path,u,v)) {
-          visible.push({...o,path:null});
-          break;
-        }
-      }
+      const {layers,base}=floorLayers.visible(u,v,r+.005);
       // Compound silhouettes use nonzero winding. Subtracting them with
       // even-odd would let a twig show through overlapping lichen lobes.
       // Paint the visible stack back to front, just like the plate.
-      for(const o of visible.reverse()) {
+      for(const o of layers) {
         ctx.save();
         ctx.setTransform(k,0,0,k,dx,dy);
-        if(o.path) ctx.clip(o.path);
+        if(o!==base) ctx.clip(o.path);
         if(near) {
           const mask=new Path2D();
           mask.rect(x-1,y-1,w/k+2,h/k+2);mask.addPath(airPocket);ctx.clip(mask,'evenodd');

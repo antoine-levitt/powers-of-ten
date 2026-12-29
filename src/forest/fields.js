@@ -145,7 +145,16 @@ function forestFields(leaf) {
       g.globalCompositeOperation='destination-out';
       for(const z of layers) if(z.path) g.fill(z.path);
     });
-    return {size,zones,layers,parts,sample,redraw,openings,resolution:n};
+    // Large views are cheaper to clip directly. A placed child's
+    // extent comes from its own frame, independent of the tile size.
+    const stack=regionStack(layers,({path,next,frame},x,y,r)=>{
+      if(!path) return 1;
+      if(!r) return pathCoverage(path,x,y);
+      if(frame && Math.hypot(x-frame.x,y-frame.y)>r+fields[next].size/Math.SQRT2) return -1;
+      if(r>(frame?fields[next].size*.09:size*.15)) return 0;
+      return pathCoverage(path,x,y,r+.0015);
+    });
+    return {size,zones:regionStack(zones),stack,layers,parts,sample,redraw,openings,resolution:n};
   }
 
   // A leaf and its surroundings have a common world origin. Shift the
@@ -167,11 +176,7 @@ function forestFields(leaf) {
       const {size,zones,parts}=field.get(),phase=field.phase;
       const x=localPoint ? size/2+localPoint.u : mod(point.x*1e6+phase,size);
       const y=localPoint ? size/2+localPoint.v : mod(point.y*1e6+phase,size);
-      let z;
-      for(let i=zones.length-1;i>=0;i--) {
-        const item=zones[i];
-        if(!item.path || probe.isPointInPath(item.path,x,y)) {z=item;break;}
-      }
+      const z=zones.at(x,y);
       if(!z) break;
       if(z.topic && z.topic!==hit.topic) {
         // Once the shell is transparent it no longer encloses the
@@ -192,18 +197,6 @@ function forestFields(leaf) {
     return {...hit,ground:true,origin:parent.title,originTopic:parent.topic,lineage};
   }
 
-  // Locate the part of a path that intersects a small view. Culling in
-  // local coordinates avoids sending huge paths to the canvas at 1 Å.
-  function relation(path,x,y,r) {
-    if(!path) return 1;
-    probe.lineWidth=2*r+.003;
-    if(probe.isPointInStroke(path,x,y)) return 0;
-    if(!probe.isPointInPath(path,x,y)) return -1;
-    // A stroke wider than a closed loop can collapse in Canvas. Check
-    // the extent before treating a tiny enclosed feature as full-screen.
-    return probe.isPointInPath(path,x-r,y) && probe.isPointInPath(path,x+r,y)
-      && probe.isPointInPath(path,x,y-r) && probe.isPointInPath(path,x,y+r)?1:0;
-  }
   const opacity=(field,pixel)=>field ? (field.opacity?.(pixel) ?? detailOpacity(field.pitch*1e-6,pixel)) : 0;
   // Use the child's own visibility rule a little ahead of the camera.
   // Only prepare its small overview, in the same bounded cache as a draw.
@@ -259,7 +252,7 @@ function forestFields(leaf) {
         c.save();field.paint(c,v,dpr,alpha);c.restore();
         return;
       }
-      const {size,layers,parts,sample,redraw,openings,resolution}=field.get(),phase=field.phase;
+      const {size,stack,layers,parts,sample,redraw,openings,resolution}=field.get(),phase=field.phase;
       // A placed child is a single sample centred inside its parent
       // outline. Its finer materials still share world coordinates.
       const centre=pose?.local(0,0);
@@ -297,7 +290,7 @@ function forestFields(leaf) {
       }
       if(!layers.some(z=>opacity(fields[z.next],v.pixel))) {
         if(v.ahead && layers.length) {
-          const child=layers.findLast(z=>!z.path || probe.isPointInPath(z.path,x,y));
+          const child=stack.at(x,y);
           if(child) v.ahead(anticipate(child.next,v.pixel));
         }
         return base();
@@ -313,25 +306,11 @@ function forestFields(leaf) {
         const dx=(l+r)/2,dy=(a+b)/2,radius=Math.hypot(r-l,b-a)/2;
         const cx=u+dx*cs+dy*sn,cy=t+dy*cs-dx*sn;
 
-        // Cull front to back, then paint in the original depth order.
-        const visible=[];
-        for(let m=layers.length-1;m>=0;m--) {
-          const {path,next,frame}=layers[m];
-          if(frame && Math.hypot(cx-frame.x,cy-frame.y)>radius+fields[next].size/Math.SQRT2) continue;
-          // For a large view, clipping is cheaper than stroking the
-          // entire contour to test for a possible intersection.
-          // The outline of a placed sample can be much smaller than
-          // its tile. A stroke wider than its minor axis can miss even
-          // the centre of an ellipse. Keep its exact clip at this scale.
-          const where=path && radius>(frame?fields[next].size*.09:size*.15) ? 0 : relation(path,cx,cy,radius);
-          if(where<0) continue;
-          visible.push({mask:where?null:path,next,frame});
-          if(where===1) break;
-        }
-        const back=visible.at(-1);
-        if(single && (!back || back.mask || !opaque(fields[back.next]))) base();
+        const visible=stack.visible(cx,cy,radius);
+        if(single && (!visible.base || !opaque(fields[visible.base.next]))) base();
         let painted=false;
-        for(const {mask,next,frame} of visible.reverse()) {
+        for(const layer of visible.layers) {
+          const {next,frame}=layer,mask=layer===visible.base?null:layer.path;
           const active=opacity(fields[next],v.pixel);
           if(!active && !painted) continue;
           c.save();

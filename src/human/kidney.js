@@ -11,7 +11,7 @@ const renalViews=[
 const renalKeys=renalViews.map(row=>row[0]);
 const kidneys=[{x:-150,y:-258,s:-1},{x:93,y:-270,s:1}];
 function kidneySection(scenes) {
-  const probe=sectionProbe(),pelvisWidth=5;
+  const pelvisWidth=5;
   const local=(p,k=p.xMM<0?kidneys[0]:kidneys[1])=>({x:(p.xMM-k.x)*k.s,y:p.yMM-k.y});
   const pyramids=[
     [-4,-24,-10,-37,6,-43],[3,-19,10,-41,19,-28],
@@ -27,20 +27,14 @@ function kidneySection(scenes) {
     return {path,rays};
   });
   const pelvis=new Path2D('M-7 0 L0 0 L0 10 M0 0 Q-6 -10 -4 -24 M-3 -13 L3 -19 M-2 -6 L7 -10 M0 0 L8 0 M0 6 L6 12 M0 9 Q-5 15 -6 25 M-4 17 L2 21');
-  // The pelvis crosses the pyramids, which in turn cover the cortex.
-  // Stop as soon as the disc (or single point) is fully covered.
-  function visible(p,r=0) {
-    const {x,y}=local(p),layers=new Set();
-    const tube=probe(pelvis,x,y,r,pelvisWidth);
-    if(tube>=0) layers.add(scenes.renalPelvis);
-    if(tube>0) return layers;
-    for(const {path} of pyramids) {
-      const hit=probe(path,x,y,r);
-      if(hit>=0) layers.add(scenes.renalPyramid);
-      if(hit>0) return layers;
-    }
-    layers.add(scenes.renalCortex);
-    return layers;
+  const section=regionStack([
+    {host:scenes.renalCortex},
+    ...pyramids.map(({path})=>({path,host:scenes.renalPyramid})),
+    {path:pelvis,extent:pelvisWidth,host:scenes.renalPelvis}
+  ]);
+  function visible(p,r) {
+    const {x,y}=local(p);
+    return new Set(section.visible(x,y,r).layers.map(l=>l.host));
   }
   const opacity=span=>1-refinement(span,.19,.36);
   const micro=(q,scale)=>({x:(q.x-25)*1000*scale,y:q.y*1000*scale});
@@ -96,9 +90,9 @@ function kidneySection(scenes) {
   // wall in front of another loop must stop the search for blood.
   function at(p,span=p.site.span) {
     if(opacity(span/p.body.scale)<.5) return {host:scenes.kidney};
-    const [host]=visible(p);
+    const q=local(p),{host}=section.at(q.x,q.y);
     if(host!==scenes.renalCortex || span>.005) return {host};
-    const a=micro(local(p),p.body.scale),side=p.xMM<0?-1:1;
+    const a=micro(q,p.body.scale),side=p.xMM<0?-1:1;
     const fine=span<fineSpan;
     const water=(host,x,y)=>({host,fluid:{host,x:side*x*1e-6,y:y*1e-6,water:true}});
     let hit;
@@ -106,11 +100,11 @@ function kidneySection(scenes) {
       const x=a.x-u.x,y=a.y-u.y,r=Math.hypot(x,y);
       if(Math.abs(x)>168 || Math.abs(y)>rim) return;
       if(fine) {
-        const crossingHit=probe(crossing,x,y)>0;
-        const border=!crossingHit && probe(crossing,x,y,0,crossingWidth)>0;
-        if(crossingHit || !border && probe(loops,x,y,0,loopWidth)>0)
+        const crossingHit=pathCoverage(crossing,x,y)>0;
+        const border=!crossingHit && pathCoverage(crossing,x,y,0,crossingWidth)>0;
+        if(crossingHit || !border && pathCoverage(loops,x,y,0,loopWidth)>0)
           hit={host:scenes.glomerulus,fluid:bloodAt(x,y,side)};
-        else if(border || probe(loops,x,y,0,wallWidth)>0) hit={host:scenes.glomerulus};
+        else if(border || pathCoverage(loops,x,y,0,wallWidth)>0) hit={host:scenes.glomerulus};
         else if(lumen.contains(x,y)) hit=water(scenes.renalTubule,x,y);
         else if(outlet.contains(x,y)) hit={host:scenes.renalTubule};
       }

@@ -70,8 +70,7 @@ function lungSample(blood) {
   }
   // Even-odd fill leaves a vascular mesh around the air spaces.
   lumen.rect(-250,-250,size+500,size+500);
-  const probe=sectionProbe();
-  const mesh=(q,r=0)=>probe(lumen,q.x,q.y,r,0,'evenodd');
+  const mesh=(q,r=0)=>pathCoverage(lumen,q.x,q.y,r,0,'evenodd');
   const um=p=>({x:repeatOffset(p.x*1e6,size),y:repeatOffset(p.y*1e6,size)});
   const sample=sampledDrawing(1200,(g,n)=>{
     g.scale(n/size,n/size);

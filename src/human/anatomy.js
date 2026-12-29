@@ -40,7 +40,7 @@ const anatomyViews=[
 ];
 const bodyKeys=new Set(anatomyViews.map(row=>row[0]));
 function anatomyPlate() {
-  const layers=[],coverage=sectionProbe();
+  const layers=[];
   const ink='#6d3940',edge='#779894',skin='#c8dbd2',ivory='#fff4d5',bone='#8d7059';
   const add=(topic,d,fill,stroke,width=3)=>layers.push({topic,path:new Path2D(d),fill,stroke,width});
   const line=(key,d,col,w)=>add(key,d,null,col,w);
@@ -225,19 +225,11 @@ function anatomyPlate() {
     // Fine diagram lines have a minimum selectable width in mm.
     layer.extent=layer.fill ? 0 : layer.blood ? layer.width : Math.max(layer.width,11);
   }
-  const front=layers.filter(layer=>layer.region).reverse();
-  function at(x,y) {
-    return front.find(l=>coverage(l.path,x,y,0,l.extent)>0)?.region;
-  }
+  const stack=regionStack(layers.filter(layer=>layer.region));
+  const at=(x,y)=>stack.at(x,y)?.region;
   function visibleRegions(x,y,radius) {
-    const regions=new Set();
-    for(const {path,extent,region} of front) {
-      const hit=coverage(path,x,y,radius,extent);
-      if(hit<0) continue;
-      regions.add(region);
-      if(hit>0) return {regions,covered:true};
-    }
-    return {regions,covered:false};
+    const {layers,base}=stack.visible(x,y,radius);
+    return {regions:new Set(layers.map(l=>l.region)),covered:!!base};
   }
   // A soft highlight on the organs, fixed to the plate while panning.
   const light={

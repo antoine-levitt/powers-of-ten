@@ -8,7 +8,7 @@ function chestSample() {
   const bloodKeys=new Set([...chamberKeys,...vesselKeys,'coronary']);
   const valves=new Set(valveKeys);
   const airway=shape('M-33 -610 L-33 -534 Q-33 -524 -44 -519 L-89 -490 M-33 -530 Q-28 -522 -15 -517 L27 -500');
-  const probe=sectionProbe(),airwayWidth=8,airwayOuter=19;
+  const airwayWidth=8,airwayOuter=19;
   const scenes={};
   for(const [key,name] of chestViews) scenes[key]=terrain.scene(key,name,'Person','Chest');
   for(const key of [...bloodKeys,...valves,'myocardium']) scenes[key].trail=['Person','Heart'];
@@ -41,15 +41,15 @@ function chestSample() {
     const key=heart.at(x,y,p.site.span/p.body.scale,r);
     if(key===null) return;
     if(key) return scenes[key];
-    const tube=probe(airway,x,y,r,airwayOuter);
+    const tube=pathCoverage(airway,x,y,r,airwayOuter);
     if(!tube) return;
     if(tube>0) return y< -530?scenes.trachea:scenes.mainBronchus;
-    if(probe(lungs,x,y,r)>0) return scenes.lung;
+    if(pathCoverage(lungs,x,y,r)>0) return scenes.lung;
     return body.at(x,y)??scenes.chest;
   }
   const visible=p=>(p.site.anatomy??anatomyOpacity(p.site.span))>=.5;
   const drawAir=airRenderer();
-  const inAirway=p=>probe(airway,p.xMM,p.yMM,0,airwayWidth)>0;
+  const inAirway=p=>pathCoverage(airway,p.xMM,p.yMM,0,airwayWidth)>0;
   const airOxygen=air.molecules.find(m=>m.gas.symbol==='O').atoms[0];
   function resolve(p) {
     const part=region(p),key=part?.topic;
@@ -120,7 +120,7 @@ function chestSample() {
       g.addColorStop(0,a);g.addColorStop(.75,b);g.addColorStop(1,d);return g;
     };
     c.lineJoin=c.lineCap='round';
-    if(!view || probe(lungs,view.x,view.y,view.r)<=0) body.paint(c,section,fields);
+    if(!view || pathCoverage(lungs,view.x,view.y,view.r)<=0) body.paint(c,section,fields);
     fill(lungs,'#f3bf97');
     c.save();c.globalAlpha*=refinement(span,.002,.012);line(lungs,'#633139',6);c.restore();
     c.save();c.clip(lungs);
@@ -163,7 +163,7 @@ function chestSample() {
       const hit=resolve(p),{part,key,patch}=hit;
       if(patch?.material==='air' && patch.alpha) {
         const {width:w,height:h}=c.canvas,z=.001*p.body.scale*dpr/px;
-        const tube=probe(airway,p.xMM,p.yMM,Math.hypot(w,h)/(2*z),airwayWidth);
+        const tube=pathCoverage(airway,p.xMM,p.yMM,Math.hypot(w,h)/(2*z),airwayWidth);
         const full=tube>0;
         if(!full || patch.alpha<1) plate(c,p,px,dpr,hit);
         if(tube<0) return;

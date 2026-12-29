@@ -4212,3 +4212,47 @@ test('organ boundaries keep both materials in view when the centre changes sides
     }
   });
 });
+
+test('region stack preserves point picks in clipped, stroked and overlapping layers',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(()=>{
+    const c=document.createElement('canvas').getContext('2d');
+    c.lineJoin=c.lineCap='round';
+    const ring=new Path2D();
+    ring.rect(-50,-45,100,90);ring.rect(-12,-9,24,18);
+    const layers=[
+      {path:ring,rule:'evenodd'},
+      {path:new Path2D('M-54 15 Q-16 -57 53 12'),extent:7,clip:ring},
+      {path:new Path2D('M-40 0 L40 -1 L40 1 Z')}
+    ];
+    const stack=regionStack(layers),random=sampleRandom(721);
+    // Compare the culling result against an independent Canvas point
+    // query with no culling. Include views with no opaque background.
+    function pick(x,y) {
+      let top;
+      for(const {path,clip,extent,rule} of layers) {
+        if(clip && !c.isPointInPath(clip,x,y)) continue;
+        c.lineWidth=extent??1;
+        if(extent?c.isPointInStroke(path,x,y):c.isPointInPath(path,x,y,rule??'nonzero')) top=path;
+      }
+      return top;
+    }
+    for(let i=0;i<240;i++) {
+      const x=120*random()-60,y=104*random()-52,r=10**(random()*3-1.6);
+      const view=stack.visible(x,y,r);
+      if(view.base && view.layers[0]!==view.base) throw Error('Base out of order');
+      for(let j=0;j<20;j++) {
+        const a=random()*2*Math.PI,d=j?r*Math.sqrt(random()):0;
+        const u=x+d*Math.cos(a),v=y+d*Math.sin(a),expected=pick(u,v);
+        if(stack.at(u,v)?.path!==expected) throw Error('Wrong point at '+[u,v]);
+        if(expected ? !view.layers.some(l=>l.path===expected) : view.base)
+          throw Error('Wrong coverage at '+[x,y,r,u,v]);
+      }
+    }
+  });
+});

@@ -95,14 +95,12 @@ function bladeModel() {
     const where=relation(point,0,0);
     return where===1 || (where===0 && g.isPointInPath(boundary,point.x/unit,point.y/unit));
   }
-  const onRidge=p=>g.isPointInPath(ridge,p.x/unit,p.y/unit);
+  const onRidge=p=>pathCoverage(ridge,p.x/unit,p.y/unit)>0;
   function ridgeRelation(min,w,h) {
     const centre={x:min.x+w/2,y:min.y+h/2};
     const radius=Math.hypot(w,h)/2;
     if(Math.abs(centre.x/unit-420)>150+radius/unit) return -1;
-    g.lineWidth=2*radius/unit+.0001;
-    if(g.isPointInStroke(ridge,centre.x/unit,centre.y/unit)) return 0;
-    return onRidge(centre)?1:-1;
+    return pathCoverage(ridge,centre.x/unit,centre.y/unit,radius/unit+.00005);
   }
   function feature(p) {
     const x=p.x/unit,y=p.y/unit;
