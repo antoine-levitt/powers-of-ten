@@ -23,7 +23,7 @@ const vesselKeys=['venaCava','pulmonaryArtery','pulmonaryVein','aorta'];
 const valveKeys=['tricuspid','mitral','pulmonaryValve','aorticValve'];
 const microKeys=['arteriole','venule','cardiacCapillary'];
 const chestViews=[
-  ...[...anatomyViews,...boneViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
+  ...[...anatomyViews,...boneViews,...renalViews].map(([key,title,x,y,span,terms])=>[key,title,onPicnic(x,y),span,terms]),
   ['chest','Chest',onPicnic(-35,-485),.44,'thorax lungs heart anatomy'],
   ['lung','Lung',lungPoint,.32,'lungs respiratory system chest breathing'],
   ['trachea','Trachea',onPicnic(-33,-568),.14,'windpipe airway bronchus'],
@@ -295,12 +295,13 @@ function picnicScene(leaf) {
     const {width:w,height:h}=c.canvas,px=v.pixel,k=.001*dpr/px;
     const r=Math.hypot(w,h)/(2*k);
     const opacity=p.site.anatomy??0;
-    // Once well inside the chest or thigh, don't rasterise the blanket behind
+    // Once well inside the body, don't rasterise the blanket behind
     // the specimen or pick textile atoms through an organ.
     if(opacity===1 && r<60) {
       const q=chestPoint(p),reach=r/q.body.scale;
       if((Math.abs(q.xMM+35)+reach<132 && Math.abs(q.yMM+488)+reach<112) ||
-         Math.hypot(q.xMM-134,q.yMM-149)+reach<40)
+         Math.hypot(q.xMM-134,q.yMM-149)+reach<40 ||
+         kidneys.some(k=>Math.hypot(q.xMM-k.x,q.yMM-k.y)+reach<38))
         return chest().paint(c,q,px,dpr);
     }
     const cloth=px<65e-6 && part(p);
@@ -393,6 +394,8 @@ function picnicScene(leaf) {
   const allowed=new Map([
     ...anatomyViews.map(([,title])=>[title,[...bodyKeys,'heart','lung','trachea'].filter(k=>k!=='anatomy')]),
     ['Human anatomy',['brain','lung','heart','liver','bladder','armArtery','quadriceps','femur','knee','smallIntestine']],
+    ['Kidney',['stomach','colon','ureter',...renalKeys]],
+    ...renalViews.map(([,title])=>[title,['ureter',...renalKeys]]),
     ['Femur',['knee','tibia',...boneKeys]],
     ...boneViews.map(([,title])=>[title,['femur',...boneKeys]]),
     ['Chest',['heart','lung','trachea',...vesselKeys]],

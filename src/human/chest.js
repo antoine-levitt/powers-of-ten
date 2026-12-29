@@ -13,6 +13,9 @@ function chestSample() {
   for(const [key,name] of chestViews) scenes[key]=terrain.scene(key,name,'Person','Chest');
   for(const key of [...bloodKeys,...valves,'myocardium']) scenes[key].trail=['Person','Heart'];
   for(const key of bodyKeys) scenes[key].trail=['Person','Human anatomy'];
+  const kidney=kidneySection(scenes,pen);
+  for(const key of renalKeys) scenes[key].trail=['Human anatomy','Kidney'];
+  for(const key of ['glomerulus','bowmanCapsule','renalTubule']) scenes[key].trail=['Kidney','Renal cortex'];
   const bone=femurSection(scenes);
   for(const key of boneKeys) scenes[key].trail=['Human anatomy','Femur'];
   scenes.osteon.trail=['Femur','Compact bone'];
@@ -52,6 +55,7 @@ function chestSample() {
     if(!key) return;
     if(context && span>.78) return scenes.anatomy;
     if(!context && span>.78 && key==='coronary') return scenes.heart;
+    if(key==='kidney') return kidney.inspect(p,context);
     if(key==='femur') return bone.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
     if(context && span>.38) return scenes.chest;
@@ -73,6 +77,7 @@ function chestSample() {
     if(!visible(p)) return 0;
     const key=region(p,0);
     if(!key) return 0;
+    if(key==='kidney') return kidney.minSpan(p);
     if(key==='femur') return bone.minSpan(p);
     if(key==='chest' || bodyKeys.has(key)) return .065*p.body.scale;
     if(key==='trachea') return .046*p.body.scale;
@@ -95,7 +100,7 @@ function chestSample() {
   }
   for(const [x,y,a] of [[-89,-490,2],[-89,-490,-2],[27,-500,1.1],[27,-500,-1.1]])
     branch(x,y,a,39,7,5);
-  function illustration(c,span,centre,detail,view) {
+  function illustration(c,span,centre,section,detail,view) {
     const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
     const line=(path,col,width)=>{c.lineWidth=width;c.strokeStyle=col;c.stroke(path);};
     const gradient=(x,y,r,a,b,d)=>{
@@ -103,7 +108,7 @@ function chestSample() {
       g.addColorStop(0,a);g.addColorStop(.75,b);g.addColorStop(1,d);return g;
     };
     c.lineJoin=c.lineCap='round';
-    if(span>.015 || bodyKeys.has(centre)) body.paint(c);
+    if(span>.015 || bodyKeys.has(centre)) body.paint(c,section);
     fill(lungs,'#f3bf97');line(lungs,'#633139',6);
     c.save();c.clip(lungs);
     for(const x of [-111,38]) {
@@ -147,13 +152,14 @@ function chestSample() {
       }
       c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
-    if(a.y-r>0) body.paint(c);
+    const section=(k,path)=>kidney.paint(c,p,k,path,r);
+    if(a.y-r> -360) body.paint(c,section);
     else if(px<50e-6) {
       const view={...a,r:r+.1};
       view.inside=heart.covers(view);
       if(view.inside) heart.paint(c,span,detail,view);
-      else illustration(c,span,key,detail,view);
-    } else illustration(c,span,key);
+      else illustration(c,span,key,section,detail,view);
+    } else illustration(c,span,key,section);
     bone.paint(c,p,r);
     c.restore();
   }

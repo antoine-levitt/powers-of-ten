@@ -10,9 +10,10 @@ const anatomyViews=[
   ['diaphragm','Diaphragm',-119,-378,.32,'breathing muscle'],
   ['liver','Liver',-107,-341,.24,'bile digestion metabolism'],
   ['stomach','Stomach',37,-322,.192,'digestion acid'],
-  ['kidney','Kidney',93,-270,.152,'kidneys urine filtration'],
+  ['kidney','Kidney',118,-270,.152,'kidneys urine filtration'],
   ['smallIntestine','Small intestine',-35,-171,.2,'digestion gut absorption'],
   ['colon','Large intestine',52,-172,.24,'colon gut digestion'],
+  ['ureter','Ureter',76,-205,.104,'kidney bladder urine'],
   ['bladder','Bladder',-31,-44,.158,'urinary system urine'],
   ['quadriceps','Quadriceps',-131,152,.46,'thigh skeletal muscle leg'],
   ['femur','Femur',125,149,.48,'thigh bone skeleton leg'],
@@ -80,11 +81,13 @@ function anatomyPlate() {
     }
   }
   // The kidneys sit behind the gut. The ureters meet the bladder.
-  for(const s of [-1,1]) {
-    const x=s<0?-150:93,y=s<0?-258:-270;
-    tube('bladder',`M${x} ${y} Q${x} -143 ${-31+20*s} -49`,'#f8d590',5,'#aa7852');
+  for(const k of kidneys) {
+    const {x,y,s}=k;
     add('kidney',`M${x} ${y-50} c${46*s} -4 ${39*s} 111 0 101 c${-35*s} -9 ${-25*s} -30 ${-13*s} -45 c${8*s} -23 ${-30*s} -45 ${13*s} -56Z`,'#9b4252',ink);
+    const organ=layers.at(-1);
     mark(`M${x+8*s} ${y-37} q${20*s} 25 ${2*s} 71`,'#dc7770',7);
+    layers.at(-1).section={k,outline:organ.path};
+    tube('ureter',`M${x-6*s} ${y} q${-21*s} -2 ${-21*s} 9 q0 14 ${10*s} 56 Q${x-6*s} -143 ${-31+20*s} -49`,'#ffda91',5,'#933d41');
   }
   add('bladder','M-39 -4 L-39 -15 C-101 -42 -53 -88 -29 -77 C10 -82 25 -34 -24 -15 L-24 -4Z','#e7ac5d','#8a543e');
   mark('M-56 -47 q5 -21 29 -21','#ffdf9a',5);
@@ -140,10 +143,11 @@ function anatomyPlate() {
       if(fill?pen.isPointInPath(path,x,y):pen.isPointInStroke(path,x,y)) return topic;
     }
   }
-  function paint(c) {
-    for(const {path,fill,stroke,width} of layers) {
+  function paint(c,section) {
+    for(const {path,fill,stroke,width,section:cut} of layers) {
       if(fill) {c.fillStyle=fill;c.fill(path);}
       if(stroke) {c.strokeStyle=stroke;c.lineWidth=width;c.stroke(path);}
+      if(cut && section) section(cut.k,cut.outline);
     }
   }
   return {at,paint};
@@ -193,8 +197,32 @@ function anatomyGuide(add) {
     'The colon forms most of the large intestine. Its bends are simplified. We omit the appendix and the end of the rectum.',gut);
   add('kidney','The kidneys filter blood and adjust how much water and salt leave the body in urine.',
     'Each kidney contains about a million filtering units called nephrons. Small molecules pass into a fluid that flows along a tubule. Most water and useful substances return to the blood.',
-    'The kidneys lie near the back of the abdomen, partly behind other organs. We move them apart to expose their outlines.',urine,
+    'Zoom in on the outer edge to see the filters. We move the kidneys apart and cut them open to show how urine drains into the ureters.',urine,
     ['How the kidneys work · NIDDK','https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work']);
+  const filter=['Kidney function · NIDDK','https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work'];
+  const renal=['Kidney anatomy · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/25-3-gross-anatomy-of-the-kidney'];
+  const corpuscle=['Human glomeruli · Human Reference Atlas','https://pmc.ncbi.nlm.nih.gov/articles/PMC10356924/'];
+  add('renalCortex','The outer layer of the kidney is called the cortex. Zoom in to see where blood is filtered.',
+    'Each nephron starts here with a small ball of capillaries. The fluid that passes out of the blood flows into a winding tube.',
+    'The section cuts across the same tube many times. We draw the tubes and filters more regularly than they occur in tissue.',filter,corpuscle);
+  add('renalPyramid','The striped wedges are renal pyramids. Together they form the inner part of the kidney, the medulla.',
+    'Loops of the nephrons run down into the medulla and back. They help maintain a high salt concentration there, which allows the kidney to recover water from the fluid in the collecting ducts.',
+    'The stripes suggest the direction of the tubes. Urine drains from the tip of each pyramid into a small cup.',renal,filter);
+  add('renalPelvis','The renal pelvis is a funnel that collects urine and drains it into the ureter, the tube leading to the bladder.',
+    'Small cups called calyces catch urine at the tips of the pyramids. They join to form larger branches that empty into the pelvis.',
+    'The drawing combines several branches in one plane.',renal);
+  add('glomerulus','A glomerulus is a tuft of tiny blood vessels. Blood pressure pushes water and small dissolved molecules through the vessel walls.',
+    'Blood cells and most proteins stay in the vessels. The filtered fluid still contains useful substances such as glucose. The tubule recovers much of what passes through the filter.',
+    'The red loops show the path of blood schematically. We omit most branches and the cells that form the filtration barrier.',filter,corpuscle);
+  add('bowmanCapsule','Bowman’s capsule surrounds the glomerulus. The pale space between them collects fluid filtered from the blood.',
+    'The capsule opens into the first part of the tubule. Blood leaves by a different route, through a small artery next to the one that brought it in.',
+    'We show the capsule and the space it encloses together.',filter,corpuscle);
+  add('renalTubule','The renal tubule carries fluid away from the filter. Its lining returns water and useful substances to the blood.',
+    'Different parts of the tube do different jobs. The first part normally recovers nearly all the glucose. Further along, the kidney adjusts how much salt and water to keep.',
+    'The light centre of each cross section is the channel for fluid. Dark dots represent nuclei of the cells lining it. We omit the blood vessels between the tubes.',filter);
+  add('ureter','A ureter carries urine from a kidney to the bladder.',
+    'Waves of muscle contraction squeeze the urine along. This works even when you are lying down.',
+    'The ureters pass behind the intestines. We widen them to make them easier to follow.',urine);
   add('bladder','The bladder is a hollow muscular organ that stores urine arriving from the kidneys through two tubes called ureters.',
     'The bladder wall stretches as urine collects. When the bladder empties, its muscular wall contracts and urine leaves through the urethra.',
     'The diagram shows a partly filled bladder and shortens the urethra. Other pelvic organs are omitted.',urine);

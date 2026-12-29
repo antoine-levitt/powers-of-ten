@@ -30,6 +30,8 @@ const atlasBranches=[
       blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       person:'anatomy hand handBack hair skin denim @fabric',
       anatomy:'brain spinalCord chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps femur knee tibia',
+      kidney:'renalCortex renalPyramid renalPelvis',renalCortex:'glomerulus renalTubule',
+      glomerulus:'bowmanCapsule',bowmanCapsule:'@renalTubule',renalPelvis:'ureter',ureter:'@bladder',
       femur:'compactBone marrow',compactBone:'osteon',osteon:'centralCanal',
       chest:'heart lung trachea',
       heart:'rightAtrium rightVentricle leftAtrium leftVentricle myocardium coronary',

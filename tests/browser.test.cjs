@@ -3616,6 +3616,20 @@ test('front view follows one sleeper and separates heart capillaries from muscle
       c.move(c.centre,c.middle,zoom(1e-8));
       if(current().topic!==key || c.pixel*c.w<.06) throw Error('Missing organ stop '+key);
     }
+    c.place(start('kidney'),c.middle,zoom(.152));
+    for(const [span,topic] of [[.036,'renalCortex'],[390e-6,'glomerulus']]) {
+      c.move(c.centre,c.middle,zoom(span));
+      if(scene.context(c,current()).topic!==topic) throw Error('Wrong kidney section '+topic);
+    }
+    const tuft=current();
+    if(Math.abs(tuft.measure.end-tuft.measure.start-188e-6)>1e-10) throw Error('Wrong glomerulus diameter');
+    draw.drawTo(g,c.viewport,1);
+    const [cr,cg,cb]=g.getImageData(195,489,1,1).data;
+    if(cr<220 || cg<190 || cb>210) throw Error('Missing capsule around glomerulus');
+    c.move(c.world({x:195,y:489}),c.middle,c.z);
+    if(current().topic!=='bowmanCapsule') throw Error('Missed capsule');
+    c.move(c.centre,c.middle,zoom(.152));
+    if(scene.context(c,current()).topic!=='kidney') throw Error('Lost kidney on zoom out');
     c.place(start('femur'),c.middle,zoom(.42));
     for(const [span,topic] of [[.052,'compactBone'],[360e-6,'osteon'],[120e-6,'centralCanal']]) {
       c.move(c.centre,c.middle,zoom(span));
