@@ -128,7 +128,7 @@ function airRenderer(airSample=air) {
     ctx.fillStyle='#102536';
     ctx.globalAlpha=alpha*Math.min(1,Math.log10(res/.002)/2);
     ctx.fillRect(0,0,w,h);
-    if(res>1) {
+    if(res>.65) {
       if(k<20) {
         if(!sample) {
           const tile=document.createElement('canvas');
@@ -140,7 +140,7 @@ function airRenderer(airSample=air) {
         const pattern=ctx.createPattern(img,'repeat');
         const ratio=airSample.size*k/img.width;
         pattern.setTransform(new DOMMatrix([ratio,0,0,ratio,-(x%airSample.size)*k,-(y%airSample.size)*k]));
-        ctx.globalAlpha=Math.min(1,(res-1)/5);
+        ctx.globalAlpha=alpha*refinement(res,.65,2.4);
         ctx.fillStyle=pattern;
         ctx.fillRect(0,0,w,h);
       } else {

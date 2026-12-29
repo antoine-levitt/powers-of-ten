@@ -70,7 +70,7 @@ function chestSample() {
     if(!alpha) return;
     const origin=origins.get(host.topic)??origins.get(key);
     const q={x:(p.xMM-origin.x)*p.body.scale*.001,y:(p.yMM-origin.y)*p.body.scale*.001};
-    const lumen=(key==='armArtery' || key==='armVein') && body.lumen(key,p.xMM,p.yMM);
+    const lumen=body.lumen(key,p.xMM,p.yMM);
     return {host,q,alpha,material:lumen?'blood':material};
   }
   function inspect(p,px,context=false) {
@@ -113,7 +113,7 @@ function chestSample() {
     }
     return scenes[key];
   }
-  function illustration(c,span,centre,section,detail,view) {
+  function illustration(c,span,centre,section,detail,view,fields) {
     const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
     const line=(path,col,width)=>{c.lineWidth=width;c.strokeStyle=col;c.stroke(path);};
     const gradient=(x,y,r,a,b,d)=>{
@@ -121,7 +121,7 @@ function chestSample() {
       g.addColorStop(0,a);g.addColorStop(.75,b);g.addColorStop(1,d);return g;
     };
     c.lineJoin=c.lineCap='round';
-    if(span>.015 || bodyKeys.has(centre)) body.paint(c,section);
+    if(fields || span>.015 || bodyKeys.has(centre)) body.paint(c,section,fields);
     fill(lungs,'#f3bf97');line(lungs,'#633139',6);
     c.save();c.clip(lungs);
     for(const x of [-111,38]) {
@@ -134,6 +134,38 @@ function chestSample() {
     line(airway,'#6e3d3f',19);line(airway,'#e2af83',15);line(airway,'#f8d7b6',airwayWidth);
     for(let i=0;i<11;i++) line(shape('M-40 '+(-606+i*7)+' q7 3 14 0'),'#926456',1.8);
     heart.paint(c,span,detail,view);
+  }
+  // At an organ edge the centre alone cannot determine what fills
+  // the frame. Resolve neighbouring fields at the same camera origin,
+  // then apply them to their original paths in plate order.
+  function edgeFields(c,p,px,dpr,key) {
+    const {width:w,height:h}=c.canvas,k=.001*p.body.scale*dpr/px;
+    const hosts=new Set([key]);
+    const lumen=body.lumen(key,p.xMM,p.yMM);
+    let edge=false;
+    for(const i of [-1,1]) for(const j of [-1,1]) {
+      const xMM=p.xMM+i*w/(2*k),yMM=p.yMM+j*h/(2*k);
+      hosts.add(region({...p,xMM,yMM}));
+      if(body.lumen(key,xMM,yMM)!==lumen) edge=true;
+    }
+    if(hosts.size===1 && !edge) return;
+    const fields=new Map();
+    function texture(patch,material) {
+      const g=scratch(w,h);
+      g.clearRect(0,0,w,h);
+      tissue.paint(g,patch.host,patch.q,px,dpr,patch.alpha,material);
+      return c.createPattern(g.canvas,'no-repeat');
+    }
+    for(const name of hosts) {
+      if(!bodyKeys.has(name) || name==='kidney') continue;
+      const patch=sample(p,name);
+      if(!patch) continue;
+      fields.set(name,{
+        surface:texture(patch,tissue.kind(patch.host)),
+        blood:body.hasLumen(name) && texture(patch,'blood')
+      });
+    }
+    return fields.size ? fields : undefined;
   }
   function paint(c,p,px,dpr) {
     cells.paint(c,p,px,dpr,()=>{
@@ -160,11 +192,15 @@ function chestSample() {
         }
         g.restore();return;
       }
+      if(p.site.span<.0015 && key!=='kidney' && bodyKeys.has(key)) {
+        const fields=edgeFields(c,p,px,dpr,key);
+        if(fields) return plate(c,p,px,dpr,fields);
+      }
       if(!patch || patch.alpha<1) plate(c,p,px,dpr);
       if(patch?.alpha) tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,patch.material);
     });
   }
-  function plate(c,p,px,dpr) {
+  function plate(c,p,px,dpr,fields) {
     const span=p.site.span/p.body.scale,{width:w,height:h}=c.canvas;
     const k=.001*p.body.scale*dpr/px,a=mm(p),r=Math.hypot(w,h)/(2*k);
     const key=region(p);
@@ -203,12 +239,12 @@ function chestSample() {
       c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
     const section=(k,path)=>kidney.paint(c,p,k,path,r,fillBlood);
-    if(a.y-r> -360) body.paint(c,section);
+    if(a.y-r> -360 || a.y+r< -621 || a.x+r< -175 || a.x-r>105) body.paint(c,section,fields);
     else if(px<50e-6) {
       const view={...a,r:r+.1};
       view.inside=heart.covers(view);
       if(view.inside) heart.paint(c,span,detail,view);
-      else illustration(c,span,key,section,detail,view);
+      else illustration(c,span,key,section,detail,view,fields);
     } else illustration(c,span,key,section);
     c.restore();
   }

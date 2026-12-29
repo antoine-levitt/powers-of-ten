@@ -83,6 +83,7 @@ function anatomyPlate() {
   tube('biceps','M-180 -579 Q-232 -483 -274 -286','#ffdc9d',10,bone);
   add('biceps','M-181 -561 Q-257 -515 -270 -317 Q-189 -395 -181 -561Z','#b34046',ink,3);
   for(let i=0;i<6;i++) mark(`M-190 -535 Q${-243+i*8} -443 -262 -340`,i%2?'#8c3741':'#ed8c68',2);
+  const vessels=new Set(['armArtery','armVein']);
   const red='#bb3440',blue='#356c98';
   tube('aorta','M9 -536 Q28 -492 -5 -384 L-12 -144 M-12 -144 Q21 -61 91 -12 M-12 -144 L-111 -10',red,12);
   tube('venaCava','M-52 -494 Q-44 -423 -39 -140 L-109 -37 M-39 -140 L83 -24',blue,10);
@@ -92,12 +93,23 @@ function anatomyPlate() {
       Q${s*212} -463 ${x+(a?0:16)} -308`;
     for(const a of [false,true]) {
       const col=a?red:blue,key=a?'armArtery':'armVein';
-      tube(key,vessel(a),col,9,a?'#802e3b':'#304c6a');
+      // A fork is the union of the parent and daughter lumens. Put all
+      // its blood paths above the walls, before drawing the next vessel.
+      const lumens=[];
+      function branch(d,width) {
+        const path=new Path2D(d);
+        layers.push({topic:key,path,stroke:col,width});
+        lumens.push({topic:key,path,width,blood:true});
+      }
+      line(key,vessel(a),a?'#802e3b':'#304c6a',13);
+      branch(vessel(a),9);
+      mark(vessel(a),'#fff5ce4c',9*.45);
       for(const sign of [-1,1]) {
         const d=`M${x+(a?0:16)} -308 Q${x+sign*18+15+s*30} -224 ${tip+sign*16+(a?0:10)} -55 L${tip+sign*18} 0`;
-        line(key,d,col,6);
-        for(const offset of [-9,7]) line(key,`M${tip+sign*18} 0 l${offset+s*5} ${36+s*18}`,col,3);
+        branch(d,6);
+        for(const offset of [-9,7]) branch(`M${tip+sign*18} 0 l${offset+s*5} ${36+s*18}`,3);
       }
+      layers.push(...lumens);
     }
   }
   line('clavicle','M-58 -594 Q-121 -625 -184 -592 M-12 -594 Q57 -626 134 -596','#9b9479',12);
@@ -204,20 +216,25 @@ function anatomyPlate() {
     tube('footBones',`M${x+6} ${y+27} l1 2`,ivory,w,bone);
   }
   pen.lineCap=pen.lineJoin='round';
+  // Diagram strokes have a minimum pick width. Use that same region
+  // for the resolved tissue, with the narrower blood paths on top.
+  function coverage(layer) {
+    return layer.blood ? layer.width : Math.max(layer.width,11);
+  }
+  function hit(layer,x,y) {
+    if(layer.fill) return pen.isPointInPath(layer.path,x,y);
+    pen.lineWidth=coverage(layer);
+    return pen.isPointInStroke(layer.path,x,y);
+  }
   function at(x,y) {
     for(let i=layers.length-1;i>=0;i--) {
-      const {topic,path,fill,width}=layers[i];
-      if(!topic) continue;
-      pen.lineWidth=Math.max(width,11);
-      if(fill?pen.isPointInPath(path,x,y):pen.isPointInStroke(path,x,y)) return topic;
+      const layer=layers[i];
+      if(layer.topic && hit(layer,x,y)) return layer.topic;
     }
   }
   function lumen(key,x,y) {
-    return layers.some(layer=>{
-      if(layer.topic!==key || layer.fill) return false;
-      pen.lineWidth=layer.width>10?layer.width-4:layer.width;
-      return pen.isPointInStroke(layer.path,x,y);
-    });
+    return vessels.has(key) && layers.some(layer=>
+      layer.blood && layer.topic===key && hit(layer,x,y));
   }
   // A soft highlight on the organs, fixed to the plate while panning.
   const light={
@@ -227,9 +244,11 @@ function anatomyPlate() {
     bladder:[-46,-63,63,'#ffd289','#b96548'],thyroid:[-21,-638,39,'#fa9b68','#af4347'],
     femur:[104,74,244,'#fffdf0','#e8c69b'],tibia:[196,436,240,'#fffdf0','#eccfa7']
   };
-  function paint(c,section) {
+  function paint(c,section,fields) {
     c.lineCap=c.lineJoin='round';
-    for(const {topic,path,fill,stroke,width,section:cut} of layers) {
+    for(const layer of layers) {
+      const {topic,path,fill,stroke,width,section:cut,blood}=layer;
+      if(fields && !topic && !cut) continue;
       if(fill) {
         const shade=light[topic];
         c.fillStyle=fill;
@@ -240,11 +259,19 @@ function anatomyPlate() {
         }
         c.fill(path);
       }
-      if(stroke) {c.strokeStyle=stroke;c.lineWidth=width;c.stroke(path);}
+      if(stroke && !(fields && fill)) {c.strokeStyle=stroke;c.lineWidth=width;c.stroke(path);}
       if(cut && section) section(cut.k,cut.outline);
+      const pattern=fields?.get(topic)?.[blood?'blood':'surface'];
+      if(!pattern) continue;
+      const m=c.getTransform(),device=new Path2D();
+      device.addPath(path,m);
+      c.save();c.resetTransform();
+      if(fill) {c.fillStyle=pattern;c.fill(device);}
+      else {c.strokeStyle=pattern;c.lineWidth=coverage(layer)*m.a;c.stroke(device);}
+      c.restore();
     }
   }
-  return {at,lumen,paint};
+  return {at,lumen,paint,hasLumen:key=>vessels.has(key)};
 }
 
 function anatomyGuide(add) {

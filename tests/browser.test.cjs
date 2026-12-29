@@ -4031,3 +4031,57 @@ test('the shared quadriceps view draws many myosin heads without a giant path',
     } finally {Path2D.prototype.arc=arc;}
   },hash);
 });
+
+test('a tap on the pin reopens its card on a phone',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:720},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(4000);
+  await page.goto(atlasURL+'#leaf/locate-chloroplast');
+  await page.waitForSelector('#loading',{state:'hidden'});
+  const pin=await page.locator('#pin').boundingBox();
+  assert.ok(pin && await page.isHidden('#inspect'));
+  await page.touchscreen.tap(pin.x+pin.width/2,pin.y+pin.height/2);
+  await page.waitForSelector('#inspect');
+  assert.match(await page.textContent('#material'),/Chloroplast/);
+});
+
+test('panning across a vessel keeps blood and muscle on their own sides',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf/locate-armArtery');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.evaluate(()=>{
+    const {scene,draw}=liveAtlas,c=new Camera(scene),site=scene.globe.models.block.frame(.25);
+    c.resize(640,420);
+    const g=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+    g.canvas.width=c.w;g.canvas.height=c.h;
+    const meanGreen=x=>{
+      const bytes=g.getImageData(x,180,60,60).data;
+      let sum=0;
+      for(let i=1;i<bytes.length;i+=4) sum+=bytes[i];
+      return sum/(bytes.length/4);
+    };
+    // Two views 60 µm apart, overlapping across the same branch.
+    for(const x of [-262.61,-262.55]) {
+      c.place({...onPicnic(x,-307),site},c.middle,Math.log10(c.base*c.w/.00032));
+      draw.drawTo(g,c.viewport,1);
+      const plasma=meanGreen(80),wall=meanGreen(500);
+      if(plasma-wall<35) throw Error('Vessel edge lost at '+x+' mm '+[plasma,wall]);
+    }
+  });
+});
+
+test('the leaf nuclear envelope is selectable beside a pore',
+  {skip:!chromium && 'requires playwright-core',timeout:12000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1024,height:660},reducedMotion:'reduce'});
+  await page.goto(atlasURL+'#view/1/2.6500208468168046e-7,-0.000015303913176829095,-0.0000022892351794992068/grove,737.8372598181069,0.030719306631623405');
+  await page.waitForSelector('#loading',{state:'hidden',timeout:5000});
+  await page.mouse.click(39,138);
+  assert.equal(await page.textContent('#material'),'Nuclear envelope');
+});

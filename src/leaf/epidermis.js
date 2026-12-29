@@ -374,7 +374,11 @@ function leafArtwork(scene,invalidate) {
       fill(ellipse(u,v,16),wash(u-1,v-1,16,seed(22)<.48?'#e7f2ab':'#c6ebc6','#c7e298b3','#eaffad00'));
     }
     const inWall=nearWall && diameter<.334 && strokeRegion(ctx,walls,.334,diameter)>0;
-    if(!inGuard && !inWall) scene.fluids.vacuole.paint(ctx,viewport,dpr);
+    // The cytoplasm is opaque here. Skip the vacuole and its membrane
+    // when the entire viewport lies between the two outer boundaries.
+    const inRim=inWall || (nearWall && res>620 && diameter<2.9 &&
+      strokeRegion(ctx,walls,2.9,diameter)>0);
+    if(!inGuard && !inRim) scene.fluids.vacuole.paint(ctx,viewport,dpr);
     if(nearWall) {
       // A soft cytoplasmic rim, tonoplast, and a shared triple-layer wall.
       if(res<24) {
@@ -388,19 +392,19 @@ function leafArtwork(scene,invalidate) {
             [2.91,'#38857583'],[2.88,'#9cc46f'],[2.7,'#b4d976'],[1.9,'#a4d05d'],[1.25,'#4e9e56'],
             [.84,'#246f56'],[.59,'#125049']]) stroke(walls,width,col);
         ctx.globalAlpha=1;
-        if(!inWall && res>250) {
+        if(!inRim && res>250) {
           ctx.globalAlpha=fade(250,620);
           stroke(walls,2.912,'#357567');
           coat(walls,2.912);
           ctx.globalAlpha=1;
         }
         if(!inWall) {
-          paintCytoplasm(walls,2.9);
+          paintCytoplasm(inRim?null:walls,2.9);
           stroke(walls,.35,'#0c5244');
           coat(walls,.35);
         }
         if(diameter>=.034 || strokeRegion(ctx,walls,.034,diameter)<=0) {
-          stroke(walls,.334,'#d7e899');
+          if(res<720) stroke(walls,.334,'#d7e899');
           paintWall(walls,.334);
         }
         if(res<1150) stroke(walls,.034+.010*(1-fade(520,1150)),'#74562d');

@@ -4,11 +4,21 @@ const cottonPitch=key=>key==='blanket'?.0007:.0004;
 const warpAbove=(i,j,twill)=>twill?((i-j)&3)!==0:(i+j)%2===0;
 const textile=key=>key==='fabric' || key==='denim' || key==='blanket';
 
+// Textiles and hair share the atmospheric model with the leaf.
+// Keep the host's article until individual molecules resolve.
+function fibreAir(title,...trail) {
+  const gap=terrain.scene('outside',title,...trail);
+  gap.article={...fieldGuide.get('betweenGas'),
+    short:'The spaces between fibres contain air.',
+    more:'Still air conducts heat poorly. Clothes help keep you warm by trapping air close to your skin.'};
+  return gap;
+}
+
 function cottonSample() {
   const fibre=terrain.scene('cotton','Cotton fibre','Woven fabric','Yarn');
   const cellulose=terrain.scene('cellulose','Cellulose microfibril','Yarn','Cotton fibre');
   const chain=terrain.scene('glucan','Cellulose chain','Cotton fibre','Cellulose microfibril');
-  const gap=terrain.scene('outside','Air in the weave','Woven fabric');
+  const gap=fibreAir('Air in the weave','Woven fabric');
   const axis=Math.atan(.448);
   const yarns=[];
   function crossing(p,key) {
@@ -35,7 +45,7 @@ function cottonSample() {
   }
   function inspect(p,key,px) {
     const at=crossing(p,key);
-    if(!at) return air.inspect(p,px<air.pickPixel?4:3,gap.title,gap.topic);
+    if(!at) return px<air.pickPixel ? air.inspect(p,4,gap.title,gap.topic) : gap;
     if(px>1.3e-9) return fibre;
     return at.yarn.model.inspect(at.q,px<water.pickPixel?5:px<air.pickPixel?4:3,fibre);
   }

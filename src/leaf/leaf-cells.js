@@ -52,7 +52,11 @@ function leafCells() {
     });
     const path=new Path2D();
     path.ellipse(0,0,a,b,0,0,2*Math.PI);
-    const rim={path,pores};
+    // Canvas flattens curves for stroke tests. Work in nm so that its
+    // tolerance stays small compared with the width of the envelope.
+    const nm=new Path2D();
+    nm.ellipse(0,0,a*1000,b*1000,0,0,2*Math.PI);
+    const rim={path,pores,nm};
     poreCache.set(o,rim);
     return rim;
   }
@@ -157,15 +161,15 @@ function leafCells() {
         if(level<2) return info('Nucleus','nucleus');
         layers.push({name:'Nucleus',color:'#47677b'});
         if((1-r)*o.b<.05) {
-          const {pores,path}=nuclearRim(o);
+          const {pores,nm}=nuclearRim(o);
           const pore=pores.find(p=>(u-p.x)**2+(v-p.y)**2<.05**2);
           if(pore) {
             const host=info('Nuclear pore','nuclearPore');
             return Math.hypot(u-pore.x,v-pore.y)<.021 ?
               water.inspect(point,level,host) : materials.inspect('actin',point,level,host);
           }
-          picker.lineWidth=.063;
-          if(level>=3 && picker.isPointInStroke(path,u,v)) return band('Nuclear envelope','nuclearEnvelope');
+          picker.lineWidth=63;
+          if(level>=3 && picker.isPointInStroke(nm,1000*u,1000*v)) return band('Nuclear envelope','nuclearEnvelope');
           if(r>1) { layers.pop(); continue; }
         }
         const nx=(u-nuclearOrigin)*1000,ny=v*1000;

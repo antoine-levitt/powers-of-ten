@@ -315,6 +315,7 @@ function start() {
     else if(element) $('#position').textContent=element[0]+' · atomic number '+element[2].reduce((n,k)=>n+k);
     else if(result.measure && result.observation) $('#position').textContent=result.observation;
     else if(inSpace(selected)) $('#position').textContent=result.observation ?? result.trail.at(-1) ?? 'Solar System';
+    else if(selected.site?.kind==='block') $('#position').textContent=result.observation ?? 'Illustrative sample';
     else if(level?.pixel!==undefined) {
       const {lat,lon}=scene.globe.angles(scene.globe.absolute(selected));
       const angle=(a,pos,neg)=>(Math.abs(a)*180/Math.PI).toFixed(2)+'° '+(a>=0?pos:neg);
@@ -431,7 +432,8 @@ function start() {
   $('#inspect .close').onclick = clearPoint;
   // Stop at the molecule and shell diagram before the larger jumps.
   function nextStop() {
-    if(camera.z<scene.maxZoom-.001) return scene.maxZoom;
+    if(camera.z<scene.maxZoom-.001)
+      return selected ? Math.min(scene.maxZoom,camera.zoomLimit(selected)) : scene.maxZoom;
     const shell=Math.log10(camera.base*Math.min(camera.w,camera.h)/shellSpan);
     if(camera.z<shell-.001) return shell;
     return camera.maxZoom;
@@ -597,7 +599,9 @@ function start() {
     clearTimeout(hold);
     const touch=e.pointerType==='touch';
     if(touch || compact.matches) {
-      if(selected) clearPoint();
+      const onPin=selected && inspector.hidden && !$('#pin').hidden &&
+        !pointers.size && distance(pos(e),camera.screen(selected))<=20;
+      if(selected && !onPin) clearPoint();
       else inspector.hidden=true;
     }
     view.setPointerCapture(e.pointerId);
@@ -634,6 +638,7 @@ function start() {
       const travel=dragZoom ? Math.abs(point.y-tap.y) : distance(tap,point);
       if(travel<(touch ? touchTap : mouseTap).slop) return;
       tap=null;
+      if(selected && inspector.hidden && (touch || compact.matches)) clearPoint();
     }
     if(gesture.trailing) {
       // Ignore lift jitter. A deliberate drag takes over at the current
@@ -677,7 +682,8 @@ function start() {
         // is an explicit target, even on a compact desktop window.
         const mobile=e.pointerType==='touch' || compact.matches;
         const label=camera.centre===lastCentre ? labels.hit(tap,camera,mobile) : null;
-        if(label || !mobile) inspect(tap,true,label);
+        if(mobile && selected && inspector.hidden) {inspector.hidden=false;redraw();}
+        else if(label || !mobile) inspect(tap,true,label);
         previousTap={...tap,time:e.timeStamp,type:e.pointerType};
       }
     } else if(e.type==='pointerup') {

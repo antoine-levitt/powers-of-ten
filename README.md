@@ -56,14 +56,12 @@ on the blanket changes to the [whole-body diagram](https://antoine-levitt.github
 One leg exposes muscle and the other exposes bones. Both legs have both layers.
 The diagram combines structures at different depths and omits the ribs.
 Find an organ or material in the [anatomy index](https://antoine-levitt.github.io/powers-of-ten/anatomy.html)
-and press **+** to follow it to an atom. For example, the [thyroid](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroid) leads to iodine in thyroxine. The circles show sections through
-selected tissues. Some turn the specimen or expose another layer. Several
-organs share the same molecular example. Try panning from the
-[centre of a beta cell](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-betaCell)
-to the large dark oval on its right. The granules lead to insulin and
-the nucleus to DNA. Views marked “sample” illustrate possible contents
-of the tissue. The [biology review](docs/anatomy-review.md)
-explains where the paths branch.
+and press **+** to follow it to an atom. For example, the [thyroid](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroid) leads to iodine in thyroxine.
+Pan from the golden centre of a [thyroid follicle](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroidFollicles)
+to a purple nucleus in its lining to follow DNA instead. Several organs
+share molecular examples. Views marked “sample” illustrate possible
+contents of the tissue. Some surfaces, including the eyes and ears,
+have no deeper view.
 
 Inside the [chest](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chest)
 the [heart](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-heart)
@@ -102,7 +100,7 @@ right describes the scene around the centre of the screen. Tap it to read
 about that scene. For example, in the [magnesium view](https://antoine-levitt.github.io/powers-of-ten/#leaf/magnesium)
 the current scene is Chlorophyll a. Choose **Inspect pin** in the article
 to read about the magnesium atom.
-A single tap on the map only dismisses details.
+Tap a pin to reopen its card. A single tap on empty space dismisses details.
 Release while moving to keep zooming for up to 1.5 seconds. The zoom
 stays centred on the pinch midpoint or the start of the one-finger slide.
 The zoom speed halves about every 350 ms, using the
@@ -422,14 +420,11 @@ lower epidermis. A 624 × 528 µm field repeats across the blade.
 A separate field of elongated cells follows the midrib and petiole.
 A translucent sheen represents the cuticle.
 
-Two windows open below the surface. The [midrib](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-midrib)
-opens into a cross section. Follow a [blue vessel](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-xylem)
-to water or a [gold sieve tube](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-phloem)
-to sucrose. The upper face of the leaf is towards the top of the section.
-The [spongy mesophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-mesophyll)
-next to it remains in plan view. Its centre leads to magnesium in chlorophyll.
-The [air between the cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-leafAir)
-leads to carbon in carbon dioxide.
+Zooming in on the [midrib](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-midrib)
+keeps the surface in view. The veins underneath and the mesophyll are
+hidden. To find chlorophyll, follow a guard cell beside a
+[stoma](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-stoma)
+into one of its chloroplasts.
 
 [Tolleter et al. (2024)](https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/)
 use five chloroplasts per guard cell, roughly 4 µm in diameter (§4.4.4).
@@ -724,6 +719,8 @@ five more tours of the tree, globe and leaf. Both modes use desktop
 Chrome with a phone viewport.
 
 ## Tests
+
+The Pages workflow checks the bundle, models and a selection of browser journeys before deploying.
 
 Run `node --test tests/atlas.test.cjs` to check the live models and camera
 without a browser. The weave tests run separately with

@@ -190,7 +190,7 @@ function picnicScene(leaf) {
   const molecule=(p,q)=>({x:p.x-q.x+oxygen.x*1e-9,
                          y:p.y-q.y+oxygen.y*1e-9});
   const surface=key=>key==='hand' || key==='handBack' || key==='person' || key==='fingerprint';
-  const hairGap=terrain.scene('outside','Air between hairs','Person','Hair');
+  const hairGap=fibreAir('Air between hairs','Person','Hair');
   function betweenHairs(p) {
     const {x,y}=mm(p,picnic);
     return hairClearance(x,y)>0;
@@ -205,7 +205,7 @@ function picnicScene(leaf) {
     if(organ) return organ;
     const key=part(p);
     if(key==='hair' && px<.22e-6 && betweenHairs(p))
-      return air.inspect(p,px<air.pickPixel?4:3,hairGap.title,hairGap.topic);
+      return px<air.pickPixel ? air.inspect(p,4,hairGap.title,hairGap.topic) : hairGap;
     if(surface(key) || hard(key)) {
       if(px<.085e-9) return protein.inspect(p,px,scenes.keratin);
       if(px<2.8e-9) return scenes.filament;

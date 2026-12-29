@@ -4,9 +4,10 @@
 
 [Current field guide sources by topic](guide-sources.csv) · 29 December 2026
 
-Of the 432 topics in the atlas, 399 have at least one source in the guide. The CSV lists 195 distinct URLs and keeps a blank row for each topic without its own citation. A source may document a single structure or observation. The presence of a link does not mean every claim has been checked.
-
-The [midrib section](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-vascularBundle) shows xylem above phloem as in [UC Davis, Chapter 6](https://labs.plb.ucdavis.edu/courses/bis/1c/text/Chapter6nf.pdf#page=9). We project [PubChem sucrose, CID 5988](https://pubchem.ncbi.nlm.nih.gov/compound/5988) from its [3D conformer](https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5988/SDF?record_type=3d). The coordinates in [chemistry.js](../src/molecular/chemistry.js) are in pm after rotation. All 12 carbon and 11 oxygen atoms are included. The 22 hydrogens are omitted.
+Of the 331 searchable topics, 298 have at least one source in the guide.
+The CSV lists 164 distinct URLs and keeps a blank row for each topic without
+its own citation. A source may document a single structure or observation.
+The presence of a link does not mean every claim has been checked.
 
 ## Earlier catalogue
 
@@ -19,14 +20,14 @@ The [Earth data notes](../assets/earth/SOURCES.md) give the image credits, cloud
 ## Human anatomy
 
 See the [biology review](anatomy-review.md) for the choice of branches.
-The circular sections are illustrations. The [extraction script](../tools/extract_anatomy.py)
-takes small projected samples from the following structures.
+The [extraction script](../tools/extract_anatomy.py)
+takes small projected samples from the following structures. This list also covers models in the [retired sections](../archive/specimens/).
 
 - [Collagen-like peptide 1CAG](https://www.rcsb.org/structure/1CAG), [tubulin 1TUB](https://www.rcsb.org/structure/1TUB), [gastric pump 5YLV](https://www.rcsb.org/structure/5YLV), [insulin 3I40](https://www.rcsb.org/structure/3I40), [aquaporin 4NEF](https://www.rcsb.org/structure/4NEF) and [bacterial ribosome 4YBB](https://www.rcsb.org/structure/4YBB). Fragments illustrate atomic spacing. The same collagen example stands in for different collagen types.
 - [Rhodopsin 1F88](https://www.rcsb.org/structure/1F88) supplies the bound retinal. The small molecule examples use the chemical component dictionary for [urea](https://www.rcsb.org/ligand/URE), [glutamic acid](https://www.rcsb.org/ligand/GLU) and [triglyceride](https://www.rcsb.org/ligand/TGL). These solute projections omit hydrogen and do not resolve protonation. The surrounding water includes hydrogen. The repeat distances do not represent concentrations. The liver uses free glucose as a reference for a sugar unit in glycogen.
 - [Thyroid follicles](https://www.ncbi.nlm.nih.gov/books/NBK551659/), [thyroxine T44](https://www.rcsb.org/ligand/T44) and [iodine](https://periodic-table.rsc.org/element/53/Iodine). The projection separates the four iodine atoms. The neutral counting diagram uses iodine-127. The molecular example isolates the hormone after release from thyroglobulin.
 - [Gallbladder](https://www.niddk.nih.gov/health-information/digestive-diseases/gallstones/definition-facts), [bile composition](https://www.ncbi.nlm.nih.gov/books/NBK279386/) and [cholesterol CLR](https://www.rcsb.org/ligand/CLR). The projection omits the surrounding lipids and bile salts. Its water molecules show relative size.
-- [Spleen](https://www.ncbi.nlm.nih.gov/books/NBK537307/). The white pulp example follows a lymphocyte, the red pulp a blood sample.
+- [Spleen](https://www.ncbi.nlm.nih.gov/books/NBK537307/). The red pulp example follows blood. The lymphocyte bookmark is in circulating blood.
 - [Enamel structure](https://pmc.ncbi.nlm.nih.gov/articles/PMC2885799/). Rods a few micrometres wide contain much finer crystals. The model uses the same ideal lattice as in bone.
 - [Shoulder](https://openstax.org/books/anatomy-and-physiology-2e/pages/8-1-the-pectoral-girdle), [arm bones](https://openstax.org/books/anatomy-and-physiology-2e/pages/8-2-bones-of-the-upper-limb), [biceps](https://www.ncbi.nlm.nih.gov/books/NBK519538/) and [pelvis](https://openstax.org/books/anatomy-and-physiology-2e/pages/8-3-the-pelvic-girdle-and-pelvis). Opposite limbs expose complementary layers. The hip example omits red marrow.
 - [Hydroxyapatite coordinates, table 2.4](https://index.cbpf.br/files/publicacao/6ad2a767639f62b11adbcfc9/pdf#page=31). [The mineral projection](../src/human/matter.js) looks down the c axis of an ideal crystal over half a repeat. Two oxygens per phosphate coincide in projection. Hydrogen and substitutions in bone mineral are omitted. The membrane projection is a schematic array of phosphate groups.
@@ -36,7 +37,7 @@ takes small projected samples from the following structures.
 - [Digestion](https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works), [urinary tract](https://www.niddk.nih.gov/health-information/urologic-diseases/urinary-tract-how-it-works) and [kidney function](https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work), NIDDK. The drawing shortens the intestine and moves the kidneys outwards for visibility.
 - [Human glomeruli](https://pmc.ncbi.nlm.nih.gov/articles/PMC10356924/) and [kidney anatomy](https://openstax.org/books/anatomy-and-physiology-2e/pages/25-3-gross-anatomy-of-the-kidney). The 188 µm tuft is an illustrative human example. The capsule, capillary loops and neighbouring tubules are schematic. The section combines several depths to show drainage.
 - [Lower limb](https://openstax.org/books/anatomy-and-physiology-2e/pages/8-4-bones-of-the-lower-limb), OpenStax, and [knee anatomy](https://orthoinfo.aaos.org/en/diseases--conditions/common-knee-injuries/), AAOS. The two legs expose different layers. The hip socket, ligaments and most foot bones are omitted.
-- [Bone structure](https://openstax.org/books/anatomy-and-physiology-2e/pages/6-3-bone-structure), OpenStax, and [human cortical bone, figure 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC4562496/). The transverse section shows adult yellow marrow. The osteons have regular circular layers 6 µm thick and central canals 60–74 µm across. The spacing is illustrative.
+- [Bone structure](https://openstax.org/books/anatomy-and-physiology-2e/pages/6-3-bone-structure), OpenStax, and [human cortical bone, figure 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC4562496/). The archived transverse section shows adult yellow marrow. The osteons have regular circular layers 6 µm thick and central canals 60–74 µm across. The spacing is illustrative.
 - [Blood vessels](https://openstax.org/books/anatomy-and-physiology/pages/20-1-structure-and-function-of-blood-vessels), OpenStax, and [human coronary microvasculature](https://pmc.ncbi.nlm.nih.gov/articles/PMC7960576/). The heart wall uses an illustrative repeating arrangement of arterioles, capillaries and venules. The close view shows an 8 µm channel with red cells in single file. It omits the vessel lining and deformation of cells.
 
 ## Heart, lung and blood

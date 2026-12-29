@@ -75,12 +75,23 @@ function tissueSamples(matter,muscle,blood) {
   const refs={redPulp:'redPulp',follicles:'thyroidFollicles',T44:'thyroxine',
     apatite:'apatite',dna:'lymphChromatin',water:'water'};
   const generic='The positions of the cells and molecules are illustrative. Fine speckles help you follow a point as you zoom. The atomic view repeats a small sample.';
+  // Source identifiers follow the extraction scripts in tools/.
+  const fragments={
+    actin:['3J8A','The same fragment of rabbit actin illustrates filaments in human and plant cells.'],
+    collagen:['1CAG','A short collagen-like peptide stands in for different types of collagen.'],
+    tubulin:['1TUB','The close view repeats a fragment of tubulin along the fibre.'],
+    protonPump:['5YLV','The close view shows a fragment of the pump.'],
+    aquaporin:['4NEF','The close view shows a fragment of the water channel.']
+  };
   function sample(host,key) {
     const [title,short]=descriptions[key]??[names[key],key==='cortex'?'Trace a branch to its microtubules or zoom into a purple nucleus to see DNA. The smaller blue nuclei belong to supporting cells.':'Zoom in on different parts of the drawing to compare their materials.'];
     const topic=refs[key]??host.topic;
     const source=fieldGuide.get(topic);
+    const fragment=fragments[key];
+    const model=fragment ? fragment[1]+' '+generic : source?.model && refs[key] ? source.model : generic;
+    const sources=fragment ? [['PDB '+fragment[0],'https://www.rcsb.org/structure/'+fragment[0]]] : source?.sources??[];
     return {...terrain.scene(topic,title+' · sample',host.trail.at(-1),host.title),
-      article:{short,more:source?.more??'',model:generic,sources:source?.sources??[]}};
+      article:{short,more:source?.more??'',model,sources}};
   }
   const kind=host=>kinds.get(host.topic);
   function shapes(k,x,y,w,h,add) {

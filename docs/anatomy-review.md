@@ -1,5 +1,7 @@
 # Biological review of the anatomy plan
 
+This review predates the removal of separate sections. See the [anatomy index](anatomy.html) for the routes available today.
+
 The unit of progress is a route through one example. A drop of blood
 inside a bone does not account for the bone itself. A side branch
 deserves a separate entry if it leads to a different material.

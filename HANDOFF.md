@@ -37,8 +37,11 @@ keep only labels and the scale. Explanations open on request.
   [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast)
   and on to [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
   Check rotated leaves on trees too.
-- Chrome visits on phones used touch emulation. Try a real phone next.
-  On phones, card zoom centres the pin. Pinches and wheel zoom stay
+- The release checks cover 331 search entries and 50 anatomy routes.
+  The Pages workflow runs the model tests and a short Chrome suite before
+  deployment. Seven focused journeys also passed locally in Playwright
+  WebKit on Linux. Try Safari on a physical phone next.
+  On phones, card zoom centres the pin. Tap the pin to reopen its card. Pinches and wheel zoom stay
   anchored to the gesture.
 - Large-scale geography uses real imagery and data. Local places,
   buildings and people are illustrative. No individual house or tree
@@ -51,8 +54,14 @@ The offsets between rows also drive inspection and the overview.
 Air sacs use seeded geometry. Check the capillary and oxygen bookmarks
 after changing those seeds.
 
+At arm vessel forks the same paths define the blood for drawing and picking.
+The tissue renderer checks the centre and corners to detect neighbouring
+regions before clipping to the anatomy paths. It can miss a narrow feature
+between probes. Start here if improving boundary handling. Test by panning
+across a boundary at fixed scale and comparing the overlapping pixels.
+
 For further performance work, start with [cellulose](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cellulose).
-It still has occasional slow frames. The last pass improved continuous
+Skipping covered layers helped redraws, but the 90th percentile frame still took 33 ms in software Chrome with preview reuse. The last pass improved continuous
 zoom through heart muscle, fingerprints and keratin. Whole-body zoom
 changed little. Measure first entry and continuous motion separately.
 

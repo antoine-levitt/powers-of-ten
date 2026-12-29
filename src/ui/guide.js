@@ -506,7 +506,7 @@ const fieldGuide=(()=>{
     'When salt dissolves, the oxygen ends of nearby water molecules tend to face the positive ions. The hydrogen ends face the negative ions. These attractions help keep the ions separated in solution.',
     waterModel,waterData);
   const airData=['Atmospheric composition · NOAA','https://www.noaa.gov/jetstream/atmosphere'];
-  const airModel='The model projects a 20 nm layer of air onto a plane. It includes nitrogen, oxygen, argon, carbon dioxide and about 1% water vapour at 20 °C and normal atmospheric pressure. The gases have the same proportions inside a pore and outside the leaf. The drawing omits motion and uses symbolic particle sizes.';
+  const airModel='The model projects a 20 nm layer of air onto a plane. It includes nitrogen, oxygen, argon, carbon dioxide and about 1% water vapour at 20 °C and normal atmospheric pressure. The drawing omits motion and uses symbolic particle sizes.';
   add('outside',
     'Air surrounding a leaf supplies carbon dioxide for photosynthesis and receives water vapour from the leaf.',
     'In still air, a humid layer can build up next to the leaf and slow evaporation. Wind removes some of this layer, which can increase the rate of water loss.',

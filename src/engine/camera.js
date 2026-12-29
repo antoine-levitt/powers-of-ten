@@ -62,14 +62,12 @@ class Camera {
   }
   // Detail limits stop an approach. They must never turn a pan into
   // a zoom, reverse a pinch, or change the scale of a saved view.
+  zoomLimit(anchor) {
+    const span=this.navigation?.minSpan?.(anchor);
+    return span ? Math.min(this.maxZoom,Math.log10(this.base*Math.min(this.w,this.h)/span)) : this.maxZoom;
+  }
   move(anchor,pointer,z) {
-    if(z>this.z) {
-      const span=this.navigation?.minSpan?.(anchor);
-      if(span) {
-        const stop=Math.log10(this.base*Math.min(this.w,this.h)/span);
-        z=Math.min(z,Math.max(this.z,stop));
-      }
-    }
+    if(z>this.z) z=Math.min(z,Math.max(this.z,this.zoomLimit(anchor)));
     this.place(anchor,pointer,z);
   }
   // Put a fixed world point under the current pointer or pinch midpoint.
