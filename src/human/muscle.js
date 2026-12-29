@@ -12,39 +12,64 @@ function cardiacMuscle(scenes,blood,matter) {
     c.fillStyle='#ffcf99';c.fillRect(0,0,396,396);
     for(let i=0;i<396/row;i++) {
       const y=i*row,offset=random()*99;
+      const ends=Array.from({length:5},(_,j)=>offset+j*99+(j%4?(random()-.5)*18:0));
       const edge=x=>y+2.6*Math.sin(x*Math.PI/99+i);
       for(let j=0;j<4;j++) {
-        const x=offset+j*99,top=edge(x),bottom=edge(x+99);
+        const x=ends[j],length=ends[j+1]-x,top=edge(x),bottom=edge(x+length);
+        const nx=length*(.38+.24*random()),ny=4*random()-2,tilt=(random()-.5)*.24;
+        const bulge=2+2*random();
         const colour=['#be4346','#cc5550','#dc6960','#cf5149'][Math.floor(random()*4)];
         for(const a of [x,x-396]) for(const b of [0,396]) {
-          if(a< -100 || b && i>0) continue;
-          c.save();c.translate(a,b+top);c.transform(1,(bottom-top)/99,0,1,0,0);
-          c.beginPath();c.moveTo(0,-10);c.lineTo(99,-10);c.lineTo(97,-2);
-          c.lineTo(101,2);c.lineTo(99,10);c.lineTo(0,10);c.lineTo(2,2);
+          if(a< -length-2 || b && i>0) continue;
+          c.save();c.translate(a,b+top);c.transform(1,(bottom-top)/length,0,1,0,0);
+          c.beginPath();c.moveTo(0,-10);
+          c.bezierCurveTo(length*.27,-10-bulge,length*.72,-9,length,-10);
+          c.lineTo(length-2,-2);
+          c.lineTo(length+2,2);c.lineTo(length,10);
+          c.bezierCurveTo(length*.68,10+bulge,length*.3,9,0,10);c.lineTo(2,2);
           c.lineTo(-2,-2);c.closePath();c.fillStyle=colour;c.fill();
           c.strokeStyle='#71293e';c.lineWidth=.9;c.stroke();
           c.fillStyle='#ffe0b864';
-          for(let t=-8;t<10;t+=2) c.fillRect(1,t,96,.31);
-          c.fillStyle='#693048';c.beginPath();c.ellipse(47,0,8.5,3.8,0,0,2*Math.PI);c.fill();
-          c.fillStyle='#b87385';c.beginPath();c.ellipse(46,-1,6,1.3,0,0,2*Math.PI);c.fill();
+          for(let t=-8;t<10;t+=2) c.fillRect(1,t,length-3,.31);
+          c.fillStyle='#693048';c.beginPath();c.ellipse(nx,ny,8.5,3.8,tilt,0,2*Math.PI);c.fill();
+          c.fillStyle='#b87385';c.beginPath();c.ellipse(nx-1,ny-1,6,1.3,tilt,0,2*Math.PI);c.fill();
           c.restore();
         }
       }
     }
   });
-  const striations=sampledDrawing(768,(c,n)=>{
+  // The bands curve gently across the bundle. Keep each pair of
+  // filaments together, with the boundary 4 nm above the thin filament.
+  // Both the overview and the close-up repeat after 500 rows (22 µm).
+  const offsets=Array.from({length:500},(_,j)=>{
+    const t=j*2*Math.PI/500;
+    return 156*Math.sin(2*t)+68*Math.sin(5*t)+34*Math.sin(9*t)+13*Math.sin(16*t);
+  });
+  const phase=j=>offsets[repeatOffset(j,500)];
+  const striations=sampledDrawing(1024,(c,n)=>{
+    const rand=sampleRandom(504);
     c.scale(n/22,n/22);
     c.fillStyle='#f7c09a';c.fillRect(0,0,22,22);
-    for(let j=0;j<=20;j++) {
-      const y=j*1.1-.528;
+    // Each strip contains 25 pairs. Change the tint and the highlights
+    // between bundles without changing the filament spacing.
+    for(let j=0;j<20;j++) {
+      const y=j*1.1;
       for(let i=0;i<=10;i++) {
         const x=i*2.2+.55;
-        c.fillStyle=(j%20)%3?'#bf4745':'#cf6152';c.fillRect(x-.8,y,1.6,1.03);
-        c.fillStyle='#e4846c';c.fillRect(x-.1,y,.2,1.03);
-        c.fillStyle='#8c3444';c.fillRect(x-.023,y,.046,1.03);
-        c.fillStyle='#642842';c.fillRect(x-1.14,y,.08,1.03);
+        function band(offset,width,colour) {
+          c.beginPath();
+          for(const sign of [-1,1]) for(let m=0;m<=25;m++) {
+            const l=sign<0?m:25-m;
+            c.lineTo(x+offset+sign*width/2+phase(25*j+l)*.001,y+.044*l);
+          }
+          c.fillStyle=colour;c.fill();
+        }
+        band(0,1.6,['#b9444c','#c64d48','#ca5648','#b83e49'][Math.floor(rand()*4)]);
+        band(0,.2,'#e4846c');
+        band(0,.046,'#8c3444');
+        band(-1.1,.08,'#642842');
         c.fillStyle='#ffe2aa3a';
-        for(let l=0;l<12;l++) c.fillRect(x-.8,y+.088*l,1.6,.024);
+        for(let l=0;l<25;l+=2) c.fillRect(x-.8+phase(25*j+l)*.001,y+.044*l,1.6,.024);
       }
     }
   });
@@ -52,7 +77,7 @@ function cardiacMuscle(scenes,blood,matter) {
   // muscle fibres. Shorter paths across the section feed and drain it.
   const row=33,half=row/2,step=320;
   const trunk=(i,y)=>step*(i-.5)+13*Math.sin(y/103+i*3.1)+5*Math.sin(y/53);
-  const mid=(j,x)=>j*row+half+1.55*Math.sin(x/69+j*1.9);
+  const mid=(j,x)=>j*row+half+2.3*Math.sin(x/49+j*1.9)+.8*Math.sin(x/16-j*3.1);
   const radius=i=>i%2?34:25;
   const kind=i=>i%2?'venule':'arteriole';
   const capPoint=q=>({x:q.x,y:q.y-half*1e-6});
@@ -72,7 +97,8 @@ function cardiacMuscle(scenes,blood,matter) {
       const offset=3*Math.sin(j*23);
       for(let i=Math.ceil((q.x-offset-d)/11);i<=(q.x-offset+d)/11;i++) {
         const x=i*11+offset+1.17*Math.sin(i*17+j*31);
-        visit({x,y:mid(j,x)-half,a:0,r:3.85,b:3.4});
+        const t=Math.sin(i*37+j*45);
+        visit({x,y:mid(j,x)-half,a:.22*t,r:3.85,b:3.4+.31*t});
       }
     }
   }
@@ -122,7 +148,7 @@ function cardiacMuscle(scenes,blood,matter) {
   const actinPoint=q=>({x:q.x+.082e-9,y:q.y+.928e-9});
   const liquid=terrain.scene('water','Water between filaments','Myofibril','Sarcomere');
   function filament(q,px,context) {
-    const x=wrap(q.x*1e9-550,2200),y=wrap(q.y*1e9,44);
+    const x=wrap(q.x*1e9-550-phase(Math.floor((q.y*1e9+4)/44)),2200),y=wrap(q.y*1e9,44);
     if(Math.abs(y)<3.6 && Math.abs(x)>=100 && Math.abs(x)<=1080)
       return context || px>9e-12 ? scenes.thinFilament :
         materials.inspect('actin',actinPoint(q),5,scenes.thinFilament);
@@ -176,18 +202,20 @@ function cardiacMuscle(scenes,blood,matter) {
   // a thick filament have opposite polarity about the central bare zone.
   function filaments(c,q,px,dpr) {
     const k=1e-9*dpr/px,w=c.canvas.width,h=c.canvas.height;
-    const sx=wrap(q.x*1e9-550,2200),sy=wrap(q.y*1e9,44);
+    const sy=wrap(q.y*1e9,22000);
     const reach=w/(2*k),vertical=h/(2*k);
     c.fillStyle='#f7c09a';c.fillRect(0,0,w,h);
     const sticks=new Path2D(),motors=new Path2D(),thin=new Path2D();
     const beads=refinement(1e-9/px,.86,2.4);
     c.save();c.translate(w/2,h/2);c.scale(k,k);
-    for(let i=Math.ceil((sx-reach-1140)/2200);i<=(sx+reach+1140)/2200;i++) {
-      const x=2200*i-sx;
-      c.fillStyle='#863452';c.fillRect(x-1130,-vertical,60,2*vertical);
-      c.fillStyle='#b2575b';c.fillRect(x-12,-vertical,24,2*vertical);
-      for(let j=Math.ceil((sy-vertical-47)/44);j<=(sy+vertical+4)/44;j++) {
-        const y=44*j-sy;
+    const bands=[],discs=new Path2D(),centres=new Path2D();
+    for(let j=Math.ceil((sy-vertical-40)/44);j<=(sy+vertical+4)/44;j++) {
+      const sx=wrap(q.x*1e9-550-phase(j),2200),y=44*j-sy;
+      if(k>.25 && k<=1) bands.push({sx,top:y-4});
+      for(let i=Math.ceil((sx-reach-1140)/2200);i<=(sx+reach+1140)/2200;i++) {
+        const x=2200*i-sx;
+        discs.rect(x-1130,y-4,60,44);
+        centres.rect(x-12,y-4,24,44);
         sticks.rect(x-800,y+15,1600,14);
         for(const sign of [-1,1]) {
           const left=x+(sign<0?-1080:100),right=left+980;
@@ -204,12 +232,16 @@ function cardiacMuscle(scenes,blood,matter) {
         if(k>1) motorRow(motors,x,y,reach);
       }
     }
+    c.fillStyle='#863452';c.fill(discs);
+    c.fillStyle='#b2575b';c.fill(centres);
     c.fillStyle='#a62f49';c.fill(sticks);
     if(k>1) {c.fillStyle='#cf4951';c.fill(motors);}
-    else if(k>.25) {
-      c.save();c.resetTransform();
-      tissuePattern(c,motorTile,2200,k,{x:sx+1100,y:sy});
-      c.restore();
+    if(bands.length) {
+      const tile=motorTile(2200*k),pattern=c.createPattern(tile,'repeat'),scale=2200/tile.width;
+      for(const {sx,top} of bands) {
+        pattern.setTransform(new DOMMatrix([scale,0,0,scale,-sx-1100,-sy]));
+        c.fillStyle=pattern;c.fillRect(-reach,top,2*reach,44);
+      }
     }
     c.globalAlpha*=1-beads;c.fillStyle='#26646c';c.fill(thin);
     c.restore();

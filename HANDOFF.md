@@ -82,7 +82,14 @@ even when another atom covers its centre.
   buildings and people are illustrative. No individual house or tree
   should be presented as a survey observation.
 
-If performance comes up again, start with [cellulose](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cellulose).
+The [quadriceps slowdown](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.0000025240793327191404,7.028406799307547,5.764869555198679/block,241075.45132755768,229484.86441530043)
+came from closing thousands of subpaths on one growing myosin mask.
+At low magnification the renderer now repeats a single row of heads.
+The offsets between rows also drive inspection and the overview.
+Air sacs and mesophyll use seeded geometry. Check the capillary and
+oxygen bookmarks and both mesophyll targets after changing those seeds.
+
+For further performance work, start with [cellulose](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cellulose).
 It still has occasional slow frames. The last pass improved continuous
 zoom through heart muscle, fingerprints and keratin. Whole-body zoom
 changed little. Measure first entry and continuous motion separately.

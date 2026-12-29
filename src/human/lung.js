@@ -1,7 +1,7 @@
 // A projected patch of air sacs, in µm. Each shared edge has one
 // capillary. The same outlines clip the blood and identify the air.
 function lungSample(blood) {
-  const size=1200,step=size/6;
+  const size=1200;
   const gas=makeAir(true),drawGas=airRenderer(gas);
   const oxygen=gas.molecules.find(m=>m.gas.symbol==='O').atoms[0];
   const sac=terrain.scene('alveolus','Alveolus','Lung');
@@ -25,33 +25,48 @@ function lungSample(blood) {
     for(const d of rows) if(Math.abs(d.x-u)<r+4 && Math.abs(d.y-v)<r+4)
       visit({...d,x:d.x+(q.x-u),y:d.y+(q.y-v)});
   }
-  // Stagger the cells. Neighbours refer to the same displaced corner.
-  function corner(i,j) {
-    const h=terrain.hash(repeatOffset(i,12),repeatOffset(j,36));
-    const x=i*100,y=j*step/6;
-    if(!(i%12) && [2,34].includes(repeatOffset(j,36))) return {x,y};
-    return {x:x+(h%57-28),y:y+((h>>>10)%41-20)};
+  // The origin lies halfway along a shared wall, with the bookmarked
+  // air space 100 µm to its right. Choose a long edge facing that way.
+  const cells=[];
+  periodicCells(size,6,632,({x,y,vertices,t})=>{
+    if(x>=0 && x<size && y>=0 && y<size) cells.push({x,y,vertices,t});
+  });
+  let ox,oy,best=Infinity;
+  for(const {x,y,vertices} of cells) {
+    vertices.forEach(([a,b],i)=>{
+      const [u,v]=vertices[(i+1)%vertices.length];
+      if(b-v<100) return;
+      const score=Math.hypot((a+u)/2+100-x,(b+v)/2-y,a-u);
+      if(score<best) {best=score;ox=(a+u)/2;oy=(b+v)/2;}
+    });
   }
-  for(let j=-2;j<=8;j++) for(let i=-4+(j&1);i<=14;i+=2) {
-    const m=6*j;
-    const pts=[[i,m-2],[i+1,m-4],[i+2,m-2],[i+2,m+2],[i+1,m+4],[i,m+2]].map(a=>corner(...a));
-    const x=(i+1)*100,y=m*step/6;
-    for(let k=0;k<3;k++) row(pts[k],pts[k+1]);
-    function outline(scale) {
-      const path=new Path2D();
-      const points=pts.map(p=>({x:x+(p.x-x)*scale,y:y+(p.y-y)*scale}));
-      const last=points.at(-1),first=points[0];
-      path.moveTo((last.x+first.x)/2,(last.y+first.y)/2);
-      for(let j=0;j<points.length;j++) {
-        const a=points[(j+5)%6],b=points[j],d=points[(j+1)%6];
-        path.lineTo(.9*b.x+.1*a.x,.9*b.y+.1*a.y);
-        path.quadraticCurveTo(b.x,b.y,.9*b.x+.1*d.x,.9*b.y+.1*d.y);
+  for(const cell of cells) {
+    const cx=repeatOffset(cell.x-ox,size),cy=repeatOffset(cell.y-oy,size);
+    // Duplicate neighbours across the seam for the close-up blood clip.
+    for(const x of [cx-size,cx,cx+size]) for(const y of [cy-size,cy,cy+size]) {
+      if(x< -570 || y< -570 || x>size+570 || y>size+570) continue;
+      const pts=cell.vertices.map(([u,v])=>({x:x+(u-cell.x),y:y+(v-cell.y)}));
+      const n=pts.length;
+      for(let i=0;i<n;i++) {
+        const a=pts[i],b=pts[(i+1)%n];
+        if(a.y>b.y && Math.hypot(a.x-b.x,a.y-b.y)>8) row(a,b);
       }
-      path.closePath();return path;
+      function outline(scale) {
+        const path=new Path2D();
+        const points=pts.map(p=>({x:x+(p.x-x)*scale,y:y+(p.y-y)*scale}));
+        const last=points.at(-1),first=points[0];
+        path.moveTo((last.x+first.x)/2,(last.y+first.y)/2);
+        for(let j=0;j<n;j++) {
+          const a=points[(j+n-1)%n],b=points[j],d=points[(j+1)%n];
+          path.lineTo(.76*b.x+.24*a.x,.76*b.y+.24*a.y);
+          path.quadraticCurveTo(b.x,b.y,.76*b.x+.24*d.x,.76*b.y+.24*d.y);
+        }
+        path.closePath();return path;
+      }
+      const edge=outline(1);
+      lumen.addPath(outline(.95));
+      lobes.push({edge,x,y,t:cell.t});
     }
-    const edge=outline(1);
-    lumen.addPath(outline(.95));
-    lobes.push({edge,x,y});
   }
   // Even-odd fill leaves a vascular mesh around the air spaces.
   lumen.rect(-250,-250,size+500,size+500);
@@ -63,8 +78,8 @@ function lungSample(blood) {
   }
   const sample=sampledDrawing(1200,(g,n)=>{
     g.scale(n/size,n/size);
-    for(const {edge,x,y} of lobes) {
-      const shade=g.createRadialGradient(x+8,y,8,x,y,124);
+    for(const {edge,x,y,t} of lobes) {
+      const shade=g.createRadialGradient(x+24*t,y-9,8,x,y,116+36*t);
       shade.addColorStop(0,'#2b3345');shade.addColorStop(.63,'#563743');
       shade.addColorStop(.84,'#af5a59');shade.addColorStop(1,'#e69b88');
       g.fillStyle=shade;g.fill(edge);

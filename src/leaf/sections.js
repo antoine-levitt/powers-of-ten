@@ -92,37 +92,48 @@ function leafSectionFields({tile,fields,oval,random,tau}) {
     zone('primaryWall','cellulose');
     const rand=random(801);
     for(let j=-7;j<=7;j++) for(let i=-6;i<=6;i++) {
-      const x=160+22*i+(j&1)*11,y=160+19*j;
-      const cell=oval(x,y,10.6,10.3,rand()*tau);
+      const x=160+22*i+(j&1)*11+rand()*5-2.5,y=160+19*j+rand()*5-2.5;
+      const cell=oval(x,y,10+rand()*2,9+rand()*1.7,rand()*tau);
       fill(cell,rand()<.5?'#91b866':'#acc879');zone('vascularBundle','water',cell);
     }
     // A sheath around the transport tissues. Upper side of the leaf up.
     for(let n=0;n<36;n++) {
-      const a=n*tau/36,x=160+104*Math.cos(a),y=158+99*Math.sin(a);
-      const shell=oval(x,y,12,8.5,a);
+      const a=(n+.2*rand())*tau/36,x=160+(103+3*rand())*Math.cos(a),y=158+(97+4*rand())*Math.sin(a);
+      const shell=oval(x,y,10+4*rand(),8+rand(),a+.5*rand()-.25);
       fill(shell,'#cbda85');stroke(shell,'#55733e',.7);zone('vascularBundle','water',shell);
     }
     const bundle=oval(160,158,95,89);
     fill(bundle,'#935938');zone('woodWall','woodWall',bundle);
     const lower=new Path2D('M72 184 Q160 210 248 184 C228 268 92 268 72 184Z');
     fill(lower,'#776332');zone('primaryWall','cellulose',lower);
+    // Irregular partitions between the large tubes share the material
+    // of the surrounding wall. The transport openings cover them below.
+    c.save();c.clip(bundle);
+    periodicCells(320,16,750,({x,y,path,t})=>{
+      if(Math.hypot(x-160,y-158)>116) return;
+      const cell=path(.93);
+      fill(cell,y>190?(t<.5?'#858044':'#95884d'):(t<.5?'#ab7048':'#bb7950'));
+      stroke(cell,'#613a274d',.6);
+    });
+    c.restore();
     for(const [u,v,r] of [[0,0,27],[-49,-10,21],[49,-10,21],[-25,-44,20],[25,-44,20],
       [0,-69,11],[-54,-47,12],[54,-47,12],[-78,-3,8],[78,-3,8],[-32,17,8],[32,17,8]]) {
-      const x=160+u,y=160+v;
-      const rim=oval(x,y,r,r);
+      const x=160+u+(u?rand()*3-1.5:0),y=160+v+(u?rand()*3-1.5:0);
+      const b=r*(.88+.18*rand());
+      const rim=oval(x,y,r,b);
       fill(rim,'#ffc172');stroke(rim,'#693e28',1);zone('woodWall','woodWall',rim);
-      stroke(oval(x,y,r*.89,r*.89),'#ce804a',.9);
-      const vessel=oval(x,y,r*.79,r*.79);
+      stroke(oval(x,y,r*.89,b*.89),'#ce804a',.9);
+      const vessel=oval(x,y,r*.79,b*.79);
       fill(vessel,radial(x,y,r,'#b8f4dc','#66c9cb','#29748c'));zone('xylem','xylemSap',vessel);
       for(let j=0;j<12;j++) {
-        const a=tau*j/12;
-        fill(oval(x+.83*r*Math.cos(a),y+.83*r*Math.sin(a),.48,r*.064,a),'#834934');
+        const a=tau*(j+.45*rand())/12;
+        fill(oval(x+.83*r*Math.cos(a),y+.83*b*Math.sin(a),.48,r*.064,a),'#834934');
       }
     }
     for(const [u,v,r] of [[0,52,10],[-29,50,10],[29,50,10],[-56,41,9],[56,41,9],
       [-13,74,8],[13,74,8],[-40,65,7],[40,65,7],[-74,32,6],[74,32,6]]) {
-      const x=160+u,y=160+v;
-      const tube=oval(x,y,r,r);
+      const x=160+u+(u?rand()*3-1.5:0),y=160+v+(u?rand()*4-2:0);
+      const tube=oval(x,y,r,r*(.93+.2*rand()));
       fill(tube,radial(x,y,r,'#fff2a1','#f5c45b','#de9240'));
       stroke(tube,'#fde999',.8);zone('phloem','phloemSap',tube);
       const a=x+(u<0?-1:1)*(r+4.8);
@@ -134,24 +145,39 @@ function leafSectionFields({tile,fields,oval,random,tau}) {
   tile('mesophyll',-1,2,320,({c,fill,zone,radial,organelle})=>{
     c.fillStyle='#163c41';c.fillRect(0,0,320,320);
     zone('leafAir','air');
-    const rand=random(150);
-    for(let j=-4;j<=4;j++) for(let i=-4;i<=4;i++) {
-      const central=!i && !j;
-      const x=160+i*39+(j&1)*19.5+(central?0:4*rand()-2);
-      const y=160+j*34+(central?0:4*rand()-2);
-      if(Math.hypot(x-160,y-160)>149) continue;
-      const r=central?18:12.5+rand()*4.6;
-      const angle=central?0:rand()*tau;
-      const count=Math.floor(r*.7);
-      const wall=oval(x,y,r,r*.94);
+    // Pack irregular cells around two fixed examples, a chloroplast
+    // at (175.1,160) and the air gap used by carbon().
+    const rand=random(150),cells=[{x:160,y:160,r:18}];
+    for(let i=0;i<1100;i++) {
+      const x=12+296*rand(),y=12+296*rand(),r=11+10*rand();
+      if(Math.hypot(x-160,y-160)>128+r || Math.hypot(x-179.5,y-170)<r*1.45+1) continue;
+      if(cells.every(o=>(o.x-x)**2+(o.y-y)**2>(r+o.r)**2)) cells.push({x,y,r});
+    }
+    for(const o of cells) {
+      const {x,y,r}=o,central=o===cells[0],phase=rand()*tau;
+      const neighbours=cells.filter(b=>b!==o && Math.hypot(x-b.x,y-b.y)<(r+b.r)*1.46);
+      // Bulge into gaps but stop at the plane between neighbouring cells.
+      function radius(t) {
+        let d=central ? r*(1+.1*Math.sin(3*t)+.045*Math.sin(5*t)) :
+          r*(1.17+.12*Math.sin(2*t+phase)+.115*Math.cos(3*t-phase)+.05*Math.sin(5*t));
+        for(const b of neighbours) {
+          const u=b.x-x,v=b.y-y,along=u*Math.cos(t)+v*Math.sin(t);
+          if(along>0) d=Math.min(d,(u*u+v*v+r*r-b.r*b.r)/(2*along));
+        }
+        return d;
+      }
+      const rim=Array.from({length:64},(_,i)=>[i*tau/64,radius(i*tau/64)]);
+      const outline=inset=>samplePolygon(rim.map(([t,d])=>[x+(d-inset)*Math.cos(t),y+(d-inset)*Math.sin(t)]));
+      const wall=outline(0);
       fill(wall,'#d7e88b');zone('primaryWall','cellulose',wall);
-      const cell=oval(x,y,r-.55,r*.94-.55);
+      const cell=outline(.55);
       fill(cell,'#5da457');zone('mesophyll','cyto',cell);
-      const vac=oval(x,y,r-5,r*.94-5);
+      const vac=outline(5);
       fill(vac,radial(x,y,r,'#bce3a2','#8cca83','#559861'));zone('vacuole','sap',vac);
+      const count=Math.floor(r*.7);
       for(let n=0;n<count;n++) {
-        const t=angle+n*tau/count;
-        const u=x+(r-2.9)*Math.cos(t),v=y+(r*.94-2.9)*Math.sin(t);
+        const t=central && !n?0:(central?0:phase)+(n+.20*(rand()-.5))*tau/count;
+        const d=radius(t)-2.9,u=x+d*Math.cos(t),v=y+d*Math.sin(t);
         if(n===6) organelle('nucleus',u-.7*Math.cos(t),v-.7*Math.sin(t),2.9,2.4,t+Math.PI/2);
         else organelle('chloroplast',u,v,2.25,1.45,t+Math.PI/2);
       }

@@ -284,7 +284,7 @@ function chestGuide(add) {
     'The sample shows cells about 100 micrometres long in parallel rows. Real cells branch. The close view concentrates on the machinery of contraction and leaves out the nucleus and mitochondria.',tissue);
   add('myofibril','A myofibril is a bundle of protein filaments inside a muscle cell. It contains a chain of repeating units called sarcomeres.',
     'Thick and thin filaments overlap in parts of each unit. This gives muscle a pattern of light and dark bands under a microscope.',
-    'We line up the bands in adjacent bundles and use the same spacing throughout the sample.',tissue,mechanics);
+    'Adjacent bundles are slightly out of step. Each has the same spacing between successive Z discs.',tissue,mechanics);
   add('sarcomere','A sarcomere is the part of a myofibril between two boundaries called Z discs. When the muscle contracts, the discs move closer together.',
     'Thin filaments anchored to the discs slide past thick filaments in the middle. Neither filament needs to get shorter. A small change in each sarcomere adds up along the length of the cell.',
     'The discs are 2.2 micrometres apart in this resting example. We draw a few rows of the three-dimensional lattice and omit the elastic proteins that help restore its length.',mechanics);
