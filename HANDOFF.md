@@ -94,7 +94,7 @@ The browser console exposes `liveAtlas.scene` and `liveAtlas.draw` after loading
 | Trace a pasted location | [viewer](src/ui/viewer.js) → [location](src/engine/location.js) → [camera](src/engine/camera.js). Keep `#view/1/…` and the historical `#leaf/locate-…` URLs working. |
 | Fix a scale transition | [renderer](src/engine/renderer.js), [gesture previews](src/engine/interactive.js), [Earth routing](src/earth/earth.js). Compare `inspect` for the point, `context` for the scene and `paint` for the image. |
 | Trace a person | [house](src/earth/house.js) → [person](src/human/person.js) → [chest](src/human/chest.js) → [heart](src/human/heart.js), [muscle](src/human/muscle.js) or [blood](src/human/blood.js). |
-| Add a tissue | Match the organ in [tissue](src/human/tissue.js). Use the same geometry for rendering and picking. See [blood cells](src/human/sections.js) and [matter](src/human/matter.js). |
+| Add a tissue | Map the organ in [tissue](src/human/tissue.js). Define its repeat distances and ordered shapes in [tissue fields](src/human/tissue-fields.js). Drawing visits a rectangle in µm and picking visits a point. See [blood cells](src/human/sections.js) and [matter](src/human/matter.js). |
 | Trace a kidney | [Anatomy](src/human/anatomy.js) draws the [section](src/human/kidney.js) behind the gut. The two sides share a reflected model. |
 | Add a topic | Check [search](src/ui/search.js), [guide](src/ui/guide.js), [tree](src/ui/map.js) and [labels](src/ui/labels.js). Enter a topic once in the tree and use `@` for cross-links. |
 

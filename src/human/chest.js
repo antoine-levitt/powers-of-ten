@@ -96,7 +96,7 @@ function chestSample() {
     }
     const patch=!f && sample(p,part);
     if(patch?.material==='air') return !context && px<air.pickPixel && inAirway(p,airwayWidth) ? air.inspect(patch.q,4,patch.host.title,key) : patch.host;
-    if(patch && patch.alpha>=.5) return tissue.inspect(patch.host,patch.q,px,context,p.site.span,patch.material);
+    if(patch && patch.alpha>=.5) return tissue.inspect(patch,px,context,p.site.span);
     if(key==='kidney') return kidney.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
     if(context && span>.38) return scenes.chest;
@@ -150,7 +150,7 @@ function chestSample() {
       if(!patch) continue;
       const g=scratch(w,h);
       g.clearRect(0,0,w,h);
-      tissue.paint(g,patch.host,patch.q,px,dpr,patch.alpha,patch.material);
+      tissue.paint(g,patch,px,dpr);
       fields.set(part,c.createPattern(g.canvas,'no-repeat'));
     }
     return fields;
@@ -185,7 +185,7 @@ function chestSample() {
         if(fields) return plate(c,p,px,dpr,key,fields);
       }
       if(!patch || patch.alpha<1) plate(c,p,px,dpr,key);
-      if(patch?.alpha) tissue.paint(c,patch.host,patch.q,px,dpr,patch.alpha,patch.material);
+      if(patch?.alpha) tissue.paint(c,patch,px,dpr);
     });
   }
   function plate(c,p,px,dpr,key,fields) {

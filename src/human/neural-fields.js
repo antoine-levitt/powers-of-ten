@@ -1,6 +1,7 @@
 // Grey matter in a 160 µm square. Axons and dendrites can cross the
 // edges. Repeat each mark before drawing the next to preserve occlusion.
-const neuralShapes=(()=>{
+const neuralField=(()=>{
+  const period=160;
   let marks;
   function build() {
     const rand=sampleRandom(119),cells=[],field=[];
@@ -23,7 +24,7 @@ const neuralShapes=(()=>{
     }
     // Smaller profiles between the large neurons include glial nuclei.
     for(let i=0;i<380;i++)
-      oval('water',i%2?'#e4ad85':'#ffe6b0',160*rand(),160*rand(),.8+rand()*2,.56,rand()*Math.PI);
+      oval('water',i%2?'#e4ad85':'#ffe6b0',period*rand(),period*rand(),.8+rand()*2,.56,rand()*Math.PI);
     for(let j=0;j<4;j++) for(let i=0;i<4;i++) {
       const x=40*i+10+20*rand()+20*(j%2),y=40*j+10+20*rand();
       const t=rand()*.65-.32,r=6+rand()*2;
@@ -50,15 +51,16 @@ const neuralShapes=(()=>{
     }
     return field;
   }
-  return function neuralShapes(k,x,y,w,h,add) {
+  function visit(x,y,w,h,add) {
     add('water','#f7cf98');
     for(const p of marks??=build()) {
       const u=p.x-x,v=p.y-y;
-      const i=Math.round(-u/160),j=Math.round(-v/160);
-      if(Math.abs(u+i*160)>w+p.r || Math.abs(v+j*160)>h+p.r) continue;
-      for(let a=Math.ceil((-w-p.r-u)/160);a<=(w+p.r-u)/160;a++)
-        for(let b=Math.ceil((-h-p.r-v)/160);b<=(h+p.r-v)/160;b++)
-          add(p.key,p.col,u+a*160,v+b*160,p.a,p.b,p.rect,p.angle);
+      const i=Math.round(-u/period),j=Math.round(-v/period);
+      if(Math.abs(u+i*period)>w+p.r || Math.abs(v+j*period)>h+p.r) continue;
+      for(let a=Math.ceil((-w-p.r-u)/period);a<=(w+p.r-u)/period;a++)
+        for(let b=Math.ceil((-h-p.r-v)/period);b<=(h+p.r-v)/period;b++)
+          add(p.key,p.col,u+a*period,v+b*period,p.a,p.b,p.rect,p.angle);
     }
-  };
+  }
+  return {width:period,height:period,visit};
 })();

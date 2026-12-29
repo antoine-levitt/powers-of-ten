@@ -30,6 +30,7 @@ const tissueGrain=(()=>{
 function tissueSamples(matter,muscle,blood) {
   const kinds=new Map();
   function use(kind,keys) {
+    if(kind!=='muscle' && !tissueFields[kind]) throw Error('Unknown tissue '+kind);
     for(const key of keys.split(' ')) kinds.set(key,kind);
   }
   use('nerve','spinalCord peripheralNerve');
@@ -55,23 +56,17 @@ function tissueSamples(matter,muscle,blood) {
     water:['Water','Water fills much of the space in and around cells. We leave out the other substances dissolved in it.'],
     dna:['Nuclear DNA','DNA wraps around histone proteins to form nucleosomes. Blue strands connect adjacent nucleosomes.'],
     protonPump:['Gastric proton pump','This protein helps make the liquid in the stomach acidic.'],
-    bacterialRna:['Ribosomal RNA','Part of the ribosome that helps a bacterium make proteins.'],
     GLC:['Glucose','We use a free glucose molecule to show the atoms in a sugar unit of glycogen.'],
-    myosin:['Myosin','A myosin head binds ATP in a pocket. The surrounding atoms belong to the protein.'],
-    insulin:['Insulin','Inside a storage granule we follow part of the hormone insulin.'],
-    aquaporin:['Water channel','This membrane protein lets water into the cell.'],
-    retinal:['Retinal','Retinal absorbs light inside the protein rhodopsin.'],
     lipid:['Membrane lipids','Here we look down on a patch of the lipid heads in a membrane. The outlines in the wider view are thickened so you can see them.'],
     collagen:['Collagen','Collagen helps tissue resist a pull. The close view follows a short piece of a triple helix.'],
     actin:['Actin','These protein filaments help cells change shape and exert force.'],
     tubulin:['Tubulin','Tubulin forms tiny tubes that support cilia and provide tracks for cargo along nerve fibres.'],
     apatite:['Apatite','Calcium ions and phosphate groups form the repeating structure of this idealised mineral.'],
-    URE:['Urea in water','Water carries dissolved urea out of the body in urine.'],
-    GLU:['Glutamate in water','A nerve ending can release glutamate into the gap between cells.']
+    URE:['Urea in water','Water carries dissolved urea out of the body in urine.']
   };
-  const names={redPulp:'Red pulp',dentine:'Dentine tubules',follicles:'Thyroid follicles',cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
+  const names={redPulp:'Red pulp',follicles:'Thyroid follicles',cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
     gut:'Intestinal lining',gastric:'Gastric glands',crypt:'Colonic crypts',nerve:'Nerve fibres',duct:'Ducts',smooth:'Smooth muscle',bone:'Mineralised fibres',
-    fibres:'Collagen fibres',cells:'Tissue cells',muscle:'Skeletal muscle'};
+    fibres:'Collagen fibres',muscle:'Skeletal muscle'};
   const refs={redPulp:'redPulp',follicles:'thyroidFollicles',T44:'thyroxine',
     apatite:'apatite',dna:'lymphChromatin',water:'water'};
   const generic='The positions of the cells and molecules are illustrative. Fine speckles help you follow a point as you zoom. The atomic view repeats a small sample.';
@@ -80,8 +75,7 @@ function tissueSamples(matter,muscle,blood) {
     actin:['3J8A','The same fragment of rabbit actin illustrates filaments in human and plant cells.'],
     collagen:['1CAG','A short collagen-like peptide stands in for different types of collagen.'],
     tubulin:['1TUB','The close view repeats a fragment of tubulin along the fibre.'],
-    protonPump:['5YLV','The close view shows a fragment of the pump.'],
-    aquaporin:['4NEF','The close view shows a fragment of the water channel.']
+    protonPump:['5YLV','The close view shows a fragment of the pump.']
   };
   function sample(host,key) {
     const [title,short]=descriptions[key]??[names[key],key==='cortex'?'Trace a branch to its microtubules or zoom into a purple nucleus to see DNA. The smaller blue nuclei belong to supporting cells.':'Zoom in on different parts of the drawing to compare their materials.'];
@@ -94,102 +88,26 @@ function tissueSamples(matter,muscle,blood) {
       article:{short,more:source?.more??'',model,sources}};
   }
   const kind=host=>kinds.get(host.topic);
-  function shapes(k,x,y,w,h,add) {
-    if(k==='cortex') return neuralShapes(k,x,y,w,h,add);
-    if(glandPitch[k]) return glandShapes(k,x,y,w,h,add);
-    if(descriptions[k]) return add(k,'#cc8e70');
-    if(k==='bone' || k==='fibres') {
-      const mineral=k==='bone',step=mineral?.085:1.6;
-      add('collagen','#ad6454');
-      for(let j=Math.floor((y-h)/step);j<=(y+h)/step;j++) {
-        const v=j*step-y;
-        add('collagen',j&1?'#e79c6d':'#f6c887',0,v+step*.48,w+.01,step*.41,true);
-        if(!mineral) continue;
-        const shift=(j&1)*.025;
-        for(let i=Math.floor((x-w-shift)/.056);i<=(x+w-shift)/.056;i++) {
-          const u=i*.056+shift-x;
-          for(let l=0;l<3;l++) add('apatite',l===1?'#609f9d':'#99ceba',u+.025,v+.016+l*.023,.023,.008,true);
-        }
-      }
-      return;
-    }
-    const nerve=k==='nerve',duct=k==='duct',smooth=k==='smooth';
-    const sx=nerve?9:duct?46:smooth?66:19,sy=smooth?7:sx*.875;
-    add('water',nerve?'#bfdac4':duct?'#b9666c':'#8c454f');
-    for(let j=Math.ceil((y-h)/sy-.6);j<=(y+h)/sy+.6;j++) {
-      const shift=(j&1)*.5;
-      for(let i=Math.ceil((x-w)/sx-shift-.5);i<=(x+w)/sx-shift+.5;i++) {
-        const seed=terrain.hash(i&7,j&7),u=(i+shift)*sx-x,v=j*sy-y;
-        const a=sx*(.4+(seed&15)*.004),b=sy*(.41+((seed>>4)&15)*.004);
-        const oval=(key,col,r)=>add(key,col,u,v,a*r,b*r);
-        oval('lipid',nerve?'#23465c':'#833e54',1);
-        if(nerve) {
-          oval('lipid','#438c89',.92);oval('lipid','#98c6ab',.79);
-          oval('lipid','#345061',.68);oval('water','#ffdfa0',.59);
-          add('tubulin','#dda450',u-a*.12,v,.19*a,.2*b);
-        } else if(duct) {
-          oval('water','#eead86',.96);
-          for(let n=0;n<12;n++) {
-            const t=n*Math.PI/6;
-            add('dna','#894864',u+a*.74*Math.cos(t),v+b*.74*Math.sin(t),a*.106,b*.13);
-          }
-          oval('lipid','#a76457',.53);oval('water','#ffedc4',.48);
-        } else {
-          const body=smooth?'actin':'water';
-          oval(body,smooth?'#de6a62':seed&256?'#f0a478':'#e68572',.952);
-          // A few sections through mitochondria. A dark rim leads
-          // to membrane lipid, the enclosed portion to water.
-          if(!smooth) for(let n=0;n<6;n++) {
-            const t=n*Math.PI/3+seed%23;
-            const dx=u+a*.71*Math.cos(t),dy=v+b*.69*Math.sin(t);
-            const size=.68+.12*((seed>>n)&3);
-            add('lipid','#a8474f',dx,dy,size,.42);
-            add('water','#ffcd88',dx,dy,size-.16,.28);
-          }
-          const cx=u+a*((seed>>9&15)-7)*.036;
-          add('dna','#643757',cx,v,a*(smooth?.19:.4),b*.44);
-          add('dna','#a45a77',cx,v-b*.035,a*(smooth?.16:.34),b*.35);
-          add('dna','#522f4e',cx+a*.075,v-b*.1,a*.083,b*.13);
-        }
-      }
-    }
-  }
-  // Local origins keep the red cell or water oxygen centred in each
-  // channel, even when the channel lies far from the named specimen.
-  function atCentre(x,y,key) {
-    const o=key==='tubuleFluid'?water.molecules[0]:{x:0,y:0};
-    return {x:o.x*1e-9-x*1e-6,y:o.y*1e-9-y*1e-6};
-  }
-  function inspect(host,q,px,context,span,k) {
+  // The blood renderer uses metres relative to the centre of a vessel.
+  const bloodPoint=(u,v)=>({x:-u*1e-6,y:-v*1e-6});
+  function inspect({host,q,material:k},px,context,span) {
     if(k==='blood') return context ? blood.context(q,span,host) : blood.inspect(q,px,host);
     if(k==='muscle') return span>40e-6 ? sample(host,k) : muscle.skeletal(q,span,px,context);
-    let key,local;
-    shapes(k,q.x*1e6,q.y*1e6,0,0,(name,col,x,y,a,b,rect,t)=>{
-      if(t) {
-        const cs=Math.cos(t),sn=Math.sin(t);
-        [x,y]=[x*cs+y*sn,y*cs-x*sn];
-      }
-      if(x===undefined || (rect ? Math.abs(x)<=a && Math.abs(y)<=b : (x/a)**2+(y/b)**2<=1)) {
-        key=name;
-        if(name==='blood' || name==='tubuleFluid') local=atCentre(x,y,name);
-      }
-    });
+    const {material:key,u,v}=tissueAt(tissueFields[k],q.x*1e6,q.y*1e6);
     if(key==='blood' && context && span>30e-6 && (k==='follicles' || k==='redPulp'))
       return k==='follicles'?terrain.scene('thyroidCapillary','Thyroid capillary','Thyroid gland'):sample(host,k);
-    if(key==='blood') return context ? blood.context(local,span,host) : blood.inspect(local,px,host);
-    if(key==='tubuleFluid') {key='water';q=local;}
-    if(key==='bone' && px<2e-9) return inspect(host,q,px,context,span,'bone');
-    if(key==='bone') key='collagen';
+    if(key==='blood') {
+      const local=bloodPoint(u,v);
+      return context ? blood.context(local,span,host) : blood.inspect(local,px,host);
+    }
     const scene=sample(host,context && (px>1e-8 || span>250e-6) ? k : key);
     if(key==='dna' && !context) return matter.inspect(key,q,scene,px);
     if(context || px>9e-12) return scene;
     if(key==='water') return water.inspect(q,px<water.pickPixel?5:4,scene);
     return matter.inspect(key,q,scene);
   }
-  const colours={T44:'#e4a494',CLR:'#9fa548',water:'#76adae',lipid:'#457b82',dna:'#7c486e',insulin:'#398d8a',actin:'#b3474c',
-    apatite:'#5c969f',GLC:'#d08d62',URE:'#edb851',GLU:'#97bda2',tubulin:'#528a86'};
   const tiles=new Map();
-  function paint(c,host,q,px,dpr,alpha,k) {
+  function paint(c,{q,material:k,alpha=1},px,dpr) {
     const {width:w,height:h}=c.canvas,z=dpr*1e-6/px,x=q.x*1e6,y=q.y*1e6;
     if(k==='blood') {
       c.save();c.resetTransform();c.fillStyle='#87203d';c.fillRect(0,0,w,h);
@@ -206,10 +124,11 @@ function tissueSamples(matter,muscle,blood) {
       }
       return muscle.paintSkeletal(c,q,px,dpr);
     }
+    const field=tissueFields[k];
     function draw(g,x,y,w,h,z,atomic) {
       const hw=w/(2*z),hh=h/(2*z);
       g.setTransform(z,0,0,z,w/2,h/2);
-      shapes(k,x,y,hw,hh,(key,col,u,v,a,b,rect,t=0)=>{
+      field.visit(x,y,hw,hh,(key,col,u,v,a,b,rect,t=0)=>{
         const base=u===undefined;
         if(!base) {
           const r=t?Math.hypot(a,b):0;
@@ -220,35 +139,28 @@ function tissueSamples(matter,muscle,blood) {
           } else if(rect) g.rect(u-a,v-b,2*a,2*b);
           else g.ellipse(u,v,a,b,t,0,2*Math.PI);
         }
-        g.fillStyle=base && descriptions[k] ? (colours[key]??'#c48066') : col;
+        g.fillStyle=col;
         if(base) g.fillRect(-hw,-hh,2*hw,2*hh);
         else g.fill();
         if(key==='blood') {
           if(z>=.5) {
-            g.save();g.clip();blood.paint(g,atCentre(u,v,key),dpr*1e-6/z,dpr);g.restore();
+            g.save();g.clip();blood.paint(g,bloodPoint(u,v),dpr*1e-6/z,dpr);g.restore();
           }
-          return;
-        }
-        if(key==='bone') {
-          if(px<2e-9) paint(g,host,q,px,dpr,alpha,'bone');
           return;
         }
         if(!atomic && (key!=='dna' || px>=9e-9)) return;
         g.save();
         if(!base) g.clip();
-        if(key==='water' || key==='tubuleFluid') {
-          const p=key==='water'?q:atCentre(u,v,key);
-          drawWater(g,{pixel:px,min:{x:p.x-w*px/(2*dpr),y:p.y-h*px/(2*dpr)}},dpr);
-        }
+        if(key==='water') drawWater(g,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
         else matter.paint(g,key,q,px,dpr);
         g.restore();
       });
     }
     c.save();c.resetTransform();c.globalAlpha=alpha;
-    const sx=glandPitch[k]??({cortex:20,nerve:9,duct:46,smooth:66,cells:19,bone:.056,fibres:1.6})[k];
-    const sy=k==='cortex'?20:k==='smooth'?7:k==='bone'?.085:k==='fibres'?sx:sx*.875;
-    if(sx && z*sy<(k==='cortex'?80:60) && px>=1e-9) {
-      const width=sx*8,height=sy*8;
+    // Tile only the cellular overview. A more detailed rendering walks
+    // the same field over the visible rectangle, using the same origin.
+    const {width,height}=field;
+    if(width && z*height<(k==='cortex'?640:480) && px>=1e-9) {
       if(!tiles.has(k)) tiles.set(k,sampledDrawing(1024,(g,n)=>
         draw(g,width/2,height/2,n,g.canvas.height,n/width,false),1024,height/width));
       const tile=tiles.get(k)(width*z),pattern=c.createPattern(tile,'repeat');

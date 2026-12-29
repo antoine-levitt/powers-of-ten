@@ -40,6 +40,7 @@ function bloodCells(scenes,matter,tissue) {
       if(pen.isPointInPath(cell.path,q.u,q.v)) return {cell,q};
     }
   }
+  const cytoplasm=q=>({host:scenes.lymphocyte,q,material:'water'});
   function inspect(p,px,context) {
     const hit=locate(p);
     if(!hit) return;
@@ -47,7 +48,7 @@ function bloodCells(scenes,matter,tissue) {
     if(cell.key==='platelet')
       return px>9e-12 || context ? scenes.platelet : matter.inspect('lipid',q,scenes.platelet);
     if(!pen.isPointInPath(nucleus,q.u,q.v))
-      return span>2e-6 ? scenes.lymphocyte : tissue.inspect(scenes.lymphocyte,q,px,context,span,'water');
+      return span>2e-6 ? scenes.lymphocyte : tissue.inspect(cytoplasm(q),px,context,span);
     const host=span>14.8e-6 ? scenes.lymphocyte : span>1.6e-6 ? scenes.lymphNucleus :
       span>216e-9 ? scenes.chromatinThread : scenes.lymphChromatin;
     return context ? host : matter.inspect('dna',q,host,px);
@@ -79,7 +80,7 @@ function bloodCells(scenes,matter,tissue) {
           fill(oval(x,y,r,r),'#745688');
         }
         if(px<1e-9 && Math.hypot(q.u+5,q.v+6)+reach>66)
-          tissue.paint(c,scenes.lymphocyte,q,px,dpr,1,'water');
+          tissue.paint(c,cytoplasm(q),px,dpr);
         c.clip(nucleus);
         fill(nucleus,'#55375e');fill(oval(-5,-6,67,61),'#78517f');
         for(let i=0;i<60;i++) {

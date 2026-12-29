@@ -747,3 +747,34 @@ test('a country road joins a town street and shares the same position in both ma
   at(globe.position(-93.5,42));
   assert.deepEqual(scan(true),pixels);
 });
+
+const fieldSource=['src/engine/detail.js','src/earth/terrain.js','src/human/neural-fields.js',
+  'src/human/gland-fields.js','src/human/tissue-fields.js']
+  .map(file=>fs.readFileSync(__dirname+'/../'+file,'utf8')).join('\n');
+const {tissueFields,tissueAt}=vm.runInNewContext(fieldSource+'\n;({tissueFields,tissueAt})');
+
+test('tissue landmarks resolve the foreground material and local blood origin',()=>{
+  const {follicles,gut,bone}=tissueFields;
+  assert.equal(tissueAt(follicles,0,0).material,'T44');
+  assert.equal(tissueAt(follicles,72,0).material,'dna');
+  assert.equal(tissueAt(gut,4,-12.3).material,'actin');
+  assert.equal(tissueAt(bone,.025,.016).material,'apatite');
+  const {material,u,v}=tissueAt(follicles,94,46);
+  assert.equal(material,'blood');
+  assert.equal(u,-1);
+  assert.equal(v,2);
+});
+
+test('each tissue tile repeats the same materials across negative and positive seams',()=>{
+  for(const [name,field] of Object.entries(tissueFields)) {
+    const {width,height}=field;
+    if(!width) continue;
+    for(let i=1;i<=32;i++) {
+      const x=width*((i*.618034)%1-.5),y=height*((i*.414214)%1-.5);
+      const here=tissueAt(field,x,y);
+      const copy=tissueAt(field,x-width,y+height);
+      assert.equal(here.material,copy.material,name);
+      if(here.material==='blood') assert.ok(Math.hypot(copy.u-here.u,copy.v-here.v)<1e-9);
+    }
+  }
+});

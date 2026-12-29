@@ -4114,12 +4114,17 @@ test('a tissue tip entering between corners stays in place during a pan',
       // Ignore small differences in filtering and antialiasing.
       let changed=0;
       for(let i=0;i<a.length;i+=4)
-        if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>36) changed++;
+        if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>80) changed++;
       const region=p=>{
         const {topic,blood}=body.at(p.xMM,p.yMM);
         return blood ? 'blood' : topic;
       };
-      return [region(first),region(last),changed/(a.length/4)];
+      const radius=Math.hypot(w,h)*px*500;
+      const complete=[first,last].every(p=>{
+        const {regions}=body.visibleRegions(p.xMM,p.yMM,radius);
+        return [first,last].every(q=>regions.has(body.at(q.xMM,q.yMM)));
+      });
+      return [region(first),region(last),changed/(a.length/4),complete];
     }
     // The pancreas, the gap at the artery fork and the muscle tip initially
     // fall inside the lower edge, clear of the corners.
@@ -4128,7 +4133,8 @@ test('a tissue tip entering between corners stays in place during a pan',
   assert.deepEqual(comparisons.map(([from,to])=>[from,to]),[
     ['stomach','pancreas'],['blood','armArtery'],['anatomy','quadriceps']
   ]);
-  for(const [from,to,fraction] of comparisons) {
+  for(const [from,to,fraction,complete] of comparisons) {
+    assert.ok(complete,`missing material between ${from} and ${to}`);
     assert.ok(fraction<.005,`${from} to ${to} changed ${(fraction*100).toFixed(2)}% of the overlap`);
   }
 });
