@@ -10,7 +10,7 @@ function organArt(art,g) {
     const pulp='M-14 -110 Q-15 -61 -28 -34 Q-4 -46 26 -35 Q13 -73 13 -110Z';
     shape(enamel,'#fff5ce','#e6c594',2);boundary('apatite',enamel);
     for(let i=-25;i<=25;i++) line(i*1.78,-8,i*2.1,10,i%3?'#d4c393':'#fffcef',.8);
-    shape(dentine,'#eaa760','#ce874b',2);boundary('bone',dentine);
+    shape(dentine,'#eaa760','#ce874b',2);boundary('dentine',dentine);
     for(let i=0;i<34;i++) for(const s of [-1,1]) {
       const t=i/33;
       stroke(`M${s*(25-12*t)} ${-36-72*t} q${s*15} 0 ${s*26} ${14-15*t}`,'#f8cb81',.8);

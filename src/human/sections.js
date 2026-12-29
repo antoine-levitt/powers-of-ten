@@ -90,11 +90,22 @@ const anatomySections=(()=>{
   route('rightAtrium',-49,-485,'dna',lymphocyte,115);
   route('spleen',105,-345,'dna',[
     [2800,'splenicPulp','Red and white pulp','spleen','The pale islands are white pulp. The red pulp between them is full of blood.',
-      'Follow an island to a cluster of immune cells or zoom in between islands to see blood.'],
+      'Follow an island to a cluster of immune cells or zoom between islands to see the cords and sinuses of the red pulp.'],
     [270,'whitePulp','White pulp','lymphoid','Lymphocytes gather around small arteries in the spleen.',
       'The pink circle is a small artery in cross section. The purple dots are cell nuclei.'],
     [6,'splenicCell','Splenic lymphocyte','white','A thin rim of cytoplasm surrounds a large nucleus.',
       'We isolate a lymphocyte from the cluster and follow its DNA.'],...lymphocyte.slice(1)]);
+  // Landmarks in a continuous field provide a title and a search
+  // target. Leave painting and point inspection to the parent field.
+  route('splenicPulp',105,-345,'blood',[
+    [56,'redPulp','Red pulp','landmark','Blood passes from strands of tissue called cords into wide channels called sinuses.',
+      'Red cells squeeze through slits in the lining of a sinus. Macrophages remove damaged cells. Zoom into a red channel for blood or into a purple nucleus in a cord for DNA. We show a cross section and omit the slits.']],640);
+  route('thyroidFollicles',-11,-628,'blood',[
+    [16,'thyroidCapillary','Thyroid capillary','landmark','Tiny blood vessels run between the follicles. They carry hormones away from the gland.',
+      'The thin lining separates the blood from the surrounding tissue. We show a single layer of red cells and leave out dissolved hormones.']],93,48);
+  route('toothSection',-40,-689,'water',[
+    [15,'dentine','Dentine tubules','landmark','Fine channels run from the pulp into the dentine. Each light blue opening is a cut across one of them.',
+      'The channels contain fluid. A rim rich in mineral surrounds each one. The rest of the dentine contains collagen and mineral. We show water in the channels and omit the extensions of cells from the pulp.']],0,-1433.6);
   route('thyroid',-11,-628,'T44',[
     [380,'thyroidFollicles','Thyroid follicles','follicles','A ring of cells surrounds a store of protein called colloid in each follicle.',
       'Zoom into a purple nucleus for DNA, or into the golden centre for thyroxine. The cells make thyroglobulin. Iodine attaches to parts of this protein in the colloid.'],
@@ -284,7 +295,9 @@ function bodySections(scenes,muscle,blood,matter) {
     // Shared tissues inherit the trail of the organ being visited.
     let parent=scenes[spec.root];
     const levels=spec.levels.map(level=>{
-      const host={...scenes[level.key],trail:[parent.trail.at(-1),parent.title]};
+      const ancestor=anatomySections.topics.get(spec.root)?.parent;
+      const from=level.art==='landmark' ? scenes[ancestor]?.title : undefined;
+      const host={...scenes[level.key],trail:[from??parent.trail.at(-1),parent.title]};
       parent=host;
       return {...level,host};
     });
@@ -311,6 +324,8 @@ function bodySections(scenes,muscle,blood,matter) {
     if(span>40000) return;
     for(const route of nearby(p)) {
       if(span>route.levels[0].show) continue;
+      const first=route.levels[0];
+      if(first.art==='landmark' && (!context || span<first.radius*.6)) continue;
       const q=relative(p,route);
       if(route.field) {
         if(q.d<route.field.radius(p) && (!context || span<=route.levels[0].radius*4))
@@ -333,6 +348,7 @@ function bodySections(scenes,muscle,blood,matter) {
     const sample=locate(p,p.site.span*1e6,context);
     if(!sample) return;
     const {level,q,route}=sample,host=level.host;
+    if(level.art==='landmark') return host;
     if(route.field) return route.field.inspect(sample,px,context);
     if(route.material==='blood')
       return context ? blood.context(q,p.site.span,host) : blood.inspect(q,px,host);
@@ -423,7 +439,7 @@ function bodySections(scenes,muscle,blood,matter) {
     const {width:w,height:h}=c.canvas,k=dpr*1e-6/px,reach=.5*Math.hypot(w,h)/k;
     const windows=[];
     for(const route of nearby(p)) {
-      if(span>=route.levels[0].show*1.25) continue;
+      if(route.levels[0].art==='landmark' || span>=route.levels[0].show*1.25) continue;
       const q=relative(p,route);
       if(route.field) {
         const radius=route.field.radius(p),level=route.levels[0];
@@ -497,6 +513,12 @@ function sectionGuide(add) {
   const structures={collagen:'1CAG',insulin:'3I40',retinal:'1F88',protonPump:'5YLV',
     tubulin:'1TUB',aquaporin:'4NEF',bacterialRna:'4YBB',dna:'9K42',actin:'3J8A',striated:'3J8A'};
   const sources=[
+    ['armBlood','Blood vessels · OpenStax','https://openstax.org/books/anatomy-and-physiology/pages/20-1-structure-and-function-of-blood-vessels'],
+    ['spongyBone','Bone structure · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/6-3-bone-structure'],
+    ['cellBilayer','Membrane structure · OpenStax','https://openstax.org/books/biology-2e/pages/5-1-components-and-structure'],
+    ['redPulp','Splenic cords and sinuses · Columbia','https://histologylab.ctl.columbia.edu/HistologyLabManual.pdf#page=46'],
+    ['thyroidCapillary','Thyroid histology · Duke','https://histology.oit.duke.edu/NormalBody/Endocrine/Endocrine_2024.html'],
+    ['dentine','Dentine microstructure','https://pmc.ncbi.nlm.nih.gov/articles/PMC4843625/'],
     ['toothSection enamel enamelCrystal','Enamel structure','https://pmc.ncbi.nlm.nih.gov/articles/PMC2885799/'],
     ['thyroidFollicles colloid thyroxine','Thyroid follicles','https://www.ncbi.nlm.nih.gov/books/NBK551659/'],
     ['thyroidFollicles colloid','Thyroid histology · Duke','https://histology.oit.duke.edu/NormalBody/Endocrine/Endocrine_2024.html'],

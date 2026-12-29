@@ -37,9 +37,13 @@ const chemistry=(()=>{
       layers:[...parent.layers.slice(-1),{name:parent.title,color:'#527575'}],
       host:parent.title,hostTopic:parent.topic,todo:undefined};
   }
+  // PubChem CID 5988, 3D conformer. Project (x, y cos t + z sin t)
+  // at t=0.299 radians, in pm relative to O3. Omit hydrogen.
+  const sucrose={sites:[["O",-240,-22],["O",-153,-99],["O",0,0],["O",-400,-194],["O",-555,45],["O",29,59],["O",268,-184],["O",222,172],["O",-289,-285],["O",-231,247],["O",291,-91],["C",-242,-129],["C",-386,-129],["C",-416,19],["C",-348,69],["C",-18,-97],["C",72,-64],["C",219,-53],["C",236,36],["C",133,8],["C",-202,-260],["C",-293,210],["C",166,-113]],
+    bonds:[[0,11],[0,14],[1,11],[1,15],[2,15],[2,19],[3,12],[4,13],[5,16],[6,17],[7,18],[8,20],[9,21],[10,22],[11,12],[11,20],[12,13],[13,14],[14,21],[15,16],[16,17],[17,18],[18,19],[19,22]]};
   const small={};
-  for(const name of ['GLC','ATP','ADA']) {
-    const {sites,bonds}=atomicSites[name];
+  for(const name of ['GLC','ATP','ADA','sucrose']) {
+    const {sites,bonds}=name==='sucrose'?sucrose:atomicSites[name];
     small[name]={sites:sites.map(([el,x,y])=>({el,x:x/1000,y:y/1000})),bonds};
   }
   function molecule(c,name,x,y,res) {
@@ -123,6 +127,10 @@ function cellFluid(kind) {
     }
   }
   if(kind==='stroma') add('rubisco','Rubisco',5.7,11,'#8bd497','#165951');
+  if(kind==='phloem') {
+    particles.push({x:8,y:8,r:.68,topic:'sucrose',title:'Sucrose',color:'#ffbb55',dark:'#924b26',symbol:'sucrose'});
+    add('sucrose','Sucrose',.68,16,'#ffbb55','#924b26','sucrose');
+  }
   if(kind==='vacuole') add('glucose','Glucose',.43,7,'#ffb438','#964627','GLC');
   if(kind==='matrix' || kind==='stroma') add('atp','ATP',.88,kind==='matrix'?3:13,'#ec9338','#92372d','ATP');
   if(kind==='vacuole' || kind==='matrix') {
@@ -138,7 +146,7 @@ function cellFluid(kind) {
         layers:[...host.layers.slice(-1),{name:host.title,color:p.dark}]};
       if(p.topic==='potassium' || p.topic==='chloride') hit.offsetAtom=atomOffset(p.x-x,p.y-y,p.r);
       if(p.r>=1) return materials.inspect('rubisco',point,level,hit);
-      return level===5 && (p.symbol==='GLC'||p.symbol==='ATP') ?
+      return level===5 && (p.symbol==='GLC'||p.symbol==='ATP'||p.symbol==='sucrose') ?
         chemistry.pick(p.symbol,x-p.x,y-p.y,hit) : hit;
     }
     return water.inspect(point,level,host);
@@ -158,10 +166,16 @@ function cellFluid(kind) {
       });
       return;
     }
-    const molecular=p.symbol==='GLC' || p.symbol==='ATP';
+    const molecular=p.symbol==='GLC' || p.symbol==='ATP' || p.symbol==='sucrose';
     const detail=molecular?refinement(res,12,48):0;
     c.save();
-    c.globalAlpha=1-.39*detail;
+    if(p.symbol==='sucrose' && detail) {
+      // The molecular picker reserves this whole disk for the sugar.
+      // Cover the underlying water completely once the atoms resolve.
+      c.globalAlpha=detail;c.fillStyle='#135469';
+      c.beginPath();c.arc(x,y,p.r,0,2*Math.PI);c.fill();
+    }
+    c.globalAlpha=1-(p.symbol==='sucrose'?1:.39)*detail;
     sphere(c,x,y,p.r,p.color,p.dark,molecular?null:p.symbol,res);
     if(detail) {
       c.globalAlpha=detail;

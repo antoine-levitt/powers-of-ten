@@ -2,7 +2,15 @@
 
 [Catalogue at 8252a39](https://github.com/antoine-levitt/powers-of-ten/tree/8252a39c4db2c02cf4f2f48d04620d6517419245) · [Live tree](https://antoine-levitt.github.io/powers-of-ten/#map) · [Scope and review protocol](scientific-review.md)
 
-This index covers the 244 searchable topics on 28 December 2026. **189 topics cite at least one source** in the field guide. They share **119 distinct URLs**. Each source appears once below, followed by every topic that cites it. Topic links open the live atlas, which may change after this snapshot.
+[Current field guide sources by topic](guide-sources.csv) · 29 December 2026
+
+Of the 432 topics in the atlas, 399 have at least one source in the guide. The CSV lists 195 distinct URLs and keeps a blank row for each topic without its own citation. A source may document a single structure or observation. The presence of a link does not mean every claim has been checked.
+
+The [midrib section](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-vascularBundle) shows xylem above phloem as in [UC Davis, Chapter 6](https://labs.plb.ucdavis.edu/courses/bis/1c/text/Chapter6nf.pdf#page=9). We project [PubChem sucrose, CID 5988](https://pubchem.ncbi.nlm.nih.gov/compound/5988) from its [3D conformer](https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5988/SDF?record_type=3d). The coordinates in [chemistry.js](../src/molecular/chemistry.js) are in pm after rotation. All 12 carbon and 11 oxygen atoms are included. The 22 hydrogens are omitted.
+
+## Earlier catalogue
+
+The original index covers the 244 searchable topics on 28 December 2026. **189 topics cite at least one source** in the field guide. They share **119 distinct URLs**. Each source appears once below, followed by every topic that cites it. Topic links open the live atlas, which may change after this snapshot.
 
 I checked selected facts or specimen identities for 54 of the 119 references, sometimes via an abstract or an alternate record. The last column gives the scope of each check. “Guide link” means I carried over a reference without checking its scientific content in this pass. A check can cover one parameter in a much larger paper. No row certifies a whole illustration or every statement in an article.
 

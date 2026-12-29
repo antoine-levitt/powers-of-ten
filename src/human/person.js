@@ -32,7 +32,9 @@ const chestViews=[
   ['rightAtrium','Right atrium',onPicnic(-49,-485),.058,'heart chamber body'],
   ['rightVentricle','Right ventricle',onPicnic(-23,-447),.064,'heart chamber lungs'],
   ['leftAtrium','Left atrium',onPicnic(15,-481),.055,'heart chamber lungs'],
-  ['leftVentricle','Left ventricle',onPicnic(25,-437),.066,'heart chamber body'],
+  // Both offsets from coronaryPoint are multiples of the 80 µm
+  // red-cell repeat and the 60.8 nm haemoglobin repeat. Centre on iron.
+  ['leftVentricle','Left ventricle',onPicnic(25.32,-436.84),.066,'heart chamber body'],
   ['aorta','Aorta',onPicnic(9,-539),.078,'heart artery body'],
   ['venaCava','Vena cava',onPicnic(-51,-525),.083,'venae cavae heart vein body'],
   ['pulmonaryArtery','Pulmonary artery',onPicnic(-67,-513),.089,'lung blood vessel heart'],

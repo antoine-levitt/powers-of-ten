@@ -13,10 +13,10 @@ const fieldGuide=(()=>{
     'Melanin gives skin much of its colour and absorbs ultraviolet radiation. Over many generations, populations living under intense ultraviolet light, often near the equator, generally evolved darker skin. People move, and skin tones vary widely within a city.',
     'The people on each blanket form an invented household. Adults and children share one anatomical diagram, scaled to fit. Their cells and molecules keep the same scale. The figures do not represent local populations.',
     ['Human skin color variation · Smithsonian','https://humanorigins.si.edu/evidence/genetics/human-skin-color-variation']);
+  const weaving=['Basic woven fabrics · CottonWorks','https://cottonworks.com/learning-hub/weaving/basic-woven-fabric-designs/'];
   add('blanket','A blanket separates the body from damp grass and slows heat loss to the ground.',
     'Air trapped between fibres conducts heat slowly. Compressing a blanket squeezes out some of this air and reduces the insulation.',
-    'The blanket is flat. At close range we show a plain weave, with a larger spacing between threads than in the shirt.');
-  const weaving=['Basic woven fabrics · CottonWorks','https://cottonworks.com/learning-hub/weaving/basic-woven-fabric-designs/'];
+    'The blanket is flat. At close range we show a plain weave, with a larger spacing between threads than in the shirt.',weaving);
   add('fabric','Woven fabric consists of two sets of threads that cross each other. Each thread is a bundle of fibres.',
     'The loom holds one set of threads, the warp, under tension. The weft passes across the warp. In a plain weave, a weft thread passes alternately over and under successive warp threads.',
     'The blanket, shirt, canvas shoes and furnishings share a plain weave. We show the twist of the fibres, with regular spacing and no loose ends.',weaving);
@@ -32,19 +32,20 @@ const fieldGuide=(()=>{
     'A lawn can grow back after mowing because grass leaves grow from near their base. Cutting off the tips leaves much of the growing tissue in place.',
     'The veins follow each blade. At higher magnification we use the same example of green tissue for every blade in the lawn and meadow. The cells have a fixed orientation.',
     ['Grass leaves · Oregon State University','https://forages.oregonstate.edu/regrowth/grass-structures/function']);
+  const leafTissue=['Leaf structure · OpenStax','https://openstax.org/books/biology-2e/pages/30-4-leaves'];
   add('grassCell','Inside a grass blade, cells full of chloroplasts use light to make sugars. This green tissue is called the mesophyll.',
     'Veins carry water into the leaf and take sugars away. Carbon dioxide reaches the cells through small air spaces connected to pores in the surface.',
-    'The view passes through the surface to a single layer of green cells. It leaves out the air spaces and the specialised cells that surround each vein. The organelles use the same examples as the broad leaf.');
+    'The view passes through the surface to a single layer of green cells. It leaves out the air spaces and the specialised cells that surround each vein. The organelles use the same examples as the broad leaf.',leafTissue);
   add('hair','A hair is a flexible shaft made mostly of keratin, a protein also found in nails.',
     'Flat, overlapping cells form the outer layer of a hair, called the cuticle. They protect the thicker inner cortex, where pigment gives the hair its colour.',
     'These hairs are roughly 70 micrometres wide. We show a small group of strands running in the same direction. The edges of the cuticle cells are emphasised.',
     ['The structure of people’s hair','https://pmc.ncbi.nlm.nih.gov/articles/PMC4201279/']);
   add('handBack','The tendons on the back of the hand connect muscles in the forearm to the fingers.',
     'When those muscles contract, the tendons pull the fingers straight. Other tendons on the palm side bend the fingers.',
-    'This hand rests palm down. We show the surface of the skin and the nails. The tendons are under the skin.');
+    'This hand rests palm down. We show the surface of the skin and the nails. The tendons are under the skin.',['Extensor tendons of the hand','https://pubmed.ncbi.nlm.nih.gov/14707639/']);
   add('fingernail','The hard plate of a fingernail protects the fingertip and supports it when you pick up a small object.',
     'New cells form under the skin at the base of the nail. As they fill with keratin and harden, older cells move towards the tip. The pink colour comes from blood vessels in the tissue beneath the plate.',
-    'The light crescent at the base varies in size and can be hard to see on some fingers. We emphasise it here.');
+    'The light crescent at the base varies in size and can be hard to see on some fingers. We emphasise it here.',['Structure of the nail plate','https://pmc.ncbi.nlm.nih.gov/articles/PMC5383514/']);
   add('hand','The human thumb can turn to face the fingertips. This lets us hold small objects between two soft pads.',
     'Touch receptors in the skin respond to pressure and movement. When an object starts to slip, signals from the fingers help adjust the force of the grip.',
     'The open hand is shown palm upwards. Each fingertip uses a variation of the same ridge pattern.',ridges);
@@ -53,7 +54,7 @@ const fieldGuide=(()=>{
     'This drawn loop uses a ridge spacing of about 0.47 mm. Real patterns have many branches and endings. The sweat pores lie along the ridges.',ridges);
   add('skin','The surface of your skin is a layer of flattened cells. Together with the fats between them, they slow down water loss.',
     'Living cells form deeper in the epidermis. They change shape as they move outwards, eventually replacing the cells shed from the surface.',
-    'We follow the outer surface. The face and both hands share the same cell model. Only the fingertips show individual sweat pores.');
+    'We follow the outer surface. The face and both hands share the same cell model. Only the fingertips show individual sweat pores.',['Skin hydration and structure','https://pmc.ncbi.nlm.nih.gov/articles/PMC5691061/']);
   add('nailCell','The nail plate consists of many layers of flattened cells held tightly together.',
     'These cells have lost their nuclei. Tough protein fibres and strong connections between cells let the nail bend a little without splitting.',
     'We show one layer of cells and simplify their outlines. The molecular example uses skin keratins. The nail contains several kinds of keratin.',
@@ -111,7 +112,7 @@ const fieldGuide=(()=>{
   add('surface',
     'The underside of this leaf has a waxy surface interrupted by thousands of small pores.',
     'The wax slows the loss of water. The pores allow gases to move between the air and the spaces inside the leaf.',
-    'The model repeats one small patch of cells across most of the blade. The cells over the main vein are longer.');
+    'The model repeats one small patch of cells across most of the blade. The cells over the main vein are longer.',leafTissue);
   add('stoma',
     'A stoma is a pore in the surface of a leaf. Two guard cells regulate its opening.',
     'Opening the pore lets carbon dioxide enter the leaf for photosynthesis. It also lets water vapour escape. The guard cells adjust the opening as light and water availability change.',
@@ -155,20 +156,44 @@ const fieldGuide=(()=>{
   add('blade',
     'The blade is the broad part of a leaf. Its large surface lets it absorb sunlight and exchange gases with the air.',
     'Most photosynthesis in a broad leaf takes place in a tissue called the mesophyll. Carbon dioxide enters through pores and diffuses through air spaces to these cells. Their chloroplasts use light energy to make sugars from carbon dioxide and water.',
-    'This leaf is about 6 cm long, with its underside facing up. The close-up follows the epidermis and its guard cells. The grass blade gives a separate example of mesophyll.',
+    'This leaf is about 6 cm long, with its underside facing up. Two circular windows near the midrib reveal a vein and the spongy mesophyll. Elsewhere we follow the lower epidermis.',
     ['Leaf structure · OpenStax','https://openstax.org/books/biology-2e/pages/30-4-leaves']);
+  const veins=['Anatomy of a leaf · UC Davis','https://labs.plb.ucdavis.edu/courses/bis/1c/text/Chapter6nf.pdf#page=9'];
+  const transport=['Phloem · University of Florida','https://propg.ifas.ufl.edu/01-biology/02-cell-types/08-celltypes-phloem.html'];
+  add('vascularBundle','A vein contains two sets of tubes. The blue openings carry water and the gold ones carry sugary sap.',
+    'We have cut across the midrib. Xylem lies towards the upper face of the leaf and phloem towards the lower face. A sheath of cells surrounds the bundle.',
+    'We turned this section so the upper face is towards the top of the screen. The numbers and sizes of tubes are illustrative.',veins);
+  add('xylem','Water rises from the roots through hollow vessels. Each blue circle is a cut across one of them.',
+    'As water evaporates from cell walls inside the leaf, it pulls on the water in the vessels. Their thick walls contain cellulose and lignin and resist collapse.',
+    'Follow a blue opening to water or the brown rim to a sample of the wall. We omit dissolved minerals.',veins);
+  add('phloem','A sieve tube carries sugars from a leaf to places where the plant uses or stores them.',
+    'Living cells join end to end to make the tube. Sap passes through pores in the plates between them. The cells lose their nuclei as they mature.',
+    'We cut across the tubes between the plates. Zoom into the gold sap for sucrose in water. The smaller green cells alongside have nuclei. Fine speckles in the sap help you follow a point as you zoom.',transport,veins);
+  add('companionCell','A companion cell helps a sieve tube stay alive. Look for its blue nucleus beside a gold tube.',
+    'In a mature leaf, companion cells can help load sugar into the phloem. Tiny channels connect each companion cell to its neighbour.',
+    'We reuse the leaf cell model for the nucleus and cytoplasm and leave out the connecting channels.',transport);
+  add('sucrose','Table sugar is sucrose. Many plants transport it dissolved in the water of the phloem.',
+    'One glucose unit and one fructose unit join to form sucrose. You can see a ring of six atoms and a ring of five.',
+    'We project one possible shape onto the page. We omit hydrogen in the sugar and include it in the surrounding water. The spacing is illustrative.',
+    ['Sucrose · PubChem CID 5988','https://pubchem.ncbi.nlm.nih.gov/compound/5988'],transport);
+  add('mesophyll','The green cells just inside the leaf contain chloroplasts. The dark spaces between the cells contain air.',
+    'Carbon dioxide diffuses from the stomata through these spaces. It dissolves in the moisture on the cell walls and enters the cells. Inside the chloroplasts it supplies carbon for sugars.',
+    'Here we have peeled back the lower epidermis. We show a single layer of rounded cells and omit the palisade tissue further inside.',leafTissue);
+  add('leafAir','These air spaces connect the pores of the leaf to the moist surfaces of its cells.',
+    'Carbon dioxide diffuses in and water vapour diffuses out. A gas molecule can cross many of the gaps you see here.',
+    'We use the same gas sample as in the stomatal pore. The mixture inside a real leaf varies with light and humidity. The bookmark follows the carbon in carbon dioxide.',leafTissue);
   add('midrib',
     'The midrib is the main vein of a leaf. It supports the blade and connects the smaller veins to the stalk.',
     'A vein contains two transport systems. The xylem supplies water and minerals from the roots. The phloem carries sugars from mature leaves to parts of the plant that use or store them.',
-    'The position of the midrib is approximate. The model includes the surface above it and omits the vessels inside.');
+    'Zoom into the circular section for the vessels. The surrounding surface shows the elongated cells over the midrib.',veins);
   add('petiole',
     'The petiole is the stalk connecting the leaf blade to the stem. Water and sugars pass through it.',
     'The length and angle of the stalk help determine how much light reaches each leaf. In some species, growth on one side of the stalk changes the angle of the blade in response to shade.',
-    'Elongated cells cover the surface of the stalk. The model omits the tissues inside it.');
+    'Elongated cells cover the surface of the stalk. The model omits the tissues inside it.',leafTissue);
   add('vein',
     'Leaf veins distribute water across the blade and carry sugars away from cells that produce them.',
     'As water evaporates inside a leaf, it draws more water from nearby veins. This pull can extend through a continuous column of water all the way down the stem to the roots.',
-    'The branching pattern is simplified and the finest veins are omitted. The microscopic model covers the epidermis above them.');
+    'The branching pattern is simplified and the finest veins are omitted. The microscopic model covers the epidermis above them.',veins);
   add('lower',
     'The lower epidermis is the outer layer of cells on the underside of a leaf. Pores in this layer regulate gas exchange.',
     'A waxy coating called the cuticle slows evaporation through the surface. Most water lost by a typical land plant escapes as vapour through open pores.',
@@ -176,7 +201,7 @@ const fieldGuide=(()=>{
   add('elongated',
     'Long, narrow cells cover the stalk and the main vein of the leaf. Like other epidermal cells they form a protective outer layer.',
     'These cells develop as the stalk and vein lengthen. The water and sugars that pass through the leaf travel in separate tissues beneath the epidermis.',
-    'The model uses parallel rows of cells about 66 µm long. Their shape, size and distribution are illustrative.');
+    'The model uses parallel rows of cells about 66 µm long. Their shape, size and distribution are illustrative.',['Epidermal cells along veins · Duke','https://sites.duke.edu/pryerlab/files/2019/07/Kao_2009_manuscript.pdf#page=60']);
   add('cuticle',
     'The cuticle is a thin coating of waxes and a material called cutin. It slows the loss of water through the leaf surface.',
     'Epidermal cells make the cuticle. Some waxes are embedded in it and others collect on its surface. Their arrangement affects how readily water spreads into a film or forms droplets.',
@@ -184,7 +209,7 @@ const fieldGuide=(()=>{
   add('pavement',
     'Pavement cells form most of the protective surface of a leaf. In many species, neighbouring cells have interlocking edges.',
     'As the leaf grows, some parts of a cell wall expand faster than others. An outward curve on one cell develops alongside an inward curve on its neighbour.',
-    'Adjacent cells share a boundary curve. The shapes are generated mathematically and repeat across the surface.');
+    'Adjacent cells share a boundary curve. The shapes are generated mathematically and repeat across the surface.',['Cell biology of the leaf epidermis','https://pmc.ncbi.nlm.nih.gov/articles/PMC8774078/']);
   add('guard',
     'Two guard cells control the opening of a pore in the leaf surface. Changes in water pressure inside the cells alter their shape.',
     'When guard cells accumulate dissolved salts, water enters by osmosis. The pressure rises and the cells curve apart. During drought, a chemical signal can reverse this process and limit water loss.',
@@ -242,11 +267,11 @@ const fieldGuide=(()=>{
   add('membrane',
     'The plasma membrane separates the contents of the cell from its surroundings and controls which substances cross the boundary.',
     'The membrane consists mainly of two layers of fat-like molecules called lipids. Charged particles cross this barrier through proteins. Some of these proteins use energy to maintain different concentrations on either side.',
-    'The membrane is a continuous layer of uniform thickness. The model uses one schematic type of phosphate head group for the lipids and omits transport proteins.');
+    'The membrane is a continuous layer of uniform thickness. The model uses one schematic type of phosphate head group for the lipids and omits transport proteins.',['Membrane structure · OpenStax','https://openstax.org/books/biology-2e/pages/5-1-components-and-structure']);
   add('tonoplast',
     'The membrane enclosing the vacuole is called the tonoplast. Proteins in the membrane control which substances enter and leave the vacuole.',
     'Pumps move hydrogen ions into the vacuole. As these ions move back out, other proteins can use the energy released to move sugars and salts in the opposite direction.',
-    'The model represents the membrane as a 6 nm layer along the edge of the vacuole. It omits the transport proteins and the movement of ions.');
+    'The model represents the membrane as a 6 nm layer along the edge of the vacuole. It omits the transport proteins and the movement of ions.',['Transport of sugars across membranes','https://pmc.ncbi.nlm.nih.gov/articles/PMC3698459/']);
   add('vacuole',
     'The vacuole is a fluid-filled compartment that can occupy most of a mature plant cell. It stores dissolved substances and helps maintain pressure inside the cell.',
     'As the vacuole takes up water, the cell contents press against the wall. This pressure gives soft plant tissues much of their stiffness. When water loss exceeds uptake, the pressure falls and leaves wilt.',
@@ -313,7 +338,7 @@ const fieldGuide=(()=>{
   add('nucleoplasm',
     'The nucleoplasm is the fluid inside the nucleus. It surrounds the DNA and the proteins associated with it.',
     'Before a cell divides, it copies its DNA. The nucleus needs a supply of nucleotides, the molecular units that make up DNA. These can enter from the cytoplasm through pores in the nuclear envelope.',
-    'The molecular view includes water. It omits dissolved salts, free nucleotides and most proteins.');
+    'The molecular view includes water. It omits dissolved salts, free nucleotides and most proteins.',eukaryotes);
   add('chromatin',
     'Chromatin consists of DNA and the proteins that organise it within the nucleus. Before replication each chromosome has one double-stranded DNA molecule. After replication it has two copies, one in each sister chromatid.',
     'How tightly a region of DNA is packed affects which proteins can reach it. Cells can change the packing around a gene, making it easier or harder to copy its instructions into RNA.',
@@ -330,7 +355,7 @@ const fieldGuide=(()=>{
   add('linker',
     'Linker DNA connects neighbouring nucleosomes. It is part of the same continuous DNA molecule as the stretches wrapped around histones.',
     'The length of these exposed stretches varies. Proteins can bind to them and influence the angle between neighbouring nucleosomes, changing how tightly a region of DNA folds.',
-    'The connecting double helices are generated between copies of the measured nucleosome. Their lengths and paths are illustrative.');
+    'The connecting double helices are generated between copies of the measured nucleosome. Their lengths and paths are illustrative.',['Geometry of linker DNA','https://pmc.ncbi.nlm.nih.gov/articles/PMC3000514/']);
   add('dna',
     'Each strand of DNA has a backbone of alternating sugar and phosphate groups. A chemical base attaches to each sugar.',
     'The order of the four bases along a strand carries genetic information. The two strands run in opposite directions and twist around each other to form a double helix.',
@@ -357,7 +382,7 @@ const fieldGuide=(()=>{
   add('mitoEnvelope',
     'Two membranes surround a mitochondrion. The outer membrane lets many small molecules through. The inner membrane is much more selective.',
     'The inner membrane limits the passage of hydrogen ions. This allows the mitochondrion to maintain a difference in ion concentration across the membrane and use it to produce ATP.',
-    'The outer boundary combines both membranes and the space between them. The folds of the inner membrane are modelled separately.');
+    'The outer boundary combines both membranes and the space between them. The folds of the inner membrane are modelled separately.',eukaryotes);
   add('matrix',
     'The matrix is the fluid inside the inner membrane of a mitochondrion. It contains enzymes that break down products of sugar metabolism.',
     'Enzymes in the matrix convert pyruvate into acetyl-CoA, which delivers two carbon atoms to the citric acid cycle. The cycle releases carbon dioxide and transfers electrons to carriers that supply the inner membrane.',
@@ -370,7 +395,7 @@ const fieldGuide=(()=>{
   add('plastidEnvelope',
     'Two membranes form the envelope of a chloroplast. They regulate the exchange of substances with the surrounding cell.',
     'Some of the carbon captured during photosynthesis leaves the chloroplast as small, three-carbon sugar phosphates. The cell uses them to make sucrose, a sugar that can travel through the veins to other parts of the plant.',
-    'One boundary represents the two membranes and the space between them. The proteins that transport molecules are omitted.');
+    'One boundary represents the two membranes and the space between them. The proteins that transport molecules are omitted.',eukaryotes,['Carbon transport in plants','https://pmc.ncbi.nlm.nih.gov/articles/PMC3698459/']);
   add('granum',
     'A granum is a stack of flattened membrane sacs called thylakoids. Their membranes contain chlorophyll and proteins that capture light energy.',
     'Different stages of photosynthesis take place in different parts of the membrane network. The protein complex that splits water is concentrated in the stacks. Much of the machinery that makes ATP lies in the unstacked regions.',
@@ -459,26 +484,34 @@ const fieldGuide=(()=>{
     'In the nucleolus the cell copies specific genes into a long RNA molecule. Enzymes cut it into several of the RNA components of a ribosome. These pieces fold and combine with proteins and other RNA.',
     'The folded chains represent regions of ribosomal RNA. The atomic sample comes from a mature plant ribosome. The model omits the processing steps and the full sequence.',ribosome,eukaryotes);
   const projection='The atomic positions are projected onto a plane. Hydrogen atoms are omitted. Membrane lipids are schematic. Actin, Rubisco and ribosomal RNA use repeating samples, as do the proteins around nuclear pores.';
+  add('atomCa','A calcium ion in the mineral carries two positive charges. Its nucleus contains 20 protons.',
+    'A neutral calcium atom has 20 electrons. A calcium ion in apatite has lost two. The phosphate and hydroxide ions in the crystal balance the positive charges.',
+    'We use calcium-40 and show the 18 remaining electrons grouped into shells.',
+    ['Calcium · RSC','https://periodic-table.rsc.org/element/20/calcium'],['Chemistry of enamel mineral','https://pmc.ncbi.nlm.nih.gov/articles/PMC13298224/']);
+  add('atomI','One of four iodine atoms in thyroxine. Its nucleus contains 53 protons.',
+    'The thyroid takes up iodide from the blood. It uses the iodine to make hormones. Removing one iodine from thyroxine can produce a hormone called T3.',
+    'The shell diagram shows an isolated iodine-127 atom and leaves out its bond to carbon.',
+    ['Iodine · RSC','https://periodic-table.rsc.org/element/53/iodine'],['Thyroxine · RCSB','https://www.rcsb.org/ligand/T44'],['Thyroid physiology','https://www.ncbi.nlm.nih.gov/books/NBK519566/']);
   add('atomC',
     'Carbon can form four chemical bonds. This allows carbon atoms to form chains, rings and branches in biological molecules.',
     'Sugars, fats, proteins and DNA all contain carbon. Their different properties depend in part on the groups of atoms attached to the carbon framework.',
-    projection);
+    projection,nucleosomeData);
   add('atomN',
     'Nitrogen is part of every amino acid and of each of the bases in DNA and RNA.',
     'A plant absorbs nitrogen compounds through its roots. To use nitrogen from nitrate, it first converts the nitrate to ammonium and then incorporates the nitrogen into amino acids.',
-    projection);
+    projection,nucleosomeData);
   add('atomO',
     'Oxygen attracts electrons strongly in a chemical bond. This often gives part of a molecule a slight negative charge.',
     'The oxygen in one molecule can attract a hydrogen bound to oxygen or nitrogen in another. These hydrogen bonds help determine the shapes of proteins and the pairing of DNA strands.',
-    projection);
+    projection,nucleosomeData);
   add('atomP',
     'Phosphorus is the central atom of a phosphate group, surrounded by four oxygen atoms. Phosphate groups are part of DNA, RNA and ATP.',
     'In DNA and RNA, phosphate groups connect successive sugars. Their negative charges help explain why DNA binds to positively charged regions of histones.',
-    projection);
+    projection,nucleosomeData);
   add('atomS',
     'Sulfur is present in two common amino acids, cysteine and methionine. Their sulfur atoms are part of the side chains that extend from a protein’s backbone.',
     'Under suitable conditions, two cysteines can form a bond between their sulfur atoms. These bonds can stabilise the folded shape of a protein.',
-    projection);
+    projection,nucleosomeData);
 
   // Water and air
   const waterData=['Water molecule geometry · NIST','https://cccbdb.nist.gov/exp2x.asp?casno=7732185'];
@@ -533,6 +566,7 @@ const fieldGuide=(()=>{
 // Keep the search topic for the element, but describe the selected site.
 function fieldArticle(hit) {
   if(hit.article) return hit.article;
+  if(hit.topic==='atomCa' || hit.topic==='atomI') return fieldGuide.get(hit.topic);
   if(anatomySections.topics.has(hit.hostTopic))
     return {...fieldGuide.get(hit.hostTopic),short:hit.title.split(' · ')[0]+' in the '+hit.host.toLowerCase()+' sample.'};
   const entry=fieldGuide.get(hit.topic);

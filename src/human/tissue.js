@@ -43,7 +43,7 @@ function tissueSamples(matter,muscle,blood,marrow) {
   use('crypt','colon colonLining');
   use('follicles','thyroid thyroidFollicles colloid');
   use('CLR','gallbladder bile');
-  use('blood','spleen splenicPulp');
+  use('redPulp','spleen splenicPulp');
   use('water','whitePulp splenicCell');
   use('muscle','biceps shinMuscle quadriceps diaphragm oesophagus fascicle');
   use('smooth','armArtery arteryWall ureter ureterWall');
@@ -80,10 +80,10 @@ function tissueSamples(matter,muscle,blood,marrow) {
     URE:['Urea in water','Water carries dissolved urea out of the body in urine.'],
     GLU:['Glutamate in water','A nerve ending can release glutamate into the gap between cells.']
   };
-  const names={follicles:'Thyroid follicles',cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
+  const names={redPulp:'Red pulp',dentine:'Dentine tubules',follicles:'Thyroid follicles',cortex:'Nervous tissue',hepatic:'Liver cells',acini:'Pancreatic acini',
     gut:'Intestinal lining',gastric:'Gastric glands',crypt:'Colonic crypts',nerve:'Nerve fibres',duct:'Ducts',smooth:'Smooth muscle',bone:'Mineralised fibres',
     fibres:'Collagen fibres',cells:'Tissue cells',muscle:'Skeletal muscle'};
-  const refs={follicles:'thyroidFollicles',T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',gas:'alveolus',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
+  const refs={redPulp:'redPulp',dentine:'dentine',follicles:'thyroidFollicles',T44:'thyroxine',CLR:'cholesterol',protonPump:'gastricPump',bacterialRna:'gutRibosome',myosin:'myosin',GLC:'glycogen',insulin:'insulinGranule',retinal:'rhodopsin',aquaporin:'aquaporin2',gas:'alveolus',collagen:'collagenFibril',actin:'smoothActin',tubulin:'microtubule',apatite:'apatite',
     lipid:'cellBilayer',dna:'lymphChromatin',URE:'urea',GLU:'synapse',water:'water'};
   const generic='The positions of the cells and molecules are illustrative. Fine speckles help you follow a point as you zoom. The atomic view repeats a small sample.';
   function sample(host,key) {
@@ -160,19 +160,32 @@ function tissueSamples(matter,muscle,blood,marrow) {
       }
     }
   }
+  // Local origins keep the red cell or water oxygen centred in each
+  // channel, even when the channel lies far from the named specimen.
+  function atCentre(x,y,key) {
+    const o=key==='tubuleFluid'?water.molecules[0]:{x:0,y:0};
+    return {x:o.x*1e-9-x*1e-6,y:o.y*1e-9-y*1e-6};
+  }
   function inspect(host,q,px,context,radius,span,k=kind(host,radius)) {
     if(k==='marrow') return marrow.inspect(marrow.locate(q,span*1e6,context),px,context);
     if(k==='blood') return context ? blood.context(q,span,host) : blood.inspect(q,px,host);
     if(k==='gas' && !context && px<gas.pickPixel) return gas.inspect(q,4,'Air space','alveolus');
     if(k==='muscle') return span>40e-6 ? sample(host,k) : muscle.skeletal(q,span,px,context);
-    let key;
+    let key,local;
     shapes(k,q.x*1e6,q.y*1e6,0,0,(name,col,x,y,a,b,rect,t)=>{
       if(t) {
         const cs=Math.cos(t),sn=Math.sin(t);
         [x,y]=[x*cs+y*sn,y*cs-x*sn];
       }
-      if(x===undefined || (rect ? Math.abs(x)<=a && Math.abs(y)<=b : (x/a)**2+(y/b)**2<=1)) key=name;
+      if(x===undefined || (rect ? Math.abs(x)<=a && Math.abs(y)<=b : (x/a)**2+(y/b)**2<=1)) {
+        key=name;
+        if(name==='blood' || name==='tubuleFluid') local=atCentre(x,y,name);
+      }
     });
+    if(key==='blood') return context ? blood.context(local,span,host) : blood.inspect(local,px,host);
+    if(key==='tubuleFluid') {key='water';q=local;}
+    if(key==='bone' && px<2e-9) return inspect(host,q,px,context,radius,span,'bone');
+    if(key==='bone') key='collagen';
     const scene=sample(host,context && px>1e-8 ? k : key);
     if(context || px>9e-12 || key==='gas') return scene;
     if(key==='water') return water.inspect(q,px<water.pickPixel?5:4,scene);
@@ -218,10 +231,23 @@ function tissueSamples(matter,muscle,blood,marrow) {
         g.fillStyle=base && descriptions[k] ? (colours[key]??'#c48066') : col;
         if(base) g.fillRect(-hw,-hh,2*hw,2*hh);
         else g.fill();
+        if(key==='blood') {
+          if(z>=.5) {
+            g.save();g.clip();blood.paint(g,atCentre(u,v,key),dpr*1e-6/z,dpr);g.restore();
+          }
+          return;
+        }
+        if(key==='bone') {
+          if(px<2e-9) paint(g,host,q,px,dpr,alpha,radius,'bone');
+          return;
+        }
         if(!atomic || key==='gas') return;
         g.save();
         if(!base) g.clip();
-        if(key==='water') drawWater(g,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
+        if(key==='water' || key==='tubuleFluid') {
+          const p=key==='water'?q:atCentre(u,v,key);
+          drawWater(g,{pixel:px,min:{x:p.x-w*px/(2*dpr),y:p.y-h*px/(2*dpr)}},dpr);
+        }
         else matter.paint(g,key,q,px,dpr);
         g.restore();
       });

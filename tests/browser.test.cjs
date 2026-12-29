@@ -1849,8 +1849,7 @@ test('table grain resolves into the picked wood cells on either side of the old 
   const results=await page.evaluate(()=>{
     const {scene,draw}=liveAtlas,c=new Camera(scene);c.resize(390,720);
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
-    const origin={x:-149764.54867244232,y:172284.86441530043};
-    const site=scene.globe.models.block.frame(.00016,origin);
+    const site=scene.globe.models.block.frame(.00016);
     const target={x:-1.0674051667653166,y:.24324122566088016,site};
     const results=[];
     for(const dpr of [1,2]) for(const scale of [1.1,.51,.49,.3]) {
@@ -1864,6 +1863,8 @@ test('table grain resolves into the picked wood cells on either side of the old 
         const hit=scene.inspect(p,scene.stage(c.pixel,p));
         tones[hit.topic]?.push(data[4*dpr*(y*canvas.width+x)+1]);
       }
+      if(!tones.woodWall.length || !tones.tracheid.length)
+        throw Error('Missing wood cells at '+[dpr,scale,tones.woodWall.length,tones.tracheid.length]);
       const mean=a=>a.reduce((s,n)=>s+n,0)/a.length;
       results.push({dpr,scale,contrast:mean(tones.tracheid)-mean(tones.woodWall)});
     }
@@ -3838,6 +3839,12 @@ test('anatomy plan links marked Atoms reach an atom by centred zoom',
       const symbol=atomSymbol(scene.inspect(c.centre,scene.stage(c.pixel,c.centre)));
       approach(1e-13);
       if(!symbol || symbol!==c.centre.site.atom?.symbol) throw Error('Lost atom from '+key);
+      const f=c.centre.site.focus;
+      if(Math.abs(f.x-c.centre.x)>c.pixel*c.w/2 || Math.abs(f.y-c.centre.y)>c.pixel*c.h/2)
+        throw Error('Nucleus outside view from '+key);
+      if(['leftVentricle','redPulp','thyroidCapillary'].includes(key) && symbol!=='Fe')
+        throw Error('Missed haem iron in '+key);
+      if(key==='dentine' && symbol!=='O') throw Error('Missed water in dentine');
     }
   },routes);
 });
@@ -3953,6 +3960,19 @@ test('off-centre tissue in every section and anatomy route resolves nearby atoms
       if(hit.topic!==expected) throw Error('Wrong follicle material '+[x,dx,expected,hit.topic]);
       if(x) check('thyroid/'+dx,{...q,site},240e-6);
     }
+    // An opening, its rim, and the surrounding tissue are different
+    // targets. Offsets are in µm from each named channel centre.
+    for(const [name,x,y,expected] of [
+      ['dentine',0,0,'water'],['dentine',1,0,'apatite'],
+      ['redPulp',0,0,'haem'],['redPulp',25,0,'lymphChromatin'],
+      ['thyroidCapillary',0,0,'haem'],['thyroidCapillary',6.6,0,'lymphChromatin'],
+      ['thyroidCapillary',11,0,'collagenFibril']
+    ]) {
+      const t=anatomySections.topics.get(name);
+      const p=onPicnic(t.x+x/1000,t.y+y/1000);
+      const hit=block.inspect({...p,site:block.frame(4e-9,site)},12e-12);
+      if(hit.topic!==expected) throw Error('Wrong channel material '+[name,x,y,expected,hit.topic]);
+    }
     // Points in the original drawing units. Check both sides of
     // boundaries independently of the molecular density test.
     for(const [name,x,y,expected] of [
@@ -4041,6 +4061,64 @@ test('off-centre renal loops, filtrate and neighbouring bone canals keep their m
     for(const i of [-2,1,3]) {
       const h=terrain.hash(i,0);
       check(at(125+.001*(250*i+(h&31)-16),149+.001*(((h>>5)&31)-16)),'blood');
+    }
+  });
+});
+
+test('midrib transport and mesophyll sections keep the same material through nuclear zoom',
+  {skip:!chromium && 'requires playwright-core',timeout:18000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(atlasURL+'#leaf/locate-vascularBundle');
+  await page.waitForFunction(()=>liveAtlas.draw);
+  await page.evaluate(()=>{
+    const {scene,draw}=liveAtlas,c=new Camera(scene),canvas=document.createElement('canvas');
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const topic=()=>scene.inspect(c.centre,scene.stage(c.pixel,c.centre));
+    const at=(target,px)=>c.place(target,c.middle,Math.log10(c.base/px));
+    const get=key=>atlasIndex.find(e=>e.topic===key).view(scene,c);
+    for(const [w,h,dpr] of [[390,720,2],[960,720,1]]) {
+      c.resize(w,h);canvas.width=w*dpr;canvas.height=h*dpr;
+      for(const [key,atom] of [['midrib','O'],['vascularBundle','O'],['xylem','O'],['phloem','O'],
+        ['sucrose','O'],['companionCell','O'],['mesophyll','Mg'],['leafAir','C']]) {
+        const {target,pixel}=get(key);
+        at(target,pixel);
+        for(let px=pixel;px>2.6e-12;px/=5) c.move(c.centre,c.middle,Math.log10(c.base/px));
+        c.move(c.centre,c.middle,Math.log10(c.base/2.6e-12));
+        const hit=topic();
+        if(atomSymbol(hit)!==atom || !hit.offsetAtom || Math.hypot(hit.offsetAtom.x,hit.offsetAtom.y)>1e-14)
+          throw Error('Missed '+[key,atom,hit.topic]);
+        if(key==='leafAir' && hit.topic!=='gasCO2') throw Error('Lost carbon dioxide');
+        if(key==='phloem' && hit.hostTopic!=='sucrose') throw Error('Lost sucrose');
+        draw.drawTo(g,c.viewport,dpr);
+        c.move(c.centre,c.middle,Math.log10(c.base*Math.min(w,h)/1e-13));
+        if(c.centre.site.atom?.symbol!==atom) throw Error('Wrong nucleus in '+key);
+        c.move(c.centre,c.middle,Math.log10(c.base/pixel));
+        const back=get(key);
+        if(Math.hypot(c.centre.x-back.target.x,c.centre.y-back.target.y)>1e-12)
+          throw Error('Moved on return from '+key);
+      }
+      const {target}=get('xylem');
+      for(const [x,y,expected] of [[0,0,'xylem'],[24,0,'woodWall'],[0,52,'phloem'],
+        [14.8,48,'companionCell'],[14.8,53.6,'nucleus'],[0,132,'elongated']]) {
+        at({x:target.x+x*1e-6,y:target.y+y*1e-6},70e-9);
+        if(topic().topic!==expected) throw Error('Incorrect midrib section '+[x,y,topic().topic]);
+        draw.drawTo(g,c.viewport,dpr);
+        const [r,green,b]=g.getImageData(w*dpr/2,h*dpr/2,1,1).data;
+        if(expected==='xylem' && green<=r || expected==='phloem' && r<=b)
+          throw Error('Transport tissues have swapped colours');
+      }
+    }
+    const {models,tree:site}=scene.globe;
+    const o=models.tree.pick({x:0,y:0}).o;
+    for(const key of ['mesophyll','phloem']) {
+      const {target}=get(key);
+      const p={...o.pose.world(target.x,target.y),site};
+      if(models.tree.pick(p).o!==o) throw Error('Covered leaf section '+key);
+      at(p,2.6e-12);
+      if(atomSymbol(topic())!==(key==='mesophyll'?'Mg':'O')) throw Error('Lost rotated '+key);
+      draw.drawTo(g,c.viewport,1);
     }
   });
 });

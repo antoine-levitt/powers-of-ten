@@ -420,8 +420,16 @@ use the same outline and branching veins. The length is illustrative.
 The microscopic model represents a typical
 lower epidermis. A 624 × 528 µm field repeats across the blade.
 A separate field of elongated cells follows the midrib and petiole.
-A translucent sheen represents the cuticle. The view stays on the underside as you zoom,
-so the tubes inside the veins remain hidden.
+A translucent sheen represents the cuticle.
+
+Two windows open below the surface. The [midrib](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-midrib)
+opens into a cross section. Follow a [blue vessel](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-xylem)
+to water or a [gold sieve tube](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-phloem)
+to sucrose. The upper face of the leaf is towards the top of the section.
+The [spongy mesophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-mesophyll)
+next to it remains in plan view. Its centre leads to magnesium in chlorophyll.
+The [air between the cells](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-leafAir)
+leads to carbon in carbon dioxide.
 
 [Tolleter et al. (2024)](https://pmc.ncbi.nlm.nih.gov/articles/PMC10988163/)
 use five chloroplasts per guard cell, roughly 4 µm in diameter (§4.4.4).

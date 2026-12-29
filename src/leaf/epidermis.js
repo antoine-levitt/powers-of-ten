@@ -674,6 +674,12 @@ function leafArtwork(scene,invalidate) {
     return filteredImage(tile);
   }
   function drawBlade(ctx,viewport,dpr,clipped=true) {
+    const under=()=>surfaceLayer(ctx,viewport,dpr,clipped);
+    if(scene.sections && viewport.pixel<3.64e-6)
+      return scene.sections.paint(ctx,viewport,dpr,section,under);
+    under();
+  }
+  function surfaceLayer(ctx,viewport,dpr,clipped) {
     const {min,pixel}=viewport, {width:w,height:h}=ctx.canvas;
     const k=1e-6/pixel, scale=k*dpr;
     const x=(min.x-scene.centre.x)*1e6,y=(min.y-scene.centre.y)*1e6;

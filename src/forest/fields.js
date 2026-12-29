@@ -368,6 +368,7 @@ function forestFields(leaf) {
   api.threads=forestBiology(api);
   forestGeology(api);
   forestChemistry(api,leaf);
+  leafSectionFields(api);
   const composite=fieldComposite(fields,'clod','pores','siliceous');
   const accelerated=pixel=>composite.status==='ready' && pixel>=.3e-6 && pixel<=1.1e-6;
   function atomicSite(field,x,y) {

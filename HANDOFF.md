@@ -13,8 +13,10 @@ when adding a route. The build gives the links the current bundle version.
 
 ## Where we left off · 29 December 2026
 
-The main scale range is in place. The latest work covered city layouts,
-people, anatomy and zoom performance. See the [biology review](docs/anatomy-review.md) for the reasoning behind the branches.
+For v1 keep the present scope and concentrate on human and leaf biology.
+New terrestrial and space routes are for v2. The next review should explore
+the atlas by looking at the screen, choosing targets and zooming in and
+out like a visitor. Discuss that with Antoine before starting. See the [biology review](docs/anatomy-review.md) for the reasoning behind the branches.
 
 - [Garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person) → [anatomy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy) → [heart muscle](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-myocardium).
   Everyone on the blanket changes representation together. Follow the
@@ -34,7 +36,11 @@ people, anatomy and zoom performance. See the [biology review](docs/anatomy-revi
   fill the entire cavity. Zoom anywhere in an orange droplet for repeated
   triglycerides. Dark flattened nuclei lead to DNA and the rest of the cavity to water. Try [a droplet away from the centre](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000055,-1.9627886,-5.901/block,-5651614.548672442,858424.8644153004).
   Its centre of view leads to carbon.
-- All 69 routes in the anatomy index reach an atom down the centre.
+- All 72 routes in the anatomy index now keep a nucleus in view on a
+  straight zoom, including the left ventricle. The [red pulp](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-redPulp)
+  and [thyroid capillary](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroidCapillary)
+  lead to iron. [Dentine](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-dentine)
+  leads to oxygen in tubule fluid.
   Try the [thyroid](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-thyroid) for iodine,
   a [tooth](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-incisor) for calcium,
   [spleen](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-spleen) for DNA
@@ -50,7 +56,7 @@ people, anatomy and zoom performance. See the [biology review](docs/anatomy-revi
   continue across the gland. Try a [lining cell outside the original section](https://antoine-levitt.github.io/powers-of-ten/#view/1/0.000034,-2.10944,-6.678/block,-5651614.548672442,858424.8644153004).
   Its purple nucleus leads to DNA. Pan towards the golden centre for
   thyroxine or between follicles for collagen. The field repeats every
-  eight rows and columns and omits the capillaries.
+  eight rows and columns.
   Several organs still share the same illustrative cells. The atomic
   views repeat small projections. Water fills gaps between haemoglobin
   molecules and between filaments. Thick filaments use a myosin sample.
@@ -59,6 +65,9 @@ people, anatomy and zoom performance. See the [biology review](docs/anatomy-revi
   This checks coverage at sample points. Review the biology of each
   transition separately, especially when adding a new material mask.
 - [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) → [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast) → [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
+  [Midrib](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-vascularBundle) → xylem water or [phloem sugar](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-phloem).
+  [Spongy mesophyll](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-mesophyll) → chlorophyll or [carbon dioxide](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-leafAir).
+  The [sections](src/leaf/sections.js) use the forest field renderer.
   The leaf also supplies microscopic structures to other plants. Check
   a rotated example after changing it.
 - Large-scale geography uses real imagery and data. Local places,
@@ -113,7 +122,7 @@ need Chrome and [playwright-core](README.md#tests). Check the pass and
 skip counts. For a focused pass after bundling, try
 
 ```sh
-node --test --test-name-pattern='each search result|atlas tree|location links|front view|human sections|anatomy plan|off-centre|slow desktop zoom' tests/browser.test.cjs
+node --test --test-name-pattern='midrib transport|table grain|each search result|atlas tree|location links|front view|human sections|anatomy plan|off-centre|slow desktop zoom' tests/browser.test.cjs
 ```
 
 For visual work, capture [the same journey before and after](ENGINE.md#comparing-two-builds).

@@ -30,6 +30,7 @@ const atlasBranches=[
       blanket:'fabric',fabric:'cotton @outside',denim:'@cotton',cotton:'@cellulose',
       person:'anatomy hand handBack hair skin denim @fabric',
       anatomy:'brain eye ear incisor thyroid spleen gallbladder peripheralNerve dermis pancreas spinalCord clavicle humerus radiusBone ulna biceps hip chest oesophagus diaphragm armArtery armVein liver stomach kidney smallIntestine colon bladder quadriceps shinMuscle femur knee tibia fibula footBones',
+      apatite:'atomCa',atomCa:'@atom',thyroxine:'atomI',atomI:'@atom',
       kidney:'renalCortex renalPyramid renalPelvis',renalCortex:'glomerulus renalTubule',
       glomerulus:'bowmanCapsule @redCell',bowmanCapsule:'@renalTubule @water',renalTubule:'@water',renalPelvis:'ureter',ureter:'@bladder',
       femur:'compactBone marrow',compactBone:'osteon',osteon:'centralCanal',centralCanal:'@redCell',
@@ -80,9 +81,11 @@ const atlasBranches=[
   {
     title:'Leaf & plant cell',colour:'#116856',
     roots:'blade primaryWall cytoplasm vacuole',
-    limits:'The view follows the lower epidermis. It leaves out the inner leaf tissue and the vessels inside the veins.',
+    limits:'Two circular sections expose the spongy mesophyll and a cut across the midrib. Elsewhere we follow the lower epidermis.',
     children:{
-      blade:'midrib vein petiole surface @outside @grassCell',midrib:'@elongated',petiole:'@elongated',
+      blade:'midrib vein petiole surface mesophyll @outside @grassCell',midrib:'vascularBundle @elongated',
+      vascularBundle:'xylem phloem',xylem:'@water @woodWall',phloem:'companionCell sucrose @water',
+      companionCell:'@nucleus @cytoplasm',sucrose:'@atom',mesophyll:'leafAir @chloroplast @vacuole @primaryWall @nucleus',leafAir:'@outside',petiole:'@elongated',
       surface:'cuticle lower',lower:'elongated pavement stoma adjoining',elongated:'@primaryWall',
       stoma:'pore guard',pore:'poreWall @outside',guard:'guardWall @membrane @cytoplasm @nucleus @vacuole @chloroplast',
       guardWall:'@primaryWall',poreWall:'@guardWall',
@@ -135,7 +138,7 @@ const atlasBranches=[
       const current=levels[i].key,last=i?levels[i-1].key:root;
       if(anatomySections.topics.get(current).parent!==last) child(last,'@'+current);
     }
-    child(levels.at(-1).key,material==='striated'?'@myofibril':material==='blood'?'@redCell':'@atom');
+    child(levels.at(-1).key,material==='striated'?'@myofibril':material==='blood'?'@redCell':material==='water'?'@water':'@atom');
   }
 }
 // @ marks a cross-reference. The target lives elsewhere in the diagram.

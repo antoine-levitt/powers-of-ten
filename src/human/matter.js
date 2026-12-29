@@ -110,9 +110,8 @@ function anatomyMatter() {
       if(solvent) {
         delete hit.article;
         Object.assign(hit,{topic:'water'+el,hostTopic:'water',host:'Water'});
-      } else if(host.article) hit.article={...host.article,short:hit.title.split(' · ')[0]+' in the '+host.title.split(' · ')[0].toLowerCase()+' sample.'};
-      if(el==='I') hit.article={...fieldGuide.get(host.topic),short:'One of four iodine atoms in thyroxine. Its nucleus contains 53 protons.'};
-      if(el==='Ca') hit.article={...fieldGuide.get(host.topic),short:'A calcium ion in the mineral carries two positive charges. Its nucleus contains 20 protons.'};
+      } else if(el==='I' || el==='Ca') hit.article=fieldGuide.get(hit.topic);
+      else if(host.article) hit.article={...host.article,short:hit.title.split(' · ')[0]+' in the '+host.title.split(' · ')[0].toLowerCase()+' sample.'};
     });
     return hit??host;
   }

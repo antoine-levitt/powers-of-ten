@@ -1,12 +1,28 @@
 // Representative cuts in µm. In the islet section, the acini and
 // their nuclei stay in place as their finer contents come into view.
-const glandPitch={follicles:186,hepatic:24,acini:74.8,gut:32,gastric:72,crypt:64};
+const glandPitch={redPulp:80,dentine:6.4,follicles:186,hepatic:24,acini:74.8,gut:32,gastric:72,crypt:64};
 function glandShapes(k,x,y,w,h,add) {
   const pitch=glandPitch[k];
   const step=pitch*.875,acinus=k==='acini',reach=acinus || k==='follicles'?.57:.5;
   const ink='#653450',wine='#9d4656',light='#ffdea2',ivory='#fff1ca';
   if(k==='follicles') add('collagen','#ad5860');
+  else if(k==='dentine') add('bone','#d78e54');
+  else if(k==='redPulp') add('collagen','#a24255');
   else add('water',k==='gut'?ivory:k==='hepatic'?'#ad4851':'#c96e6c');
+  // One capillary in the space between three follicles. Its centre
+  // is half a pitch from the follicle, so cull it on its own grid.
+  if(k==='follicles') {
+    for(let j=Math.ceil((y-h-58)/step);j<=(y+h-38)/step;j++) {
+      const shift=(j&1)?0:pitch/2;
+      for(let i=Math.ceil((x-w-shift-9)/pitch);i<=(x+w-shift+9)/pitch;i++) {
+        const a=i*pitch+shift-x,b=j*step+48-y;
+        add('collagen','#f7a58d',a,b,8,10);
+        add('lipid',ink,a,b,6.6,8.5);
+        add('blood','#c13747',a,b,5.8,7.7);
+        add('dna',ink,a+6.6,b,1.5,3.8);
+      }
+    }
+  }
   for(let j=Math.ceil((y-h)/step-reach);j<=(y+h)/step+reach;j++) {
     const shift=k==='gut'?0:(j&1)*.5;
     for(let i=Math.ceil((x-w)/pitch-shift-.5);i<=(x+w)/pitch-shift+.5;i++) {
@@ -16,7 +32,27 @@ function glandShapes(k,x,y,w,h,add) {
         add('dna','#a75b78',x,y,a*.8,b*.8,false,t);
         add('dna','#572e4b',x-.15*a,y-.13*b,.23*a,.22*b);
       }
-      if(k==='follicles') {
+      if(k==='dentine') {
+        const fixed=!(i&7) && !(j&7);
+        const a=u+(fixed?0:(seed&15)*.08-.6),b=v+(fixed?0:(seed>>4&15)*.08-.6);
+        const r=.68+(seed>>8&7)*.035;
+        add('apatite','#ffce83',a,b,r+.54,r+.54);
+        add('apatite','#fff0ad',a,b,r+.27,r+.27);
+        add('tubuleFluid','#3f8092',a,b,r,r);
+        add('tubuleFluid','#97dcd6',a,b,r-.13,r-.13);
+      } else if(k==='redPulp') {
+        // Cords between the sinuses contain nucleated cells and fibres.
+        for(let l=0;l<38;l++) {
+          const a=u+10*(l%8)-35,b=v+13*Math.floor(l/8)-26;
+          const t=seed>>l&3;
+          add('water',t?'#d88178':'#f1ae89',a,b,4+t*.23,5.8);
+          nucleus(a,b,2.4,3);
+        }
+        const r=14+(seed&7);
+        add('lipid',ink,u,v,r+2,29);
+        add('blood','#c94349',u,v,r,27);
+        for(const side of [-1,1]) nucleus(u+side*(r+1),v,1.7,5);
+      } else if(k==='follicles') {
         // The bookmarked follicle has a nucleus 72 µm to its right.
         // Leave enough room between neighbours for connective tissue.
         const fixed=!(i&7) && !(j&7);
