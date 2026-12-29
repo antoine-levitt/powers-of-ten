@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Powers of Ten</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='5' fill='%23122630'/%3E%3Cpath fill='none' stroke='ivory' stroke-width='3' d='M7 7h22v22H7z'/%3E%3Cpath fill='%23ec531c' d='M14 14h8v8h-8z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/ui/style.css?v=8168a6ef95bc">
+  <link rel="stylesheet" href="src/ui/style.css?v=c547cf1b8098">
   <script defer src="src/engine/interactive.js?v=d5d6b4b63040"></script>
   <script defer src="src/engine/camera.js?v=c7f6a0728196"></script>
   <script defer src="src/engine/location.js?v=539c1e090dba"></script>
@@ -75,7 +75,7 @@
   <script defer src="src/earth/globe.js?v=e66b1d878bd6"></script>
   <script defer src="src/forest/woodland.js?v=80497ffaf4df"></script>
   <script defer src="src/leaf/epidermis.js?v=5212d102595a"></script>
-  <script defer src="src/ui/labels.js?v=db2027c7d330"></script>
+  <script defer src="src/ui/labels.js?v=df6767986298"></script>
   <script defer src="src/forest/forest-guide.js?v=9f8d7bcc44d5"></script>
   <script defer src="src/molecular/atoms.js?v=8feff643a118"></script>
   <script defer src="src/space/bodies.js?v=d29fd3967dd4"></script>
@@ -83,7 +83,7 @@
   <script defer src="src/space/interiors.js?v=819b8aa3f890"></script>
   <script defer src="src/space/cosmos.js?v=f0c2ddcbd9f6"></script>
   <script defer src="src/space/deep-sky.js?v=a994cdeb32b6"></script>
-  <script defer src="src/space/system.js?v=c0a4a4a7c199"></script>
+  <script defer src="src/space/system.js?v=54f41c7fe832"></script>
   <script defer src="src/space/discs.js?v=1c4dd674da25"></script>
   <script defer src="src/space/draw.js?v=bd230d2103d9"></script>
   <script defer src="src/ui/guide.js?v=52d5a8104827"></script>
@@ -91,7 +91,7 @@
   <script defer src="src/ui/map.js?v=5220bdf856db"></script>
   <script defer src="src/engine/renderer.js?v=cf97cc93cc09"></script>
   <script defer src="src/engine/atlas.js?v=ec9afad67b11"></script>
-  <script defer src="src/ui/viewer.js?v=e9c3ca0fe7f1"></script>
+  <script defer src="src/ui/viewer.js?v=ffa9c87d0420"></script>
   <script defer src="src/engine/continuity.js?v=c18a767e4559"></script>
 </head>
 <body>
@@ -105,14 +105,6 @@
     <use href="#span-line"/>
   </svg>
   <svg id="labels" role="img" aria-hidden="true"></svg>
-  <header class="surface">
-    <svg class="logo" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
-      <rect x="2" y="2" width="32" height="32" rx="4"/>
-      <rect x="8" y="8" width="20" height="20" rx="2"/>
-      <rect x="14" y="14" width="8" height="8" rx="1" stroke="none" fill="#ec531c"/>
-    </svg>
-    <h1>Powers of Ten</h1>
-  </header>
   <aside>
     <button id="search" class="surface" aria-label="Search the atlas" aria-keyshortcuts="/" title="Search the atlas (/)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.5 15.5L21 21"/></svg>
@@ -128,21 +120,9 @@
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
   </aside>
-  <nav class="surface" id="space-nav" aria-label="Space views" hidden>
-    <button data-areas="solar earthMoon" data-target="earth">Earth</button>
-    <button data-areas="earthMoon" data-target="earthMoon">Both</button>
-    <button data-areas="earthMoon" data-target="moon">Moon</button>
-    <button data-areas="solar" data-target="inner">Inner planets</button>
-    <button data-areas="jovian" data-target="jupiter">Jupiter</button>
-    <button data-areas="jovian" data-target="jovian">Moons</button>
-    <button data-areas="saturn" data-target="saturn">Saturn</button>
-    <button data-areas="saturn" data-target="rings">Rings</button>
-    <button data-target="solar">Solar System</button>
-    <button data-areas="cosmos" data-target="milkyWay">Milky Way</button>
-    <button data-areas="cosmos" data-target="universe">Universe</button>
-  </nav>
-  <button id="centre-nucleus" class="surface" hidden>Centre nucleus</button>
-  <div id="zoom-hint" class="surface" hidden></div>
+  <button id="centre-nucleus" class="surface" aria-label="Centre nucleus" title="Centre nucleus" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/></svg>
+  </button>
   <div id="pin" hidden></div>
   <article id="inspect" class="surface" hidden aria-live="polite">
     <button class="close" aria-label="Close inspection">×</button>
@@ -159,9 +139,9 @@
   </article>
   <footer>
     <div id="ruler"><span></span><div></div></div>
-    <button id="coverage-key" hidden aria-pressed="true" title="Toggle checkerboard"><i class="swatch"></i>Unfinished detail</button>
+    <button id="coverage-key" hidden aria-pressed="true" aria-label="Toggle unfinished detail" title="Toggle unfinished detail"><i class="swatch"></i></button>
     <button id="stage" aria-haspopup="dialog">
-      <div><small id="ancestry"></small><span></span></div>
+      <div class="sr-only">About this view <small id="ancestry"></small> <span></span></div>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></svg>
     </button>
   </footer>

@@ -151,11 +151,10 @@ function labelOverlay(svg,key) {
     if(animating) return;
     // Never compete with a pinch or the renderer's full resolution redraw.
     timer=setTimeout(()=>{
-      const top=Math.max(document.querySelector('header').getBoundingClientRect().bottom,
-                         document.querySelector('aside').getBoundingClientRect().bottom)+8;
+      const top=document.querySelector('aside').getBoundingClientRect().bottom+8;
       const footer=document.querySelector('footer');
       const bottom=footer.offsetHeight ? footer.getBoundingClientRect().top-10 : camera.h-12;
-      const obstacles=[inspector,pin,document.querySelector('#space-nav'),document.querySelector('#centre-nucleus'),document.querySelector('#zoom-hint')].filter(el=>!el.hidden).map(el=>{
+      const obstacles=[inspector,pin,document.querySelector('#centre-nucleus')].filter(el=>!el.hidden).map(el=>{
         const {left,right,top,bottom}=el.getBoundingClientRect();
         return {left:left-7,right:right+7,top:top-7,bottom:bottom+7};
       });

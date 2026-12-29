@@ -520,8 +520,8 @@ test('legacy links return to Earth and cloth search finds the current cotton exa
     await page.waitForFunction(()=>location.hash==='#leaf/earth' && document.querySelector('#stage span').textContent==='Earth');
   }
   assert.equal(await page.locator('#specimen,#about,#aim,#label-toggle').count(),0);
-  assert.ok(await page.evaluate(()=>document.querySelector('header').getBoundingClientRect().right <
-    document.querySelector('aside').getBoundingClientRect().left));
+  assert.equal(await page.locator('header,#space-nav,#zoom-hint').count(),0);
+  assert.ok(await page.getByRole('button',{name:/About this view.*Earth/}).isVisible());
   await page.click('#help');
   assert.match(await page.innerText('#guide'),/invented landscapes/);
   await page.keyboard.press('Escape');
@@ -2969,20 +2969,20 @@ test('Earth and Moon share one scale and preserve the facing hemisphere across a
   });
   assert.ok(Math.abs(results.distance-384400000)<1e-5);
   assert.ok(results.spanError<1e-5 && results.drift<1e-6);
-  await page.tap('[data-target=moon]');
+  const moon=await page.locator('#labels text:text-is("Moon")').boundingBox();
+  for(let i=0;i<2;i++) await page.touchscreen.tap(moon.x+moon.width/2,moon.y+moon.height/2);
   await page.waitForSelector('#stage span:text-is("Moon")');
   await page.waitForTimeout(600);
   await page.tap('#copy-location');
   const link=await page.evaluate(()=>window.copied);
   assert.match(link,/\/space,/);
-  await page.tap('#space-nav [data-target=earth]');
-  await page.waitForSelector('#space-nav',{state:'hidden'});
+  await page.goto(atlasURL+'#leaf/earth');
   await page.waitForSelector('#stage span:text-is("Earth")');
   await page.keyboard.press('-');
-  await page.waitForSelector('#space-nav');
+  assert.equal(await page.locator('#space-nav').count(),0);
   await page.goto(atlasURL+'#'+link.split('#')[1]);
   await page.waitForSelector('#stage span:text-is("Moon")');
-  await page.tap('#space-nav [data-target=earthMoon]');
+  await page.goto(atlasURL+'#leaf/locate-earthMoon');
   await page.waitForSelector('#labels.visible text:text-is("Earth")');
   await page.waitForSelector('#labels.visible text:text-is("Moon")');
   assert.deepEqual(errors,[]);
@@ -3088,9 +3088,9 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
   assert.equal(await page.textContent('#stage span'),'Solar System');
   await tap();
   await page.waitForSelector('#stage span:text-is("Saturn")');
-  await page.tap('#space-nav [data-target="rings"]');
+  await page.goto(atlasURL+'#leaf/locate-rings');
   await page.waitForSelector('#stage span:text-is("Rings of Saturn")');
-  await page.tap('#space-nav [data-target="solar"]');
+  await page.goto(atlasURL+'#leaf/locate-solar');
   async function approach(name,title) {
     const b=await page.waitForSelector('#labels.visible text:text-is("'+name+'")');
     const {x,y,width,height}=await b.boundingBox();
@@ -3099,14 +3099,13 @@ test('solar orbits, planet markers and the ring sample agree with the camera at 
   }
   await approach('Jupiter','Jupiter and its moons');
   await approach('Europa','Europa');
-  await page.tap('#space-nav [data-target="jovian"]');
+  await page.goto(atlasURL+'#leaf/locate-jovian');
   await approach('Jupiter','Jupiter');
-  await page.tap('#space-nav [data-target="solar"]');
-  await page.tap('#space-nav [data-target="inner"]');
+  await page.goto(atlasURL+'#leaf/locate-inner');
   await page.waitForSelector('#stage span:text-is("Inner planets")');
   await page.waitForSelector('#labels.visible text:text-is("Mars")');
-  await page.tap('#space-nav [data-target="earth"]');
-  await page.waitForSelector('#space-nav',{state:'hidden'});
+  await page.goto(atlasURL+'#leaf/locate-earth');
+  await page.waitForSelector('#stage span:text-is("Earth")');
   assert.equal(await page.textContent('#stage span'),'Earth');
   assert.deepEqual(errors,[]);
 });
@@ -3344,9 +3343,9 @@ test('the universe zoom preserves Earth and opens distant landmarks at the right
   await page.goto(atlasURL+'#leaf/locate-universe');
   await page.waitForSelector('#stage span:text-is("Observable universe")');
   assert.match(await page.textContent('#ruler span'),/billion ly$/);
-  await page.tap('#space-nav [data-target="milkyWay"]');
+  await page.goto(atlasURL+'#leaf/locate-milkyWay');
   await page.waitForSelector('#labels.visible text:text-is("Solar System")');
-  await page.tap('#space-nav [data-target="solar"]');
+  await page.goto(atlasURL+'#leaf/locate-solar');
   await page.waitForSelector('#stage span:text-is("Solar System")');
   const issues=await page.evaluate(()=>{
     const {scene,draw}=liveAtlas,c=new Camera(scene);
@@ -4193,7 +4192,7 @@ test('card zoom keeps the chosen atom, including a partially covered oxygen',
   });
 });
 
-test('vein links reveal transport tissue and empty air views explain how to continue',
+test('vein links reveal transport tissue and fluid views stay free of prompts',
   {skip:!chromium && 'requires playwright-core',timeout:14000},async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME || '/usr/bin/google-chrome'});
   t.after(()=>browser.close());
@@ -4208,20 +4207,19 @@ test('vein links reveal transport tissue and empty air views explain how to cont
     await page.waitForSelector('#stage span:text-is("Vascular bundle")');
     assert.ok(await page.isHidden('dialog'));
   }
-  for(const [key,name,medium] of [['pore','Stomatal pore','Air'],['alveolus','Alveolus','Air'],['xylem','Xylem vessel','Water']]) {
+  for(const [key,name] of [['pore','Stomatal pore'],['alveolus','Alveolus'],['xylem','Xylem vessel']]) {
     await page.goto(atlasURL+'#leaf/locate-'+key);
     await page.waitForFunction(n=>document.querySelector('#point').title===n,name);
     for(let i=0;i<2;i++) {
       await inspectPoint(page);
       await page.tap('#closer');
     }
-    await page.waitForSelector('#zoom-hint');
-    assert.ok((await page.textContent('#zoom-hint')).startsWith(medium));
+    assert.equal(await page.locator('#zoom-hint').count(),0);
     for(let i=0;i<3;i++) {
       await inspectPoint(page);
       await page.tap('#closer');
     }
-    await page.waitForSelector('#zoom-hint',{state:'hidden'});
+    assert.ok(await page.isVisible('#stage'));
   }
 });
 

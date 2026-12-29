@@ -246,26 +246,8 @@ function start() {
     const centre=camera.centre;
     centreNucleus.hidden=!centre.site?.atom ||
       distance(centre,centre.site.focus)<camera.pixel*centre.site.short*.14;
-    spaceNav.hidden=!inSpace(centre);
-    if(!spaceNav.hidden) {
-      const area=scene.space.neighbourhood(camera);
-      if(spaceNav.dataset.area!==area) {
-        spaceNav.dataset.area=area;
-        for(const button of spaceNav.children)
-          button.hidden=!!button.dataset.areas && !button.dataset.areas.split(' ').includes(area);
-      }
-    }
     const sample=scene.inspect(centre,scene.stage?.(camera.pixel,centre) ?? 0);
     context=enclosingScene(camera,sample,context);
-    // A view filled with air or sap can look empty before molecules resolve.
-    const medium=['alveolus','pore','leafAir'].includes(sample.gasTopic??sample.topic)?'Air':
-      sample.topic==='xylem'?'Water':sample.topic==='phloem'?'Sap':'';
-    const hint=$('#zoom-hint');
-    hint.hidden=!(medium && camera.pixel<25e-9 && camera.pixel>.12e-9);
-    if(!hint.hidden && hint.dataset.medium!==medium) {
-      hint.dataset.medium=medium;
-      hint.textContent=medium+' · Zoom in to see molecules';
-    }
     const trail=context.note ? [context.caption,context.note].filter(Boolean).join(' · ') : context.caption;
     if($('#ancestry').textContent!==trail) $('#ancestry').textContent=trail;
     if($('#stage span').textContent!==context.title) $('#stage span').textContent=context.title;
@@ -316,7 +298,7 @@ function start() {
     $('#intro').textContent=entry.short;
     $('#explanation').textContent=entry.more;
     $('#simplification').textContent=entry.model;
-    $('#observation').textContent=result.observation ?? '';
+    $('#observation').textContent=[location && result.caption,result.note,result.observation].filter(Boolean).join(' · ');
     $('#sources').replaceChildren(...(entry.sources ?? []).map(([title,url])=>{
       const link=document.createElement('a');
       link.textContent=title;
@@ -420,7 +402,6 @@ function start() {
     camera.place({...camera.centre.site.focus,site:camera.centre.site},camera.middle,camera.z);
     redraw();
   };
-  const spaceNav=$('#space-nav');
   function travel(topic) {
     interrupt();clearPoint();
     const from=camera.centre;
@@ -456,7 +437,6 @@ function start() {
     };
     redraw();
   }
-  spaceNav.onclick=e=>{if(e.target.dataset.target) travel(e.target.dataset.target);};
   $('#home').onclick = reset;
   $('#inspect .close').onclick = clearPoint;
   // Stop at the molecule and shell diagram before the larger jumps.

@@ -153,15 +153,6 @@ function solarSystem(parent) {
     if(span<5*astronomicalUnit && distanceFrom(p,worlds.sun)<2*astronomicalUnit) return inner;
     return solar;
   }
-  function neighbourhood(c) {
-    const p=c.centre,span=c.pixel*short(c);
-    if(p.site.ring) return 'saturn';
-    if(span>=cosmos.start) return 'cosmos';
-    const area=region(p,span);
-    if(area===pair || area===jovian) return area.topic;
-    if(span<4e9 && distanceFrom(p,worlds.saturn)<saturnRings.outer+span) return 'saturn';
-    return 'solar';
-  }
   // Approach a group first if its members cannot yet be picked apart.
   function approach(b,pixel) {
     if(b===worlds.sun && bodyVisibility(worlds.earth,pixel)<.5) return 'inner';
@@ -231,7 +222,7 @@ function solarSystem(parent) {
   const absolute=p=>inSpace(p)?p.site.facing:globe.absolute(p);
   const relative=(p,frame)=>frame?.space ? project(p,frame) : globe.relative(ground(p),frame);
   return {...parent,globe:{...globe,absolute,relative},navigation,address,context,stage,inspect,
-    labelPoints,labelAt,space:{view,closest,neighbourhood,approach}};
+    labelPoints,labelAt,space:{view,closest,approach}};
 }
 function spaceGuide(add) {
   cosmosGuide(add);
