@@ -13,6 +13,8 @@ when adding a route. The build gives the links the current bundle version.
 
 ## Where we left off · 29 December 2026
 
+The pre-v1 infrastructure pass is complete. This is a stopping point.
+The site is on GitHub Pages. No v1 tag or release has been made in this pass.
 For v1 keep the present scope and concentrate on human and leaf biology.
 New terrestrial and space routes are for v2. See the [biology review](docs/anatomy-review.md) for the reasoning behind the branches.
 
@@ -22,7 +24,7 @@ the viewer, bookmarks and search. This includes the leaf mesophyll and
 vascular sections, transverse femur and organ cutouts. On the canvas
 keep labels, the scale and the bottom-right scene name and trail.
 Explanations open on request. The book opens the GitHub README and the
-branching icon opens the atlas tree.
+button with three horizontal lines opens the atlas tree.
 
 - The anatomy index lists 50 routes tested by zooming straight to atoms.
   Some other points, including the eyes and ears, stop at the surface.
@@ -41,8 +43,9 @@ branching icon opens the atlas tree.
   Check rotated leaves on trees too.
 - The release checks cover 331 search entries and 50 anatomy routes.
   The Pages workflow runs the model tests and a short Chrome suite before
-  deployment. Seven focused journeys also passed locally in Playwright
-  WebKit on Linux. Try Safari on a physical phone next.
+  deployment. The final pass ran 33 model tests and 15 focused browser
+  tests in each of Chrome and Playwright WebKit on Linux. Safari on a
+  physical phone remains unverified.
   On phones, card zoom centres the pin. Tap the pin to reopen its card. Pinches and wheel zoom stay
   anchored to the gesture.
 - Large-scale geography uses real imagery and data. Local places,
@@ -63,6 +66,15 @@ paths and cell arrangements in the model. The engine handles occlusion,
 point queries and grid traversal. The kidney uses the same grid on both
 sides of the body. The browser checks include a tubule across a row
 boundary and pans across chambers, vessel walls and renal pyramids.
+
+[Tissue routes](src/human/tissue.js) bind a host, material and local origin
+at setup. A single patch supplies drawing and inspection, including the
+transition scale. The chest still handles airways, heart muscle and fluid
+inside a kidney separately. The lymphocyte, its nucleus and the platelet
+use the engine’s path test for both point queries and viewport coverage.
+The final extraction preserved rendered pixels in 510 anatomy views and
+the topic and title at 10,200 sampled points compared with e3c7e2d.
+These were comparison checks, not a scientific review.
 
 For further performance work, start with [cellulose](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-cellulose).
 Skipping covered layers helped redraws, but the 90th percentile frame still took 33 ms in software Chrome with preview reuse. The last pass improved continuous

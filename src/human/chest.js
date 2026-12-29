@@ -19,11 +19,7 @@ function chestSample() {
   scenes.anatomy.trail=['Garden','Person'];
   scenes.chest.trail=['Person','Human anatomy'];
   const blood=bloodSample(),matter=anatomyMatter(),muscle=cardiacMuscle(scenes,blood,matter);
-  const tissue=tissueSamples(matter,muscle,blood),cells=bloodCells(scenes,matter,tissue);
-  const origins=new Map();
-  for(const [key,,x,y] of [...anatomyViews,...renalViews]) origins.set(key,{x,y});
-  for(const [key,,point] of chestViews) if(valves.has(key))
-    origins.set(key,{x:(point.x-picnic.x)*1000,y:(point.y-picnic.y)*1000});
+  const tissue=tissueSamples(scenes,matter,muscle,blood),cells=bloodCells(scenes,matter,tissue);
   let sacs;
   const lung=()=>sacs??=lungSample(blood);
   // Scale anatomy with its owner but keep cells and molecules in metres.
@@ -54,24 +50,13 @@ function chestSample() {
   function resolve(p) {
     const part=region(p),key=part?.topic;
     const renal=key==='kidney' ? kidney.at(p) : undefined;
-    const patch=sample(p,renal?.host??part);
-    return {part,key,renal,patch};
-  }
-  function sample(p,part) {
-    const key=part?.topic;
-    if(!key || p.site.span>.002 || bloodKeys.has(key) || key==='myocardium' || key==='lung') return;
-    const host=scenes[key];
-    if(key==='trachea' || key==='mainBronchus') {
+    if((key==='trachea' || key==='mainBronchus') && p.site.span<=.002) {
       const q=rel(p,tracheaPoint);
-      return {host,q:{x:q.x+airOxygen.x*1e-9,y:q.y+airOxygen.y*1e-9},alpha:1-refinement(p.site.span,3e-6,9e-6),material:'air'};
+      const patch={host:scenes[key],material:'air',alpha:1-refinement(p.site.span,3e-6,9e-6),
+        q:{x:q.x+airOxygen.x*1e-9,y:q.y+airOxygen.y*1e-9}};
+      return {part,key,patch};
     }
-    const material=tissue.kind(host);
-    if(!material) return;
-    const alpha=1-refinement(p.site.span,.0005,.0015);
-    if(!alpha) return;
-    const origin=origins.get(key);
-    const q={x:(p.xMM-origin.x)*p.body.scale*.001,y:(p.yMM-origin.y)*p.body.scale*.001};
-    return {host,q,alpha,material:part.blood?'blood':material};
+    return {part,key,renal,patch:tissue.patch(p,renal?.host??part)};
   }
   function inspect(p,px,context=false) {
     const span=p.site.span/p.body.scale;
@@ -149,7 +134,7 @@ function chestSample() {
     if(covered && regions.size===1 && regions.has(centre) && layers.length===1) return;
     const fields=new Map();
     for(const part of layers) {
-      const patch=sample(p,part);
+      const patch=tissue.patch(p,part);
       if(!patch) continue;
       const g=scratch(w,h);
       g.clearRect(0,0,w,h);
@@ -182,7 +167,7 @@ function chestSample() {
         }
         g.restore();return;
       }
-      if(p.site.span<.0015 && bodyKeys.has(key)) {
+      if(p.site.span<tissue.onset && bodyKeys.has(key)) {
         const fields=edgeFields(c,p,px,dpr,part);
         if(fields) return plate(c,p,px,dpr,hit,fields);
       }
@@ -203,7 +188,7 @@ function chestSample() {
       return drawWater(c,{pixel:px,min:{x:q.x-w*px/(2*dpr),y:q.y-h*px/(2*dpr)}},dpr);
     }
     const fillBlood=(q,target=c)=>blood.paint(target,q,px,dpr,q.visit);
-    if(renal && !fields && p.site.span<.0015 && (renal.cortex || renal.host===scenes.renalCortex))
+    if(renal && !fields && p.site.span<tissue.onset && (renal.cortex || renal.host===scenes.renalCortex))
       return kidney.closeup(c,p,r,px,dpr,fillBlood);
     // A close view may still cross a chamber wall or the edge of a
     // lung. Bypass clipping only for a single material over the disc.
@@ -258,7 +243,7 @@ function chestSample() {
     if(key==='trachea' || key==='mainBronchus') return inAirway(p)?0:.006;
     if(key==='kidney') {
       const {host,fluid}=kidney.at(p,0);
-      if(!fluid && !tissue.kind(host)) return 22e-6;
+      if(!fluid && !tissue.has(host)) return 22e-6;
     }
     return 0;
   }

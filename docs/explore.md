@@ -19,7 +19,7 @@ Tap it to read about that scene. For example, in the
 the scene is chlorophyll a. Choose **Inspect pin** to read about the atom.
 
 - The magnifying glass or **/** opens search. You can also paste a shared link there.
-- The branching icon opens the [atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map). Expand a branch with **+** or select a name to visit an example. An arrow leads to a shared branch.
+- The button with three horizontal lines opens the [atlas tree](https://antoine-levitt.github.io/powers-of-ten/#map). Expand a branch with **+** or select a name to visit an example. An arrow leads to a shared branch.
 - The chain copies a link to the current position and scale. The link leaves out open panels and pins.
 - The house resets the view.
 - The book opens the project README on GitHub.

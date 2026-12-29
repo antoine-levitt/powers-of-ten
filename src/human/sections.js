@@ -22,7 +22,6 @@ function bloodCells(scenes,matter,tissue) {
     path.ellipse(x,y,a,b,t,0,Math.PI*2);
     return path;
   }
-  const pen=document.createElement('canvas').getContext('2d');
   const nucleus=oval(-5,-6,72,66);
   const cells=[
     {key:'lymphocyte',x:-49,y:-485,dx:115,dy:0,r:6,path:oval(2,2,89,85)},
@@ -33,11 +32,13 @@ function bloodCells(scenes,matter,tissue) {
     const y=(p.yMM-cell.y)*1000*p.body.scale-cell.dy;
     return {x:x*1e-6,y:y*1e-6,u:x*100/cell.r,v:y*100/cell.r};
   }
-  function locate(p) {
+  function locate(p,radius=0) {
     for(const cell of cells) {
       if(p.site.span>16e-6*cell.r) continue;
       const q=relative(p,cell);
-      if(pen.isPointInPath(cell.path,q.u,q.v)) return {cell,q};
+      const reach=radius/(cell.r*1e-8);
+      const hit=pathCoverage(cell.path,q.u,q.v,reach);
+      if(hit>=0) return {cell,q,reach,full:hit>0};
     }
   }
   const cytoplasm=q=>({host:scenes.lymphocyte,q,material:'water'});
@@ -47,7 +48,7 @@ function bloodCells(scenes,matter,tissue) {
     const {cell,q}=hit,span=p.site.span;
     if(cell.key==='platelet')
       return px>9e-12 || context ? scenes.platelet : matter.inspect('lipid',q,scenes.platelet);
-    if(!pen.isPointInPath(nucleus,q.u,q.v))
+    if(pathCoverage(nucleus,q.u,q.v)<0)
       return span>2e-6 ? scenes.lymphocyte : tissue.inspect(cytoplasm(q),px,context,span);
     const host=span>14.8e-6 ? scenes.lymphocyte : span>1.6e-6 ? scenes.lymphNucleus :
       span>216e-9 ? scenes.chromatinThread : scenes.lymphChromatin;
@@ -55,43 +56,39 @@ function bloodCells(scenes,matter,tissue) {
   }
   function paint(c,p,px,dpr,under) {
     const {width:w,height:h}=c.canvas;
-    for(const cell of cells) {
-      if(p.site.span>16e-6*cell.r) continue;
-      const q=relative(p,cell),z=dpr*cell.r*1e-8/px;
-      const reach=Math.hypot(w,h)/(2*z),d=Math.hypot(q.u,q.v);
-      if(d>reach+100) continue;
-      if(d+reach>80) under();
-      c.save();c.setTransform(z,0,0,z,w/2-q.u*z,h/2-q.v*z);
-      c.clip(cell.path);
-      const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
-      const rand=sampleRandom(74);
-      if(cell.key==='platelet') {
-        fill(cell.path,'#71374d');fill(oval(0,0,90,79,-.44),'#be8394');
-        fill(oval(0,0,82,71,-.44),'#dda8a3');fill(oval(0,0,76,65,-.44),'#bf8190');
-        for(let i=0;i<48;i++) {
-          const a=rand()*Math.PI*2,r=17+44*rand(),x=r*Math.cos(a),y=r*Math.sin(a);
-          fill(oval(x,y,5.3,5.3),'#58335a');fill(oval(x-1,y-1,3.1,3.1),i%3?'#91619b':'#f8ce96');
-        }
-        if(px<1e-9) matter.paint(c,'lipid',q,px,dpr);
-      } else {
-        fill(cell.path,'#58335a');fill(oval(2,2,85,81),'#ada8cf');
-        for(let i=0;i<60;i++) {
-          const x=rand()*140-70,y=rand()*106-53,r=rand()*2;
-          fill(oval(x,y,r,r),'#745688');
-        }
-        if(px<1e-9 && Math.hypot(q.u+5,q.v+6)+reach>66)
-          tissue.paint(c,cytoplasm(q),px,dpr);
-        c.clip(nucleus);
-        fill(nucleus,'#55375e');fill(oval(-5,-6,67,61),'#78517f');
-        for(let i=0;i<60;i++) {
-          const a=rand()*Math.PI*2,r=rand()*6+2;
-          fill(oval(-5+57*Math.cos(a),-6+51*Math.sin(a),r,r),'#542c56');
-        }
-        matter.paint(c,'dna',q,px,dpr);
+    const hit=locate(p,Math.hypot(w,h)*px/(2*dpr));
+    if(!hit) return under();
+    if(!hit.full) under();
+    const {cell,q,reach}=hit,z=dpr*cell.r*1e-8/px;
+    c.save();c.setTransform(z,0,0,z,w/2-q.u*z,h/2-q.v*z);
+    c.clip(cell.path);
+    const fill=(path,col)=>{c.fillStyle=col;c.fill(path);};
+    const rand=sampleRandom(74);
+    if(cell.key==='platelet') {
+      fill(cell.path,'#71374d');fill(oval(0,0,90,79,-.44),'#be8394');
+      fill(oval(0,0,82,71,-.44),'#dda8a3');fill(oval(0,0,76,65,-.44),'#bf8190');
+      for(let i=0;i<48;i++) {
+        const a=rand()*Math.PI*2,r=17+44*rand(),x=r*Math.cos(a),y=r*Math.sin(a);
+        fill(oval(x,y,5.3,5.3),'#58335a');fill(oval(x-1,y-1,3.1,3.1),i%3?'#91619b':'#f8ce96');
       }
-      c.restore();return;
+      if(px<1e-9) matter.paint(c,'lipid',q,px,dpr);
+    } else {
+      fill(cell.path,'#58335a');fill(oval(2,2,85,81),'#ada8cf');
+      for(let i=0;i<60;i++) {
+        const x=rand()*140-70,y=rand()*106-53,r=rand()*2;
+        fill(oval(x,y,r,r),'#745688');
+      }
+      if(px<1e-9 && pathCoverage(nucleus,q.u,q.v,reach)<=0)
+        tissue.paint(c,cytoplasm(q),px,dpr);
+      c.clip(nucleus);
+      fill(nucleus,'#55375e');fill(oval(-5,-6,67,61),'#78517f');
+      for(let i=0;i<60;i++) {
+        const a=rand()*Math.PI*2,r=rand()*6+2;
+        fill(oval(-5+57*Math.cos(a),-6+51*Math.sin(a),r,r),'#542c56');
+      }
+      matter.paint(c,'dna',q,px,dpr);
     }
-    under();
+    c.restore();
   }
   return {locate,inspect,paint};
 }

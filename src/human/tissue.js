@@ -27,11 +27,19 @@ const tissueGrain=(()=>{
 // Each tissue fills its host in the frontal view. A point without a
 // mapped tissue stays at organ scale. Drawing and picking use the same
 // field, with distances in µm and a fixed origin for each organ.
-function tissueSamples(matter,muscle,blood) {
-  const kinds=new Map();
-  function use(kind,keys) {
-    if(kind!=='muscle' && !tissueFields[kind]) throw Error('Unknown tissue '+kind);
-    for(const key of keys.split(' ')) kinds.set(key,kind);
+function tissueSamples(scenes,matter,muscle,blood) {
+  // Register each host with its material and local origin together.
+  // The host scales with the body. The finer structure stays in metres.
+  const origins=new Map(),routes=new Map();
+  for(const [key,,x,y] of [...anatomyViews,...renalViews]) origins.set(key,{x,y});
+  for(const [key,,point] of chestViews) if(valveKeys.includes(key))
+    origins.set(key,{x:(point.x-picnic.x)*1000,y:(point.y-picnic.y)*1000});
+  function use(material,keys) {
+    if(material!=='muscle' && !tissueFields[material]) throw Error('Unknown tissue '+material);
+    for(const key of keys.split(' ')) {
+      if(!scenes[key] || !origins.has(key) || routes.has(key)) throw Error('Invalid tissue host '+key);
+      routes.set(key,{host:scenes[key],origin:origins.get(key),material});
+    }
   }
   use('nerve','spinalCord peripheralNerve');
   use('duct','renalPyramid');
@@ -87,7 +95,14 @@ function tissueSamples(matter,muscle,blood) {
     return {...terrain.scene(topic,title+' · sample',host.trail.at(-1),host.title),
       article:{short,more:source?.more??'',model,sources}};
   }
-  const kind=host=>kinds.get(host.topic);
+  const onset=.0015;
+  function patch(p,part) {
+    const route=routes.get(part?.topic);
+    if(!route || p.site.span>=onset) return;
+    const {host,origin,material}=route;
+    const q={x:(p.xMM-origin.x)*p.body.scale*.001,y:(p.yMM-origin.y)*p.body.scale*.001};
+    return {host,q,material:part.blood?'blood':material,alpha:1-refinement(p.site.span,.0005,onset)};
+  }
   // The blood renderer uses metres relative to the centre of a vessel.
   const bloodPoint=(u,v)=>({x:-u*1e-6,y:-v*1e-6});
   function inspect({host,q,material:k},px,context,span) {
@@ -171,5 +186,5 @@ function tissueSamples(matter,muscle,blood) {
     if(px>1e-9/16) tissueGrain(c,x,y,z,w,h,alpha*refinement(px,1e-9/16,1e-9));
     c.restore();
   }
-  return {paint,inspect,kind};
+  return {paint,inspect,patch,onset,has:host=>routes.has(host.topic)};
 }
