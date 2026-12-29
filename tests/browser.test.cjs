@@ -3611,11 +3611,30 @@ test('front view follows one sleeper and separates heart capillaries from muscle
     const pos=c.screen(gap);
     const [red,green,blue]=g.getImageData(pos.x,pos.y,1,1).data;
     if(red<blue+20 || green<blue+10) throw Error('Blanket replaced by a backdrop');
-    for(const key of ['brain','stomach','quadriceps','femur']) {
+    for(const key of ['brain','stomach','quadriceps']) {
       c.place(start(key),c.middle,zoom(.42));
       c.move(c.centre,c.middle,zoom(1e-8));
       if(current().topic!==key || c.pixel*c.w<.06) throw Error('Missing organ stop '+key);
     }
+    c.place(start('femur'),c.middle,zoom(.42));
+    for(const [span,topic] of [[.052,'compactBone'],[360e-6,'osteon'],[120e-6,'centralCanal']]) {
+      c.move(c.centre,c.middle,zoom(span));
+      if(scene.context(c,current()).topic!==topic) throw Error('Wrong femur section '+topic);
+    }
+    for(const dpr of [1,2]) {
+      canvas.width=390*dpr;canvas.height=766*dpr;
+      draw.drawTo(g,c.viewport,dpr);
+      const [r,green,b]=g.getImageData(195*dpr,383*dpr,1,1).data;
+      if(r<green+75 || r<b+75) throw Error('Missing vessel in bone');
+    }
+    canvas.width=390;canvas.height=766;
+    c.move(c.centre,c.middle,zoom(360e-6));
+    c.move(c.world({x:280,y:383}),c.middle,c.z);
+    const ring=current();
+    if(ring.topic!=='osteon' || Math.abs(ring.measure.end-ring.measure.start-220e-6)>1e-10)
+      throw Error('Wrong osteon diameter');
+    c.move(c.centre,c.middle,zoom(.42));
+    if(current().topic!=='femur') throw Error('Lost shaft on zoom out');
     for(const key of microKeys) {
       c.place(start(key),c.middle,zoom(.00012));
       const host=scene.context(c,current()).topic;

@@ -13,6 +13,10 @@ function chestSample() {
   for(const [key,name] of chestViews) scenes[key]=terrain.scene(key,name,'Person','Chest');
   for(const key of [...bloodKeys,...valves,'myocardium']) scenes[key].trail=['Person','Heart'];
   for(const key of bodyKeys) scenes[key].trail=['Person','Human anatomy'];
+  const bone=femurSection(scenes);
+  for(const key of boneKeys) scenes[key].trail=['Human anatomy','Femur'];
+  scenes.osteon.trail=['Femur','Compact bone'];
+  scenes.centralCanal.trail=['Compact bone','Osteon'];
   scenes.anatomy.trail=['Garden','Person'];
   scenes.chest.trail=['Person','Human anatomy'];
   const blood=bloodSample(),muscle=cardiacMuscle(scenes,blood);
@@ -48,6 +52,7 @@ function chestSample() {
     if(!key) return;
     if(context && span>.78) return scenes.anatomy;
     if(!context && span>.78 && key==='coronary') return scenes.heart;
+    if(key==='femur') return bone.inspect(p,context);
     if(bodyKeys.has(key)) return scenes[key];
     if(context && span>.38) return scenes.chest;
     if(context && span>.105 && span<=.38 && (bloodKeys.has(key) || valves.has(key) || key==='myocardium'))
@@ -68,6 +73,7 @@ function chestSample() {
     if(!visible(p)) return 0;
     const key=region(p,0);
     if(!key) return 0;
+    if(key==='femur') return bone.minSpan(p);
     if(key==='chest' || bodyKeys.has(key)) return .065*p.body.scale;
     if(key==='trachea') return .046*p.body.scale;
     if(valves.has(key)) return .011*p.body.scale;
@@ -141,12 +147,14 @@ function chestSample() {
       }
       c.save();c.resetTransform();c.drawImage(sample.canvas,0,0);c.restore();
     }
-    if(px<50e-6) {
+    if(a.y-r>0) body.paint(c);
+    else if(px<50e-6) {
       const view={...a,r:r+.1};
       view.inside=heart.covers(view);
       if(view.inside) heart.paint(c,span,detail,view);
       else illustration(c,span,key,detail,view);
     } else illustration(c,span,key);
+    bone.paint(c,p,r);
     c.restore();
   }
   let layer;

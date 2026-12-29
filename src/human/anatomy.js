@@ -120,7 +120,7 @@ function anatomyPlate() {
     tube('anatomy',`M${-139+i*7} 718 L${x} ${y}`,'#f3d09f',6,'#a08762');
     tube('anatomy',`M${x} ${y+12} l1 9`,ivory,7,bone);
   }
-  add('femur','M50 -32 C18 -31 26 -91 65 -72 L84 -52 Q110 -77 116 -41 C99 31 155 247 197 285 Q214 319 177 303 Q124 333 141 289 Q156 246 82 -8Z',ivory,bone,4);
+  add('femur','M50 -32 C18 -31 26 -91 65 -72 L84 -52 Q110 -77 116 -41 C111 31 172 247 197 285 Q214 319 177 303 Q124 333 141 289 Q143 246 76 -8Z',ivory,bone,4);
   mark('M97 -24 Q112 106 174 276','#e1b987',6);
   tube('tibia','M203 353 L281 657',ivory,12,bone);
   add('tibia','M141 340 Q174 328 204 341 Q189 393 256 602 L274 657 Q257 676 240 661 Q211 460 141 340Z',ivory,bone,4);
@@ -203,7 +203,21 @@ function anatomyGuide(add) {
     'One of the four muscles lies beneath the others. '+sides,leg,knee);
   add('femur','The femur is the thigh bone. It carries loads between the hip and knee.',
     'The rounded head fits into a socket in the pelvis. The broad lower end spreads forces across the knee joint.',
-    'We omit the hip socket and the surrounding muscles. '+sides,leg,knee);
+    'Zoom in halfway down the shaft to see a slice cut across it. We omit the hip socket and the surrounding muscles. '+sides,leg,knee);
+  const structure=['Bone structure · OpenStax','https://openstax.org/books/anatomy-and-physiology-2e/pages/6-3-bone-structure'];
+  const osteons=['Human cortical bone · Figure 1','https://pmc.ncbi.nlm.nih.gov/articles/PMC4562496/'];
+  add('compactBone','A thick wall of compact bone surrounds the marrow. Zoom in on the wall to see the tiny tubes that run along the bone.',
+    'When you bend a rod, one side stretches and the other shortens. The material near the middle changes length much less. Putting most of the bone near the outside makes the shaft stiff for its weight.',
+    'We turn a slice of the shaft to face you. The rings in the close view are sections through cylinders called osteons.',structure,osteons);
+  add('marrow','Bone marrow fills the cavity inside the shaft. In adults much of this marrow is yellow because it contains fat.',
+    'Red marrow makes blood cells. In adults it is found mainly in bones such as the pelvis, ribs and vertebrae, and near the upper ends of the thigh and arm bones.',
+    'The yellow patches suggest groups of fat cells. We use the same adult example for everyone.',structure);
+  add('osteon','An osteon is a cylinder of bone built up in layers around a narrow canal. Here you see it end on.',
+    'As old bone is replaced, cells dig a tunnel through it. Other cells line the tunnel with new bone, one layer at a time. The rings are these layers, called lamellae. The dark spots mark tiny spaces that house bone cells.',
+    'Osteons are roughly a fifth of a millimetre across. We draw regular rings and leave out the fine channels connecting the cells.',osteons,structure);
+  add('centralCanal','A blood vessel runs along the centre of the osteon. It brings oxygen and nutrients to living cells in the bone.',
+    'Tiny channels link the spaces that house these cells. The cells extend slender processes through the channels to reach their neighbours.',
+    'The central canal is also called a Haversian canal. We show one vessel in red and omit nerves and side branches.',structure,osteons);
   add('knee','The knee joins the thigh bone to the shin bone. The kneecap helps the thigh muscles straighten the leg.',
     'Smooth cartilage covers the ends of the bones. Two pads of cartilage called menisci help distribute the load. Ligaments limit unwanted movement.',
     'We show the joint from the front and omit most of the ligaments and cartilage. '+sides,leg,knee);

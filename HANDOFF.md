@@ -15,7 +15,11 @@ implementation. Ask what to work on next if the new chat has no goal.
 - [Garden](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-person) → [anatomy](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-anatomy) → [heart muscle](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-myocardium).
   Everyone on the blanket changes representation together. Follow the
   wall into muscle and actin, or a vessel into blood and haemoglobin.
-  Most other organs currently stop at the whole-body diagram.
+  At the [femur](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-femur),
+  zoom straight in through the wall of a transverse section to an
+  [osteon](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-osteon).
+  Pan towards the middle of the shaft for marrow. Most other organs
+  currently stop at the whole-body diagram.
 - [Leaf](https://antoine-levitt.github.io/powers-of-ten/#leaf) → [chloroplast](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-chloroplast) → [magnesium](https://antoine-levitt.github.io/powers-of-ten/#leaf/locate-pigmentMg).
   The leaf also supplies microscopic structures to other plants. Check
   a rotated example after changing it.
@@ -54,6 +58,7 @@ The browser console exposes `liveAtlas.scene` and `liveAtlas.draw` after loading
 | Trace a pasted location | [viewer](src/ui/viewer.js) → [location](src/engine/location.js) → [camera](src/engine/camera.js). Keep `#view/1/…` and the historical `#leaf/locate-…` URLs working. |
 | Fix a scale transition | [renderer](src/engine/renderer.js), [gesture previews](src/engine/interactive.js), [Earth routing](src/earth/earth.js). Compare `inspect` for the point, `context` for the scene and `paint` for the image. |
 | Trace a person | [house](src/earth/house.js) → [person](src/human/person.js) → [chest](src/human/chest.js) → [heart](src/human/heart.js), [muscle](src/human/muscle.js) or [blood](src/human/blood.js). |
+| Trace the femur | [Anatomy](src/human/anatomy.js) → [bone](src/human/bone.js). The shaft scales with the person. The osteons keep their size in micrometres. |
 | Add a topic | Check [search](src/ui/search.js), [guide](src/ui/guide.js), [tree](src/ui/map.js) and [labels](src/ui/labels.js). Enter a topic once in the tree and use `@` for cross-links. |
 
 ## Run and verify
@@ -68,7 +73,7 @@ need Chrome and [playwright-core](README.md#tests). Check the pass and
 skip counts. For a focused pass after bundling, try
 
 ```sh
-node --test --test-name-pattern='each search result|atlas tree|location links|slow desktop zoom' tests/browser.test.cjs
+node --test --test-name-pattern='each search result|atlas tree|location links|front view|slow desktop zoom' tests/browser.test.cjs
 ```
 
 For visual work, capture [the same journey before and after](ENGINE.md#comparing-two-builds).
